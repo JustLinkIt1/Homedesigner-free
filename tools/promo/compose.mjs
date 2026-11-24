@@ -53,13 +53,13 @@ const TEXT = {
     name: 'Home Designer: Floor Plans 3D', line: 'Free to start. No account needed.', cta: 'Start your first plan',
   },
   es: {
-    1: 'Tu casa, antes de construirla', '2a': 'Dibuja tu plano a escala', '2b': 'O importa un plano. Los muros se calcan solos.',
+    1: 'Tu casa, antes de construirla', '2a': 'Dibuja tu plano a escala', '2b': 'Importa un plano: muros trazados automáticamente',
     3: KITCHEN_CAPTION ? 'Amuebla cada habitación. Diseña la cocina.' : 'Amuebla cada habitación', 4: 'Recórrela en 3D',
     5: 'Del 3D a imagen realista con IA', small: 'Requiere cuenta gratuita y puntos',
     name: 'Home Designer: Floor Plans 3D', line: 'Gratis para empezar. Sin cuenta.', cta: 'Empieza tu primer plano',
   },
   ptbr: {
-    1: 'Sua casa, antes de construir', '2a': 'Desenhe sua planta em escala', '2b': 'Ou importe uma planta. As paredes são traçadas para você.',
+    1: 'Sua casa, antes de construir', '2a': 'Desenhe sua planta em escala', '2b': 'Importe uma planta: paredes traçadas automaticamente',
     3: KITCHEN_CAPTION ? 'Mobilie cada cômodo. Planeje a cozinha.' : 'Mobilie cada cômodo', 4: 'Caminhe por ela em 3D',
     5: 'Do 3D a imagem realista com IA', small: 'Requer conta gratuita e pontos',
     name: 'Home Designer: Floor Plans 3D', line: 'Grátis para começar. Sem conta.', cta: 'Comece sua primeira planta',
