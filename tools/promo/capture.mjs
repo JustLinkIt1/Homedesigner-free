@@ -195,7 +195,7 @@ const beats = {
       await page.waitForSelector('#import-title');
       await page.waitForTimeout(700);
       mark('dialog');
-      await page.locator('input[type=file]').first().setInputFiles(join(PROMO_ROOT, 'tools', 'play-frames', 'own-plan.png'));
+      await page.locator('input[type=file]').first().setInputFiles(join(PROMO_ROOT, 'tools', 'play-frames', process.env.PLAN || 'own-plan.png'));
       await page.locator('.trace-status', { hasText: 'walls detected' }).waitFor({ timeout: 60000 });
       mark('detected');
       await page.waitForTimeout(1400);
@@ -208,7 +208,8 @@ const beats = {
       await page.waitForSelector('#import-title', { state: 'detached', timeout: 20000 }).catch(() => console.log('b2b: dialog still open'));
       mark('traced');
       await page.waitForTimeout(1100);
-      // In landscape the traced plan is taller than the screen: the app's own "Fit to view" button shows all of it.
+      // In landscape the traced plan runs under the tab bar. Tried and no help: the app's "Fit to view" button (kept, it is
+      // after the part the cut uses) and a lower plan image (PLAN=..., 1200x620: the app zooms in further and it overflows the same).
       const fit = page.locator('.zoom-buttons button[aria-label="Fit to view"]');
       if (!port && await fit.isVisible().catch(() => false)) { mark('tapFit'); await tapEl(page, fit); }
       await page.waitForTimeout(2200);

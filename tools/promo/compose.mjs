@@ -53,13 +53,13 @@ const TEXT = {
     name: 'Home Designer: Floor Plans 3D', line: 'Free to start. No account needed.', cta: 'Start your first plan',
   },
   es: {
-    1: 'Tu casa, antes de construirla', '2a': 'Dibuja tu plano a escala', '2b': 'Importa un plano: muros trazados automáticamente',
+    1: 'Tu casa, antes de construirla', '2a': 'Dibuja tu plano a escala', '2b': 'O importa un plano. Los muros se calcan solos.',
     3: KITCHEN_CAPTION ? 'Amuebla cada habitación. Diseña la cocina.' : 'Amuebla cada habitación', 4: 'Recórrela en 3D',
     5: 'Del 3D a imagen realista con IA', small: 'Requiere cuenta gratuita y puntos',
     name: 'Home Designer: Floor Plans 3D', line: 'Gratis para empezar. Sin cuenta.', cta: 'Empieza tu primer plano',
   },
   ptbr: {
-    1: 'Sua casa, antes de construir', '2a': 'Desenhe sua planta em escala', '2b': 'Importe uma planta: paredes traçadas automaticamente',
+    1: 'Sua casa, antes de construir', '2a': 'Desenhe sua planta em escala', '2b': 'Ou importe uma planta. As paredes são traçadas para você.',
     3: KITCHEN_CAPTION ? 'Mobilie cada cômodo. Planeje a cozinha.' : 'Mobilie cada cômodo', 4: 'Caminhe por ela em 3D',
     5: 'Do 3D a imagem realista com IA', small: 'Requer conta gratuita e pontos',
     name: 'Home Designer: Floor Plans 3D', line: 'Grátis para começar. Sem conta.', cta: 'Comece sua primeira planta',
@@ -85,6 +85,12 @@ const VO = {
 const VO_NO_AI = {
   en: { file: VO.en.file, segs: [
     [0, 1.73, 0.3], [1.73, 6.16, 5.2], [6.16, 10.5, 10.2], [10.5, 13.47, 17.77], [16.72, 20.53, 24.48]] },
+  // es: AI sentence = source 16.07-20.1. pt-BR: 16.92-20.4; its import line ends
+  // 0.4 s after the cut to beat 3 (not sped up, picture timeline kept).
+  es: { file: VO.es.file, segs: [
+    [0, 1.97, 0.3], [1.97, 3.72, 4.5], [3.72, 6.76, 7.0], [6.76, 12.69, 9.8], [12.69, 16.07, 17.17], [20.1, 23.78, 24.4]] },
+  ptbr: { file: VO.ptbr.file, segs: [
+    [0, 2.28, 0.3], [2.28, 4.2, 4.0], [4.2, 7.7, 6.6], [7.7, 13.03, 10.1], [13.03, 16.92, 17.36], [20.4, 24.47, 24.5]] },
 };
 const CUTS = {
   'en-16x9': { lang: 'en', layout: 'land', end: 'listing' },
@@ -127,6 +133,9 @@ function wipe(layout, dur) {
 }
 function body(layout) {
   const L = layout;
+  // REUSE_BODY=1: same footage as the last run of this variant, only captions/voice change.
+  const done = join(TMP, `${L}-body${NO_AI ? '-no-ai' : ''}.mp4`);
+  if (process.env.REUSE_BODY === '1' && existsSync(done)) return { out: done, parts: { reused: [{ dur: 0, src: done }] } };
   const m1 = marks(L, 'b1').marks;
   const m2a = marks(L, 'b2a').marks;
   const L2b = existsSync(join(WORK, L, 'b2b', 'marks.json')) ? L : 'port'; // the take in this cut's own shape if there is one
@@ -158,7 +167,7 @@ function body(layout) {
   }
   const list = join(TMP, `${L}-body.txt`);
   writeFileSync(list, BODY_IDS.flatMap((id) => parts[id]).map((p) => `file '${p.out.replace(/\\/g, '/')}'`).join('\n') + '\n');
-  const out = join(TMP, `${L}-body.mp4`);
+  const out = join(TMP, `${L}-body${NO_AI ? '-no-ai' : ''}.mp4`);
   ff(['-f', 'concat', '-safe', '0', '-i', list, '-c', 'copy', out]);
   return { out, parts };
 }
