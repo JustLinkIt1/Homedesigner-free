@@ -56,6 +56,12 @@ async function aiRequest<T>(path: string, body: unknown, read: (response: Respon
     return value;
   } finally { clearTimeout(timer); }
 }
+/** POST /v1/ai/renders reads up to 2.8 MB and submits to the providers before
+ * answering; the Worker stops all of that at 18 s (RENDER_POST_DEADLINE_MS).
+ * Wait well past it so a slow upload never makes the app give up first: a
+ * dropped connection can cancel the Worker mid-dispatch. The Android build
+ * uses the WebView's fetch (CapacitorHttp is off), so this is the only timeout. */
+export const RENDER_POST_TIMEOUT_MS = 45_000;
 export async function aiJson<T>(path: string, body?: unknown, timeoutMs?: number): Promise<T> { return aiRequest(path, body, response => response.json() as Promise<T>, timeoutMs); }
 
 export async function imageDataUrl(id: string): Promise<string> {

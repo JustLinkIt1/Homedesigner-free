@@ -3,7 +3,7 @@ import { Sparkles } from 'lucide-react';
 import Modal from './Modal';
 import AiPointPacks from './AiPointPacks';
 import { useAuthStore } from '../store/authStore';
-import { aiJson, imageDataUrl, restorePlayPoints, type AiJob, type AiState, type PointsState } from '../lib/aiRender';
+import { aiJson, imageDataUrl, RENDER_POST_TIMEOUT_MS, restorePlayPoints, type AiJob, type AiState, type PointsState } from '../lib/aiRender';
 import { sceneSnapshot, sceneView } from '../lib/renderBridge';
 import { isNative, saveImage } from '../lib/native';
 import { notePositiveMoment } from '../lib/appReview';
@@ -127,7 +127,7 @@ function AiRenderSession({ onClose }: { onClose: () => void }) {
     setJob({ id, status: 'reserved', style, charged: cost, error: null, watermark: wantsMark }); setResult('');
     try {
       const next = await aiJson<AiJob>('/v1/ai/renders', { id, image: source, style, expectedCharge: cost, view: view.current,
-        ...(openToAll ? { watermark: wantsMark } : {}) });
+        ...(openToAll ? { watermark: wantsMark } : {}) }, RENDER_POST_TIMEOUT_MS);
       if (alive.current) setJob(next);
       await reload();
     } catch (e) { await reload(); throw e; }

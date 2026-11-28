@@ -2097,7 +2097,7 @@ export default {
               latest: active ? publicRender(active) : null });
           }
           if (request.method === 'POST' && url.pathname === '/v1/ai/renders') {
-            // One deadline for the whole request, inside the app's 30 s timeout.
+            // One 18 s deadline for the whole request, well inside the app's timeout (30 s on older apps)
             const deadline = Date.now() + RENDER_POST_DEADLINE_MS;
             if (!enabled) return json(request, { error: 'AI rendering is temporarily unavailable.' }, 503);
             if (!identity.emailVerified) {

@@ -7,6 +7,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
+import { mock } from 'node:test';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(process.cwd(), 'workers/design-sync/.render-b2-'));
@@ -30,7 +31,8 @@ try {
 
   const sql = new DatabaseSync(':memory:');
   for (const file of ['0004_points.sql', '0005_ai_renders.sql', '0006_ai_render_styles.sql', '0007_purchase_settlement.sql',
-    '0008_ai_render_watermark.sql', '0011_ai_render_delivery.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+    '0008_ai_render_watermark.sql', '0011_ai_render_delivery.sql',
+    '0013_ai_render_stage.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
   const db = { prepare(query) {
     const stmt = sql.prepare(query);
     const bound = args => ({ first: async () => stmt.get(...args) ?? null,
@@ -114,7 +116,7 @@ try {
     check(stuck.status === 'failed' && Date.now() - t0 < 1500, 'A hung provider cannot outlive the deadline');
     check(await freeRenderAvailable(db, 't-timeout-free'), 'Timed-out free render restores the allowance');
     check(logs.some(l => l.includes('stage=dispatch failed') && l.includes('dispatch deadline passed')), 'Deadline failure is logged');
-    check(RENDER_POST_DEADLINE_MS === 25_000 && RENDER_POST_DEADLINE_MS + 5_000 <= 30_000, 'POST deadline leaves margin inside the app 30 s timeout');
+    check(RENDER_POST_DEADLINE_MS === 18_000 && RENDER_POST_DEADLINE_MS + 10_000 <= 30_000, 'POST deadline leaves 12 s margin inside the old app 30 s timeout');
   }
 
   // 2. Provider refuses: failed, refunded.
@@ -309,6 +311,100 @@ try {
     const notReady = (await reserveRender(db, 't-img2', id(), 0)).job;
     check((await call('t-img2', `/v1/ai/renders/${notReady.id}/image`)).status === 409, 'Image route: not ready');
     check(typeof refreshRender === 'function', 'refreshRender still exported');
+  }
+
+  // 7. Dispatch stages (0013) and the 18 s POST budget.
+  {
+    const cols = sql.prepare('PRAGMA table_info(ai_render_jobs)').all();
+    const stageCol = cols.find(c => c.name === 'dispatch_stage');
+    check(stageCol && stageCol.type === 'TEXT' && stageCol.notnull === 0 && stageCol.dflt_value === null, 'Migration 0013 adds nullable dispatch_stage');
+    check((await reserveRender(db, 't-stage-new', id(), 0)).job.dispatch_stage === null, 'A fresh reservation has no stage yet');
+
+    // Record every stage write, in order, on top of the real database.
+    const stageLog = [];
+    const recording = { prepare(query) {
+      const stmt = db.prepare(query);
+      if (!query.includes('SET dispatch_stage')) return stmt;
+      return { ...stmt, bind: (...args) => { const bound = stmt.bind(...args);
+        return { ...bound, run: async () => { stageLog.push(args[0]); return bound.run(); } }; } };
+    } };
+    el = () => Response.json({ id: 'gen_stage' });
+    const elJob = (await reserveRender(db, 't-stage-el', id(), 0)).job;
+    const elDone = await dispatchRender(recording, { elevenlabs: 'el-test', fal: 'fal-test' }, elJob, image);
+    check(elDone.status === 'queued' && stageLog.join() === 'uploaded,el_sent,queued' && job('t-stage-el', elJob.id).dispatch_stage === 'queued',
+      `ElevenLabs path writes uploaded, el_sent, queued (${stageLog.join()})`);
+    stageLog.length = 0;
+    el = () => Response.json({}, { status: 503 }); fal = () => Response.json({ request_id: 'fal-stage' });
+    const falJob = (await reserveRender(db, 't-stage-fal', id(), 0)).job;
+    const falDone = await dispatchRender(recording, { elevenlabs: 'el-test', fal: 'fal-test' }, falJob, image);
+    check(falDone.status === 'queued' && falDone.request_id === 'fal-stage' && stageLog.join() === 'uploaded,el_sent,fal_sent,queued'
+      && job('t-stage-fal', falJob.id).dispatch_stage === 'queued',
+      `fal fallback writes uploaded, el_sent, fal_sent, queued (${stageLog.join()})`);
+    const listed = await (await call('t-stage-fal', '/v1/ai/renders')).json();
+    check(listed.latest && !('dispatch_stage' in listed.latest), 'Public render JSON does not carry the stage');
+
+    // A stage write that throws (or a Worker deployed before 0013) never breaks dispatch.
+    const throwing = { prepare(query) {
+      if (query.includes('SET dispatch_stage')) throw new Error('no such column: dispatch_stage');
+      return db.prepare(query);
+    } };
+    const rejecting = { prepare(query) {
+      const stmt = db.prepare(query);
+      if (!query.includes('SET dispatch_stage')) return stmt;
+      return { ...stmt, bind: () => ({ run: async () => { throw new Error('D1 unavailable'); } }) };
+    } };
+    for (const [label, faulty] of [['throwing', throwing], ['rejecting', rejecting]]) {
+      logs.length = 0;
+      el = () => Response.json({}, { status: 503 }); fal = () => Response.json({ request_id: `fal-${label}` });
+      const j = (await reserveRender(db, `t-stage-${label}`, id(), 0)).job;
+      const done = await dispatchRender(faulty, { elevenlabs: 'el-test', fal: 'fal-test' }, j, image);
+      check(done.status === 'queued' && done.request_id === `fal-${label}` && job(`t-stage-${label}`, j.id).dispatch_stage === null
+        && logs.filter(l => l.includes('ai-render: stage write failed')).length === 4, `A ${label} stage write is logged and dispatch still queues`);
+    }
+
+    // Short deadline: each hung provider leaves the job failed, refunded, at the stage it died.
+    await paidAccount('t-stage-elhang');
+    const elHang = (await reserveRender(db, 't-stage-elhang', id(), 150)).job;
+    el = init => hang(init); fal = init => hang(init);
+    const elHung = await dispatchRender(db, { elevenlabs: 'el-test', fal: 'fal-test' }, elHang, image, 'interior', Date.now() + 400);
+    check(elHung.status === 'failed' && elHung.dispatch_stage === 'el_sent' && balance('t-stage-elhang') === 400,
+      'ElevenLabs hanging: failed and refunded, stage el_sent');
+    await paidAccount('t-stage-falhang');
+    const falHang = (await reserveRender(db, 't-stage-falhang', id(), 150)).job;
+    el = () => Response.json({}, { status: 503 });
+    const falHung = await dispatchRender(db, { elevenlabs: 'el-test', fal: 'fal-test' }, falHang, image, 'interior', Date.now() + 2_500);
+    check(falHung.status === 'failed' && falHung.dispatch_stage === 'fal_sent' && balance('t-stage-falhang') === 400
+      && ledger('t-stage-falhang', 'refund') === 1, 'fal hanging: failed and refunded once, stage fal_sent');
+
+    // The real route under its real 18 s budget, on a mocked clock: providers
+    // that never answer (and ignore their aborts) end the POST failed and
+    // refunded by 18 s from the handler start.
+    for (const [label, elStub, stage] of [
+      ['el-never', () => new Promise(() => undefined), 'el_sent'],
+      // ElevenLabs refuses after its full 8 s, then fal never answers.
+      ['el-slow-fal-never', () => new Promise(resolve => setTimeout(() => resolve(Response.json({}, { status: 504 })), 8_000)), 'fal_sent'],
+    ]) {
+      const subject = `t-budget-${label}`;
+      await paidAccount(subject);
+      mock.timers.enable({ apis: ['setTimeout', 'Date'], now: 1_000_000 });
+      try {
+        el = elStub; fal = () => new Promise(() => undefined);
+        const jobId = id();
+        let settled = null;
+        const pending = call(subject, '/v1/ai/renders', { id: jobId, image, style: 'modern', expectedCharge: 150 }).then(r => { settled = r; });
+        let elapsed = 0;
+        while (!settled && elapsed < 30_000) {
+          for (let i = 0; i < 20; i++) await new Promise(resolve => setImmediate(resolve));
+          if (!settled) { mock.timers.tick(250); elapsed += 250; }
+        }
+        await pending;
+        const row = job(subject, jobId);
+        check(settled?.status === 502 && row.status === 'failed' && row.dispatch_stage === stage
+          && elapsed <= RENDER_POST_DEADLINE_MS && elapsed >= RENDER_POST_DEADLINE_MS - 500
+          && balance(subject) === 400 && ledger(subject, 'refund') === 1,
+          `Route ${label}: failed and refunded at ${elapsed} ms (budget ${RENDER_POST_DEADLINE_MS}), stage ${row.dispatch_stage}`);
+      } finally { mock.timers.reset(); }
+    }
   }
 
   sql.close();

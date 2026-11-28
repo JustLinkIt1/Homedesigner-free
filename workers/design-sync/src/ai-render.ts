@@ -246,17 +246,32 @@ export async function reserveRender(db: D1Database, subject: string, id: string,
 const errorText = (error: unknown) => error instanceof Error ? `${error.name}: ${error.message}` : String(error);
 const NOT_STARTED = 'AI render could not start. Your allowance or points were returned.';
 const DID_NOT_START = 'The render did not start. Your allowance or points were returned.';
-/** The app abandons any request after 30 s (src/lib/aiRender.ts, aiRequest).
- * The POST dispatches before it answers, so reading the body, reserving and
- * both provider submissions must finish inside this, measured from when the
- * request arrived, leaving about 5 s for the database and the answer.
+/** Older apps abandon any request after 30 s (src/lib/aiRender.ts, aiRequest);
+ * newer ones wait RENDER_POST_TIMEOUT_MS (45 s) for this POST. The POST
+ * dispatches before it answers, so reading the body, reserving and both
+ * provider submissions must finish inside this, measured from when the request
+ * arrived, leaving a wide margin for the upload, the database and the answer:
+ * a client that gives up first can get the handler cancelled mid-dispatch.
  * Dispatching in waitUntil after the answer was cut off every time in
  * production: jobs sat "reserved" with nothing written, then failed 2 min later. */
-export const RENDER_POST_DEADLINE_MS = 25_000;
-const ELEVENLABS_SUBMIT_MS = 12_000;
-const FAL_SUBMIT_MS = 12_000;
+export const RENDER_POST_DEADLINE_MS = 18_000;
+const ELEVENLABS_SUBMIT_MS = 8_000;
+const FAL_SUBMIT_MS = 8_000;
 /** With less than this left, fal is not tried: a 2.8 MB upload cannot finish. */
 const MIN_FAL_SUBMIT_MS = 2_000;
+export type DispatchStage = 'uploaded' | 'el_sent' | 'fal_sent' | 'queued';
+/** Record the last dispatch step reached on the job row (diagnostic only), so a
+ * job left "reserved" by a cancelled request shows where it died. One UPDATE;
+ * a failure here is logged and never stops the dispatch. A failed job keeps
+ * the stage it failed after. */
+async function markStage(db: D1Database, job: RenderJob, stage: DispatchStage) {
+  try {
+    await db.prepare("UPDATE ai_render_jobs SET dispatch_stage = ? WHERE subject = ? AND id = ? AND status IN ('reserved','queued')")
+      .bind(stage, job.subject, job.id).run();
+  } catch (error) {
+    console.error('ai-render: stage write failed', job.id, stage, errorText(error));
+  }
+}
 /** A job still "reserved" after this never reached a provider. */
 export const STALE_RESERVED_MS = 120_000;
 /** Hand a reserved job to a provider inside the caller's deadline. Whatever
@@ -265,6 +280,8 @@ export const STALE_RESERVED_MS = 120_000;
  * job as it now stands. */
 export async function dispatchRender(db: D1Database, keys: string | RenderKeys, job: RenderJob, image: string,
   view: RenderView = 'interior', deadline = Date.now() + RENDER_POST_DEADLINE_MS) {
+  // Body read and job reserved: the caller only dispatches a job it just created.
+  await markStage(db, job, 'uploaded');
   let timer: ReturnType<typeof setTimeout> | undefined;
   const outOfTime = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject(new Error('dispatch deadline passed')), Math.max(0, deadline - Date.now()));
@@ -283,10 +300,12 @@ async function submitRender(db: D1Database, keys: string | RenderKeys, job: Rend
   const remaining = () => deadline - Date.now();
   if (elevenlabs?.trim()) {
     const budget = Math.min(ELEVENLABS_SUBMIT_MS, remaining());
+    if (budget > 0) await markStage(db, job, 'el_sent');
     const generation = budget > 0 ? await submitElevenLabs(elevenlabs, job, image, view, budget) : null;
     if (generation) {
       await db.prepare("UPDATE ai_render_jobs SET status = 'queued', request_id = ? WHERE subject = ? AND id = ? AND status = 'reserved'")
         .bind(ELEVENLABS_PREFIX + generation, job.subject, job.id).run();
+      await markStage(db, job, 'queued');
       return;
     }
     // ElevenLabs refused or didn't answer: fal renders it instead. A lost
@@ -319,6 +338,7 @@ async function submitRender(db: D1Database, keys: string | RenderKeys, job: Rend
     }
     return fetch(url, init);
   } });
+  await markStage(db, job, 'fal_sent');
   try {
     const queued = await client.queue.submit(ENDPOINT, {
       abortSignal: AbortSignal.timeout(budget), startTimeout: 120,
@@ -327,6 +347,7 @@ async function submitRender(db: D1Database, keys: string | RenderKeys, job: Rend
     });
     await db.prepare("UPDATE ai_render_jobs SET status = 'queued', request_id = ? WHERE subject = ? AND id = ? AND status = 'reserved'")
       .bind(queued.request_id, job.subject, job.id).run();
+    await markStage(db, job, 'queued');
   } catch (error) {
     console.error('ai-render: stage=fal-submit refused', job.id, `${budget}ms`, errorText(error));
     // The same key stays terminal even after refund, so it cannot redispatch.

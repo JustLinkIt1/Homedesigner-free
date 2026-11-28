@@ -61,7 +61,7 @@ try {
   assert.throws(() => captureRenderer(fixture({ lost: true }).gl, {}, {}, { width: 400, height: 800 }, null, 2, true)); checks++;
 
   const sql = new DatabaseSync(':memory:');
-  for (const file of ['0004_points.sql', '0005_ai_renders.sql', '0006_ai_render_styles.sql', '0007_purchase_settlement.sql', '0008_ai_render_watermark.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+  for (const file of ['0004_points.sql', '0005_ai_renders.sql', '0006_ai_render_styles.sql', '0007_purchase_settlement.sql', '0008_ai_render_watermark.sql', '0013_ai_render_stage.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
   const db = { prepare(query) {
     const stmt = sql.prepare(query);
     const bound = args => ({ first: async () => stmt.get(...args) ?? null,
