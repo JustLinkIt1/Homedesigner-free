@@ -660,6 +660,7 @@ const stairItem = (id, type, x, y, extra = {}) => ({ id, type, name: 'Stairs', p
     const m = meshInfo(r.model, c);
     check(near(m.max[2], 2.877, 1e-3) && near(m.max[2] - m.min[2], 0.18, 1e-3), `canopy roof: 18 cm thick, top at eave + 18 - 0.3 (z ${m.max[2].toFixed(4)})`);
     eq(stairCapY(s, { walls, roof }), 2.7, 'canopy roof: stairCapY still the eave');
+    check(!r.text.includes('IFCARBITRARYPROFILEDEFWITHVOIDS') && canopyOf(r.model).length === 1, 'canopy roof: a stair capped by the roof is not cut out of the canopy (as in 3D)');
     check(near(stairMaxZ(r.model), 2.7, 1e-3), `canopy roof: stair cut at the eave (z ${stairMaxZ(r.model).toFixed(3)})`);
     api.CloseModel(r.model);
   }

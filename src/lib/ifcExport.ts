@@ -636,14 +636,23 @@ export function buildIfc(input: IfcExportInput): string {
   });
 
   // ---- canopies (HD B1): after everything else --------------------------------
-  ordered.forEach((floor) => {
+  ordered.forEach((floor, fi) => {
     const g = input.geom[floor.id];
     const storey = storeyOf.get(floor.id);
     const storeyPl = storeyPlOf.get(floor.id);
     if (!g || !storey || !storeyPl) return;
     const covered = g.rooms.filter((r) => r.covered && r.points.length >= 3);
     if (!covered.length) return;
-    const stairs = (g.furniture ?? []).filter(isStairs);
+    // As the 3D view (DesignScene canopyStairs): only stairs that are not
+    // already cut off under the roof or the floor above (stairCapY). Those stop
+    // below the canopy, so a gap would only show their sawn-off top.
+    const next = ordered[fi + 1];
+    const stairs = (g.furniture ?? []).filter(isStairs).filter((item) => stairCapY(item, {
+      walls: g.walls,
+      roof: floor.roof,
+      riseTo: next ? next.elevation - floor.elevation : undefined,
+      roomsAbove: next ? input.geom[next.id]?.rooms : undefined,
+    }) == null);
     // As the 3D view: on the main roof's eave, as thick as that roof.
     const thickCm = floor.roof?.thickness ?? 14;
     const t = thickCm * M;
