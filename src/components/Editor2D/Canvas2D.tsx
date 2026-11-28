@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback } from 'react';
+import { nextStageSize } from '../../lib/stageSize';
 import { useShallow } from 'zustand/react/shallow';
 import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Image as KImage } from 'react-konva';
 import Konva from 'konva';
@@ -237,11 +238,15 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   useEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
-    const ro = new ResizeObserver(() => {
-      setSize({ w: el.clientWidth, h: el.clientHeight });
-    });
+    // A container that is not laid out yet (a sample opened mid-transition)
+    // measures 0 x 0. A 0-size Stage gives Konva a 0-size buffer canvas, and
+    // the first see-through filled+stroked shape then throws "drawImage … width
+    // or height of 0" (konva/lib/Shape.js drawScene). Keep the last real size
+    // until the container has one (lib/stageSize.ts).
+    const measure = () => setSize((prev) => nextStageSize(prev, el.clientWidth, el.clientHeight));
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
-    setSize({ w: el.clientWidth, h: el.clientHeight });
+    measure();
     return () => ro.disconnect();
   }, []);
 
