@@ -49,7 +49,7 @@ try {
   await page.waitForTimeout(1500);
   const stage = await page.evaluate(() => { const c = document.querySelector('.konvajs-content'); return c ? { w: c.style.width, h: c.style.height } : null; });
   const zeroErr = errors.filter((m) => /width or height of 0/.test(m));
-  check('2D editor mounted', !!stage, JSON.stringify(stage));
+  check('2D editor mounted with a non-zero Stage', !!stage && parseFloat(stage.w) >= 1 && parseFloat(stage.h) >= 1, JSON.stringify(stage));
   check('no "width or height of 0" crash while the container measures 0 x 0', zeroErr.length === 0, zeroErr[0] ?? '');
   check('no other page errors', errors.length === zeroErr.length, errors.filter((m) => !/width or height of 0/.test(m))[0] ?? '');
 } finally {
