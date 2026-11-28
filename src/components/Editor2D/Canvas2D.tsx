@@ -286,9 +286,26 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     const { min, max } = boundsOf(pts);
     const bw = Math.max(1, max.x - min.x);
     const bh = Math.max(1, max.y - min.y);
-    const pad = 90;
-    const z = Math.max(0.05, Math.min(2, Math.min(size.w / (bw + pad * 2), size.h / (bh + pad * 2))));
-    const at = { x: size.w / 2 - ((min.x + max.x) / 2) * z, y: size.h / 2 - ((min.y + max.y) / 2) * z };
+    // Padding is in SCREEN px, not plan units: the overall dimension labels sit
+    // a fixed ~70 px outside the plan at any zoom, so a margin that scaled with
+    // the zoom clipped the left "3.00 m" on a phone. Below the 880 px breakpoint
+    // the floor picker (top), the control strips (bottom) and the zoom stack
+    // (bottom right, 66 px wide) float over the canvas, so those sides get more.
+    // Capped at half of each axis so a short landscape canvas keeps a plan.
+    const narrow = size.w < 880;
+    const pads = (len: number, a: number, b: number) => {
+      const k = Math.min(1, (len * 0.5) / (a + b));
+      return [a * k, b * k];
+    };
+    const [padL, padR] = pads(size.w, 84, narrow ? 92 : 84);
+    const [padT, padB] = pads(size.h, narrow ? 120 : 84, narrow ? 130 : 96);
+    const availW = size.w - padL - padR;
+    const availH = size.h - padT - padB;
+    const z = Math.max(0.05, Math.min(2, Math.min(availW / bw, availH / bh)));
+    const at = {
+      x: padL + availW / 2 - ((min.x + max.x) / 2) * z,
+      y: padT + availH / 2 - ((min.y + max.y) / 2) * z,
+    };
     s.setViewport(at, z);
     // Read back what the store kept (it may clamp), so "untouched" compares
     // like with like.
