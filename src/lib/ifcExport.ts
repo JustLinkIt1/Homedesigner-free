@@ -2,10 +2,10 @@ import type { FloorInfo, FurnitureItem, Opening, Point, Room, Wall } from '../ty
 import { computeWallPolygons } from './wallGeometry';
 import { isFence } from './fence';
 import { polygonArea } from './geometry';
-import { roofEaveHeight } from './ceilings';
+import { canopyTop, roofEaveHeight } from './ceilings';
 import { buildStoreyRoof, parapetSegments } from './roofGeometry';
 import { isStairs, stairPlanFor, stairRailsFor, stairToPlan } from './stairs';
-import { stairCapY, stairHoleRooms, stairHoleSpillRooms } from './stairCut';
+import { canopyOutline, stairCapY, stairHoleRooms, stairHoleSpillRooms } from './stairCut';
 import { stairOpeningPoints } from './walkNavigation';
 
 /**
@@ -46,6 +46,14 @@ import { stairOpeningPoints } from './walkNavigation';
  * IfcOpeningElement of the stair's footprint through that storey's floor slab
  * and an IfcRelVoidsElement to the slab. These come after the stairs, so the
  * file without them is an exact prefix.
+ *
+ * Canopies (HD B1). A covered room's flat canopy is one IfcSlab .ROOF. on its
+ * storey, as the 3D view draws it: the outline from `canopyOutline`
+ * (lib/stairCut.ts: room widened by CANOPY_OVERHANG_CM, every same-storey
+ * stair footprint cut out as a notch or a hole, IfcArbitraryProfileDefWithVoids
+ * for holes), top at `canopyTop`, as thick as the storey's roof or 14 cm. The
+ * stair is not capped by it: it passes through the gap. Canopies are written
+ * last, so a file without covered rooms is unchanged.
  *
  * Not written: other furniture, roof windows, materials, curved or bay
  * openings (they come out as plain rectangles).
@@ -624,6 +632,47 @@ export function buildIfc(input: IfcExportInput): string {
         `IFCOPENINGELEMENT(${guid(`stairwell|${item.id}`)},$,${str('Stairwell opening')},$,$,${placement(storeyPl, axisWorld)},${shape(prism(ring, SLAB_T + 2 * HOLE_PAD, axis3(0, 0, -SLAB_T - HOLE_PAD)))},$,.OPENING.)`,
       );
       st.add(`IFCRELVOIDSELEMENT(${guid(`void|stairwell|${item.id}`)},$,$,$,${slab},${opening})`);
+    }
+  });
+
+  // ---- canopies (HD B1): after everything else --------------------------------
+  ordered.forEach((floor) => {
+    const g = input.geom[floor.id];
+    const storey = storeyOf.get(floor.id);
+    const storeyPl = storeyPlOf.get(floor.id);
+    if (!g || !storey || !storeyPl) return;
+    const covered = g.rooms.filter((r) => r.covered && r.points.length >= 3);
+    if (!covered.length) return;
+    const stairs = (g.furniture ?? []).filter(isStairs);
+    // As the 3D view: on the main roof's eave, as thick as that roof.
+    const thickCm = floor.roof?.thickness ?? 14;
+    const t = thickCm * M;
+    const bottom = canopyTop(g.walls, thickCm) * M - t;
+    const contained: string[] = [];
+    for (const room of covered) {
+      const solids: string[] = [];
+      for (const part of canopyOutline(room, stairs)) {
+        const outer = cleanRing(part.outer.map(toIfc));
+        if (outer.length < 3 || Math.abs(polygonArea(outer)) < 1e-6) continue;
+        const voids = part.holes.map((h) => cleanRing(h.map(toIfc)).reverse())
+          .filter((h) => h.length >= 3 && Math.abs(polygonArea(h)) >= 1e-6);
+        if (!voids.length) {
+          solids.push(prism(outer, t, axis3(0, 0, bottom)));
+          continue;
+        }
+        const curve = (ring: Point[]) => st.add(`IFCPOLYLINE(${list([...ring, ring[0]].map((p) => st.add(`IFCCARTESIANPOINT((${num(p.x)},${num(p.y)}))`)))})`);
+        const outerCurve = curve(outer);
+        const inner = voids.map(curve);
+        const profile = st.add(`IFCARBITRARYPROFILEDEFWITHVOIDS(.AREA.,$,${outerCurve},${list(inner)})`);
+        solids.push(st.add(`IFCEXTRUDEDAREASOLID(${profile},${axis3(0, 0, bottom)},${dirZ},${num(t)})`));
+      }
+      if (!solids.length) continue;
+      contained.push(st.add(
+        `IFCSLAB(${guid(`canopy|${floor.id}|${room.id}`)},$,${str(room.name ? `Canopy: ${room.name}` : 'Canopy')},$,$,${placement(storeyPl, axisWorld)},${shape(...solids)},$,.ROOF.)`,
+      ));
+    }
+    if (contained.length) {
+      st.add(`IFCRELCONTAINEDINSPATIALSTRUCTURE(${guid(`rel|storey-canopies|${floor.id}`)},$,$,$,${list(contained)},${storey})`);
     }
   });
 

@@ -23,8 +23,10 @@
 // The storey above is the next one up by elevation among ALL floors (the same
 // order DesignScene's `stairsBelowByFloor` uses), not just the visible ones.
 import * as THREE from 'three';
-import { pointInPolygon } from './geometry';
+import polygonClipping from 'polygon-clipping';
+import { pointInPolygon, polygonArea } from './geometry';
 import { roofEaveHeight } from './ceilings';
+import { offsetPolygon } from './polygonOffset';
 import { stairOpeningPoints } from './walkNavigation';
 import type { FurnitureItem, Point, Roof, Room, Wall } from '../types';
 
@@ -142,6 +144,87 @@ export function stairCapY(stair: FurnitureItem, ctx: StairCapContext): number | 
   }
   if (ctx.roof) return roofEaveHeight(ctx.walls) * M;
   return undefined;
+}
+
+// ---- Canopy cut (HD B1) ---------------------------------------------------------
+//
+// A covered room gets a flat canopy slab: its outline widened by
+// CANOPY_OVERHANG_CM, on the eave (canopyTop, lib/ceilings.ts). A stair of the
+// same storey that reaches into it is not capped by it (stairCapY ignores
+// canopies); instead its footprint is cut out of the canopy, so the stair rises
+// through the gap. One rule for the 3D view (CanopyRoof) and the IFC export.
+//
+// API for the 3D view (design manager):
+//   const parts = canopyOutline(room, stairsOfThisStorey);   // plan cm, y down
+//   const shapes = parts.map(({ outer, holes }) => {
+//     const s = new THREE.Shape(outer.map((p) => new THREE.Vector2(p.x * M, p.y * M)));
+//     s.holes = holes.map((h) => new THREE.Path(h.map((p) => new THREE.Vector2(p.x * M, p.y * M))));
+//     return s;
+//   });
+//   new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false })  // same rotation [PI/2, 0, 0]
+//   (scale the points exactly the way roomShape does). An empty list = draw no
+//   canopy. Winding: outer counter-clockwise and holes clockwise in the plan's
+//   own (x, y) numbers; ExtrudeGeometry re-orders either way.
+
+/** How far (cm) a covered room's canopy reaches past the room outline. */
+export const CANOPY_OVERHANG_CM = 15;
+
+/** One piece of a cut canopy, in plan cm: no repeated closing point. */
+export interface CanopyPolygon {
+  outer: Point[];
+  holes: Point[][];
+}
+
+/** Below this (cm²) a footprint does not count as reaching into the canopy,
+ *  and a piece or hole left by the cut is dropped as a sliver. */
+const CANOPY_MIN_AREA = 1;
+
+/** Ring orientation: positive = counter-clockwise in the plan's (x, y). */
+const ringSign = (r: Point[]) => Math.sign(polygonArea(r));
+
+/**
+ * The plan shape of a covered room's canopy (cm, plan y down): the room
+ * outline widened by CANOPY_OVERHANG_CM, minus the footprint
+ * (stairOpeningPoints) of every stair in `stairs` that reaches into it by more
+ * than 1 cm². Pass the stairs of the room's own storey (non-stair items in the
+ * list are not filtered here: pass isStairs items only).
+ *  - No stair reaches in: one piece, the widened outline, no holes.
+ *  - A footprint wholly inside: a hole.
+ *  - A footprint across the canopy edge: a notch (the outer ring changes; a
+ *    stair right across it splits the canopy into two pieces).
+ *  - A stair covering the whole canopy: an empty list.
+ * Pure; cheap when no stair reaches in (no boolean is run then).
+ */
+export function canopyOutline(room: Pick<Room, 'points'>, stairs: FurnitureItem[]): CanopyPolygon[] {
+  const wide = offsetPolygon(room.points, CANOPY_OVERHANG_CM);
+  if (wide.length < 3) return [];
+  const cuts = stairs.map(stairOpeningPoints).filter((fp) => areaInsideConvex(wide, fp) > CANOPY_MIN_AREA);
+  if (!cuts.length) return [{ outer: wide, holes: [] }];
+  const ring = (r: Point[]): [number, number][] => r.map((p) => [p.x, p.y]);
+  let result: [number, number][][][];
+  try {
+    result = polygonClipping.difference([ring(wide)], ...cuts.map((fp) => [ring(fp)]));
+  } catch {
+    // The library throws on rare degenerate input: keep the canopy whole
+    // rather than lose it (the stair then shows through, as before B1).
+    return [{ outer: wide, holes: [] }];
+  }
+  const toPts = (r: [number, number][]): Point[] => {
+    const pts = r.map(([x, y]) => ({ x, y }));
+    const a = pts[0];
+    const b = pts[pts.length - 1];
+    if (pts.length > 1 && a.x === b.x && a.y === b.y) pts.pop();
+    return pts;
+  };
+  const orient = (pts: Point[], sign: number) => (ringSign(pts) === sign ? pts : pts.reverse());
+  const out: CanopyPolygon[] = [];
+  for (const [outerRing, ...holeRings] of result) {
+    const outer = toPts(outerRing);
+    if (outer.length < 3 || Math.abs(polygonArea(outer)) <= CANOPY_MIN_AREA) continue;
+    const holes = holeRings.map(toPts).filter((h) => h.length >= 3 && Math.abs(polygonArea(h)) > CANOPY_MIN_AREA);
+    out.push({ outer: orient(outer, 1), holes: holes.map((h) => orient(h, -1)) });
+  }
+  return out;
 }
 
 // ---- Geometry cut for the path tracer (row 18b, 1.22.52) -----------------------

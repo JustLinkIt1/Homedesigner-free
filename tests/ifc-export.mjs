@@ -213,10 +213,12 @@ function verify(name, built, extra) {
   eq(typed(WebIFC.IFCWALL, 'STANDARD').length, solid.length, `${name}: STANDARD IfcWall = non-fence walls`);
   eq(typed(WebIFC.IFCSLAB, 'FLOOR').length, floors.length, `${name}: FLOOR IfcSlab = storeys`);
   eq(countOf(model, WebIFC.IFCROOF), roofed, `${name}: IfcRoof = roofed storeys`);
-  eq(typed(WebIFC.IFCSLAB, 'ROOF').length, roofed, `${name}: ROOF IfcSlab = roofed storeys`);
+  // Canopies (HD B1): one ROOF IfcSlab per covered room, no IfcRoof.
+  const canopies = floors.flatMap((f) => input.geom[f.id].rooms).filter((r) => r.covered && r.points.length >= 3).length;
+  eq(typed(WebIFC.IFCSLAB, 'ROOF').length, roofed + canopies, `${name}: ROOF IfcSlab = roofed storeys + covered rooms`);
   const parapets = typed(WebIFC.IFCWALL, 'PARAPET').length;
   eq(countOf(model, WebIFC.IFCWALL), solid.length + parapets, `${name}: IfcWall = walls + parapets`);
-  eq(countOf(model, WebIFC.IFCSLAB), floors.length + roofed, `${name}: IfcSlab = storeys + roofs`);
+  eq(countOf(model, WebIFC.IFCSLAB), floors.length + roofed + canopies, `${name}: IfcSlab = storeys + roofs + canopies`);
   // Stairs (1.22.51): one IfcStair per stair item, one IfcRailing per enabled rail.
   const stairItems = floors.flatMap((f) => (input.geom[f.id].furniture ?? []).filter(isStairs));
   const railCount = stairItems.reduce((n, it) => n + stairRailsFor(stairPlanFor(it), it.railing).length, 0);
@@ -225,28 +227,36 @@ function verify(name, built, extra) {
   eq(stairs, stairItems.length, `${name}: IfcStair = stair items`);
   eq(railings, railCount, `${name}: IfcRailing = enabled handrails`);
 
+  // Canopies (HD B1) are written last: the file without them (covered
+  // flags dropped) is an exact prefix, and the prefix checks below run on it.
+  const uncovered = { ...input, geom: Object.fromEntries(Object.entries(input.geom).map(([k, g]) => [k, { ...g, rooms: g.rooms.map(({ covered, ...r }) => r) }])) };
+  const full = text;
+  const core = canopies ? buildIfc(uncovered) : text;
+  const TRAILER0 = 'ENDSEC;\nEND-ISO-10303-21;\n';
+  check(full.startsWith(core.slice(0, -TRAILER0.length)), `${name}: canopy entities come after everything else`);
+  if (!canopies) check(full === core, `${name}: no covered room, same file as before B1`);
   // Everything v1 wrote comes out line for line: the same project with its
   // roofs and stairs taken off is an exact prefix of the file with them; and
   // everything 1.22.50 wrote (roofs, no stairs) is a prefix too.
-  const noFurniture = Object.fromEntries(Object.entries(input.geom).map(([k, g]) => [k, { ...g, furniture: [] }]));
-  const bare = buildIfc({ ...input, floors: floors.map(({ roof, ...f }) => f), geom: noFurniture });
-  const v150 = buildIfc({ ...input, geom: noFurniture });
+  const noFurniture = Object.fromEntries(Object.entries(uncovered.geom).map(([k, g]) => [k, { ...g, furniture: [] }]));
+  const bare = buildIfc({ ...uncovered, floors: floors.map(({ roof, ...f }) => f), geom: noFurniture });
+  const v150 = buildIfc({ ...uncovered, geom: noFurniture });
   const TRAILER = 'ENDSEC;\nEND-ISO-10303-21;\n';
   check(bare.endsWith(TRAILER) && v150.startsWith(bare.slice(0, -TRAILER.length)), `${name}: v1 lines unchanged, roof entities come after them`);
-  check(v150.endsWith(TRAILER) && text.startsWith(v150.slice(0, -TRAILER.length)), `${name}: 1.22.50 lines unchanged, stair entities come after them`);
-  if (!stairItems.length) eq(text, v150, `${name}: no stairs, same file as 1.22.50`);
+  check(v150.endsWith(TRAILER) && core.startsWith(v150.slice(0, -TRAILER.length)), `${name}: 1.22.50 lines unchanged, stair entities come after them`);
+  if (!stairItems.length) eq(core, v150, `${name}: no stairs, same file as 1.22.50`);
   // Row 58: the file the 1.22.51 pre-hole writer (3c22ec3) makes is an exact
   // byte prefix; the only lines after it are one opening and one void per hole.
   let pre = null;
   if (buildIfcPreHoles) {
-    pre = buildIfcPreHoles(input);
-    check(pre.endsWith(TRAILER) && text.startsWith(pre.slice(0, -TRAILER.length)), `${name}: 1.22.51 pre-hole lines unchanged, stairwells come after them`);
+    pre = buildIfcPreHoles(uncovered);
+    check(pre.endsWith(TRAILER) && core.startsWith(pre.slice(0, -TRAILER.length)), `${name}: 1.22.51 pre-hole lines unchanged, stairwells come after them`);
     check(pre.startsWith(v150.slice(0, -TRAILER.length)), `${name}: 1.22.50 is a prefix of the pre-hole file too`);
-    const added = text.slice(pre.length - TRAILER.length, -TRAILER.length).split('\n').filter(Boolean);
+    const added = core.slice(pre.length - TRAILER.length, -TRAILER.length).split('\n').filter(Boolean);
     check(added.every((l) => /^#\d+=IFC[A-Z0-9]+\(.*\);$/.test(l)), `${name}: added lines are whole entity lines`);
     eq(added.filter((l) => l.includes('=IFCOPENINGELEMENT(')).length, holes.length, `${name}: one stairwell opening per hole after the prefix`);
     eq(added.filter((l) => l.includes('=IFCRELVOIDSELEMENT(')).length, holes.length, `${name}: one void per hole after the prefix`);
-    if (!holes.length) eq(text, pre, `${name}: no stairwell, same file as before row 58`);
+    if (!holes.length) eq(core, pre, `${name}: no stairwell, same file as before row 58`);
   }
 
   // Storey elevations (metres) match the floors, in order.
@@ -576,6 +586,88 @@ const stairItem = (id, type, x, y, extra = {}) => ({ id, type, name: 'Stairs', p
     eq(stairCapY(s, { walls: built.floorGeom.g.walls, riseTo: 290, roomsAbove: built.floorGeom.u.rooms }), undefined, `overlap ${order}: stair not capped`);
     api.CloseModel(model);
     summary.push(`stairs-overlap-${order}: ${text.length} bytes`);
+  }
+}
+
+// ---- canopies (HD B1) -----------------------------------------------------------
+// A covered porch gets a ROOF IfcSlab (no IfcRoof): the room widened by 15 cm,
+// top at canopyTop (eave 270 + 14 - 0.3 = 283.7 cm with no roof), with a
+// stair's footprint cut out as a void (wholly inside) or a notch (across the
+// edge). The stair itself is not capped by it.
+{
+  const P = (x, y) => ({ x, y });
+  const walls = [[0, 0], [800, 0], [800, 600], [0, 600]].map(([x, y], i, a) => ({ id: `cw${i}`, start: P(x, y), end: P(...a[(i + 1) % 4]), thickness: 20, height: 270, color: '#fff' }));
+  const house = { id: 'c-house', name: 'House', points: [P(0, 0), P(800, 0), P(800, 600), P(0, 600)], floorMaterial: 'x', color: '#fff' };
+  const porch = (covered) => ({ id: 'c-porch', name: 'Porch', outdoor: true, covered, points: [P(0, 600), P(400, 600), P(400, 800), P(0, 800)], floorMaterial: 'x', color: '#fff' });
+  const project = (covered, stairs, roof) => ({ floors: [{ id: 'c', name: 'Ground', elevation: 0, ...(roof ? { roof } : {}) }], floorGeom: { c: { walls, rooms: [house, porch(covered)], furniture: stairs, openings: [], background: null } } });
+  const canopyOf = (model) => ids(model, WebIFC.IFCSLAB).filter((id) => api.GetLine(model, id).PredefinedType.value === 'ROOF' && String(api.GetLine(model, id).Name?.value).startsWith('Canopy'));
+  const stairMaxZ = (model) => meshInfo(model, ids(model, WebIFC.IFCSTAIR)[0]).max[2];
+  const TOP = 2.837;
+
+  {
+    const r = verify('canopy-plain', project(true, []), true);
+    const [c, ...more] = canopyOf(r.model);
+    eq(more.length, 0, 'canopy plain: one canopy slab');
+    eq(countOf(r.model, WebIFC.IFCROOF), 0, 'canopy plain: no IfcRoof');
+    const m = meshInfo(r.model, c);
+    check(near(m.min[0], -0.15) && near(m.max[0], 4.15) && near(m.min[1], -8.15) && near(m.max[1], -5.85), `canopy plain: room widened by 15 cm (${m.min.map((v) => v.toFixed(3))} .. ${m.max.map((v) => v.toFixed(3))})`);
+    check(near(m.max[2], TOP, 1e-3) && near(m.max[2] - m.min[2], 0.14, 1e-3), `canopy plain: top at canopyTop, 14 cm thick (z ${m.min[2].toFixed(4)}..${m.max[2].toFixed(4)})`);
+    check(coversPoint(r.model, c, 2, -7, TOP), 'canopy plain: covers the porch');
+    check(!r.text.includes('IFCARBITRARYPROFILEDEFWITHVOIDS'), 'canopy plain: no voids');
+    api.CloseModel(r.model);
+  }
+  {
+    const r = verify('canopy-uncovered', project(false, []), true);
+    eq(canopyOf(r.model).length, 0, 'canopy: none when the room is not covered');
+    eq(ids(r.model, WebIFC.IFCSLAB).filter((id) => api.GetLine(r.model, id).PredefinedType.value === 'ROOF').length, 0, 'canopy: no ROOF slab at all when not covered');
+    api.CloseModel(r.model);
+  }
+  {
+    // Stair wholly inside the canopy: x 155..245, y 625..775 -> a void.
+    const s = stairItem('c-stair-in', 'stairs', 200, 700, { width: 90, depth: 150, height: 320 });
+    const r = verify('canopy-hole', project(true, [s]), true);
+    const [c, ...more] = canopyOf(r.model);
+    eq(more.length, 0, 'canopy hole: one canopy slab');
+    check(r.text.includes('IFCARBITRARYPROFILEDEFWITHVOIDS'), 'canopy hole: profile with a void');
+    check(!coversPoint(r.model, c, 2, -7, TOP), 'canopy hole: open over the stair');
+    check(coversPoint(r.model, c, 0.5, -7, TOP) && coversPoint(r.model, c, 3.5, -7, TOP), 'canopy hole: solid either side of the stair');
+    const plain = verify('canopy-hole-uncovered', project(false, [s]), true);
+    check(near(stairMaxZ(r.model), stairMaxZ(plain.model), 1e-4) && stairMaxZ(r.model) > TOP, `canopy hole: stair not capped, passes through (z ${stairMaxZ(r.model).toFixed(3)})`);
+    eq(stairCapY(s, { walls }), undefined, 'canopy hole: stairCapY unchanged (no roof, nothing above)');
+    api.CloseModel(r.model);
+    api.CloseModel(plain.model);
+  }
+  {
+    // Stair across the canopy's far edge (y 705..855 past 815) -> a notch.
+    const s = stairItem('c-stair-edge', 'stairs', 200, 780, { width: 90, depth: 150, height: 280 });
+    const r = verify('canopy-notch', project(true, [s]), true);
+    const [c, ...more] = canopyOf(r.model);
+    eq(more.length, 0, 'canopy notch: one canopy slab');
+    check(!r.text.includes('IFCARBITRARYPROFILEDEFWITHVOIDS'), 'canopy notch: no void, the outline changes');
+    check(!coversPoint(r.model, c, 2, -7.6, TOP), 'canopy notch: open over the stair');
+    check(coversPoint(r.model, c, 0.5, -8.1, TOP) && coversPoint(r.model, c, 2, -6.5, TOP), 'canopy notch: solid beside and in front of the stair');
+    const m = meshInfo(r.model, c);
+    check(near(m.min[1], -8.15), 'canopy notch: keeps its outer edge beside the stair');
+    api.CloseModel(r.model);
+  }
+  {
+    // Under a flat roof: canopy as thick as the roof; the stair is capped at the
+    // eave by the roof as before (stairCapY unchanged), not by the canopy.
+    const roof = { type: 'flat', pitch: 0, overhang: 15, thickness: 18, parapet: 0, covering: 'tile', coveringScaleCm: 100, color: '#888' };
+    const s = stairItem('c-stair-roof', 'stairs', 200, 700, { width: 90, depth: 150, height: 280 });
+    const r = verify('canopy-roof', project(true, [s], roof), true);
+    const [c] = canopyOf(r.model);
+    const m = meshInfo(r.model, c);
+    check(near(m.max[2], 2.877, 1e-3) && near(m.max[2] - m.min[2], 0.18, 1e-3), `canopy roof: 18 cm thick, top at eave + 18 - 0.3 (z ${m.max[2].toFixed(4)})`);
+    eq(stairCapY(s, { walls, roof }), 2.7, 'canopy roof: stairCapY still the eave');
+    check(near(stairMaxZ(r.model), 2.7, 1e-3), `canopy roof: stair cut at the eave (z ${stairMaxZ(r.model).toFixed(3)})`);
+    api.CloseModel(r.model);
+  }
+  {
+    // A stair covering the whole canopy: no canopy slab at all.
+    const s = stairItem('c-stair-big', 'stairs', 200, 700, { width: 600, depth: 400, height: 280 });
+    const text = buildIfc(inputOf('canopy-full', project(true, [s])));
+    check(!text.includes("'Canopy: Porch'"), 'canopy full cover: no canopy slab');
   }
 }
 
