@@ -12,7 +12,7 @@ import { activeTier, tierCaps } from '../../lib/perfTier';
 import { dist, boundsOf, pointInPolygon } from '../../lib/geometry';
 import { stairOpeningPoints } from '../../lib/walkNavigation';
 import { isStairs } from '../../lib/stairs';
-import { SLAB_T, stairCapY, stairHoleCut } from '../../lib/stairCut';
+import { SLAB_T, canopyOutline, stairCapY, stairHoleCut } from '../../lib/stairCut';
 import { wallFaceAt, finishForFace } from '../../lib/wallFaces';
 import { exteriorFaces, exteriorRanges, exteriorSideAt } from '../../lib/exteriorFaces';
 import { bayParts, isBay } from '../../lib/bayWindow';
@@ -22,7 +22,6 @@ import { facadeOf, roofOf } from '../../lib/roof';
 import { canopyTop, ceilingHeightAt, roofEaveHeight, roomCeilingHeights, storeyTop } from '../../lib/ceilings';
 import { toast } from '../../lib/ui';
 import { t as translate } from '../../lib/i18n';
-import { offsetPolygon } from '../../lib/polygonOffset';
 import { useRemoteCatalog } from '../../lib/remoteCatalog';
 import Furniture3D from './Furniture3D';
 import type { CustomTexture, FloorGeom, FurnitureItem, Opening, Point, Roof, Room, Wall, WallFaceFinish, WallFaceRange } from '../../types';
@@ -1129,13 +1128,30 @@ function WingRoof({ room, top }: { room: Room; top: number }) {
 }
 
 /** A flat roof slab over one room: a covered balcony, porch or entrance.
- * `top` is its upper face and `depth` its thickness (m). */
-function CanopyRoof({ room, top, depth }: { room: Room; top: number; depth: number }) {
+ * `top` is its upper face and `depth` its thickness (m). It reaches
+ * CANOPY_OVERHANG_CM past the room, and each of `stairs` that comes up into it
+ * is cut out of it (canopyOutline, lib/stairCut.ts): a hole when the stair is
+ * wholly under it, a notch when it crosses the edge, no slab at all when the
+ * stair covers it. */
+function CanopyRoof({ room, stairs, top, depth }: { room: Room; stairs: FurnitureItem[]; top: number; depth: number }) {
   const geometry = useMemo(() => {
-    const wide = offsetPolygon(room.points, 15);
-    return new THREE.ExtrudeGeometry(roomShape({ points: wide } as Room), { depth, bevelEnabled: false });
-  }, [room.points, depth]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
+    const ring = <T extends THREE.Path>(path: T, points: Point[]): T => {
+      points.forEach((p, i) => {
+        if (i === 0) path.moveTo(p.x * M, p.y * M);
+        else path.lineTo(p.x * M, p.y * M);
+      });
+      path.closePath();
+      return path;
+    };
+    const shapes = canopyOutline(room, stairs).map(({ outer, holes }) => {
+      const shape = ring(new THREE.Shape(), outer);
+      shape.holes = holes.map((hole) => ring(new THREE.Path(), hole));
+      return shape;
+    });
+    return shapes.length ? new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false }) : null;
+  }, [room.points, stairs, depth]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => geometry?.dispose(), [geometry]);
+  if (!geometry) return null;
   return (
     <mesh geometry={geometry} rotation={[Math.PI / 2, 0, 0]} position={[0, top, 0]} castShadow receiveShadow>
       <meshStandardMaterial color="#e9e6df" roughness={0.8} metalness={0} />
@@ -1717,6 +1733,14 @@ function FloorContent({
     return map;
   }, [geom.furniture, geom.walls, roof, nextStorey, elevation]);
 
+  // The stairs a covered room's canopy is cut around: this storey's own, but
+  // not one already cut off under the roof or the floor above (stairClipY).
+  // That one stops below the canopy, so a gap would only show its sawn-off top.
+  const canopyStairs = useMemo(() => {
+    const stairs = geom.furniture.filter((item) => isStairs(item) && !stairClipY?.has(item.id));
+    return stairs.length ? stairs : NO_STAIRS;
+  }, [geom.furniture, stairClipY]);
+
   return (
     // The named groups are identity transforms. They only label each kind of
     // part so a scene export (tools/export-web-model.mjs) can tell them apart.
@@ -1738,7 +1762,7 @@ function FloorContent({
         // On the main roof's eave, as thick as it, and a hair lower so the two
         // never fight where a covered room also sits under a flat roof.
         const thickness = roof?.thickness ?? 14;
-        return <CanopyRoof key={`canopy-${r.id}`} room={r} top={canopyTop(geom.walls, thickness) * M} depth={thickness * M} />;
+        return <CanopyRoof key={`canopy-${r.id}`} room={r} stairs={canopyStairs} top={canopyTop(geom.walls, thickness) * M} depth={thickness * M} />;
       })}
       {riseTo != null && openWings.map((r) => (
         <WingRoof key={`wing-${r.id}`} room={r} top={riseTo * M + 0.1} />
