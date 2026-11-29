@@ -24,8 +24,10 @@ import {
   RotateCcw,
   RotateCw,
   Play,
+  Layers2,
 } from 'lucide-react';
 import Toolbar from './components/Toolbar';
+import { floorBelowId } from './lib/floorUnderlay';
 import ToolDock from './components/ToolDock';
 import BuildSheet from './components/BuildSheet';
 import CatalogSidebar from './components/CatalogSidebar';
@@ -94,7 +96,14 @@ export default function App() {
     moveLock, setMoveLock,
     background, updateBackground,
     rotateDesign,
+    showFloorBelow, setShowFloorBelow, multiFloor, hasFloorBelow,
   } = useDesign(useShallow((s) => ({
+    showFloorBelow: s.showFloorBelow,
+    setShowFloorBelow: s.setShowFloorBelow,
+    // Floor-below toggle: offered once the project has a second storey, and
+    // inert on the lowest one (nothing underneath to show).
+    multiFloor: s.floors.length > 1,
+    hasFloorBelow: floorBelowId(s.floors, s.activeFloorId) !== null,
     view: s.view,
     setView: s.setView,
     walls: s.walls,
@@ -820,6 +829,20 @@ export default function App() {
                   <input type="checkbox" checked={showDimensions} onChange={(e) => setShowDimensions(e.target.checked)} />
                   <Ruler className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Dimensions')}</span>
                 </label>
+                {multiFloor && (
+                  <label
+                    className={`toggle${hasFloorBelow ? '' : ' is-disabled'}`}
+                    data-tip={t('Show floor below')} aria-label={t('Show floor below')}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={showFloorBelow && hasFloorBelow}
+                      disabled={!hasFloorBelow}
+                      onChange={(e) => setShowFloorBelow(e.target.checked)}
+                    />
+                    <Layers2 className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Floor below')}</span>
+                  </label>
+                )}
                 <button
                   className={`toggle ${tool === 'measure' ? 'on' : ''}`}
                   data-tip={t('Measure a wall to scale the drawing')} aria-label={t('Measure a wall to scale the drawing')}

@@ -296,6 +296,8 @@ export const TR: Record<string, string> = {
   Editor: 'Düzenleyici',
   'Show grid': 'Izgarayı göster',
   'Show dimensions': 'Ölçüleri göster',
+  'Show floor below': 'Alt katı göster',
+  'Floor below': 'Alt kat',
   'Vibration feedback': 'Titreşim',
   // English on purpose until a Turkish speaker reads it (EXEC cycle 317).
   'Lock objects stops objects being moved by accident while you pan and zoom. It stays on until you turn it off.': 'Lock objects stops objects being moved by accident while you pan and zoom. It stays on until you turn it off.',

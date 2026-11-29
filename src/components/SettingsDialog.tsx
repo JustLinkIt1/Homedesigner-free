@@ -66,6 +66,9 @@ export default function SettingsDialog({
   const setShowGrid = useDesign((s) => s.setShowGrid);
   const showDimensions = useDesign((s) => s.showDimensions);
   const setShowDimensions = useDesign((s) => s.setShowDimensions);
+  const showFloorBelow = useDesign((s) => s.showFloorBelow);
+  const setShowFloorBelow = useDesign((s) => s.setShowFloorBelow);
+  const multiFloor = useDesign((s) => s.floors.length > 1);
   const moveLock = useDesign((s) => s.moveLock);
   const setMoveLock = useDesign((s) => s.setMoveLock);
   const [haptics, setHaptics] = useState(hapticsEnabled);
@@ -289,6 +292,16 @@ export default function SettingsDialog({
                 onChange={(e) => setShowDimensions(e.target.checked)}
               />
             </label>
+            {multiFloor && (
+              <label className="settings-row">
+                <span>{t('Show floor below')}</span>
+                <input
+                  type="checkbox"
+                  checked={showFloorBelow}
+                  onChange={(e) => setShowFloorBelow(e.target.checked)}
+                />
+              </label>
+            )}
             <label className="settings-row">
               <span>{t('Vibration feedback')}</span>
               <input

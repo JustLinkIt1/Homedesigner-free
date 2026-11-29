@@ -6194,6 +6194,13 @@ input[type='checkbox']:disabled {
     outline: 2px solid var(--brand);
     outline-offset: 1px;
   }
+  /* Floor-below chip on the lowest storey: nothing underneath to show. */
+  .pill > label.toggle.is-disabled {
+    opacity: 0.4;
+  }
+  .pill > label.toggle.is-disabled > input[type='checkbox'] {
+    cursor: not-allowed;
+  }
   .pill > button.toggle {
     padding: 7px 10px;
     border-radius: 999px;

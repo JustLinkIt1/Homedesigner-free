@@ -296,6 +296,8 @@ export const ZH: Record<string, string> = {
   Editor: '编辑器',
   'Show grid': '显示网格',
   'Show dimensions': '显示尺寸',
+  'Show floor below': '显示下方楼层',
+  'Floor below': '下方楼层',
   'Vibration feedback': '振动反馈',
   'Lock objects stops objects being moved by accident while you pan and zoom. It stays on until you turn it off.': '锁定对象后，平移或缩放视图时不会误移对象。此设置会一直保持开启，直到您将其关闭。',
   Help: '帮助',

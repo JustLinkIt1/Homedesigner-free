@@ -30,6 +30,7 @@ import { drawBridge, useDraw, toast } from '../../lib/ui';
 import { useI18n } from '../../lib/i18n';
 import { planCapture } from '../../lib/renderBridge';
 import FurnitureSymbol from './FurnitureSymbol';
+import FloorUnderlay from './FloorUnderlay';
 import { buildSnapElements, nearestSnap, lockToAngle, type SnapKind, type GuideLine } from '../../lib/snapping';
 import { floorBelowWalls, NO_UNDERLAY } from '../../lib/floorUnderlay';
 import {
@@ -100,6 +101,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   const stageRef = useRef<Konva.Stage>(null);
   const layerRef = useRef<Konva.Layer>(null);
   const gridRef = useRef<Konva.Group>(null);
+  const underlayRef = useRef<Konva.Group>(null);
   // Live pan, kept in sync with committed state. During a pan gesture we move
   // the Konva layer imperatively (see applyPan) and only commit to React state
   // on release — otherwise every pointermove (up to 120/s on high-refresh
@@ -327,7 +329,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.fitRequest, size.w, size.h]);
 
-  // Expose a framed PNG export of the whole plan (grid hidden) to the toolbar.
+  // Expose a framed PNG export of the whole plan (grid and floor-below ghost hidden) to the toolbar.
   // Reads live store state so the closure never goes stale.
   useEffect(() => {
     planCapture.current = () => {
@@ -354,12 +356,18 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       const grid = gridRef.current;
       const gridWasVisible = grid?.visible() ?? false;
       if (grid) grid.visible(false);
+      // The floor-below ghost is an editing aid, like the grid: never part of
+      // a PNG/PDF export, a thumbnail or the AI picture source.
+      const underlay = underlayRef.current;
+      const underlayWasVisible = underlay?.visible() ?? false;
+      if (underlay) underlay.visible(false);
       stage.draw();
       try {
         const url = stage.toDataURL({ x: rx, y: ry, width: rw, height: rh, pixelRatio, mimeType: 'image/png' });
         return { url, pxPerCm: z * pixelRatio };
       } finally {
         if (grid && gridWasVisible) grid.visible(true);
+        if (underlay && underlayWasVisible) underlay.visible(true);
         stage.draw();
       }
     };
@@ -1671,9 +1679,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             ))}
           </Group>
 
-          {/* Floor below (1.22.59): render `underlayWalls` here — above the
-              grid, below this floor's rooms and walls, listening={false}.
-              Visual part (outline style, toggle) is the design manager's. */}
+          {/* Floor below (1.22.59): faint, non-interactive ghost of the storey
+              underneath — above the grid, below this floor's rooms and walls.
+              Own Group so planCapture can hide it like the grid. */}
+          <Group ref={underlayRef} listening={false}>
+            <FloorUnderlay walls={underlayWalls} fill={C.underlayFill} line={C.underlayLine} />
+          </Group>
 
           {/* Rooms (floors) — selected one drawn last so its outline sits
               above its neighbours (mirrors the wall ordering below). */}

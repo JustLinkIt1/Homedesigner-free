@@ -296,6 +296,8 @@ export const FR: Record<string, string> = {
   Editor: 'Éditeur',
   'Show grid': 'Afficher la grille',
   'Show dimensions': 'Afficher les cotes',
+  'Show floor below': 'Afficher l’étage du dessous',
+  'Floor below': 'Étage du dessous',
   'Vibration feedback': 'Retour haptique',
   'Lock objects stops objects being moved by accident while you pan and zoom. It stays on until you turn it off.': 'Verrouiller les objets évite de les déplacer par accident quand vous déplacez la vue ou zoomez. L’option reste activée jusqu’à ce que vous la désactiviez.',
   Help: 'Aide',

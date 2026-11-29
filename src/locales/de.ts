@@ -296,6 +296,8 @@ export const DE: Record<string, string> = {
   Editor: 'Editor',
   'Show grid': 'Raster anzeigen',
   'Show dimensions': 'Maße anzeigen',
+  'Show floor below': 'Etage darunter anzeigen',
+  'Floor below': 'Etage darunter',
   'Vibration feedback': 'Vibration',
   'Lock objects stops objects being moved by accident while you pan and zoom. It stays on until you turn it off.': 'Objekte sperren verhindert, dass du Objekte beim Verschieben und Zoomen der Ansicht versehentlich bewegst. Es bleibt an, bis du es ausschaltest.',
   Help: 'Hilfe',

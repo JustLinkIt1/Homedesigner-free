@@ -296,6 +296,8 @@ export const NL: Record<string, string> = {
   Editor: 'Editor',
   'Show grid': 'Raster tonen',
   'Show dimensions': 'Maten tonen',
+  'Show floor below': 'Verdieping eronder tonen',
+  'Floor below': 'Verdieping eronder',
   'Vibration feedback': 'Trilfeedback',
   'Lock objects stops objects being moved by accident while you pan and zoom. It stays on until you turn it off.': 'Objecten vergrendelen voorkomt dat je objecten per ongeluk verplaatst terwijl je schuift en zoomt. Het blijft aan tot je het uitzet.',
   Help: 'Help',
