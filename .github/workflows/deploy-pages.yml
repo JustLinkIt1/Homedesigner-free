@@ -60,3 +60,20 @@ jobs:
     steps:
       - id: deployment
         uses: actions/deploy-pages@v4
+
+  # IndexNow: tell Bing & co which landing pages changed in this push.
+  # Never blocks a deploy (continue-on-error). Undo: delete this job and
+  # site/<key>.txt. See scripts/indexnow-ping.mjs.
+  indexnow:
+    needs: deploy
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/indexnow-ping.mjs --send --changed ${{ github.event.before }}
