@@ -709,6 +709,7 @@ export const ES: Record<string, string> = {
   'Rotate right 45 degrees': 'Rotar 45° a la derecha',
   'Texture preview': 'Vista previa de la textura',
   'Set scale from this wall': 'Definir la escala con este muro',
+  'Set scale': 'Definir la escala',
   'Measured:': 'Medido:',
   'Real length': 'Longitud real',
   'Scale drawing': 'Escalar el plano',

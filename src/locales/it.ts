@@ -644,6 +644,7 @@ export const IT: Record<string, string> = {
   'Rotate right 45 degrees': 'Ruota di 45° a destra',
   'Texture preview': 'Anteprima texture',
   'Set scale from this wall': 'Imposta la scala da questo muro',
+  'Set scale': 'Imposta la scala',
   'Measured:': 'Misurato:',
   'Real length': 'Lunghezza reale',
   'Scale drawing': 'Ridimensiona il disegno',

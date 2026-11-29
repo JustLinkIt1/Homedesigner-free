@@ -644,6 +644,7 @@ export const ZH: Record<string, string> = {
   'Rotate right 45 degrees': '向右旋转 45 度',
   'Texture preview': '纹理预览',
   'Set scale from this wall': '以此墙设置比例',
+  'Set scale': '设置比例',
   'Measured:': '已测量：',
   'Real length': '实际长度',
   'Scale drawing': '缩放图纸',

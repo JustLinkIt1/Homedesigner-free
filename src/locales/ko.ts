@@ -644,6 +644,7 @@ export const KO: Record<string, string> = {
   'Rotate right 45 degrees': '오른쪽으로 45도 회전',
   'Texture preview': '텍스처 미리보기',
   'Set scale from this wall': '이 벽으로 축척 설정',
+  'Set scale': '축척 설정',
   'Measured:': '측정값:',
   'Real length': '실제 길이',
   'Scale drawing': '도면 축척 적용',

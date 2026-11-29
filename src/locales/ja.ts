@@ -644,6 +644,7 @@ export const JA: Record<string, string> = {
   'Rotate right 45 degrees': '右に45°回転',
   'Texture preview': 'テクスチャプレビュー',
   'Set scale from this wall': 'この壁から縮尺を設定',
+  'Set scale': '縮尺を設定',
   'Measured:': '計測値：',
   'Real length': '実際の長さ',
   'Scale drawing': '図面を拡縮',

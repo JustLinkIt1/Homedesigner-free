@@ -710,6 +710,7 @@ export const TR: Record<string, string> = {
   'Rotate right 45 degrees': '45° sağa döndür',
   'Texture preview': 'Doku önizlemesi',
   'Set scale from this wall': 'Ölçeği bu duvardan ayarla',
+  'Set scale': 'Ölçeği ayarla',
   'Measured:': 'Ölçülen:',
   'Real length': 'Gerçek uzunluk',
   'Scale drawing': 'Çizimi ölçekle',

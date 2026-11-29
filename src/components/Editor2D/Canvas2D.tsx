@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback, useReducer } from 'react';
 import { nextStageSize } from '../../lib/stageSize';
 import { useShallow } from 'zustand/react/shallow';
 import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Image as KImage } from 'react-konva';
@@ -45,6 +45,7 @@ import { BAY_DEPTH, isBay } from '../../lib/bayWindow';
 import { wallDistances } from '../../lib/distanceGuides';
 import { formatLength, formatArea, type Units } from '../../lib/units';
 import { measureTextPx } from '../../lib/textMeasure';
+import { resolveTypedLength, measureReducer, MEASURE_IDLE } from '../../lib/typedLength';
 
 /** Konva's default line height is 1.0, which crowds a wrapped room name. */
 const NAME_LINE_H = 1.12;
@@ -187,14 +188,23 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // A finger is drawing (drag-draw tools on touch): shows the magnifier.
   const [fingerDrawing, setFingerDrawing] = useState(false);
   const roomDragStartRef = useRef<Point | null>(null);
-  // Tape-measure tool: first click sets A, second click freezes the A–B span.
-  const [measureA, setMeasureA] = useState<Point | null>(null);
-  const [measureSeg, setMeasureSeg] = useState<{ a: Point; b: Point } | null>(null);
+  // Tape-measure tool: first click sets A, second click freezes the A–B span
+  // and shows the result card; 'Set scale' from there opens the calibration
+  // card. State machine in lib/typedLength.ts (measureReducer).
+  const [measure, dispatchMeasure] = useReducer(measureReducer, MEASURE_IDLE);
+  const measureA = measure.a;
+  const measureSeg = measure.seg;
   const [realInput, setRealInput] = useState(''); // real-world length for calibration
   // Type-a-length while chaining walls/rooms (SketchUp-style): digits typed
   // while a draft is in progress lock the next point's distance from the last
   // point along the current cursor direction; Enter commits it.
   const [lengthInput, setLengthInput] = useState('');
+  // Touch "Length" field (1.22.60): the same typed-length commit without a
+  // hardware keyboard. `null` = closed; otherwise the field's text.
+  const [lengthEntry, setLengthEntry] = useState<string | null>(null);
+  // A tap outside the open Length field only closes it: it must not also drop
+  // a wall point. Timestamp of that dismissing pointerdown (0 = none).
+  const swallowActRef = useRef(0);
   const [snapKind, setSnapKind] = useState<SnapKind | 'free'>('free');
   const [snapGuide, setSnapGuide] = useState<GuideLine | null>(null);
   const snapGuideRef = useRef<GuideLine | null>(null);
@@ -263,9 +273,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // Reset draft + measurement when tool changes.
   useEffect(() => {
     setDraft([]);
-    setMeasureA(null);
-    setMeasureSeg(null);
+    dispatchMeasure({ type: 'reset' });
     setLengthInput('');
+    setLengthEntry(null);
     // Switching tools mid-drag must not leave a live preview behind. Safe to
     // call the hoisted const: effects run after the render that defines it.
     endDrawDrag();
@@ -395,8 +405,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           return;
         }
         setDraft([]);
-        setMeasureA(null);
-        setMeasureSeg(null);
+        dispatchMeasure({ type: 'reset' });
         s.clearSelection();
         if (tool === 'furniture') {
           // Leave furniture mode (tucks the catalog panel away on desktop).
@@ -404,7 +413,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           s.setTool('select');
         }
       } else if (e.key === 'Enter') {
-        if (chaining && lengthInput) commitTypedLength();
+        if (chaining && lengthInput) {
+          // Keyboard path: the typed text is always cleared, valid or not.
+          commitTypedLength(lengthInput);
+          setLengthInput('');
+        }
         else finishDraft();
       } else if (chaining && (e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
         e.preventDefault();
@@ -455,7 +468,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, draft, tool, lengthInput, cursor, units]);
+  }, [selection, draft, tool, lengthInput, cursor, units, wallAngleLock]);
 
   // ---- coordinate helpers ----
   const worldPointer = (): Point | null => {
@@ -538,7 +551,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
    * and wall bodies (T-junctions). Falls back to the grid when nothing is near
    * and there's no plan to trace over.
    */
-  const applySnaps = (p: Point): Point => {
+  const applySnaps = (p: Point, quiet = false): Point => {
     // Wider catch radius on touch so a fingertip reliably grabs endpoints/guides.
     const radius = (IS_COARSE ? 22 : 14) / zoom;
     if (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen') {
@@ -549,7 +562,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         // Buzz once each time a hard snap (endpoint/midpoint) is freshly
         // acquired — de-duped via the transition check so drags don't rattle.
         const hard = snap.kind === 'point' || snap.kind === 'midpoint';
-        if (hard && lastHardSnapRef.current !== snap.kind) selectionTick();
+        // `quiet`: a lookup for the typed-length direction, not a pointer move.
+        if (hard && !quiet && lastHardSnapRef.current !== snap.kind) selectionTick();
         lastHardSnapRef.current = hard ? snap.kind : null;
         snapKindRef.current = snap.kind;
         snapGuideRef.current = snap.guide ?? null;
@@ -714,6 +728,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
 
   // Core place/draw/select action at a world point — shared by mouse & touch.
   const actAt = (p: Point) => {
+    // The pointerdown that closed the Length field is not a drawing tap.
+    if (swallowActRef.current) {
+      const fresh = Date.now() - swallowActRef.current < 1500;
+      swallowActRef.current = 0;
+      if (fresh) return;
+    }
     const snapped = applySnaps(p);
     if (tool === 'wall' || tool === 'halfWall' || tool === 'fence') {
       setDraft((d) => [...d, snapped]);
@@ -769,16 +789,13 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         notifyPlacementComplete(type);
       }
     } else if (tool === 'measure') {
-      if (!measureA) {
-        setMeasureA(snapped);
-        setMeasureSeg(null);
-      } else {
-        setMeasureSeg({ a: measureA, b: snapped });
-        setMeasureA(null);
-        // Pre-fill the calibration field with the current measured length.
+      if (measure.phase === 'placing' && measureA) {
+        // Pre-fill the calibration field with the current measured length, so
+        // 'Set scale' opens the card exactly as the second tap used to.
         const cm = dist(measureA, snapped);
         setRealInput(units === 'imperial' ? (cm / 30.48).toFixed(2) : (cm / 100).toFixed(2));
       }
+      dispatchMeasure({ type: 'tap', p: snapped });
     } else if (tool === 'select') {
       hitTest(p);
     } else if (tool === 'erase') {
@@ -846,21 +863,52 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [tool]);
 
-  // Commit a typed length: places the next draft point at that distance from
-  // the last point, along the direction toward the current cursor (so angle
-  // snapping/guides still apply — only the distance is overridden).
-  const commitTypedLength = () => {
-    const val = parseFloat(lengthInput);
-    setLengthInput('');
-    if (!(val > 0) || draft.length === 0 || !cursor) return;
-    const last = draft[draft.length - 1];
-    const lenCm = units === 'imperial' ? val * 30.48 : val * 100;
-    const dx = cursor.x - last.x;
-    const dy = cursor.y - last.y;
-    const d = Math.hypot(dx, dy) || 1;
-    const next = { x: last.x + (dx / d) * lenCm, y: last.y + (dy / d) * lenCm };
+  // Commit a typed length (keyboard digits or the touch Length field): places
+  // the next draft point at that distance from the last point. Direction rule
+  // in lib/typedLength.ts: toward the cursor (so angle snapping/guides still
+  // apply, only the distance is overridden) when it is > 1 cm from the last
+  // point, else along the previous segment through the wall angle lock, else
+  // +x. Touch has no hover cursor, so the last pointer position stands in for
+  // it, through the same snaps. Returns whether a point was placed.
+  const commitTypedLength = (raw: string): boolean => {
+    const rawPtr = lastCursorRef.current;
+    const target = cursor ?? (rawPtr ? applySnaps(rawPtr, true) : null);
+    const next = resolveTypedLength({ raw, units, draft, target, lock: wallAngleLock });
+    if (!next) return false;
     setDraft((d2) => [...d2, next]);
+    return true;
   };
+
+  // Touch Length field. Opening takes over anything already typed on a
+  // hardware keyboard so the two never disagree.
+  const openLengthEntry = () => {
+    setLengthEntry(lengthInput);
+    setLengthInput('');
+  };
+  const submitLengthEntry = () => {
+    if (lengthEntry === null) return;
+    // Invalid or <= 0: no point, the field stays open for a correction.
+    if (commitTypedLength(lengthEntry)) setLengthEntry(null);
+  };
+  const chainingNow = (tool === 'wall' || tool === 'halfWall' || tool === 'fence') && draft.length > 0;
+  // The field only makes sense while a chain is in progress.
+  useEffect(() => {
+    if (!chainingNow) setLengthEntry(null);
+  }, [chainingNow]);
+  // Tapping outside cancels (the canvas never takes focus, so onBlur alone
+  // would not fire on touch; same reasoning as the dimEdit listener below).
+  const lengthEntryOpen = lengthEntry !== null;
+  useEffect(() => {
+    if (!lengthEntryOpen) return;
+    const onDown = (e: PointerEvent) => {
+      const el = e.target as Element | null;
+      if (el?.closest?.('.length-entry')) return;
+      if (el?.closest?.('.konvajs-content')) swallowActRef.current = Date.now();
+      setLengthEntry(null);
+    };
+    document.addEventListener('pointerdown', onDown, true);
+    return () => document.removeEventListener('pointerdown', onDown, true);
+  }, [lengthEntryOpen]);
 
   // Open the length editor over a wall's dimension label.
   const openDimEdit = (wallId: string) => {
@@ -1377,8 +1425,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [draft, tool]);
 
-  // A frozen measurement opens the calibration card (top-centre). Signal it so
-  // App hides the measure tip bubble, which would otherwise overlap the card.
+  // A frozen measurement opens a card (top-centre): the result card, or the
+  // calibration card after 'Set scale'. Signal it so App hides the measure tip
+  // bubble, which would otherwise overlap the card.
   useEffect(() => {
     const on = tool === 'measure' && !!measureSeg;
     useDraw.getState().setCalibrating(on);
@@ -1552,8 +1601,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     }
     const realCm = units === 'imperial' ? val * 30.48 : val * 100;
     s.scaleDesign(realCm / measured);
-    setMeasureSeg(null);
-    setMeasureA(null);
+    dispatchMeasure({ type: 'dismiss' });
     toast.success(`Drawing scaled — that wall is now ${formatLength(realCm, units)}`);
   };
 
@@ -2509,8 +2557,69 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         </div>
       )}
 
-      {/* Scale-from-wall calibration card (after a measurement is frozen). */}
-      {tool === 'measure' && measureSeg && (
+      {/* Touch length entry while drawing a wall chain (1.22.60).
+          LOGIC ONLY: plain button + field with the right handlers. DESIGN
+          MANAGER TAKES OVER HERE: styling, placement (clear of the Finish /
+          cancel affordance and of the soft keyboard at 360 px), and whether to
+          hide the button on fine pointers via [data-coarse="0"]. Classes:
+          .length-entry-btn, .length-entry, .length-entry-unit. No OK/Place
+          button: no catalog key exists; Enter on the soft keyboard commits. */}
+      {chainingNow && lengthEntry === null && (
+        <button
+          type="button"
+          className="length-entry-btn"
+          data-coarse={IS_COARSE ? '1' : '0'}
+          aria-label={tr('Length')}
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={openLengthEntry}
+        >
+          {tr('Length')}
+        </button>
+      )}
+      {chainingNow && lengthEntry !== null && (
+        <div className="length-entry" onPointerDown={(e) => e.stopPropagation()}>
+          <input
+            type="text"
+            inputMode="decimal"
+            enterKeyHint="done"
+            autoComplete="off"
+            aria-label={tr('Length')}
+            autoFocus
+            value={lengthEntry}
+            onChange={(e) => setLengthEntry(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                submitLengthEntry();
+              } else if (e.key === 'Escape') {
+                setLengthEntry(null);
+              }
+            }}
+          />
+          <span className="length-entry-unit">{units === 'imperial' ? 'ft' : 'm'}</span>
+        </div>
+      )}
+
+      {/* Measure result card (second tap). LOGIC ONLY: reuses the
+          .measure-card shell; DESIGN MANAGER TAKES OVER its look
+          (.mc-result, .mc-setscale). 'Set scale' opens the calibration card
+          below. */}
+      {tool === 'measure' && measureSeg && measure.phase === 'result' && (
+        <div className="measure-card mc-result">
+          <div className="mc-sub">{tr('Measured:')} {formatLength(dist(measureSeg.a, measureSeg.b), units)}</div>
+          <div className="mc-actions">
+            <button className="mc-setscale" onClick={() => dispatchMeasure({ type: 'setScale' })}>
+              {tr('Set scale')}
+            </button>
+            <button className="mc-dismiss" onClick={() => dispatchMeasure({ type: 'dismiss' })}>
+              {tr('Dismiss')}
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Scale-from-wall calibration card (after 'Set scale' on the result). */}
+      {tool === 'measure' && measureSeg && measure.phase === 'calibrate' && (
         <div className="measure-card">
           <div className="mc-title">{tr('Set scale from this wall')}</div>
           <div className="mc-sub">{tr('Measured:')} {formatLength(dist(measureSeg.a, measureSeg.b), units)}</div>
@@ -2533,10 +2642,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             <button className="mc-apply" onClick={applyScale}>{tr('Scale drawing')}</button>
             <button
               className="mc-dismiss"
-              onClick={() => {
-                setMeasureSeg(null);
-                setMeasureA(null);
-              }}
+              onClick={() => dispatchMeasure({ type: 'dismiss' })}
             >
               {tr('Dismiss')}
             </button>

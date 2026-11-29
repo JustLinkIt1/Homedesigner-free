@@ -134,6 +134,15 @@ for (const file of localeFiles) {
   );
 }
 
+// 1.22.60: the Measure result card's 'Set scale' button is the cycle's only new
+// key. Asserted explicitly (not just via the call scan above) so it cannot
+// slip to English if the call site is ever made dynamic.
+check(`'Set scale' is asked for by the app`, used.has('Set scale'));
+for (const file of localeFiles) {
+  check(`${file.replace('.ts', '')}: 'Set scale' translated`, keysOf(file).has('Set scale'));
+}
+check(`'Set scale' present in all 12 catalogs`, localeFiles.filter((f) => keysOf(f).has('Set scale')).length === 12);
+
 // A translation that is byte-identical to its English key across a whole locale
 // usually means a block was pasted without being translated. Proper nouns and
 // short shared words legitimately match, so this only trips on a large share.

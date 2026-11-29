@@ -549,8 +549,13 @@ export default function App() {
     ? t('Click any wall, room or object to delete it')
     : tool === 'measure'
     ? calibrating
-      ? null // the scale-calibration card takes over the top-centre slot
-      : t('Measure a wall, then enter its real length to scale the whole drawing · Esc to clear')
+      ? null // the result / scale-calibration card takes over the top-centre slot
+      // Plain Measure only reads a distance (1.22.60): the scale step is
+      // opt-in from the result card, so the hint no longer talks about it.
+      // Same tap/click pair as HelpPanel's 'Measure & scale' row.
+      : coarsePointer
+        ? t('Measure tool: tap two points to read a distance')
+        : t('Measure tool: click two points to read a distance')
     : tool === 'select' && walls.length === 0
     ? t('Pick a tool to start — try ✏️ Draw walls')
     : null;
@@ -845,7 +850,7 @@ export default function App() {
                 )}
                 <button
                   className={`toggle ${tool === 'measure' ? 'on' : ''}`}
-                  data-tip={t('Measure a wall to scale the drawing')} aria-label={t('Measure a wall to scale the drawing')}
+                  data-tip={t('Measure distance')} aria-label={t('Measure distance')}
                   onClick={() => setTool(tool === 'measure' ? 'select' : 'measure')}
                   aria-pressed={tool === 'measure'}
                 >

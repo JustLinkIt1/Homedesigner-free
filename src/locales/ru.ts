@@ -644,6 +644,7 @@ export const RU: Record<string, string> = {
   'Rotate right 45 degrees': 'Повернуть на 45° вправо',
   'Texture preview': 'Предпросмотр текстуры',
   'Set scale from this wall': 'Задать масштаб по этой стене',
+  'Set scale': 'Задать масштаб',
   'Measured:': 'Измерено:',
   'Real length': 'Реальная длина',
   'Scale drawing': 'Масштабировать чертёж',

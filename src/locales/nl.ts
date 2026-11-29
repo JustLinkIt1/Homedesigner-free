@@ -644,6 +644,7 @@ export const NL: Record<string, string> = {
   'Rotate right 45 degrees': '45° naar rechts draaien',
   'Texture preview': 'Textuurvoorbeeld',
   'Set scale from this wall': 'Schaal instellen op deze muur',
+  'Set scale': 'Schaal instellen',
   'Measured:': 'Gemeten:',
   'Real length': 'Werkelijke lengte',
   'Scale drawing': 'Tekening schalen',
