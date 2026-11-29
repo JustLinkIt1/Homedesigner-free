@@ -256,7 +256,6 @@ export default function PhotoMode({ onClose }: { onClose: () => void }) {
   };
   useEffect(() => {
     photoEvent(mode === 'trace' ? 'trace_start' : 'raster_start');
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode]);
   useEffect(() => {
     if (mode === 'trace' && samples > 0) photoEvent('trace_first_sample');
@@ -274,7 +273,6 @@ export default function PhotoMode({ onClose }: { onClose: () => void }) {
       }
     }, 6000);
     return () => window.clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, samples]);
 
   const done = samples >= MAX_SAMPLES;

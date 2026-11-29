@@ -1501,7 +1501,9 @@ function readyPlans() {
 // /fr/ and /de/ did not link to it. The words are the hub's own title up to the
 // colon. Spanish has no hub and gets no link. Home pages only; site/index.html
 // carries the English link by hand.
-const kitchenHubNav = (code) => klText(code, KITCHEN_HUB[code]).title.split(':')[0].trim();
+// de keeps one word ("Küchenformen") so the 1280 px footer stays on one row (EXEC cycle 405).
+const KITCHEN_HUB_NAV_SHORT = { de: 'Küchenformen' };
+const kitchenHubNav = (code) => KITCHEN_HUB_NAV_SHORT[code] ?? klText(code, KITCHEN_HUB[code]).title.split(':')[0].trim();
 const kitchenHubLink = (code) => (KITCHEN_HUB[code] ? `      <a href="${KITCHEN_HUB[code].path}">${esc(kitchenHubNav(code))}</a>\n` : '');
 
 function header(code, current) {
