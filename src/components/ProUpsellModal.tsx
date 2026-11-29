@@ -10,7 +10,7 @@ import { useAuthStore } from '../store/authStore';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
 import { toast } from '../lib/ui';
-import { trackEvent } from '../lib/events';
+import { trackEvent, trackProWallAction } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import Modal from './Modal';
 
@@ -415,7 +415,14 @@ export default function ProUpsellModal() {
           )}
           {/* Referral-code entry removed — the test-user campaign is closed.
               Devices that already redeemed keep Pro (see lib/referral.ts). */}
-          <button className="pro-later" onClick={closeUpsell}>
+          <button
+            className="pro-later"
+            onClick={() => {
+              // Android only (a no-op on web): which wall was left, never a plan or price.
+              trackProWallAction(`later:${upsellTrigger ?? upsellFeature ?? 'direct'}`);
+              closeUpsell();
+            }}
+          >
             {t('Maybe later')}
           </button>
         </div>

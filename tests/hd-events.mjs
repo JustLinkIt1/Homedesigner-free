@@ -118,18 +118,26 @@ try {
     'buy_tap',
     ...[-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12].map((n) => `billing_error:${n}`),
     ...['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].map((s) => `billing_error:${s}`),
+    ...['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
+      'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
+      'cleanExport:saved', 'cleanExport:render', '3d_exit', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
+      'direct'].map((f) => `later:${f.toLowerCase()}`),
   ];
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 20 details');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 46 details');
   {
     const wallInstall = '5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73';
     const n = count();
-    check((await post({ ...good, install: wallInstall, events: wallDetails.slice(0, 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202 && count() === n + 20, 'every pro_wall_action detail is stored');
+    for (let i = 0; i < wallDetails.length; i += 20) {
+      check((await post({ ...good, install: wallInstall, events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);
+    }
+    check(count() === n + wallDetails.length, 'every pro_wall_action detail is stored');
     check(sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE event = 'pro_wall_action' AND detail = 'billing_error:-1'").get().n === 1, 'a negative Play code passes the DETAIL check');
   }
   await bad({ ...good, events: [{ event: 'pro_wall_action' }] }, 'pro_wall_action without a detail is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:1' }] }, 'pro_wall_action never accepts a cancel (Play code 1)');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:9' }] }, 'pro_wall_action with an undefined Play code is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'pro_lifetime' }] }, 'pro_wall_action carrying a product id is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'later:lifetime' }] }, 'pro_wall_action later with an unknown wall is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'GPA.3345-1234-5678-90123' }] }, 'pro_wall_action carrying an order id is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'buy_tap:yearly' }] }, 'pro_wall_action carrying a plan is rejected');
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'pro_wall_action', detail: 'billing_error:4.99' }] }, 'one bad pro_wall_action detail rejects the whole batch');

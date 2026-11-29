@@ -19,7 +19,7 @@ export const HD_EVENT_NAMES = new Set([
  * Events whose detail must be one of a fixed list (anything else, or no detail,
  * refuses the request). `email_optin` says only where the opt-in was shown or
  * answered: never the email address or the account id. `pro_wall_action`
- * (Android, 1.22.58) says only that buy was tapped, or the Play Billing response
+ * (Android, 1.22.58) says only that buy was tapped, which wall "Maybe later" left, or the Play Billing response
  * code (or a fixed slug) a purchase failed with: never an order id, product,
  * plan or amount. 1 (USER_CANCELED) is absent: a cancel is never sent.
  */
@@ -33,6 +33,15 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:in_progress', 'billing_error:no_product', 'billing_error:no_offer',
     'billing_error:no_purchase', 'billing_error:timeout', 'billing_error:store_timeout',
     'billing_error:other',
+    // "Maybe later" on the wall, by the wall's trigger (EXEC cycle 418); lowercase,
+    // because the app slugs every detail to lowercase before sending.
+    'later:projects:new', 'later:projects:import', 'later:projects:sample', 'later:projects:duplicate',
+    'later:multifloor:add', 'later:multifloor:clone', 'later:multifloor:aiplan',
+    'later:pdfexport:pdf', 'later:pdfexport:dxf', 'later:pdfexport:ifc',
+    'later:catalog:item', 'later:catalog:opening', 'later:catalog:appliance', 'later:catalog:uppers', 'later:catalog:corner',
+    'later:cleanexport:saved', 'later:cleanexport:render', 'later:3d_exit',
+    'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
+    'later:voicetour', 'later:direct',
   ]),
 };
 export const HD_EVENTS_PER_REQUEST = 20;

@@ -62,7 +62,8 @@ answers are in the Data safety notes for 1.22.43):
    The 10th, `email_optin` (1.22.54), carries only where the product-email
    opt-in was shown or answered; never the email address or account id.
    The 11th, `pro_wall_action` (1.22.58), is Android only and carries only
-   `buy_tap` or the Play billing response code of a failed purchase
+   `buy_tap`, `later:<wall trigger>` ("Maybe later" tapped on that wall) or
+   the Play billing response code of a failed purchase
    (`billing_error:<code>` or a fixed slug); no order, product or amount, and a
    cancel is never sent. It stays app-interaction data: no new Data safety type.
 6. **Cloud model catalog** (Cloudflare R2): plain GET downloads, no user data.

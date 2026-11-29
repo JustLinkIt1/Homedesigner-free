@@ -38,7 +38,8 @@ export const EMAIL_OPTIN_DETAILS = [
 export type EmailOptinDetail = typeof EMAIL_OPTIN_DETAILS[number];
 
 // `pro_wall_action` (Android only, 1.22.58, EXEC cycle 417): did the user tap
-// buy on the Pro wall, and if Play then failed, with which Play response code.
+// buy on the Pro wall, and if Play then failed, with which Play response code;
+// or did they tap "Maybe later", and on which wall (cycle 418).
 // Measurement only: never an order id, product id, SKU, plan, price or amount.
 // A user cancel is not an error and is never sent; neither is a pending payment.
 /** Play BillingResponseCode values a failed purchase can carry, -3
@@ -55,11 +56,25 @@ const BILLING_ERROR_SLUG_BY_CODE: Record<string, string> = {
   STORE_TIMEOUT: 'store_timeout', // src/lib/pro.ts: the product lookup before the sheet timed out
 };
 export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'] as const;
+/** Every value `pro_wall_shown` can carry (ProUpsellModal: trigger ?? feature ??
+ * 'direct'): each ProTrigger, each ProFeature and 'direct'. A "Maybe later" tap
+ * sends `later:<one of these>` (EXEC cycle 418). tests/events.mjs keeps this in
+ * step with the ProTrigger / ProFeature types in src/lib/pro.ts. */
+export const PRO_WALL_FROM = [
+  'projects:new', 'projects:import', 'projects:sample', 'projects:duplicate',
+  'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
+  'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc',
+  'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
+  'cleanExport:saved', 'cleanExport:render', '3d_exit',
+  'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
+  'direct',
+] as const;
 /** The only details `pro_wall_action` may carry. */
 export const PRO_WALL_ACTIONS: readonly string[] = [
   'buy_tap',
   ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+  ...PRO_WALL_FROM.map((from) => `later:${from}`),
 ];
 
 /**
