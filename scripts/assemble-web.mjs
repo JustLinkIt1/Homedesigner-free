@@ -23,8 +23,21 @@ const TITLE = /<title>[^<]*<\/title>/;
 if (!TITLE.test(appHtml) || !appHtml.includes('</head>')) {
   throw new Error('App index.html has no <title> or </head> to specialise');
 }
-const forSearch = (html, { title, path, noindex }) =>
-  html
+// A page that is not the app itself (the forum) gets its own search snippet;
+// every other copy keeps the app's description untouched.
+const DESCRIPTION = /<meta\s+name="description"\s+content="[^"]*"\s*\/>/;
+const OG_DESCRIPTION = /<meta\s+property="og:description"\s+content="[^"]*"\s*\/>/;
+if (!DESCRIPTION.test(appHtml) || !OG_DESCRIPTION.test(appHtml)) {
+  throw new Error('App index.html has no description or og:description to specialise');
+}
+const withDescription = (html, description) =>
+  description
+    ? html
+        .replace(DESCRIPTION, `<meta name="description" content="${description}" />`)
+        .replace(OG_DESCRIPTION, `<meta property="og:description" content="${description}" />`)
+    : html;
+const forSearch = (html, { title, path, noindex, description }) =>
+  withDescription(html, description)
     .replace(TITLE, `<title>${title}</title>`)
     .replace(
       '</head>',
@@ -53,6 +66,8 @@ await writeFile(
     forSearch(appHtml, {
       title: 'HomeDesigner Community — Home Designs Shared by Users',
       path: '/community/',
+      description:
+        'The HomeDesigner forum: ask how-to questions, share your floor plans and renders, suggest features and report bugs to the team.',
     }),
   ),
 );
