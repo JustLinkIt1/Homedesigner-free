@@ -479,7 +479,10 @@ check('desktop header Settings opens', await page.locator('.modal.settings').isV
   await page.mouse.down();
   await page.waitForTimeout(1500); // hold past HOLD_MS (1200ms)
   await page.mouse.up();
-  await page.waitForTimeout(400);
+  // The copy waits on collectStoreDiagnostics, which asks the web store for
+  // plans over the network: 400 ms was a race it lost on a slow answer (null
+  // on idle runs, 28-29 Nov). Wait for the copy itself, up to 15 s.
+  await page.waitForFunction(() => window.__copied !== null, null, { timeout: 15000 }).catch(() => {});
   const copied = await page.evaluate(() => window.__copied);
   check('long-pressing the version in Settings copies a store diagnostic',
     typeof copied === 'string' && /^app \S+/m.test(copied) && /^platform /m.test(copied),
