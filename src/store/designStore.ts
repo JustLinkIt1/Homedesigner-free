@@ -95,6 +95,9 @@ interface DesignState extends DesignSnapshot {
   zoom: number; // px per cm
   pan: Point; // px offset
   showGrid: boolean;
+  /** 2D: show (and snap to) the walls of the floor directly below the active
+   *  one. Persisted setting, default on. View-only: never touches floor data. */
+  showFloorBelow: boolean;
   gridSize: number; // cm
   /** How hard wall drawing straightens as you draw. Persisted setting. */
   wallAngleLock: WallAngleLock;
@@ -126,6 +129,7 @@ interface DesignState extends DesignSnapshot {
   setPan: (p: Point) => void;
   setViewport: (p: Point, z: number) => void;
   setShowGrid: (b: boolean) => void;
+  setShowFloorBelow: (b: boolean) => void;
   setWallAngleLock: (m: WallAngleLock) => void;
   setShowDimensions: (b: boolean) => void;
   setUnits: (u: Units) => void;
@@ -240,8 +244,8 @@ const SETTINGS_KEY = 'homedesigner.settings.v1';
 
 /** Load persisted display settings (units, lighting) from their own key — kept
  *  out of the undo snapshot so changing them never pollutes history. */
-const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean } => {
-  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, moveLock: false };
+const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean } => {
+  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, moveLock: false, showFloorBelow: true };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
@@ -257,6 +261,8 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
         // B4 (IFC customer, 28 Nov): grid and lock used to reset every session.
         showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : def.showGrid,
         moveLock: typeof s.moveLock === 'boolean' ? s.moveLock : def.moveLock,
+        // 1.22.59: the floor below is shown/snappable in 2D unless switched off.
+        showFloorBelow: typeof s.showFloorBelow === 'boolean' ? s.showFloorBelow : def.showFloorBelow,
       };
     }
   } catch {
@@ -266,7 +272,7 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
 };
 
 /** Merge-write a settings patch so each setter keeps the others' values. */
-const persistSettings = (patch: Partial<{ units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean }>) => {
+const persistSettings = (patch: Partial<{ units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean }>) => {
   try {
     const cur = loadSettings();
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...cur, ...patch }));
@@ -502,6 +508,7 @@ export const useDesign = create<DesignState>((set, get) => {
     zoom: 0.35,
     pan: { x: 400, y: 300 },
     showGrid: loadSettings().showGrid,
+    showFloorBelow: loadSettings().showFloorBelow,
     gridSize: 25,
     showDimensions: true,
     dollhouse: true,
@@ -530,6 +537,10 @@ export const useDesign = create<DesignState>((set, get) => {
     setShowGrid: (b) => {
       persistSettings({ showGrid: b });
       set({ showGrid: b });
+    },
+    setShowFloorBelow: (b) => {
+      persistSettings({ showFloorBelow: b });
+      set({ showFloorBelow: b });
     },
     setWallAngleLock: (m) => {
       persistSettings({ wallAngleLock: m });

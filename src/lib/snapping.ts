@@ -82,11 +82,24 @@ export interface BuildOpts {
   radius: number;
   /** Include directional guides (cardinal / parallel / perpendicular / extension). */
   guides: boolean;
+  /**
+   * Walls of the floor directly below (see lib/floorUnderlay). Optional: when
+   * given, their corners, midpoints, bodies and extension/axis guides are
+   * snappable too, each a notch (UNDERLAY_PRIORITY_DROP) below the same kind
+   * on the active floor, so the active floor's own geometry wins any tie while
+   * an underlay corner still beats an active-floor midpoint.
+   */
+  underlay?: readonly Wall[];
 }
+
+/** How far underlay snap elements sit below their active-floor equivalents.
+ *  Kept below 1 so the kind order (point > midpoint > guide > segment) holds. */
+export const UNDERLAY_PRIORITY_DROP = 0.1;
 
 /**
  * Build the snap-element collection for the current scene + draft. Priorities:
  * point(5) > midpoint(4) > guide(3) > segment(2). Grid is handled by the caller.
+ * Underlay (floor below) elements use the same ladder minus UNDERLAY_PRIORITY_DROP.
  */
 export function buildSnapElements(opts: BuildOpts): SnapEl[] {
   const { walls, draft, prev, radius, guides } = opts;
@@ -109,11 +122,30 @@ export function buildSnapElements(opts: BuildOpts): SnapEl[] {
     verts.push(p);
   }
 
+  // Floor below: same element kinds, slightly lower priority.
+  const under = opts.underlay ?? [];
+  const drop = UNDERLAY_PRIORITY_DROP;
+  for (const w of under) {
+    els.push(pointEl(w.start.x, w.start.y, radius, 5 - drop));
+    els.push(pointEl(w.end.x, w.end.y, radius, 5 - drop));
+    els.push(pointEl((w.start.x + w.end.x) / 2, (w.start.y + w.end.y) / 2, radius, 4 - drop, 'midpoint'));
+    els.push(segmentEl(w.start, w.end, radius, 2 - drop));
+    if (guides) {
+      els.push(guideEl(w.start.x, w.start.y, w.end.x - w.start.x, w.end.y - w.start.y, radius * 0.8, 3 - drop));
+    }
+  }
+
   // Horizontal/vertical guides through every vertex (axis alignment).
   if (guides) {
     for (const v of verts) {
       els.push(guideEl(v.x, v.y, 1, 0, radius * 0.8, 3));
       els.push(guideEl(v.x, v.y, 0, 1, radius * 0.8, 3));
+    }
+    for (const w of under) {
+      for (const v of [w.start, w.end]) {
+        els.push(guideEl(v.x, v.y, 1, 0, radius * 0.8, 3 - drop));
+        els.push(guideEl(v.x, v.y, 0, 1, radius * 0.8, 3 - drop));
+      }
     }
     // Directional guides through the chain's previous point: cardinals (0/45/90)
     // plus parallel & perpendicular to every existing wall.

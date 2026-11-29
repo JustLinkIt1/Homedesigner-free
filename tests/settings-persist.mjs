@@ -67,6 +67,27 @@ try {
   mem.set(KEY, JSON.stringify({ showGrid: 'no', moveLock: 1 }));
   s = await load();
   check('junk grid/lock values fall back to defaults', s.showGrid === true && s.moveLock === false);
+
+  // 1.22.59 "show the floor below": persisted like the grid, default on.
+  mem.clear();
+  s = await load();
+  check('fresh install: floor below shown by default', s.showFloorBelow === true);
+  mem.set(KEY, JSON.stringify({ units: 'imperial', showGrid: false, moveLock: true }));
+  s = await load();
+  check('old settings blob without showFloorBelow -> default on', s.showFloorBelow === true);
+  s.setShowFloorBelow(false);
+  s = await load();
+  check('floor below off survives a reload', s.showFloorBelow === false);
+  check('toggling floor below keeps the other settings', s.units === 'imperial' && s.showGrid === false && s.moveLock === true);
+  s.setShowGrid(true);
+  s = await load();
+  check('changing grid keeps floor below off', s.showFloorBelow === false && s.showGrid === true);
+  s.setShowFloorBelow(true);
+  s = await load();
+  check('floor below back on survives a reload', s.showFloorBelow === true);
+  mem.set(KEY, JSON.stringify({ showFloorBelow: 'nope' }));
+  s = await load();
+  check('junk floor-below value falls back to default', s.showFloorBelow === true);
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

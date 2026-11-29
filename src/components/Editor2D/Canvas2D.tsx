@@ -31,6 +31,7 @@ import { useI18n } from '../../lib/i18n';
 import { planCapture } from '../../lib/renderBridge';
 import FurnitureSymbol from './FurnitureSymbol';
 import { buildSnapElements, nearestSnap, lockToAngle, type SnapKind, type GuideLine } from '../../lib/snapping';
+import { floorBelowWalls, NO_UNDERLAY } from '../../lib/floorUnderlay';
 import {
   isDragDrawTool, shouldPanOnTouch, stripDegenerateTail, roomRectangle, readoutOffsetCm, transformPlan,
 } from '../../lib/drawGesture';
@@ -164,6 +165,13 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     walls, rooms, furniture, openings, background,
     tool, zoom, pan, showGrid, gridSize, wallAngleLock, selection, selectedIds, showDimensions, units, moveLock,
   } = s;
+  // "Show the floor below" (1.22.59): walls of the storey directly underneath
+  // the active one, read-only. Empty when the setting is off or there is no
+  // floor below. floorBelowWalls returns the stored array itself (or the shared
+  // NO_UNDERLAY), so this selector is referentially stable and only re-renders
+  // when that floor's walls, the floor list or the setting actually change.
+  const underlayWalls = useDesign((st) =>
+    st.showFloorBelow ? floorBelowWalls(st.floors, st.floorGeom, st.activeFloorId) : NO_UNDERLAY);
   const multi = selectedIds.length > 1;
   const fmtLen = (cm: number) => formatLength(cm, units);
   // Wall ends that stop just short of another wall, ringed so they can be found.
@@ -452,6 +460,22 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
 
   // Snap a dragged wall endpoint: prefer other walls' endpoints, else grid.
   // `excludeWallId` keeps an endpoint from snapping to its own wall.
+  /** Nearest corner of the floor-below walls within `maxD`, or null. */
+  const nearestUnderlayCorner = (p: Point, maxD: number): Point | null => {
+    let best: Point | null = null;
+    let bestD = maxD;
+    for (const w of underlayWalls) {
+      for (const e of [w.start, w.end]) {
+        const d = dist(p, e);
+        if (d < bestD) {
+          bestD = d;
+          best = e;
+        }
+      }
+    }
+    return best ? { x: best.x, y: best.y } : null;
+  };
+
   const snapEndpoint = (p: Point, excludeWallId: string): Point => {
     let best: Point | null = null;
     let bestD = 18 / zoom;
@@ -466,6 +490,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       }
     }
     if (best) return best;
+    // Floor below: only when no corner on this floor is in range (active wins).
+    const under = nearestUnderlayCorner(p, 18 / zoom);
+    if (under) return under;
     return showGrid ? snapToGrid(p, gridSize) : p;
   };
 
@@ -486,6 +513,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       }
     }
     if (best) return best;
+    const under = nearestUnderlayCorner(p, 18 / zoom);
+    if (under) return under;
     return showGrid && !background ? snapToGrid(p, gridSize) : p;
   };
 
@@ -506,7 +535,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     const radius = (IS_COARSE ? 22 : 14) / zoom;
     if (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen') {
       const prev = draft.length > 0 ? draft[draft.length - 1] : null;
-      const els = buildSnapElements({ walls, draft, prev, radius, guides: true });
+      const els = buildSnapElements({ walls, draft, prev, radius, guides: true, underlay: underlayWalls });
       const snap = nearestSnap(els, p);
       if (snap) {
         // Buzz once each time a hard snap (endpoint/midpoint) is freshly
@@ -1641,6 +1670,10 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               />
             ))}
           </Group>
+
+          {/* Floor below (1.22.59): render `underlayWalls` here — above the
+              grid, below this floor's rooms and walls, listening={false}.
+              Visual part (outline style, toggle) is the design manager's. */}
 
           {/* Rooms (floors) — selected one drawn last so its outline sits
               above its neighbours (mirrors the wall ordering below). */}
