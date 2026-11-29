@@ -276,7 +276,7 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'photo' && !(PHOTO_STAGES as readonly string[]).includes(detail ?? '')) return;
     // And for email_optin: only one of its six fixed details.
     if (event === 'email_optin' && !(EMAIL_OPTIN_DETAILS as readonly string[]).includes(detail ?? '')) return;
-    // And for pro_wall_action: buy_tap or a billing_error code, never purchase data.
+    // And for pro_wall_action: buy_tap, later:<wall> or a billing_error code, never purchase data.
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
     if (opts.once) {
       if (firedThisSession.has(event)) return;
