@@ -71,6 +71,13 @@ export const PURCHASE_TIMEOUT_MS = 180_000;
 /** Sentinel: a purchase that ran out of time is NOT a purchase that failed. */
 const PURCHASE_TIMEOUT = 'homedesigner:purchase-timeout';
 
+/** An Error with a short machine `code`, the same shape a Capacitor plugin
+ * rejection has. The `pro_wall_action` event (src/lib/events.ts
+ * billingErrorDetail) reads only the code, never the message. */
+function codedError(message: string, code: string): Error & { code: string } {
+  return Object.assign(new Error(message), { code });
+}
+
 export interface ProProvider {
   init(): Promise<void>;
   /** Resolve the CURRENT entitlement. Reject (throw) on transport errors —
@@ -737,10 +744,17 @@ class DirectPlayProvider implements ProProvider {
   async purchase(planID?: ProPlanID): Promise<boolean> {
     // No plan named means the single-button sheet, which sells the lifetime unlock.
     const plan = PLAY_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
-    if (!plan) throw new Error('That plan is not sold on Google Play.');
-    const product = await this.planProduct(plan);
+    if (!plan) throw codedError('That plan is not sold on Google Play.', 'PLAN_NOT_SOLD');
+    const product = await this.planProduct(plan).catch((error: unknown) => {
+      // A Play rejection already carries its response code; a lookup that
+      // simply ran out of time does not, and is tagged as one. Same error.
+      if (error instanceof Error && (error as { code?: unknown }).code == null) {
+        Object.assign(error, { code: 'STORE_TIMEOUT' });
+      }
+      throw error;
+    });
     if (!product?.priceString) {
-      throw new Error('Google Play did not return the Pro product for this account and country.');
+      throw codedError('Google Play did not return the Pro product for this account and country.', 'PRODUCT_NOT_FOUND');
     }
     console.warn('[pro] direct launchBillingFlow', JSON.stringify({
       productID: product.identifier,
@@ -767,12 +781,11 @@ class DirectPlayProvider implements ProProvider {
       // already rethrown a line up. The real Play outcome never arrives — its
       // promise is still pending — so there is no upstream cause to attach, and
       // Error.cause would need lib ES2022, which this project does not use.
-      // eslint-disable-next-line preserve-caught-error -- no upstream cause exists
-      throw new Error("The Play Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.");
+      throw codedError("The Play Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.", 'PURCHASE_TIMEOUT');
     }
 
     if (purchase?.purchaseState === 2) {
-      throw new Error('Payment is pending in Google Play. Pro will unlock when payment completes.');
+      throw codedError('Payment is pending in Google Play. Pro will unlock when payment completes.', 'PURCHASE_PENDING');
     }
     if (!isCompletedProPurchase(purchase)) return false;
     await this.verifyOwned([purchase]);

@@ -13,14 +13,27 @@ export const HD_EVENT_NAMES = new Set([
   'pro_checkout',
   'photo',
   'email_optin',
+  'pro_wall_action',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
  * refuses the request). `email_optin` says only where the opt-in was shown or
- * answered: never the email address or the account id.
+ * answered: never the email address or the account id. `pro_wall_action`
+ * (Android, 1.22.58) says only that buy was tapped, or the Play Billing response
+ * code (or a fixed slug) a purchase failed with: never an order id, product,
+ * plan or amount. 1 (USER_CANCELED) is absent: a cancel is never sent.
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   email_optin: new Set(['shown:signin', 'shown:settings', 'yes:signin', 'no:signin', 'yes:settings', 'no:settings']),
+  pro_wall_action: new Set([
+    'buy_tap',
+    'billing_error:-3', 'billing_error:-2', 'billing_error:-1', 'billing_error:0', 'billing_error:2',
+    'billing_error:3', 'billing_error:4', 'billing_error:5', 'billing_error:6', 'billing_error:7',
+    'billing_error:8', 'billing_error:12',
+    'billing_error:in_progress', 'billing_error:no_product', 'billing_error:no_offer',
+    'billing_error:no_purchase', 'billing_error:timeout', 'billing_error:store_timeout',
+    'billing_error:other',
+  ]),
 };
 export const HD_EVENTS_PER_REQUEST = 20;
 export const HD_EVENTS_PER_INSTALL_PER_DAY = 60;

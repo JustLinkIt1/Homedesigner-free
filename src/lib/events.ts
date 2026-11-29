@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of ten fixed event names with a short slug. What is NEVER used: the
+// and one of eleven fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -15,7 +15,7 @@ import { initFirst3D } from './first3d';
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin';
+  | 'email_optin' | 'pro_wall_action';
 
 /** The only details `pro_checkout` may carry: the step reached on the web Pro
  * checkout, never a price, plan, id, email or account. */
@@ -36,6 +36,52 @@ export const EMAIL_OPTIN_DETAILS = [
   'shown:signin', 'shown:settings', 'yes:signin', 'no:signin', 'yes:settings', 'no:settings',
 ] as const;
 export type EmailOptinDetail = typeof EMAIL_OPTIN_DETAILS[number];
+
+// `pro_wall_action` (Android only, 1.22.58, EXEC cycle 417): did the user tap
+// buy on the Pro wall, and if Play then failed, with which Play response code.
+// Measurement only: never an order id, product id, SKU, plan, price or amount.
+// A user cancel is not an error and is never sent; neither is a pending payment.
+/** Play BillingResponseCode values a failed purchase can carry, -3
+ * (SERVICE_TIMEOUT) to 12 (NETWORK_ERROR). 1 is USER_CANCELED: never sent. */
+export const PLAY_BILLING_ERROR_CODES = [-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12] as const;
+/** Named (non-numeric) error codes the purchase path can throw, and their slug. */
+const BILLING_ERROR_SLUG_BY_CODE: Record<string, string> = {
+  PURCHASE_IN_PROGRESS: 'in_progress', // plugin: another purchase is already running
+  PRODUCT_NOT_FOUND: 'no_product', // plugin or src/lib/pro.ts: Play returned no product
+  PLAN_NOT_SOLD: 'no_product', // src/lib/pro.ts: the plan has no Play product
+  OFFER_NOT_FOUND: 'no_offer', // plugin: product without a purchasable offer
+  PURCHASE_MISSING: 'no_purchase', // plugin: Play said OK but returned no purchase
+  PURCHASE_TIMEOUT: 'timeout', // src/lib/pro.ts: the Play sheet never answered
+  STORE_TIMEOUT: 'store_timeout', // src/lib/pro.ts: the product lookup before the sheet timed out
+};
+export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'] as const;
+/** The only details `pro_wall_action` may carry. */
+export const PRO_WALL_ACTIONS: readonly string[] = [
+  'buy_tap',
+  ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
+  ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+];
+
+/**
+ * The `pro_wall_action` detail for an error thrown by a purchase, or null when
+ * nothing may be sent: a user cancel (code USER_CANCELED or 1, or a message
+ * that says cancel) or a pending payment. Reads only the error's `code`; the
+ * message is used for nothing but the cancel test, so no text from Play or the
+ * product ever leaves the device.
+ */
+export function billingErrorDetail(err: unknown): string | null {
+  const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+  const message = err instanceof Error ? err.message : '';
+  if (code === 'USER_CANCELED' || code === '1' || /cancel/i.test(message)) return null;
+  if (code === 'PURCHASE_PENDING') return null;
+  if (/^-?\d+$/.test(code)) {
+    const n = Number(code);
+    return (PLAY_BILLING_ERROR_CODES as readonly number[]).includes(n) ? `billing_error:${n}` : 'billing_error:other';
+  }
+  const slug = Object.prototype.hasOwnProperty.call(BILLING_ERROR_SLUG_BY_CODE, code) ? BILLING_ERROR_SLUG_BY_CODE[code] : 'other';
+  return `billing_error:${slug}`;
+}
 
 const BASE = (import.meta.env.VITE_CLOUD_SYNC_URL ?? '').replace(/\/$/, '');
 const INSTALL_KEY = 'homedesigner.install.v1';
@@ -215,6 +261,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'photo' && !(PHOTO_STAGES as readonly string[]).includes(detail ?? '')) return;
     // And for email_optin: only one of its six fixed details.
     if (event === 'email_optin' && !(EMAIL_OPTIN_DETAILS as readonly string[]).includes(detail ?? '')) return;
+    // And for pro_wall_action: buy_tap or a billing_error code, never purchase data.
+    if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
     if (opts.once) {
       if (firedThisSession.has(event)) return;
       firedThisSession.add(event);
@@ -234,6 +282,13 @@ export function trackProCheckout(stage: ProCheckoutStage): void {
   // count as Play's Purchase history data type, which the Data safety form doesn't declare.
   if (Capacitor.isNativePlatform()) return;
   trackEvent('pro_checkout', stage);
+}
+
+/** A tap on buy, or how Play failed it, on the Android Pro wall. Android only:
+ * the web keeps its own `pro_checkout` funnel. */
+export function trackProWallAction(detail: string): void {
+  if (!Capacitor.isNativePlatform()) return;
+  trackEvent('pro_wall_action', detail);
 }
 
 /** One step of Photo mode (path-traced vs raster), on web and Android. */

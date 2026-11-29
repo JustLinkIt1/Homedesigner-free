@@ -178,4 +178,74 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
   check(EMAIL_OPTIN_DETAILS.every((d) => server.includes(`'${d}'`)) && server.includes("'email_optin'"), 'the worker accepts the same email_optin details');
 }
+// Android Pro wall (1.22.58, EXEC cycle 417): buy_tap or the Play response code, never purchase data.
+{
+  const { billingErrorDetail, trackProWallAction, PRO_WALL_ACTIONS } = mod;
+  const coded = (code, message = 'Purchase failed (Play 6 Error)') => Object.assign(new Error(message), { code });
+  // A cancel is never sent, however it is reported.
+  check(billingErrorDetail(coded('USER_CANCELED', 'Purchase cancelled.')) === null, 'USER_CANCELED sends nothing');
+  check(billingErrorDetail(coded('USER_CANCELED', 'x')) === null, 'USER_CANCELED sends nothing even without "cancel" in the message');
+  check(billingErrorDetail(coded('1')) === null, 'Play code 1 (USER_CANCELED) sends nothing');
+  check(billingErrorDetail(new Error('Purchase was cancelled by the user')) === null, 'a cancel message without a code sends nothing');
+  check(billingErrorDetail(coded('6', 'User canceled the flow')) === null, 'a cancel message beats a numeric code');
+  // A pending payment is not an error either.
+  check(billingErrorDetail(coded('PURCHASE_PENDING', 'Payment is pending in Google Play.')) === null, 'pending sends nothing');
+  // Numeric Play BillingResponseCodes.
+  for (const n of [-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12]) {
+    check(billingErrorDetail(coded(String(n))) === `billing_error:${n}`, `Play code ${n} -> billing_error:${n}`);
+  }
+  check(billingErrorDetail(coded(-1)) === 'billing_error:-1', 'a numeric (not string) code is read too');
+  check(billingErrorDetail(coded('9')) === 'billing_error:other' && billingErrorDetail(coded('99')) === 'billing_error:other'
+    && billingErrorDetail(coded('-4')) === 'billing_error:other', 'codes Play does not define -> other');
+  // Named codes from the plugin and src/lib/pro.ts.
+  const named = {
+    PURCHASE_IN_PROGRESS: 'in_progress', PRODUCT_NOT_FOUND: 'no_product', PLAN_NOT_SOLD: 'no_product',
+    OFFER_NOT_FOUND: 'no_offer', PURCHASE_MISSING: 'no_purchase', PURCHASE_TIMEOUT: 'timeout', STORE_TIMEOUT: 'store_timeout',
+  };
+  for (const [code, slug] of Object.entries(named)) {
+    check(billingErrorDetail(coded(code, 'some message')) === `billing_error:${slug}`, `${code} -> billing_error:${slug}`);
+  }
+  // Unknown -> other; the message never leaks into the detail.
+  check(billingErrorDetail(new Error('productId is required')) === 'billing_error:other', 'an error without a code -> other');
+  check(billingErrorDetail(coded('UNIMPLEMENTED')) === 'billing_error:other', 'an unknown named code -> other');
+  check(billingErrorDetail(coded('toString')) === 'billing_error:other', 'an Object.prototype name is not a known code');
+  check(billingErrorDetail('boom') === 'billing_error:other' && billingErrorDetail(null) === 'billing_error:other'
+    && billingErrorDetail(undefined) === 'billing_error:other', 'a non-Error throw -> other');
+  check(billingErrorDetail(coded('GPA.3345-1234-5678-90123')) === 'billing_error:other', 'an order-id-like code -> other');
+  check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
+  // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
+  check(PRO_WALL_ACTIONS.join() === 'buy_tap,billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
+    'pro_wall_action has exactly the 20 details');
+  check(!PRO_WALL_ACTIONS.includes('billing_error:1'), 'no cancel detail exists');
+  check(PRO_WALL_ACTIONS.every((d) => /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/.test(d) && d.length <= 64), 'every detail passes the worker DETAIL check');
+  // The client sanitiser: only allowlisted details ride on pro_wall_action.
+  sent.length = 0;
+  for (const detail of PRO_WALL_ACTIONS) trackEvent('pro_wall_action', detail);
+  trackEvent('pro_wall_action', 'billing_error:1');
+  trackEvent('pro_wall_action', 'pro_lifetime');
+  trackEvent('pro_wall_action', 'GPA.3345-1234-5678-90123');
+  trackEvent('pro_wall_action', 'billing_error:9.99');
+  trackEvent('pro_wall_action', 'BUY_TAP');
+  trackEvent('pro_wall_action');
+  for (let i = 0; i < 3; i++) await flush(); // 20 per request
+  const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.join(), 'pro_wall_action sends the 20 details and drops anything else');
+  check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
+  // Web: trackProWallAction is a no-op (the web keeps pro_checkout).
+  sent.length = 0;
+  trackProWallAction('buy_tap');
+  trackProWallAction('billing_error:6');
+  await flush();
+  check(sent.length === 0, 'trackProWallAction sends nothing on web');
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  check(PRO_WALL_ACTIONS.every((d) => server.includes(`'${d}'`)) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
+  // Wiring in proStore.purchase: buy_tap after the busy guard and before the provider call; errors mapped.
+  const ps = readFileSync('src/store/proStore.ts', 'utf8');
+  const body = ps.slice(ps.indexOf('purchase: async (planID) => {'), ps.indexOf('restore: async () => {'));
+  const guard = body.indexOf('if (get().busy) return;');
+  const tap = body.indexOf("trackProWallAction('buy_tap');");
+  const buy = body.indexOf('getProProvider().purchase(planID)');
+  check(guard >= 0 && tap > guard && buy > tap && body.split("trackProWallAction('buy_tap')").length === 2, 'buy_tap fires once, after the busy guard, before the purchase');
+  check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
+}
 console.log(`events: ${checks} checks passed`);

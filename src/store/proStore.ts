@@ -10,6 +10,7 @@ import {
 } from '../lib/referral';
 import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
+import { billingErrorDetail, trackProWallAction } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -228,6 +229,8 @@ export const useProStore = create<ProState>((set, get) => ({
   purchase: async (planID) => {
     if (get().busy) return;
     set({ busy: true });
+    // Android only (a no-op on web): one buy tap, no plan, product or price.
+    trackProWallAction('buy_tap');
     // The Play sheet normally appears in well under a second. When Play Billing
     // cannot reach its service it appears never — and the provider's bound is
     // deliberately minutes long, because cutting a real purchase short is the
@@ -265,6 +268,10 @@ export const useProStore = create<ProState>((set, get) => ({
         toast.info("Purchase didn't complete. If you were charged, use Restore purchase.");
       }
     } catch (err) {
+      // Android only: the Play response code of a failed purchase. A cancel or
+      // a pending payment gives null and sends nothing.
+      const detail = billingErrorDetail(err);
+      if (detail) trackProWallAction(detail);
       const msg = err instanceof Error ? err.message : '';
       if (!/cancel/i.test(msg)) toast.error(msg || 'Purchase did not complete. You were not charged.');
     } finally {

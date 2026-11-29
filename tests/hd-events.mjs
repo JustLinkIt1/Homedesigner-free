@@ -14,7 +14,7 @@ const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
   const src = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
   writeFileSync(join(dir, 'hd-events.mjs'), ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
-  const { recordHdEvents, purgeOldHdEvents, HD_EVENT_NAMES } = await import(pathToFileURL(join(dir, 'hd-events.mjs')).href);
+  const { recordHdEvents, purgeOldHdEvents, HD_EVENT_NAMES, HD_EVENT_DETAILS } = await import(pathToFileURL(join(dir, 'hd-events.mjs')).href);
   const sql = new DatabaseSync(':memory:');
   sql.exec(readFileSync('workers/design-sync/migrations/0010_hd_events.sql', 'utf8'));
   const db = {
@@ -83,7 +83,7 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 10 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export'), 'ten event names (email_optin since 1.22.54), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 11 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export'), 'eleven event names (pro_wall_action since 1.22.58), pro_checkout among them');
   for (const stage of ['signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel']) {
     const n = count();
     check((await post({ ...good, install: '9a1d4c7e-2b63-4e08-9f5a-6c3b8d0e7f12', events: [{ event: 'pro_checkout', detail: stage }] }, T)).status === 202 && count() === n + 1, `pro_checkout stage ${stage} is stored`);
@@ -112,6 +112,27 @@ try {
   await bad({ ...good, events: [{ event: 'email_optin', detail: '1234567890123' }] }, 'email_optin carrying an account-id-like detail is rejected');
   await bad({ ...good, events: [{ event: 'email_optin', detail: 'yes:signin.user.example.com' }] }, 'email_optin carrying an email-like detail is rejected');
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'email_optin', detail: 'maybe' }] }, 'one bad email_optin detail rejects the whole batch');
+  // Android Pro wall (1.22.58): buy_tap or a Play billing response code / fixed slug, never purchase data.
+  check(HD_EVENT_NAMES.has('pro_wall_action'), 'pro_wall_action is an accepted event name');
+  const wallDetails = [
+    'buy_tap',
+    ...[-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12].map((n) => `billing_error:${n}`),
+    ...['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].map((s) => `billing_error:${s}`),
+  ];
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 20 details');
+  {
+    const wallInstall = '5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73';
+    const n = count();
+    check((await post({ ...good, install: wallInstall, events: wallDetails.slice(0, 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202 && count() === n + 20, 'every pro_wall_action detail is stored');
+    check(sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE event = 'pro_wall_action' AND detail = 'billing_error:-1'").get().n === 1, 'a negative Play code passes the DETAIL check');
+  }
+  await bad({ ...good, events: [{ event: 'pro_wall_action' }] }, 'pro_wall_action without a detail is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:1' }] }, 'pro_wall_action never accepts a cancel (Play code 1)');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:9' }] }, 'pro_wall_action with an undefined Play code is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'pro_lifetime' }] }, 'pro_wall_action carrying a product id is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'GPA.3345-1234-5678-90123' }] }, 'pro_wall_action carrying an order id is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'buy_tap:yearly' }] }, 'pro_wall_action carrying a plan is rejected');
+  await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'pro_wall_action', detail: 'billing_error:4.99' }] }, 'one bad pro_wall_action detail rejects the whole batch');
   console.log(`hd-events: ${checks} checks passed`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
