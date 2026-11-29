@@ -89,6 +89,12 @@ check(body.app_version === '1.23.0' && body.source === 'web', 'version and web s
 check(mod.webSourceFor(false, 'homedesignerapp.com') === 'web', 'production web host reports web');
 check(mod.webSourceFor(false, 'localhost') === 'web-dev' && mod.webSourceFor(false, '127.0.0.1') === 'web-dev', 'local dev hosts report web-dev');
 check(mod.webSourceFor(true, 'homedesignerapp.com') === 'web-dev', 'a Vite dev build reports web-dev');
+check(mod.webLanding('?utm_source=reddit&utm_campaign=j6', '', 'homedesignerapp.com') === 'reddit:j6', 'a tagged web link reports source:campaign');
+check(mod.webLanding('?utm_source=reddit', 'https://www.reddit.com/r/x/comments/abc', 'homedesignerapp.com') === 'reddit', 'utm without campaign reports the source; the tag beats the referrer');
+check(mod.webLanding('', 'https://www.reddit.com/r/SideProject/comments/abc/', 'homedesignerapp.com') === 'ref:reddit.com', 'an untagged visit from another site reports only its host');
+check(mod.webLanding('', 'https://homedesignerapp.com/floor-plans/', 'homedesignerapp.com') === undefined, 'our own landing pages are not a source');
+check(mod.webLanding('?plan=kl1', '', 'homedesignerapp.com') === undefined, 'no tag and no referrer reports nothing');
+check(mod.webLanding('?utm_source=Bad Value!&utm_campaign=x y', '', 'h') === 'bad-value-:x-y', 'tags are slugged to the worker detail charset');
 const names = body.events.map((e) => e.event);
 check(names.join() === 'app_first_open,template_chosen,editor_opened,view_3d_opened,import_result,pro_wall_shown,pro_wall_shown,export,export,export,export', 'once-per-session steps fire once; import/pro wall/export are not deduped');
 check(body.events.slice(-4).map((e) => e.detail).join() === 'png,pdf,dxf,ifc', 'export carries its kind as the detail');

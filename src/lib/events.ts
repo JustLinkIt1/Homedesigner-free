@@ -114,6 +114,24 @@ export function webSourceFor(dev: boolean, host: string): string {
   return dev || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(host) ? 'web-dev' : 'web';
 }
 
+/**
+ * Where a web first open came from, carried on `app_first_open` as its detail
+ * (the session `source` stays `web`, which the daily reads rely on). A tagged
+ * link wins (`?utm_source=reddit&utm_campaign=j6` -> "reddit:j6"); otherwise
+ * another site's referrer host ("ref:reddit.com"); otherwise nothing. Only the
+ * host of a referrer is kept, never its path.
+ */
+export function webLanding(search: string, referrer: string, ownHost: string): string | undefined {
+  const tagged = sourceFromReferrer(search.replace(/^\?/, ''));
+  if (tagged !== 'organic') return tagged;
+  try {
+    const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, '');
+    const own = ownHost.toLowerCase().replace(/^www\./, '');
+    if (host && host !== own) return slug(`ref:${host}`, 64) || undefined;
+  } catch { /* no or bad referrer */ }
+  return undefined;
+}
+
 function readSource(): Promise<string> {
   if (!sourcePromise) {
     sourcePromise = (async () => {
@@ -241,7 +259,13 @@ export function initEvents(): void {
       }
     } catch { /* no storage: never claim a first open we cannot remember */ }
     initFirst3D(first); // only the launch that creates an install may get first-project-in-3D
-    if (first) trackEvent('app_first_open');
+    if (first) {
+      let landing: string | undefined;
+      try {
+        if (!Capacitor.isNativePlatform()) landing = webLanding(location.search, document.referrer, location.hostname);
+      } catch { /* ignore */ }
+      trackEvent('app_first_open', landing);
+    }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void flush(true);
     });
