@@ -122,8 +122,9 @@ try {
       'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
       'cleanExport:saved', 'cleanExport:render', '3d_exit', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
       'direct'].map((f) => `later:${f.toLowerCase()}`),
+    'later:other',
   ];
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 46 details');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 47 details');
   {
     const wallInstall = '5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73';
     const n = count();

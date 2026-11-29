@@ -215,8 +215,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
   check(PRO_WALL_ACTIONS.join() === ['buy_tap,billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
-    ...PRO_WALL_FROM.map((f) => `later:${f}`)].join(),
-    'pro_wall_action has exactly the 46 details');
+    ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other'].join(),
+    'pro_wall_action has exactly the 47 details');
   check(PRO_WALL_FROM.length === 26, 'later covers 26 walls');
   {
     // PRO_WALL_FROM must match what pro_wall_shown can carry: every ProTrigger, every ProFeature, and 'direct'.
@@ -225,7 +225,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     const shown = [...lits('ProTrigger'), ...lits('ProFeature'), 'direct'].sort().join();
     check([...PRO_WALL_FROM].sort().join() === shown, 'later:<wall> covers exactly the ProTrigger + ProFeature + direct values');
     const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
-    check(modal.includes("trackProWallAction(`later:${upsellTrigger ?? upsellFeature ?? 'direct'}`);")
+    check(modal.includes("trackProWallLater(upsellTrigger ?? upsellFeature ?? 'direct');")
       && modal.includes("trackEvent('pro_wall_shown', upsellTrigger ?? upsellFeature ?? 'direct')"), 'Maybe later reports the same wall value pro_wall_shown does');
   }
   check(!PRO_WALL_ACTIONS.includes('billing_error:1'), 'no cancel detail exists');
@@ -244,14 +244,20 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_wall_action');
   for (let i = 0; i < 4; i++) await flush(); // 20 per request
   const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
-  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 46 details (slugged to lowercase) and drops anything else');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 47 details (slugged to lowercase) and drops anything else');
   check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
   // Web: trackProWallAction is a no-op (the web keeps pro_checkout).
   sent.length = 0;
   trackProWallAction('buy_tap');
   trackProWallAction('billing_error:6');
+  mod.trackProWallLater('projects:new');
+  mod.trackProWallLater('somethingNew');
   await flush();
   check(sent.length === 0, 'trackProWallAction sends nothing on web');
+  {
+    const ev = readFileSync('src/lib/events.ts', 'utf8');
+    check(/export function trackProWallLater\(from: string\): void \{\s*const known = \(PRO_WALL_FROM as readonly string\[\]\)\.includes\(from\);\s*trackProWallAction\(`later:\$\{known \? from : 'other'\}`\);/.test(ev), 'an unknown wall is sent as later:other');
+  }
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
   check(PRO_WALL_ACTIONS.every((d) => server.includes(`'${d.toLowerCase()}'`)) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
   // Wiring in proStore.purchase: buy_tap after the busy guard and before the provider call; errors mapped.

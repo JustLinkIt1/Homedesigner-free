@@ -41,7 +41,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:catalog:item', 'later:catalog:opening', 'later:catalog:appliance', 'later:catalog:uppers', 'later:catalog:corner',
     'later:cleanexport:saved', 'later:cleanexport:render', 'later:3d_exit',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
-    'later:voicetour', 'later:direct',
+    'later:voicetour', 'later:direct', 'later:other',
   ]),
 };
 export const HD_EVENTS_PER_REQUEST = 20;

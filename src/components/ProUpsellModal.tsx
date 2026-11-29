@@ -10,7 +10,7 @@ import { useAuthStore } from '../store/authStore';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
 import { toast } from '../lib/ui';
-import { trackEvent, trackProWallAction } from '../lib/events';
+import { trackEvent, trackProWallLater } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import Modal from './Modal';
 
@@ -419,7 +419,7 @@ export default function ProUpsellModal() {
             className="pro-later"
             onClick={() => {
               // Android only (a no-op on web): which wall was left, never a plan or price.
-              trackProWallAction(`later:${upsellTrigger ?? upsellFeature ?? 'direct'}`);
+              trackProWallLater(upsellTrigger ?? upsellFeature ?? 'direct');
               closeUpsell();
             }}
           >

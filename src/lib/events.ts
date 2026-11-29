@@ -75,6 +75,7 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
+  'later:other',
 ];
 
 /**
@@ -304,6 +305,13 @@ export function trackProCheckout(stage: ProCheckoutStage): void {
 export function trackProWallAction(detail: string): void {
   if (!Capacitor.isNativePlatform()) return;
   trackEvent('pro_wall_action', detail);
+}
+
+/** "Maybe later" tapped on the Pro wall `from` (the value pro_wall_shown sent).
+ * Android only. A wall not in PRO_WALL_FROM is sent as `later:other`. */
+export function trackProWallLater(from: string): void {
+  const known = (PRO_WALL_FROM as readonly string[]).includes(from);
+  trackProWallAction(`later:${known ? from : 'other'}`);
 }
 
 /** One step of Photo mode (path-traced vs raster), on web and Android. */
