@@ -1497,6 +1497,13 @@ function readyPlans() {
 `;
 }
 
+// The kitchen-layout hub in the footer of the home pages (A5, 29 Nov 2026): /,
+// /fr/ and /de/ did not link to it. The words are the hub's own title up to the
+// colon. Spanish has no hub and gets no link. Home pages only; site/index.html
+// carries the English link by hand.
+const kitchenHubNav = (code) => klText(code, KITCHEN_HUB[code]).title.split(':')[0].trim();
+const kitchenHubLink = (code) => (KITCHEN_HUB[code] ? `      <a href="${KITCHEN_HUB[code].path}">${esc(kitchenHubNav(code))}</a>\n` : '');
+
 function header(code, current) {
   const { ui } = LANGS[code];
   return `  <header>
@@ -1534,15 +1541,15 @@ function getTheApp(code) {
     </section>`;
 }
 
-/** Footer, ending with the same page in the other languages. */
-function footer(code, paths) {
+/** Footer, ending with the same page in the other languages. `home`: a landing page, which also links the kitchen-layout hub. */
+function footer(code, paths, home = false) {
   const { ui } = LANGS[code];
   return `  <footer>
     <div class="wrap row">
       <span>© ${UPDATED.slice(0, 4)} HomeDesigner</span>
       <span class="spacer"></span>
       ${topicsIn(code).map((t) => `<a href="${topicPath(t, code)}">${esc(t[code].nav)}</a>`).join('\n      ')}
-${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n` : ''}      <a href="/buy/">Pro</a>
+${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n` : ''}${home ? kitchenHubLink(code) : ''}      <a href="/buy/">Pro</a>
       <a href="/privacy">${esc(ui.privacy)}</a>
       <a href="/terms/">${esc(ui.terms)}</a>
     </div>
@@ -1730,7 +1737,7 @@ ${topicsIn(code).map((t) => {
 ${getTheApp(code)}
   </main>
 
-${footer(code, paths)}
+${footer(code, paths, true)}
 </body>
 </html>
 `;
