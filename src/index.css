@@ -1849,6 +1849,195 @@ button.brand:hover .brand-name {
   background: var(--surface-2);
 }
 
+/* Measure result card (1.22.60): the second tap of the Measure tool. Same
+   shell as the calibration card; the measured length is the one thing it is
+   for, so that is the big line. "Set scale" is the quiet way on to the
+   calibration card; "Dismiss" closes. */
+.measure-card.mc-result {
+  width: auto;
+  min-width: 220px;
+  max-width: calc(100% - 24px);
+  text-align: center;
+}
+.measure-card.mc-result .mc-sub {
+  margin-top: 0;
+  font-size: 12px;
+  font-weight: 600;
+}
+.measure-card .mc-value {
+  margin: 1px 0 11px;
+  font-size: 26px;
+  line-height: 1.15;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  white-space: nowrap;
+}
+.measure-card .mc-setscale {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--brand);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.measure-card .mc-setscale:hover {
+  background: var(--surface-2);
+  border-color: var(--brand);
+}
+.measure-card.mc-result .mc-dismiss {
+  flex: 1;
+  background: var(--surface-2);
+  color: var(--text);
+  white-space: nowrap;
+}
+.measure-card.mc-result .mc-dismiss:hover {
+  background: var(--surface-3);
+}
+/* Phones and small tablets: the floor switcher (top-left) and the Pro chip
+   (top-right) share the card's old row and stuck out from behind it on both
+   sides. Both measure cards drop to the row beneath them. */
+@media (max-width: 880px) {
+  .measure-card {
+    top: 66px;
+  }
+}
+@media (pointer: coarse) {
+  .measure-card .mc-actions button {
+    min-height: 44px;
+  }
+}
+
+/* Touch length entry while drawing a wall chain (1.22.60).
+   Button and field share one slot under the Finish / cancel pill; Canvas2D
+   measures the pill and sets top/left/right inline. The values here are the
+   fallback for the frame before that measurement lands. Top-anchored, so the
+   soft keyboard (which takes the bottom) can never cover it. */
+.length-entry-btn,
+.length-entry {
+  position: absolute;
+  top: 72px;
+  right: 12px;
+  z-index: 8;
+}
+.length-entry-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 44px;
+  min-width: 44px;
+  max-width: calc(100% - 24px);
+  padding: 0 16px 0 13px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  box-shadow: var(--shadow-md);
+  color: var(--text);
+  font-weight: 700;
+  font-size: 13px;
+  white-space: nowrap;
+  touch-action: manipulation;
+}
+.length-entry-btn .icon {
+  width: 17px;
+  height: 17px;
+  color: var(--brand);
+  flex: none;
+}
+.length-entry-btn:active {
+  background: var(--surface-2);
+}
+/* Mouse and keyboard: typing digits on the canvas already does this, with the
+   live readout beside the cursor. A second control would only be clutter. */
+.length-entry-btn[data-coarse="0"] {
+  display: none;
+}
+/* The field: the dim-edit look (brand outline, right-aligned bold number,
+   unit after it), scaled up to finger size, plus a tick that commits. */
+.length-entry {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 6px;
+  background: var(--surface);
+  border: 1px solid var(--brand);
+  border-radius: 12px;
+  box-shadow: var(--shadow-md);
+}
+.length-entry input {
+  width: 92px;
+  height: 38px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  /* 16px: below that iOS zooms the page when the field takes focus. */
+  font-size: 16px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+  background: var(--surface);
+  text-align: right;
+}
+.length-entry input::placeholder {
+  color: var(--text-2);
+  font-weight: 500;
+  opacity: 0.55;
+}
+.length-entry input:focus {
+  outline: none;
+  border-color: var(--brand);
+}
+.length-entry[data-bad="1"],
+.length-entry[data-bad="1"] input,
+.length-entry[data-bad="1"] input:focus {
+  border-color: var(--danger);
+}
+.length-entry-unit {
+  font-weight: 700;
+  font-size: 13px;
+  color: var(--text-2);
+  padding: 0 2px;
+}
+.length-entry-ok {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  flex: none;
+  border-radius: 9px;
+  background: var(--brand);
+  color: #fff;
+  touch-action: manipulation;
+}
+.length-entry-ok:hover {
+  background: var(--brand-600);
+}
+.length-entry-ok .icon {
+  width: 20px;
+  height: 20px;
+  stroke-width: 3;
+}
+
+/* Soft keyboard up on a phone whose WebView shrinks the layout (about 420 px
+   left of an 800 px screen): the zoom column and the bottom toggles are
+   anchored to the bottom half and would ride up over the field and the wall.
+   They are no use while a number is being typed, so they step aside. */
+.length-entry {
+  z-index: 9;
+}
+@media (max-height: 520px) {
+  .stage-wrap:has(.length-entry) .zoom-buttons,
+  .stage-wrap:has(.length-entry) .hud {
+    display: none;
+  }
+}
+
 /* Inline dimension-length editor — sits over a tapped wall length label */
 .dim-edit {
   position: absolute;

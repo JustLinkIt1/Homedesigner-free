@@ -3,6 +3,7 @@ import { nextStageSize } from '../../lib/stageSize';
 import { useShallow } from 'zustand/react/shallow';
 import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Image as KImage } from 'react-konva';
 import Konva from 'konva';
+import { Check, Ruler } from 'lucide-react';
 import { useDesign } from '../../store/designStore';
 import { useHtmlImage } from '../../lib/useHtmlImage';
 import {
@@ -885,16 +886,79 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     setLengthEntry(lengthInput);
     setLengthInput('');
   };
+  const [lengthBad, setLengthBad] = useState(false);
+  const lengthFieldRef = useRef<HTMLInputElement>(null);
   const submitLengthEntry = () => {
     if (lengthEntry === null) return;
-    // Invalid or <= 0: no point, the field stays open for a correction.
+    // Invalid or <= 0: no point, the field stays open for a correction (and
+    // says so: red outline, focus back in the field so the keyboard stays up).
     if (commitTypedLength(lengthEntry)) setLengthEntry(null);
+    else {
+      setLengthBad(true);
+      lengthFieldRef.current?.focus();
+    }
   };
   const chainingNow = (tool === 'wall' || tool === 'halfWall' || tool === 'fence') && draft.length > 0;
   // The field only makes sense while a chain is in progress.
   useEffect(() => {
     if (!chainingNow) setLengthEntry(null);
   }, [chainingNow]);
+  // Where the Length button / field sits: directly under the Finish / cancel
+  // pill, hanging from its right end (under Finish and the cancel button).
+  // Top-anchored on purpose: the soft keyboard takes the BOTTOM of the screen
+  // whether the WebView resizes the layout or only the visual viewport, so a
+  // control under the pill is never behind it. The pill belongs to App and its
+  // height changes with the language (the hint wraps on phones), so it is
+  // measured rather than assumed.
+  const [chainDock, setChainDock] = useState<{ top: number; left: number; right: number } | null>(null);
+  useEffect(() => {
+    if (!chainingNow) {
+      setChainDock(null);
+      return;
+    }
+    let ro: ResizeObserver | null = null;
+    const measurePill = () => {
+      const wrap = wrapRef.current;
+      const pill = wrap?.parentElement?.querySelector('.draw-affordance') ?? document.querySelector('.draw-affordance');
+      if (!wrap || !pill) return;
+      const w = wrap.getBoundingClientRect();
+      const r = pill.getBoundingClientRect();
+      const next = {
+        top: Math.round(r.bottom - w.top) + 8,
+        left: Math.max(8, Math.round(r.left - w.left)),
+        right: Math.max(8, Math.round(w.right - r.right)),
+      };
+      setChainDock((cur) =>
+        cur && cur.top === next.top && cur.left === next.left && cur.right === next.right ? cur : next);
+      if (!ro && typeof ResizeObserver !== 'undefined') {
+        ro = new ResizeObserver(measurePill);
+        ro.observe(pill);
+        ro.observe(wrap);
+      }
+    };
+    // The pill mounts a render after the first point lands; look again then.
+    measurePill();
+    const raf = requestAnimationFrame(measurePill);
+    const late = window.setTimeout(measurePill, 250);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(late);
+      ro?.disconnect();
+    };
+  }, [chainingNow]);
+  // Never sit on the corner you are drawing from: if the chain's last point is
+  // under the right-hand slot, hang from the pill's left end instead.
+  const chainDockStyle = (() => {
+    const last = draft[draft.length - 1];
+    if (!chainDock || !last) return undefined;
+    const px = last.x * zoom + pan.x;
+    const py = last.y * zoom + pan.y;
+    const slotLeft = size.w - chainDock.right - 190;
+    const under = py > chainDock.top - 20 && py < chainDock.top + 68 && px > slotLeft - 20;
+    return under
+      ? { top: chainDock.top, left: chainDock.left, right: 'auto' as const }
+      : { top: chainDock.top, right: chainDock.right };
+  })();
   // Tapping outside cancels (the canvas never takes focus, so onBlur alone
   // would not fire on touch; same reasoning as the dimEdit listener below).
   const lengthEntryOpen = lengthEntry !== null;
@@ -2563,22 +2627,37 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           cancel affordance and of the soft keyboard at 360 px), and whether to
           hide the button on fine pointers via [data-coarse="0"]. Classes:
           .length-entry-btn, .length-entry, .length-entry-unit. No OK/Place
-          button: no catalog key exists; Enter on the soft keyboard commits. */}
+          button: no catalog key exists; Enter on the soft keyboard commits.
+          DESIGN: shown on touch only (CSS hides [data-coarse="0"]; a mouse
+          user types digits straight onto the canvas). The field opens in the
+          button's own slot, so nothing jumps. The tick is an icon, not a word:
+          it commits like Enter and carries the same 'Length' label. */}
       {chainingNow && lengthEntry === null && (
         <button
           type="button"
           className="length-entry-btn"
           data-coarse={IS_COARSE ? '1' : '0'}
+          style={chainDockStyle}
           aria-label={tr('Length')}
           onPointerDown={(e) => e.stopPropagation()}
-          onClick={openLengthEntry}
+          onClick={() => {
+            setLengthBad(false);
+            openLengthEntry();
+          }}
         >
+          <Ruler className="icon" aria-hidden="true" />
           {tr('Length')}
         </button>
       )}
       {chainingNow && lengthEntry !== null && (
-        <div className="length-entry" onPointerDown={(e) => e.stopPropagation()}>
+        <div
+          className="length-entry"
+          data-bad={lengthBad ? '1' : undefined}
+          style={chainDockStyle}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           <input
+            ref={lengthFieldRef}
             type="text"
             inputMode="decimal"
             enterKeyHint="done"
@@ -2586,7 +2665,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             aria-label={tr('Length')}
             autoFocus
             value={lengthEntry}
-            onChange={(e) => setLengthEntry(e.target.value)}
+            aria-invalid={lengthBad || undefined}
+            placeholder={units === 'imperial' ? '10' : '3.5'}
+            onChange={(e) => {
+              setLengthBad(false);
+              setLengthEntry(e.target.value);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
@@ -2597,6 +2681,17 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             }}
           />
           <span className="length-entry-unit">{units === 'imperial' ? 'ft' : 'm'}</span>
+          <button
+            type="button"
+            className="length-entry-ok"
+            aria-label={tr('Length')}
+            // Keep focus in the field: the keyboard must not drop and bounce
+            // the layout between the tap and the commit.
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={submitLengthEntry}
+          >
+            <Check className="icon" aria-hidden="true" />
+          </button>
         </div>
       )}
 
@@ -2605,8 +2700,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           (.mc-result, .mc-setscale). 'Set scale' opens the calibration card
           below. */}
       {tool === 'measure' && measureSeg && measure.phase === 'result' && (
-        <div className="measure-card mc-result">
-          <div className="mc-sub">{tr('Measured:')} {formatLength(dist(measureSeg.a, measureSeg.b), units)}</div>
+        <div className="measure-card mc-result" role="status">
+          <div className="mc-sub">{tr('Measured:')}</div>
+          <div className="mc-value">{formatLength(dist(measureSeg.a, measureSeg.b), units)}</div>
           <div className="mc-actions">
             <button className="mc-setscale" onClick={() => dispatchMeasure({ type: 'setScale' })}>
               {tr('Set scale')}
