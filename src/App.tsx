@@ -742,8 +742,11 @@ export default function App() {
           )}
 
           {drawing && (
-            <div className="draw-affordance">
-              <span>
+            // `chain`: the pill that carries undo-point / Finish / cancel. On
+            // phones (<= 480 px) it drops the hint and the undo label so it
+            // stays one row of controls; see .draw-affordance.chain in CSS.
+            <div className={`draw-affordance${tool === 'wall' || tool === 'halfWall' || tool === 'fence' || (view === '3d' && tool === 'room') ? ' chain' : ''}`}>
+              <span className="draw-hint">
                 {view === '2d' && tool === 'room'
                   ? t('Drag to size the room')
                   : coarsePointer
@@ -792,8 +795,8 @@ export default function App() {
                 </label>
               )}
               {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || (view === '3d' && tool === 'room')) && (
-                <button className="undo-point-btn" onClick={() => drawBridge.undoPoint?.()} aria-label={t('Undo last point')}>
-                  <RotateCcw className="icon" /> {t('Undo point')}
+                <button className="undo-point-btn" onClick={() => drawBridge.undoPoint?.()} aria-label={t('Undo last point')} title={t('Undo last point')}>
+                  <RotateCcw className="icon" /> <span className="undo-label">{t('Undo point')}</span>
                 </button>
               )}
               {!(view === '2d' && tool === 'room') && (

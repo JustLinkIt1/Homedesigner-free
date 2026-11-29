@@ -6917,3 +6917,31 @@ input[type='checkbox']:disabled {
 .account-card > .account-copy:first-child {
   grid-column: 1 / 3;
 }
+
+/* Phones (<= 480 px): the chain pill is one row of controls and nothing else.
+   The hint beside them wrapped to one word per line (and in German sat under
+   "Punkt zurücknehmen"), making the pill 130-160 px tall over the drawing.
+   By the time this pill shows, the first corner is already down, so the hint
+   has done its job; the undo button keeps its icon, aria-label and title. */
+@media (max-width: 480px) {
+  .draw-affordance.chain {
+    padding: 8px;
+    gap: 8px;
+    white-space: nowrap;
+  }
+  .draw-affordance.chain > .draw-hint,
+  .draw-affordance.chain .undo-label {
+    display: none;
+  }
+  .draw-affordance.chain .undo-point-btn {
+    width: 44px;
+    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .draw-affordance.chain .undo-point-btn .icon {
+    width: 18px;
+    height: 18px;
+  }
+}
