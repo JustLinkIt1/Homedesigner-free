@@ -7,7 +7,7 @@
 // tapped, selected or dragged and costs a single path fill on weak phones.
 // Wall bodies are the same true-mitered polygons the editor draws for the
 // active floor, filled translucent in one pass (so joints never double up),
-// with a dashed centre-line on top: "dashed + pale" is the plan convention for
+// with a cased, dashed centre-line on top: "dashed + pale" is the plan convention for
 // "something on another level", and it stays readable over a traced
 // background image where a pale fill alone would wash out.
 import { memo, useMemo } from 'react';
@@ -23,6 +23,8 @@ interface Props {
   fill: string;
   /** Dashed centre-line ink. */
   line: string;
+  /** Solid casing under the dashes, for contrast over room floor textures. */
+  halo: string;
 }
 
 /** Flat [x0, y0, x1, y1, ...] rings, all wound the same way so a single
@@ -46,7 +48,7 @@ function bodyRings(walls: readonly Wall[]): number[][] {
   return rings;
 }
 
-function FloorUnderlay({ walls, fill, line }: Props) {
+function FloorUnderlay({ walls, fill, line, halo }: Props) {
   const rings = useMemo(() => bodyRings(walls), [walls]);
   if (walls.length === 0) return null;
   return (
@@ -73,9 +75,16 @@ function FloorUnderlay({ walls, fill, line }: Props) {
           ctx.moveTo(w.start.x, w.start.y);
           ctx.lineTo(w.end.x, w.end.y);
         }
-        ctx.strokeStyle = line;
-        ctx.lineWidth = 1.25 * px;
         ctx.lineCap = 'butt';
+        // Casing first, then the dashes on the same path: the ghost now sits
+        // on top of this floor's room fills, and one grey cannot contrast with
+        // both dark oak and white tile. A pale casing under a darker dash (the
+        // reverse in dark theme) reads on any floor and vanishes on bare canvas.
+        ctx.strokeStyle = halo;
+        ctx.lineWidth = 3.5 * px;
+        ctx.stroke();
+        ctx.strokeStyle = line;
+        ctx.lineWidth = 1.5 * px;
         ctx.setLineDash([7 * px, 5 * px]);
         ctx.stroke();
         ctx.setLineDash([]);

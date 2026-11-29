@@ -1679,13 +1679,6 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             ))}
           </Group>
 
-          {/* Floor below (1.22.59): faint, non-interactive ghost of the storey
-              underneath — above the grid, below this floor's rooms and walls.
-              Own Group so planCapture can hide it like the grid. */}
-          <Group ref={underlayRef} listening={false}>
-            <FloorUnderlay walls={underlayWalls} fill={C.underlayFill} line={C.underlayLine} />
-          </Group>
-
           {/* Rooms (floors) — selected one drawn last so its outline sits
               above its neighbours (mirrors the wall ordering below). */}
           {[...rooms]
@@ -1717,6 +1710,16 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               </Group>
             );
           })}
+
+          {/* Floor below (1.22.59): faint, non-interactive ghost of the storey
+              underneath. Above the grid AND this floor's room fills (inside a
+              room is exactly where interior walls get lined up), below this
+              floor's walls, openings, furniture and selection handles. Not
+              listening, so rooms underneath stay tappable. Own Group so
+              planCapture can hide it like the grid. */}
+          <Group ref={underlayRef} listening={false}>
+            <FloorUnderlay walls={underlayWalls} fill={C.underlayFill} line={C.underlayLine} halo={C.underlayHalo} />
+          </Group>
 
           {/* Walls — selected one drawn last so its handles sit above every
               other wall body (otherwise an adjoining wall covers the corner). */}

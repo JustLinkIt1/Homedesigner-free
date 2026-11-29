@@ -96,9 +96,10 @@ export function initTheme(): void {
 export interface CanvasColors {
   gridMinor: string;
   gridMajor: string;
-  /** Floor-below ghost (1.22.59): translucent wall body + dashed centre-line. */
+  /** Floor-below ghost (1.22.59): translucent wall body + cased, dashed centre-line. */
   underlayFill: string;
   underlayLine: string;
+  underlayHalo: string;
   handleFill: string;
   handleStroke: string;
   selection: string;
@@ -121,7 +122,8 @@ const LIGHT: CanvasColors = {
   gridMinor: '#e4e4dd',
   gridMajor: '#d2d2c9',
   underlayFill: 'rgba(84,96,120,0.2)',
-  underlayLine: 'rgba(84,96,120,0.6)',
+  underlayLine: 'rgba(52,62,84,0.72)',
+  underlayHalo: 'rgba(255,255,255,0.55)',
   handleFill: '#ffffff',
   handleStroke: '#0d63f8',
   selection: '#0d63f8',
@@ -142,7 +144,8 @@ const DARK: CanvasColors = {
   gridMinor: '#22252c',
   gridMajor: '#2c303a',
   underlayFill: 'rgba(150,162,186,0.2)',
-  underlayLine: 'rgba(160,172,196,0.6)',
+  underlayLine: 'rgba(196,206,226,0.75)',
+  underlayHalo: 'rgba(8,11,18,0.5)',
   handleFill: '#1e2128',
   handleStroke: '#3b82ff',
   selection: '#3b82ff',
