@@ -35,3 +35,4 @@ store/clips/
 
 # Smoke suite Vite dev-server output, overwritten each run.
 tests/.smoke-vite.log
+tests/.length-entry-vite.log
