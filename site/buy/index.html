@@ -79,7 +79,14 @@
     .btn .ic { width: 18px; height: 18px; flex: none; }
     .nav .btn { padding: 9px 18px; font-size: 13.5px; }
     @media (max-width: 860px) { .nav .links { display: none; } }
-    @media (max-width: 560px) { .nav .btn.hide-sm { display: none; } }
+    @media (max-width: 480px) {
+      /* Two header buttons on a phone: tighten them and let the logo fall
+         back to its icon when the wordmark no longer fits (as site.css does). */
+      .nav { gap: 10px; }
+      .nav .btn { padding: 9px 12px; font-size: 13px; flex: none; }
+      .nav .logo { flex-wrap: wrap; align-content: flex-start; row-gap: 12px; height: 32px; min-width: 32px; overflow: hidden; gap: 8px; font-size: 15px; line-height: 32px; white-space: nowrap; }
+      .nav .logo img { flex: none; }
+    }
 
     .hero { padding: 132px 0 22px; text-align: center; position: relative; }
     .hero::before {
@@ -172,7 +179,7 @@
         <a href="/buy/">Pro</a>
       </nav>
       <span class="spacer"></span>
-      <a class="btn hide-sm" href="/app/">Open web app</a>
+      <a class="btn" href="/app/">Open web app</a>
       <a class="btn primary" href="/app/?buy=pro">Buy Pro</a>
     </div>
   </header>
