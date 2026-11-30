@@ -691,8 +691,15 @@ function FrontDoorModel({ file, w, h, outSide }: { file: string; w: number; h: n
   );
 }
 
-/** A front door: closed, in its frame. A plain closed leaf stands in while the model loads. */
-function FrontDoor({ file, cx, w, h, outSide }: { file: string; cx: number; w: number; h: number; outSide: 1 | -1 }) {
+/** A front door: closed, in its frame. A plain closed leaf stands in while the model loads.
+ *  The model is built hinged at its -x jamb and opening towards -Z (its hinge knuckles
+ *  face indoors). Mirror it so the hinge jamb and the opening side follow the door's
+ *  Hinge and In / out flags the same way the 2D plan symbol does: unflipped, hinged
+ *  at the wall-start jamb and opening to the wall's -Z side. */
+function FrontDoor({ file, cx, w, h, outSide, flipHinge, flipSwing }: { file: string; cx: number; w: number; h: number; outSide: 1 | -1; flipHinge?: boolean; flipSwing?: boolean }) {
+  const native = outSide === 1 ? -1 : 1; // hinge x and opening z of the model once turned
+  const sx = native === (flipHinge ? 1 : -1) ? 1 : -1;
+  const sz = native === (flipSwing ? 1 : -1) ? 1 : -1;
   const plain = (
     <mesh position={[0, h / 2, 0]} castShadow>
       <boxGeometry args={[w * 0.96, h * 0.98, 0.045]} />
@@ -700,7 +707,7 @@ function FrontDoor({ file, cx, w, h, outSide }: { file: string; cx: number; w: n
     </mesh>
   );
   return (
-    <group position={[cx, 0, 0]}>
+    <group position={[cx, 0, 0]} scale={[sx, 1, sz]}>
       <DoorModelBoundary fallback={plain}>
         <Suspense fallback={plain}>
           <FrontDoorModel file={file} w={w} h={h} outSide={outSide} />
@@ -785,11 +792,11 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
   // wall only has the gap.
   if (isBay(o)) return null;
   const frontDoor = o.type === 'door' && o.style ? FRONT_DOOR_MODELS[o.style] : undefined;
-  if (frontDoor) return <FrontDoor file={frontDoor} cx={cx} w={w} h={h} outSide={outSide} />;
+  if (frontDoor) return <FrontDoor file={frontDoor} cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
   // A door in an outside wall is a back door: shut, and half glazed. Drawn the
   // indoor way it was a bare slab standing open to the garden.
   if (o.type === 'door' && exterior && (!o.style || o.style === 'single')) {
-    return <FrontDoor file="front_glazed" cx={cx} w={w} h={h} outSide={outSide} />;
+    return <FrontDoor file="front_glazed" cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
   }
 
   if (o.type === 'door') {
@@ -842,6 +849,38 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
             <boxGeometry args={[lw, h * 0.97, 0.035]} />
             <meshStandardMaterial color="#b9a58c" roughness={0.6} />
           </mesh>
+        </group>
+      );
+    }
+
+    if (o.style === 'garage' || o.style === 'shutter') {
+      // Overhead doors, shown shut: a sectional garage door (four panels with
+      // shallow grooves) or a slatted rolling shutter with its coil box at the
+      // head. Set to the outdoor face when the wall has one.
+      const garage = o.style === 'garage';
+      const z = exterior ? outSide * (thickness / 2 - 0.035) : 0;
+      const face = exterior ? outSide : 1;
+      const curtainH = garage ? h : h - 0.18;
+      const rows = garage ? 4 : Math.max(8, Math.round(curtainH / 0.1));
+      return (
+        <group>
+          {jambs}
+          <mesh position={[cx, curtainH / 2, z]} castShadow receiveShadow>
+            <boxGeometry args={[w * 0.995, curtainH, 0.04]} />
+            <meshStandardMaterial color={garage ? '#e9e9e6' : '#b9bec4'} roughness={garage ? 0.55 : 0.4} metalness={garage ? 0.1 : 0.6} />
+          </mesh>
+          {Array.from({ length: rows - 1 }, (_, i) => (
+            <mesh key={i} position={[cx, ((i + 1) * curtainH) / rows, z + face * 0.021]}>
+              <boxGeometry args={[w * 0.99, garage ? 0.012 : 0.006, 0.004]} />
+              <meshStandardMaterial color={garage ? '#c9cac7' : '#8f959c'} roughness={0.6} />
+            </mesh>
+          ))}
+          {!garage && (
+            <mesh position={[cx, h - 0.09, z]} castShadow>
+              <boxGeometry args={[w, 0.18, 0.2]} />
+              <meshStandardMaterial color="#9aa0a6" roughness={0.45} metalness={0.5} />
+            </mesh>
+          )}
         </group>
       );
     }
@@ -961,7 +1000,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
     if (o.style === 'double') {
       // Two half-width leaves, hinged at each jamb, both swung open.
       const leafLen = (w / 2) * 0.94;
-      const swing = o.flipSwing ? -1 : 1;
+      const swing = o.flipSwing ? 1 : -1; // unflipped opens to -Z, as the 2D symbol does
       return (
         <group>
           {jambs}
@@ -986,7 +1025,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
     const leafLen = w * 0.94;
     const hingeLeft = !o.flipHinge;
     const hingeX = hingeLeft ? leftX : rightX;
-    const swing = o.flipSwing ? -1 : 1;
+    const swing = o.flipSwing ? 1 : -1; // unflipped opens to -Z, as the 2D symbol does
     const openYaw = (hingeLeft ? -1 : 1) * swing * (Math.PI / 2.6);
     return (
       <group>

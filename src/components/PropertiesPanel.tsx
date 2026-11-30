@@ -241,6 +241,15 @@ function FenceCard({ wall }: { wall: Wall }) {
 function PlanCard() {
   const t = useI18n();
   const rotateDesign = useDesign((st) => st.rotateDesign);
+  const moveFloor = useDesign((st) => st.moveFloor);
+  const pick = useDesign((st) => st.floorMovePick);
+  const setPick = useDesign((st) => st.setFloorMovePick);
+  const units = useDesign((st) => st.units);
+  const floorCount = useDesign((st) => st.floors.length);
+  const [mx, setMx] = useState('');
+  const [my, setMy] = useState('');
+  const unitCm = units === 'imperial' ? 2.54 : 1;
+  const unitLabel = units === 'imperial' ? 'in' : 'cm';
   const wallCount = useDesign((st) => st.walls.length);
   const roomCount = useDesign((st) => st.rooms.length);
   const furnCount = useDesign((st) => st.furniture.length);
@@ -259,6 +268,45 @@ function PlanCard() {
             </button>
             <button data-tip={t('Rotate 90° right')} aria-label={t('Rotate 90° right')} onClick={() => rotateDesign(90)}>
               <RotateCw className="icon" />
+            </button>
+          </div>
+        </div>
+        {/* Move this floor: a tester imported a DXF onto the second floor and
+            could not line it up with the first. Two taps (a point on this floor,
+            then where it should land), or a typed offset. */}
+        <p className="prop-hint">
+          {floorCount > 1
+            ? t('Move everything on this floor, e.g. to line it up with the floor below.')
+            : t('Move everything on this floor.')}
+        </p>
+        <div className="prop-row">
+          <button
+            className={pick ? 'btn primary' : 'btn'}
+            style={{ width: '100%' }}
+            onClick={() => {
+              if (pick) { setPick(null); return; }
+              setPick('base');
+              toast.info(t('Tap a point on this floor to move from (a corner snaps).'));
+            }}
+          >
+            {pick ? t('Cancel move') : t('Move floor by two points')}
+          </button>
+        </div>
+        <div className="prop-row">
+          <label>{t('Move by')}</label>
+          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0, flex: 1 }}>
+            <input type="number" inputMode="decimal" aria-label={`X (${unitLabel})`} placeholder={`X ${unitLabel}`} value={mx} onChange={(e) => setMx(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+            <input type="number" inputMode="decimal" aria-label={`Y (${unitLabel})`} placeholder={`Y ${unitLabel}`} value={my} onChange={(e) => setMy(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+            <button
+              className="btn"
+              disabled={!(Number(mx) || Number(my))}
+              onClick={() => {
+                moveFloor((Number(mx) || 0) * unitCm, (Number(my) || 0) * unitCm);
+                setMx('');
+                setMy('');
+              }}
+            >
+              {t('Move')}
             </button>
           </div>
         </div>
@@ -1031,6 +1079,8 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                     <option value="sliding">{t('Sliding')}{proMark('door', 'sliding')}</option>
                     <option value="pocket">{t('Pocket')}{proMark('door', 'pocket')}</option>
                     <option value="bifold">{t('Bi-fold')}{proMark('door', 'bifold')}</option>
+                    <option value="garage">{t('Garage door')}</option>
+                    <option value="shutter">{t('Rolling shutter')}</option>
                     <option value="passage">{t('Passage (no leaf)')}</option>
                     <option value="arch">{t('Arch (no leaf)')}{proMark('door', 'arch')}</option>
                   </select>
@@ -1054,7 +1104,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                   </select>
                 )}
               </div>
-              {opening.type === 'door' && opening.style !== 'passage' && opening.style !== 'arch' && (
+              {opening.type === 'door' && !['passage', 'arch', 'garage', 'shutter'].includes(opening.style ?? '') && (
                 <div className="quick-transform opening-flips" role="group" aria-label={t('Door direction controls')}>
                   <button
                     onClick={() => s.updateOpening(opening.id, { flipHinge: !opening.flipHinge })}

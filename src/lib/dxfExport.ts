@@ -259,6 +259,13 @@ export function buildDxf(input: DxfExportInput): string {
         w.line(layer, at(t1, half), at(t1, -half));
       } else {
         const layer = P + LAYERS.door;
+        if (o.style === 'garage' || o.style === 'shutter') {
+          // Overhead door: the closed curtain across the opening, no swing.
+          w.line(layer, at(t0, 0), at(t1, 0));
+          w.line(layer, at(t0, half), at(t0, -half));
+          w.line(layer, at(t1, half), at(t1, -half));
+          continue;
+        }
         // Leaf hinged at t0, swinging to the +n side, plus its 90° arc — the
         // convention every plan uses, and what our importer looks for.
         const hinge = at(t0, 0);

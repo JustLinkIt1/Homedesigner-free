@@ -41,6 +41,8 @@ export function openingLabel(o: Opening): string {
       case 'sliding': return 'Sliding door';
       case 'pocket': return 'Pocket door';
       case 'bifold': return 'Bi-fold door';
+      case 'garage': return 'Garage door';
+      case 'shutter': return 'Rolling shutter';
       case 'passage': return 'Passage';
       case 'arch': return 'Arch';
       default: return 'Single door';

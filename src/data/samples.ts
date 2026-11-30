@@ -617,7 +617,7 @@ function suburbanClassic(): MaybeFloored {
       opening(g1.id, 'window', gN(1420), 170, 140, 90), // den
       opening(g2.id, 'window', gE(240), 150, 140, 90),
       opening(g2.id, 'window', gE(700), 90, 90, 140, 'casement'), // garage
-      opening(g3.id, 'door', gS(280), 420, 230, 0, 'double'), // garage door
+      opening(g3.id, 'door', gS(280), 420, 230, 0, 'garage'), // garage door
       opening(g3.id, 'window', gS(690), 160, 140, 90), // dining
       opening(g3.id, 'door', gS(940), 110, 215, 0), // front door
       opening(g3.id, 'window', gS(1310), 220, 140, 90), // living room

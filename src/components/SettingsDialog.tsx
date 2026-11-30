@@ -64,6 +64,10 @@ export default function SettingsDialog({
   const setUnits = useDesign((s) => s.setUnits);
   const showGrid = useDesign((s) => s.showGrid);
   const setShowGrid = useDesign((s) => s.setShowGrid);
+  const gridSize = useDesign((s) => s.gridSize);
+  const setGridSize = useDesign((s) => s.setGridSize);
+  const gridUnit = units === 'imperial' ? 2.54 : 1; // typed in inches or cm
+  const gridPresets = units === 'imperial' ? [1, 3, 6, 12, 24] : [5, 10, 25, 50, 100];
   const showDimensions = useDesign((s) => s.showDimensions);
   const setShowDimensions = useDesign((s) => s.setShowDimensions);
   const showFloorBelow = useDesign((s) => s.showFloorBelow);
@@ -268,6 +272,38 @@ export default function SettingsDialog({
               </button>
             </div>
             <p className="settings-hint">{t('Right angles keeps every wall at 0° or 90°, which is easier on a phone.')}</p>
+          </section>
+
+          <section>
+            <h3>{t('Grid size')}</h3>
+            <div className="seg" role="radiogroup" aria-label={t('Grid size')}>
+              {gridPresets.map((v) => (
+                <button
+                  key={v}
+                  className={Math.abs(gridSize - v * gridUnit) < 0.01 ? 'active' : ''}
+                  role="radio"
+                  aria-checked={Math.abs(gridSize - v * gridUnit) < 0.01}
+                  onClick={() => setGridSize(v * gridUnit)}
+                >
+                  {units === 'imperial' ? (v >= 12 ? `${v / 12}'` : `${v}"`) : `${v} cm`}
+                </button>
+              ))}
+            </div>
+            <div className="settings-row">
+              <label htmlFor="grid-custom">{t('Custom')} ({units === 'imperial' ? 'in' : 'cm'})</label>
+              <input
+                id="grid-custom"
+                type="number"
+                inputMode="decimal"
+                min={1}
+                key={gridSize}
+                defaultValue={Number((gridSize / gridUnit).toFixed(2))}
+                onBlur={(e) => setGridSize(Number(e.target.value) * gridUnit)}
+                onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                style={{ width: 80 }}
+              />
+            </div>
+            <p className="settings-hint">{t('Walls and corners snap to this grid while it is shown.')}</p>
           </section>
 
           <section>

@@ -100,6 +100,8 @@ export type OpeningStyle =
   | 'sliding'
   | 'pocket'
   | 'bifold'
+  | 'garage'
+  | 'shutter'
   | 'passage'
   | 'arch'
   | 'standard'

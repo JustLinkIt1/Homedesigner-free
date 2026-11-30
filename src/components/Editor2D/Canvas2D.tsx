@@ -174,6 +174,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // floor below. floorBelowWalls returns the stored array itself (or the shared
   // NO_UNDERLAY), so this selector is referentially stable and only re-renders
   // when that floor's walls, the floor list or the setting actually change.
+  const floorMovePick = useDesign((st) => st.floorMovePick);
   const underlayWalls = useDesign((st) =>
     st.showFloorBelow ? floorBelowWalls(st.floors, st.floorGeom, st.activeFloorId) : NO_UNDERLAY);
   const multi = selectedIds.length > 1;
@@ -521,7 +522,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // Snap target while dragging a shared corner: snap to OTHER corners (to merge
   // them) but ignore the endpoints belonging to the corner being dragged, which
   // would otherwise magnetize it back to its origin.
-  const snapCornerTarget = (p: Point, from: Point): Point => {
+  const snapCornerTarget = (p: Point, from: Point, anchor?: Point): Point => {
     let best: Point | null = null;
     let bestD = 18 / zoom;
     for (const w of walls) {
@@ -537,7 +538,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     if (best) return best;
     const under = nearestUnderlayCorner(p, 18 / zoom);
     if (under) return under;
-    return showGrid && !background ? snapToGrid(p, gridSize) : p;
+    const grid = showGrid && !background ? (pt: Point) => snapToGrid(pt, gridSize) : undefined;
+    // Dragging one end of a wall: hold it straight / at right angles from the
+    // other end, with the Wall angles setting, the same as when drawing. A
+    // tester dragging with the grid off watched the wall tilt off square.
+    if (anchor) return lockToAngle(anchor, p, grid, undefined, wallAngleLock);
+    return grid ? grid(p) : p;
   };
 
   // Records what kind of inference the last applySnaps() landed on, for the
@@ -734,6 +740,30 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       const fresh = Date.now() - swallowActRef.current < 1500;
       swallowActRef.current = 0;
       if (fresh) return;
+    }
+    // Move floor by two points: the first tap picks a point on this floor's
+    // plan, the second where it should land (e.g. the same corner on the floor
+    // below). Both snap to wall corners; the landing also to the floor below.
+    const pick = useDesign.getState().floorMovePick;
+    if (pick) {
+      const radius = (IS_COARSE ? 28 : 18) / zoom;
+      const pool = pick === 'base' ? walls : [...walls, ...underlayWalls];
+      let best: Point = p;
+      let bestD = radius;
+      for (const w of pool) for (const c of [w.start, w.end]) {
+        const d = dist(c, p);
+        if (d < bestD) { bestD = d; best = c; }
+      }
+      const st = useDesign.getState();
+      if (pick === 'base') {
+        st.setFloorMovePick({ ...best });
+        toast.info(tr('Now tap where that point should go.'));
+      } else {
+        st.moveFloor(best.x - pick.x, best.y - pick.y);
+        st.setFloorMovePick(null);
+        toast.success(tr('Floor moved.'));
+      }
+      return;
     }
     const snapped = applySnaps(p);
     if (tool === 'wall' || tool === 'halfWall' || tool === 'fence') {
@@ -1949,7 +1979,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                       zoom={zoom}
                       onStart={() => setCornerDrag({ from: w.start, to: w.start })}
                       onMove={(p) => {
-                        const sp = snapCornerTarget(p, w.start);
+                        const sp = snapCornerTarget(p, w.start, w.end);
                         setCornerDrag({ from: w.start, to: sp });
                         return sp;
                       }}
@@ -1967,7 +1997,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                       zoom={zoom}
                       onStart={() => setCornerDrag({ from: w.end, to: w.end })}
                       onMove={(p) => {
-                        const sp = snapCornerTarget(p, w.end);
+                        const sp = snapCornerTarget(p, w.end, w.start);
                         setCornerDrag({ from: w.end, to: sp });
                         return sp;
                       }}
@@ -2062,6 +2092,19 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     {/* leaf parked in the wall cavity + dashed track across */}
                     <Rect x={-wd / 2 - wd * 0.55} y={-t * 0.28} width={wd * 0.55} height={t * 0.56} fill={sel ? C.selection : '#b9a58c'} />
                     <Line points={[-wd / 2, 0, wd / 2, 0]} stroke={sel ? C.selection : '#aeb6c2'} strokeWidth={1.4 / zoom} dash={[6 / zoom, 5 / zoom]} />
+                    <Line points={[-wd / 2, -t / 2, -wd / 2, t / 2]} stroke="#cfd6e0" strokeWidth={2 / zoom} />
+                    <Line points={[wd / 2, -t / 2, wd / 2, t / 2]} stroke="#cfd6e0" strokeWidth={2 / zoom} />
+                  </>
+                ) : o.type === 'door' && (o.style === 'garage' || o.style === 'shutter') ? (
+                  <>
+                    {/* overhead door: the closed curtain across the opening; a
+                        garage door also shows its ceiling track running inwards */}
+                    <Line points={[-wd / 2, 0, wd / 2, 0]} stroke={sel ? C.selection : '#8a94a2'} strokeWidth={3 / zoom} />
+                    {o.style === 'garage' ? (
+                      <Line points={[-wd / 2, 0, -wd / 2, -Math.min(wd, 260), wd / 2, -Math.min(wd, 260), wd / 2, 0]} stroke={sel ? C.selection : '#aeb6c2'} strokeWidth={1.2 / zoom} dash={[6 / zoom, 5 / zoom]} />
+                    ) : (
+                      <Rect x={-wd / 2} y={-t / 2 - 14} width={wd} height={12} stroke={sel ? C.selection : '#aeb6c2'} strokeWidth={1.2 / zoom} dash={[4 / zoom, 4 / zoom]} />
+                    )}
                     <Line points={[-wd / 2, -t / 2, -wd / 2, t / 2]} stroke="#cfd6e0" strokeWidth={2 / zoom} />
                     <Line points={[wd / 2, -t / 2, wd / 2, t / 2]} stroke="#cfd6e0" strokeWidth={2 / zoom} />
                   </>
@@ -2542,6 +2585,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               MeasureView below needs a cursor to draw its rubber band, and
               touch has no hover — so on a phone the first tap used to produce
               no feedback whatsoever. */}
+          {floorMovePick && floorMovePick !== 'base' && (
+            <Group x={floorMovePick.x} y={floorMovePick.y} listening={false}>
+              <Circle radius={9 / zoom} fill={C.selection} opacity={0.22} />
+              <Circle radius={4 / zoom} fill={C.selection} />
+            </Group>
+          )}
           {tool === 'measure' && measureA && !measureSeg && (
             <Group x={measureA.x} y={measureA.y} listening={false}>
               <Circle radius={9 / zoom} fill={C.selection} opacity={0.22} />

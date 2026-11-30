@@ -107,6 +107,9 @@ interface DesignState extends DesignSnapshot {
   /** Lock objects: selection still works but nothing can be dragged/moved, so
    *  the view can be navigated without accidentally shifting furniture. */
   moveLock: boolean;
+  /** Move-floor picking: 'base' = waiting for the point to move from; a Point = base
+   *  picked, waiting for where it should land; null = off. Not saved. */
+  floorMovePick: null | 'base' | Point;
   sunTime: number; // 3D: time of day 0..24 driving sun angle/colour (renders)
   lightsOn: boolean; // 3D: artificial (lamp/LED) fixtures emit light
   street: boolean; // 3D: road, pavement, path, drive and fence in front of the house
@@ -204,6 +207,11 @@ interface DesignState extends DesignSnapshot {
   /** Uniformly scale the whole drawing's plan geometry (for calibration). */
   scaleDesign: (factor: number) => void;
   rotateDesign: (deg: number) => void;
+  /** Shift everything on the ACTIVE floor (walls, rooms, openings, furniture,
+   *  traced image) by dx/dy cm, e.g. to line an imported storey up with the one below. */
+  moveFloor: (dx: number, dy: number) => void;
+  setFloorMovePick: (v: null | 'base' | Point) => void;
+  setGridSize: (cm: number) => void;
   /** Move every wall endpoint at `from` to `to` (a shared corner moves together). */
   moveCorner: (from: Point, to: Point, tol?: number) => void;
 
@@ -244,8 +252,8 @@ const SETTINGS_KEY = 'homedesigner.settings.v1';
 
 /** Load persisted display settings (units, lighting) from their own key — kept
  *  out of the undo snapshot so changing them never pollutes history. */
-const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean } => {
-  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, moveLock: false, showFloorBelow: true };
+const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number } => {
+  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, moveLock: false, showFloorBelow: true, gridSize: 25 };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
@@ -261,6 +269,7 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
         // B4 (IFC customer, 28 Nov): grid and lock used to reset every session.
         showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : def.showGrid,
         moveLock: typeof s.moveLock === 'boolean' ? s.moveLock : def.moveLock,
+        gridSize: typeof s.gridSize === 'number' && s.gridSize >= 1 && s.gridSize <= 500 ? s.gridSize : def.gridSize,
         // 1.22.59: the floor below is shown/snappable in 2D unless switched off.
         showFloorBelow: typeof s.showFloorBelow === 'boolean' ? s.showFloorBelow : def.showFloorBelow,
       };
@@ -272,7 +281,7 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
 };
 
 /** Merge-write a settings patch so each setter keeps the others' values. */
-const persistSettings = (patch: Partial<{ units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean }>) => {
+const persistSettings = (patch: Partial<{ units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number }>) => {
   try {
     const cur = loadSettings();
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...cur, ...patch }));
@@ -509,7 +518,8 @@ export const useDesign = create<DesignState>((set, get) => {
     pan: { x: 400, y: 300 },
     showGrid: loadSettings().showGrid,
     showFloorBelow: loadSettings().showFloorBelow,
-    gridSize: 25,
+    gridSize: loadSettings().gridSize,
+    floorMovePick: null,
     showDimensions: true,
     dollhouse: true,
     walkMode: false,
@@ -556,6 +566,23 @@ export const useDesign = create<DesignState>((set, get) => {
       set({ dollhouse: b });
     },
     setWalkMode: (b) => set({ walkMode: b }),
+    setFloorMovePick: (v) => set({ floorMovePick: v }),
+    setGridSize: (cm) => {
+      if (!(cm >= 1 && cm <= 500)) return;
+      persistSettings({ gridSize: cm });
+      set({ gridSize: cm });
+    },
+    moveFloor: (dx, dy) => {
+      if (!Number.isFinite(dx) || !Number.isFinite(dy) || (Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01)) return;
+      const mv = (p: Point): Point => ({ x: p.x + dx, y: p.y + dy });
+      commit((d) => {
+        d.walls = d.walls.map((w) => ({ ...w, start: mv(w.start), end: mv(w.end) }));
+        d.rooms = d.rooms.map((r) => ({ ...r, points: r.points.map(mv) }));
+        d.furniture = d.furniture.map((f) => ({ ...f, position: mv(f.position) }));
+        // Openings sit at a 0..1 fraction along their wall, so they ride along.
+        if (d.background) d.background = { ...d.background, x: d.background.x + dx, y: d.background.y + dy };
+      });
+    },
     setMoveLock: (b) => {
       persistSettings({ moveLock: b });
       set({ moveLock: b });

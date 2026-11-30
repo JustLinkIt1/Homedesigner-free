@@ -58,7 +58,7 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
   const opening = !multi && s.selection.kind === 'opening'
     ? s.openings.find((entry) => entry.id === s.selection.id)
     : undefined;
-  const flippableDoor = opening?.type === 'door' && opening.style !== 'passage' && opening.style !== 'arch';
+  const flippableDoor = opening?.type === 'door' && !['passage', 'arch', 'garage', 'shutter'].includes(opening.style ?? '');
 
   const act = (action: () => void) => () => {
     tapLight();

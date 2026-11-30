@@ -21,6 +21,8 @@ const DOOR_STYLES: [OpeningStyle, string][] = [
   ['sliding', 'Sliding'],
   ['pocket', 'Pocket'],
   ['bifold', 'Bi-fold'],
+  ['garage', 'Garage door'],
+  ['shutter', 'Rolling shutter'],
   ['passage', 'Passage (no leaf)'],
   ['arch', 'Arch (no leaf)'],
 ];
@@ -51,7 +53,7 @@ export default function OpeningPopover({ id, x, y, onClose }: { id: string; x: n
   const kind = opening.type;
   const current = opening.style ?? (kind === 'door' ? 'single' : 'standard');
   const styles = kind === 'door' ? DOOR_STYLES : WINDOW_STYLES;
-  const leaf = kind === 'door' && current !== 'passage' && current !== 'arch';
+  const leaf = kind === 'door' && !['passage', 'arch', 'garage', 'shutter'].includes(current as string);
   const left = Math.min(Math.max(x, 140), window.innerWidth - 140);
   const top = Math.max(86, y - 14);
   const pick = (style: OpeningStyle) => {
