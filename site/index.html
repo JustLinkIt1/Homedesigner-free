@@ -89,9 +89,9 @@
     .btn.primary:hover { box-shadow: 0 12px 30px -10px rgba(13, 99, 248, 0.8); }
     .btn .ic { width: 18px; height: 18px; flex: none; }
     .nav .btn { padding: 9px 18px; font-size: 13.5px; }
-    /* Three CTAs do not fit a phone-width bar. Shed them in order of
-       importance as it narrows, so "Buy Pro" is the one that always survives. */
-    @media (max-width: 1040px) { .nav .nav-hide-md { display: none; } }
+    /* Three CTAs do not fit a phone-width bar. "Open web app" and "Buy Pro"
+       stay at every width; the Google Play button is the one that goes, since
+       the hero right below carries the Play badge. */
     @media (max-width: 720px) { .nav .nav-hide-sm { display: none; } }
 
     /* ---------- Hero ---------- */
@@ -115,6 +115,8 @@
     }
     .hero .ctas { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
     .note { margin-top: 16px; font-size: 13px; color: var(--text-2); }
+    .note .hero-alt { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+    .note .hero-alt:hover { color: var(--text); }
     .play-badge-link {
       display: inline-flex; align-items: center; border-radius: 14px;
       transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
@@ -350,8 +352,6 @@
 
     @media (max-width: 1180px) { .nav .links { display: none; } }
     @media (max-width: 720px) {
-      /* Phones: logo + one clear CTA. The hero right below offers both. */
-      .nav .btn:not(.primary) { display: none; }
       .nav .btn { padding: 9px 15px; font-size: 13px; }
       .hero { padding-top: 120px; }
       .hero h1 { font-size: clamp(24px, 8.2vw, 38px); }
@@ -362,6 +362,14 @@
       section.block { padding: 64px 0; }
       .access-steps { grid-template-columns: 1fr; }
       .access-step { min-height: 0; }
+    }
+    @media (max-width: 480px) {
+      /* Two header buttons on a phone: tighten them and let the logo fall
+         back to its icon when the wordmark no longer fits (as site.css does). */
+      .nav { gap: 10px; }
+      .nav .btn { padding: 9px 12px; font-size: 13px; flex: none; }
+      .nav .logo { flex-wrap: wrap; align-content: flex-start; row-gap: 12px; height: 32px; min-width: 32px; overflow: hidden; gap: 8px; font-size: 15px; line-height: 32px; white-space: nowrap; }
+      .nav .logo img { flex: none; }
     }
   </style>
   <script type="importmap">{"imports":{"three":"/assets/vendor/three/build/three.module.min.js"}}</script>
@@ -382,9 +390,9 @@
         <a href="/community/">Community</a>
       </nav>
       <span class="spacer"></span>
-      <a class="btn nav-hide-md" href="./app/">Open web app</a>
+      <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-nav">Open web app</a>
       <a class="btn nav-hide-sm" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener">Get it on Google Play</a>
-      <a class="btn primary" href="/buy/">Buy Pro</a>
+      <a class="btn" href="/buy/">Buy Pro</a>
     </div>
   </header>
 
@@ -401,8 +409,9 @@
           <a class="play-badge-link" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play">
             <img class="play-badge" src="./assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" />
           </a>
-          <a class="btn" href="./app/">Import a plan in your browser →</a>
+          <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Try it in your browser →</a>
         </div>
+        <p class="note"><a class="hero-alt" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Import a plan in your browser →</a></p>
         <p style="margin-top:20px;font-size:15px;font-weight:700"><a href="/ai-home-design/" style="color:#3d8bff">AI floor plan generator: describe your home, get a plan you can edit →</a></p>
         <div class="launch-proof" aria-label="Availability">
           <span>PDF · photo · DXF · DWG</span>
