@@ -59,36 +59,63 @@ interface Parsed {
   events: { event: string; detail: string | null }[];
 }
 
-function parse(raw: unknown): Parsed | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+/**
+ * Why a batch was refused, counted per UTC day in hd_event_refusals:
+ * `size` body over MAX_BODY_CHARS or more than HD_EVENTS_PER_REQUEST events;
+ * `parse` not JSON, or a bad shape / install / app_version / source / event entry;
+ * `name` an event name the route does not accept; `detail` a detail failing
+ * the DETAIL pattern, the 64-char limit or the event's allowlist;
+ * `cap` the per-install daily cap.
+ */
+export type HdEventRefusal = 'parse' | 'name' | 'detail' | 'cap' | 'size';
+
+function parse(raw: unknown): { ok: true; parsed: Parsed } | { ok: false; reason: HdEventRefusal } {
+  const no = (reason: HdEventRefusal) => ({ ok: false as const, reason });
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return no('parse');
   const body = raw as Record<string, unknown>;
-  if (typeof body.install !== 'string' || !UUID_V4.test(body.install)) return null;
+  if (typeof body.install !== 'string' || !UUID_V4.test(body.install)) return no('parse');
   let appVersion: string | null = null;
   if (body.app_version != null) {
-    if (typeof body.app_version !== 'string' || body.app_version.length > 24 || !VERSION.test(body.app_version)) return null;
+    if (typeof body.app_version !== 'string' || body.app_version.length > 24 || !VERSION.test(body.app_version)) return no('parse');
     appVersion = body.app_version;
   }
   let source: string | null = null;
   if (body.source != null) {
-    if (typeof body.source !== 'string' || body.source.length > 64 || !SOURCE.test(body.source)) return null;
+    if (typeof body.source !== 'string' || body.source.length > 64 || !SOURCE.test(body.source)) return no('parse');
     source = body.source;
   }
-  if (!Array.isArray(body.events) || body.events.length < 1 || body.events.length > HD_EVENTS_PER_REQUEST) return null;
+  if (!Array.isArray(body.events) || body.events.length < 1) return no('parse');
+  if (body.events.length > HD_EVENTS_PER_REQUEST) return no('size');
   const events: Parsed['events'] = [];
   for (const item of body.events) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return no('parse');
     const e = item as Record<string, unknown>;
-    if (typeof e.event !== 'string' || !HD_EVENT_NAMES.has(e.event)) return null;
+    if (typeof e.event !== 'string') return no('parse');
+    if (!HD_EVENT_NAMES.has(e.event)) return no('name');
     let detail: string | null = null;
     if (e.detail != null) {
-      if (typeof e.detail !== 'string' || e.detail.length > 64 || !DETAIL.test(e.detail)) return null;
+      if (typeof e.detail !== 'string' || e.detail.length > 64 || !DETAIL.test(e.detail)) return no('detail');
       detail = e.detail;
     }
     const allowed = HD_EVENT_DETAILS[e.event];
-    if (allowed && (detail === null || !allowed.has(detail))) return null;
+    if (allowed && (detail === null || !allowed.has(detail))) return no('detail');
     events.push({ event: e.event, detail });
   }
-  return { install: body.install.toLowerCase(), appVersion, source, events };
+  return { ok: true, parsed: { install: body.install.toLowerCase(), appVersion, source, events } };
+}
+
+/**
+ * Adds one to today's count for the reason. Best effort: a failed write (table
+ * missing, D1 down) is swallowed so the refusal response never changes.
+ */
+async function countRefusal(db: D1Database, day: number, reason: HdEventRefusal): Promise<void> {
+  try {
+    await db.prepare(
+      'INSERT INTO hd_event_refusals (day, reason, n) VALUES (?, ?, 1) ON CONFLICT(day, reason) DO UPDATE SET n = n + 1',
+    ).bind(day, reason).run();
+  } catch {
+    // Counting must never turn a 400/429 into a 503.
+  }
 }
 
 /** Returns the HTTP status and body for the route to send. */
@@ -97,21 +124,32 @@ export async function recordHdEvents(
   db: D1Database,
   now = Date.now(),
 ): Promise<{ status: number; body: Record<string, unknown>; headers?: Record<string, string> }> {
+  const day = Math.floor(now / 86_400_000);
+  const invalid = async (reason: HdEventRefusal) => {
+    await countRefusal(db, day, reason);
+    return { status: 400, body: { error: 'Invalid events' } };
+  };
+  let text: string;
+  try {
+    text = await request.text();
+  } catch {
+    return invalid('parse');
+  }
+  if (text.length > MAX_BODY_CHARS) return invalid('size');
   let raw: unknown;
   try {
-    const text = await request.text();
-    if (text.length > MAX_BODY_CHARS) return { status: 400, body: { error: 'Invalid events' } };
     raw = JSON.parse(text);
   } catch {
-    return { status: 400, body: { error: 'Invalid events' } };
+    return invalid('parse');
   }
-  const parsed = parse(raw);
-  if (!parsed) return { status: 400, body: { error: 'Invalid events' } };
+  const result = parse(raw);
+  if (!result.ok) return invalid(result.reason);
+  const parsed = result.parsed;
 
-  const day = Math.floor(now / 86_400_000);
   const used = await db.prepare('SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND day = ?')
     .bind(parsed.install, day).first<{ n: number }>();
   if ((used?.n ?? 0) + parsed.events.length > HD_EVENTS_PER_INSTALL_PER_DAY) {
+    await countRefusal(db, day, 'cap');
     return { status: 429, body: { error: 'Too many events' }, headers: { 'Retry-After': '3600' } };
   }
   await db.batch(parsed.events.map((e) => db.prepare(

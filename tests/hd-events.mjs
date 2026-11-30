@@ -17,6 +17,7 @@ try {
   const { recordHdEvents, purgeOldHdEvents, HD_EVENT_NAMES, HD_EVENT_DETAILS } = await import(pathToFileURL(join(dir, 'hd-events.mjs')).href);
   const sql = new DatabaseSync(':memory:');
   sql.exec(readFileSync('workers/design-sync/migrations/0010_hd_events.sql', 'utf8'));
+  sql.exec(readFileSync('workers/design-sync/migrations/0014_event_refusals.sql', 'utf8'));
   const db = {
     prepare(query) {
       const stmt = sql.prepare(query);
@@ -142,6 +143,62 @@ try {
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'GPA.3345-1234-5678-90123' }] }, 'pro_wall_action carrying an order id is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'buy_tap:yearly' }] }, 'pro_wall_action carrying a plan is rejected');
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'pro_wall_action', detail: 'billing_error:4.99' }] }, 'one bad pro_wall_action detail rejects the whole batch');
+  // Refused-batch counter (0014, EXEC cycle 446): one row per UTC day and reason, only a count.
+  {
+    const R = T + 100 * 86400000;
+    const rday = Math.floor(R / 86400000);
+    const refusals = () => sql.prepare('SELECT reason, n FROM hd_event_refusals WHERE day = ? ORDER BY reason').all(rday).map((x) => `${x.reason}=${x.n}`).join();
+    check(Object.keys(sql.prepare("SELECT * FROM pragma_table_info('hd_event_refusals')").all().reduce((o, c) => ({ ...o, [c.name]: 1 }), {})).join() === 'day,reason,n', 'hd_event_refusals holds only day, reason, n');
+    const refuse = async (body, reason) => {
+      const res = await post(body, R);
+      check(res.status === 400 && res.body.error === 'Invalid events', `${reason} refusal is still a plain 400`);
+    };
+    // (a) the same reason twice on one day is one row with n = 2.
+    await refuse({ ...good, events: [{ event: 'screen_view' }] }, 'name');
+    await refuse({ ...good, events: [{ event: 'editor_opened' }, { event: 'nope' }] }, 'name');
+    check(refusals() === 'name=2', 'two name refusals on one day are one row, n = 2');
+    // (b) each reason lands in its own row.
+    await refuse('{not json', 'parse');
+    await refuse([1, 2], 'parse');
+    await refuse({ ...good, install: 'not-a-uuid' }, 'parse');
+    await refuse({ ...good, app_version: '1'.repeat(25) }, 'parse');
+    await refuse({ ...good, source: 'a'.repeat(65) }, 'parse');
+    await refuse({ ...good, events: [] }, 'parse');
+    await refuse({ ...good, events: ['editor_opened'] }, 'parse');
+    await refuse({ ...good, events: [{ event: 'import_result', detail: 'has space' }] }, 'detail');
+    await refuse({ ...good, events: [{ event: 'import_result', detail: 'x'.repeat(65) }] }, 'detail');
+    await refuse({ ...good, events: [{ event: 'email_optin', detail: 'yes:popup' }] }, 'detail');
+    await refuse({ ...good, events: [{ event: 'pro_wall_action' }] }, 'detail');
+    await refuse({ ...good, events: Array.from({ length: 21 }, () => ({ event: 'editor_opened' })) }, 'size');
+    await refuse(JSON.stringify({ ...good, source: 'x' }) + ' '.repeat(8192), 'size');
+    const capInstall = '6b2f9e14-8a3d-4c70-b5e1-3d9a7c2f0b48';
+    const fill = { ...good, install: capInstall, events: Array.from({ length: 20 }, () => ({ event: 'editor_opened' })) };
+    for (let i = 0; i < 3; i++) check((await post(fill, R)).status === 202, 'cap install fills to 60');
+    check(refusals() === 'detail=4,name=2,parse=7,size=2', 'accepted batches add no refusal rows');
+    const capped = await post({ ...fill, events: [{ event: 'editor_opened' }] }, R);
+    check(capped.status === 429 && capped.headers['Retry-After'] === '3600', 'over the cap is still 429 with Retry-After');
+    check(refusals() === 'cap=1,detail=4,name=2,parse=7,size=2', 'each of the five reasons has its own row');
+    // (c) an accepted batch writes nothing to hd_event_refusals.
+    const allRows = () => sql.prepare('SELECT day, reason, n FROM hd_event_refusals ORDER BY day, reason').all().map((x) => `${x.day}:${x.reason}=${x.n}`).join();
+    const snapshot = allRows();
+    check((await post({ ...good, install: '0c4d8e2a-6f1b-4a93-9d57-8e2b1f6a3c05' }, R)).status === 202, 'a valid batch is accepted');
+    check(allRows() === snapshot, 'an accepted batch writes nothing to hd_event_refusals');
+    // Nothing but the count is stored: no install id, payload or source anywhere in the table.
+    const dump = JSON.stringify(sql.prepare('SELECT * FROM hd_event_refusals').all());
+    check(!dump.includes(install) && !dump.includes(capInstall) && !dump.includes('google-play') && !dump.includes('screen_view'), 'no install id or payload is stored with a refusal');
+    // (d) table missing: the refusal response is unchanged, never a 500/503.
+    sql.exec('DROP TABLE hd_event_refusals');
+    const r400 = await post({ ...good, events: [{ event: 'screen_view' }] }, R);
+    check(r400.status === 400 && JSON.stringify(r400.body) === '{"error":"Invalid events"}' && r400.headers === undefined, 'with the table missing a refused batch is still the same 400');
+    const r429 = await post({ ...fill, events: [{ event: 'editor_opened' }] }, R);
+    check(r429.status === 429 && JSON.stringify(r429.body) === '{"error":"Too many events"}' && r429.headers['Retry-After'] === '3600', 'with the table missing the cap is still the same 429');
+    check((await post({ ...good, install: '0c4d8e2a-6f1b-4a93-9d57-8e2b1f6a3c05' }, R)).status === 202, 'with the table missing a valid batch is still accepted');
+    sql.exec(readFileSync('workers/design-sync/migrations/0014_event_refusals.sql', 'utf8'));
+    sql.exec(readFileSync('workers/design-sync/migrations/0014_event_refusals.sql', 'utf8'));
+    check(sql.prepare('SELECT COUNT(*) AS n FROM hd_event_refusals').get().n === 0, '0014 can be re-applied (IF NOT EXISTS)');
+    const src2 = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+    check(src2.includes('ON CONFLICT(day, reason) DO UPDATE SET n = n + 1') && !/INSERT OR REPLACE/i.test(src2), 'the counter upserts, never INSERT OR REPLACE');
+  }
   console.log(`hd-events: ${checks} checks passed`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
