@@ -7,6 +7,7 @@
 // Pure maths and a pure pixel warp (no DOM, testable in Node), plus one thin
 // browser helper at the bottom that does the canvas I/O.
 import { MAX_TRACE_SIDE } from './imageSize';
+import { canvasJpegEncoder, encodeWithinBudget } from './backgroundBudget';
 
 export interface Pt {
   x: number;
@@ -171,18 +172,25 @@ export function warpToRect(src: RgbaImage, corners: Pt[], outW: number, outH: nu
   return out;
 }
 
-/** Same encoding as the importer's background (pdfImport canvasToResult). */
-export const STRAIGHTEN_IMAGE_TYPE = 'image/png';
+/** Straightened plans are photos: saved as JPEG within the background budget. */
+export const STRAIGHTEN_IMAGE_TYPE = 'image/jpeg';
 
 /** Browser only: straighten a plan image. Loads `srcDataUrl`, warps the quad
- *  `corners` (TL, TR, BR, BL in the image's px) to a widthCm x lengthCm
- *  rectangle no larger than the original image, and returns what
- *  `straightenBackground` needs: the new data URL, its size and cm per px. */
+ *  `corners` (TL, TR, BR, BL) to a widthCm x lengthCm rectangle no larger than
+ *  the original image, and returns what `straightenBackground` needs: the new
+ *  data URL (JPEG within MAX_BACKGROUND_CHARS), its display size in px and cm
+ *  per px.
+ *
+ *  `corners` are in the background's px (BackgroundPlan.imgWidth x imgHeight).
+ *  A budget-capped photo may decode to fewer pixels than that; pass `logical`
+ *  (the plan's imgWidth/imgHeight) and the corners are mapped onto the decoded
+ *  pixels. Omitted = the decoded size. */
 export async function warpImageDataUrl(
   srcDataUrl: string,
   corners: Pt[],
   widthCm: number,
   lengthCm: number,
+  logical?: { width: number; height: number },
 ): Promise<{ src: string; imgWidth: number; imgHeight: number; scale: number }> {
   const img = await new Promise<HTMLImageElement>((resolve, reject) => {
     const im = new Image();
@@ -192,6 +200,9 @@ export async function warpImageDataUrl(
   });
   const sw = img.naturalWidth;
   const sh = img.naturalHeight;
+  const kx = logical && logical.width > 0 ? sw / logical.width : 1;
+  const ky = logical && logical.height > 0 ? sh / logical.height : 1;
+  const px = corners.map((p) => ({ x: p.x * kx, y: p.y * ky }));
   const srcCanvas = document.createElement('canvas');
   srcCanvas.width = sw;
   srcCanvas.height = sh;
@@ -199,11 +210,13 @@ export async function warpImageDataUrl(
   sctx.drawImage(img, 0, 0);
   const pixels = sctx.getImageData(0, 0, sw, sh);
   const { w, h, cmPerPx } = rectifiedSize(widthCm, lengthCm, MAX_TRACE_SIDE, sw * sh);
-  const warped = warpToRect({ data: pixels.data, width: sw, height: sh }, corners, w, h);
+  const warped = warpToRect({ data: pixels.data, width: sw, height: sh }, px, w, h);
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
   const octx = out.getContext('2d')!;
   octx.putImageData(new ImageData(warped as Uint8ClampedArray<ArrayBuffer>, w, h), 0, 0);
-  return { src: out.toDataURL(STRAIGHTEN_IMAGE_TYPE), imgWidth: w, imgHeight: h, scale: cmPerPx };
+  // Display size stays w x h (so cmPerPx holds); the JPEG may have fewer px.
+  const enc = encodeWithinBudget(w, h, canvasJpegEncoder(out));
+  return { src: enc.dataUrl, imgWidth: w, imgHeight: h, scale: cmPerPx };
 }

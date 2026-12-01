@@ -182,6 +182,21 @@ export interface BackgroundPlan {
   /** Frozen against the trace tool, so a stray tap can't undo a careful
    *  alignment. Purely a guard on trace mode — nothing else moves the plan. */
   locked?: boolean;
+  /** Set when the image was straightened (perspective-corrected). The image
+   *  itself is the warped one; the un-straightened original lives in
+   *  IndexedDB under `originalKey` (absent when it could not be saved, then
+   *  there is no "undo straighten"). No image data here. Absent on every
+   *  plan saved before 1.22.61. */
+  straighten?: BackgroundStraighten;
+}
+
+/** How a background was straightened. `corners` (TL, TR, BR, BL) are in the
+ *  px of the image that was warped: the original when one was kept. */
+export interface BackgroundStraighten {
+  corners: [Point, Point, Point, Point];
+  widthCm: number;
+  lengthCm: number;
+  originalKey?: string;
 }
 
 export type ToolMode =
