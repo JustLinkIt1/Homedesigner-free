@@ -1898,6 +1898,51 @@ button.brand:hover .brand-name {
 .measure-card.mc-result .mc-dismiss:hover {
   background: var(--surface-3);
 }
+/* Second-length scale check (1.22.61): prompt, entry and warning cards. Same
+   shell; a little wider so the instruction wraps to two or three lines. */
+.measure-card.mc-check {
+  width: 290px;
+  max-width: calc(100% - 24px);
+}
+.measure-card.mc-check .mc-sub {
+  line-height: 1.4;
+  margin-top: 4px;
+}
+.measure-card .mc-warn-text {
+  color: var(--warn-text, #b45309);
+  font-weight: 600;
+}
+.measure-card .mc-actions-end {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.measure-card .mc-actions-stack {
+  margin-top: 12px;
+}
+.measure-card .mc-actions-stack .mc-dismiss {
+  white-space: nowrap;
+}
+.measure-card.mc-warn {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+.measure-card.mc-warn .mc-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.measure-card .mc-warn-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
 /* Phones and small tablets: the floor switcher (top-left) and the Pro chip
    (top-right) share the card's old row and stuck out from behind it on both
    sides. Both measure cards drop to the row beneath them. */

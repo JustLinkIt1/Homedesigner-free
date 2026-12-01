@@ -119,6 +119,14 @@ export const useDraw = create<DrawState>((set) => ({
   calibrating: false,
   setCalibrating: (b) => set((s) => (s.calibrating === b ? s : { calibrating: b })),
 }));
+// ---------- Straighten-photo overlay (1.22.61) ----------
+/** Open state of the full-screen 'Straighten photo' overlay: opened from the
+ *  scale-check warning card (Canvas2D) and the imported-plan panel. */
+export const useStraightenUi = create<{ open: boolean; setOpen: (b: boolean) => void }>((set) => ({
+  open: false,
+  setOpen: (open) => set({ open }),
+}));
+
 /** Lets the on-canvas affordance call into Canvas2D's draft handlers. */
 export const drawBridge: {
   finish: (() => void) | null;
