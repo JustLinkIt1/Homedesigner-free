@@ -87,7 +87,7 @@ export default function StraightenOverlay() {
   const apply = async () => {
     if (!corners || widthCm === null || lengthCm === null || busy) return;
     setBusy(true);
-    let ok = false;
+    let ok: boolean;
     try {
       ok = await useDesign.getState().straightenBackground({ corners, widthCm, lengthCm });
     } catch (err) {

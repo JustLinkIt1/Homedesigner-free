@@ -6994,6 +6994,10 @@ input[type='checkbox']:disabled {
 /* 'Straighten photo' overlay (1.22.61). Fields and buttons on top, picture
    below: the soft keyboard covers the bottom of a phone, never the fields. */
 .straighten {
+  /* The overlay is dark in both themes; its own colours live here. */
+  --st-width: #38bdf8;
+  --st-length: #fbbf24;
+  --st-paper: #fff;
   position: fixed;
   inset: 0;
   z-index: 120;
@@ -7041,10 +7045,10 @@ input[type='checkbox']:disabled {
   border-left: 3px solid;
 }
 .straighten .st-key-w {
-  border-color: #38bdf8;
+  border-color: var(--st-width);
 }
 .straighten .st-key-l {
-  border-color: #fbbf24;
+  border-color: var(--st-length);
 }
 .straighten .st-field input {
   flex: 1;
@@ -7103,7 +7107,7 @@ input[type='checkbox']:disabled {
   position: absolute;
   max-width: none;
   pointer-events: none;
-  background: #fff;
+  background: var(--st-paper);
 }
 .straighten .st-quad {
   position: absolute;
@@ -7121,10 +7125,10 @@ input[type='checkbox']:disabled {
   stroke-linecap: round;
 }
 .straighten .st-edge-w {
-  stroke: #38bdf8;
+  stroke: var(--st-width);
 }
 .straighten .st-edge-l {
-  stroke: #fbbf24;
+  stroke: var(--st-length);
 }
 .straighten .st-tag {
   position: absolute;
@@ -7138,10 +7142,10 @@ input[type='checkbox']:disabled {
   pointer-events: none;
 }
 .straighten .st-tag-w {
-  background: #38bdf8;
+  background: var(--st-width);
 }
 .straighten .st-tag-l {
-  background: #fbbf24;
+  background: var(--st-length);
 }
 /* 44 px hit target around a 20 px knob. */
 .straighten .st-handle {
