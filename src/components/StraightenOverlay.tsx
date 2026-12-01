@@ -102,7 +102,8 @@ export default function StraightenOverlay() {
   const unit = units === 'imperial' ? 'ft' : 'm';
   const at = (p: Point) => ({ x: ox + p.x * fit, y: oy + p.y * fit });
   const pts = corners && fit > 0 ? corners.map(at) : null;
-  const mid = (a: Point, b: Point) => ({ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2 });
+  // --st-x / --st-w let the CSS keep a long tag ('Comprimento') inside the stage.
+  const mid = (a: Point, b: Point) => ({ left: (a.x + b.x) / 2, top: (a.y + b.y) / 2, '--st-x': `${(a.x + b.x) / 2}px`, '--st-w': `${box.w}px` }) as React.CSSProperties;
 
   return (
     <div className="straighten" role="dialog" aria-modal="true" aria-label={t('Straighten photo')}>

@@ -7132,7 +7132,8 @@ input[type='checkbox']:disabled {
 }
 .straighten .st-tag {
   position: absolute;
-  transform: translate(-50%, -50%);
+  /* Centred on the edge, but never past the stage's sides (4 px margin). */
+  transform: translate(clamp(4px - var(--st-x, 9999px), -50%, var(--st-w, 9999px) - 4px - var(--st-x, 0px) - 100%), -50%);
   padding: 2px 7px;
   border-radius: 999px;
   font-size: 11px;

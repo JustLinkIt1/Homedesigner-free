@@ -37,3 +37,5 @@ store/clips/
 tests/.smoke-vite.log
 tests/.length-entry-vite.log
 tests/.shots-photo-scale-vite.log
+tests/.shots-import-check-vite.log
+tests/.shots-import-check/
