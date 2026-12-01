@@ -68,7 +68,8 @@ export default function StraightenOverlay() {
   const pw = source ? source.imgWidth * fit : 0;
   const ph = source ? source.imgHeight * fit : 0;
   const ox = (box.w - pw) / 2;
-  const oy = (box.h - ph) / 2;
+  // Top-aligned, not centred: on a phone the keyboard takes the bottom half.
+  const oy = PAD;
 
   const moveTo = (i: number, clientX: number, clientY: number) => {
     const el = stageRef.current;
@@ -89,7 +90,8 @@ export default function StraightenOverlay() {
     let ok = false;
     try {
       ok = await useDesign.getState().straightenBackground({ corners, widthCm, lengthCm });
-    } catch {
+    } catch (err) {
+      console.error('straighten failed', err);
       ok = false;
     }
     setBusy(false);
