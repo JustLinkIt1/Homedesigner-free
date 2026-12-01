@@ -29,6 +29,7 @@ import DimensionsLayer, { DimensionPlate } from './DimensionsLayer';
 import SelectionRing from '../SelectionRing';
 import { drawBridge, useDraw, useStraightenUi, toast } from '../../lib/ui';
 import { needsStraighten, roughlyPerpendicular, scaleDisagreement, scaleFromSegment } from '../../lib/scaleCheck';
+import { useImportScaleCheck } from '../../lib/importScaleCheck';
 import { useI18n } from '../../lib/i18n';
 import { planCapture } from '../../lib/renderBridge';
 import FurnitureSymbol from './FurnitureSymbol';
@@ -1755,6 +1756,47 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     }
   };
 
+  // The same check after a photo import whose scale came from the width typed
+  // in the import dialog (lib/importScaleCheck.ts). That width runs along the
+  // image's x axis, so it stands in for the first segment. Two steps: switch
+  // to Measure (which resets the cards), then open the prompt.
+  const importCheckFor = useImportScaleCheck((st) => st.offerFor);
+  const backgroundSrc = background?.src;
+  useEffect(() => {
+    if (!importCheckFor) return;
+    if (!backgroundSrc) return; // plan not on the canvas yet
+    if (backgroundSrc !== importCheckFor) {
+      useImportScaleCheck.getState().clear(); // a different plan by now
+      return;
+    }
+    if (tool !== 'measure') {
+      s.setTool('measure');
+      return;
+    }
+    useImportScaleCheck.getState().clear();
+    setCheckInput('');
+    setScaleCheck({ dir: { x: 1, y: 0 }, stage: 'measure', pct: 0, notSquare: false });
+    // Frame the photo below the card so there is a wall to measure.
+    if (background && size.w > 0) {
+      const bw = Math.max(1, background.imgWidth * background.scale);
+      const bh = Math.max(1, background.imgHeight * background.scale);
+      const narrow = size.w < 880;
+      // Phones: the zoom stack floats over the bottom-right corner.
+      const padL = narrow ? 16 : 84;
+      const padR = narrow ? 76 : 84;
+      const padT = Math.min(size.h * 0.4, 190);
+      const padB = Math.min(size.h * 0.25, narrow ? 130 : 96);
+      const availW = size.w - padL - padR;
+      const availH = size.h - padT - padB;
+      const z = Math.max(0.05, Math.min(2, Math.min(availW / bw, availH / bh)));
+      s.setViewport({
+        x: padL + availW / 2 - (background.x + bw / 2) * z,
+        y: padT + availH / 2 - (background.y + bh / 2) * z,
+      }, z);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importCheckFor, backgroundSrc, tool]);
+
   // Mitered wall-body polygons, recomputed from the live (drag-preview)
   // positions so corners stay mitered while dragging a wall or a shared corner.
   const liveWalls = useMemo(() => {
@@ -2864,7 +2906,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               : tr('Measure another wall at a right angle to the first one, then enter its real length.')}
           </div>
           <div className="mc-actions mc-actions-end">
-            <button className="mc-dismiss" onClick={() => { dispatchMeasure({ type: 'dismiss' }); setScaleCheck(null); }}>
+            <button className="mc-dismiss" onClick={() => { dispatchMeasure({ type: 'dismiss' }); setScaleCheck(null); useImportScaleCheck.getState().clear(); }}>
               {tr('Not now')}
             </button>
           </div>
@@ -2891,7 +2933,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           </div>
           <div className="mc-actions">
             <button className="mc-apply" onClick={applyScaleCheck}>{tr('Check scale')}</button>
-            <button className="mc-dismiss" onClick={() => { dispatchMeasure({ type: 'dismiss' }); setScaleCheck(null); }}>
+            <button className="mc-dismiss" onClick={() => { dispatchMeasure({ type: 'dismiss' }); setScaleCheck(null); useImportScaleCheck.getState().clear(); }}>
               {tr('Not now')}
             </button>
           </div>
