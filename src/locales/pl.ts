@@ -1172,4 +1172,19 @@ export const PL: Record<string, string> = {
   'Details': "Szczegóły",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'Sprawdź drugą długością',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Zmierz kolejną ścianę pod kątem prostym do pierwszej i wpisz jej rzeczywistą długość.',
+  'Not now': 'Nie teraz',
+  'Pick a wall at a right angle to the first one.': 'Wybierz ścianę pod kątem prostym do pierwszej.',
+  'Check scale': 'Sprawdź skalę',
+  'The two directions differ by {n}%': 'Oba kierunki różnią się o {n}%',
+  'The photo was probably taken at an angle.': 'Zdjęcie zostało prawdopodobnie zrobione pod kątem.',
+  'Straighten photo': 'Wyprostuj zdjęcie',
+  'Keep as is': 'Zostaw bez zmian',
+  'Scale checked': 'Skala sprawdzona',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Przeciągnij narożniki na prostokąt, którego wymiary znasz, na przykład pokój. Następnie wpisz jego szerokość i długość.',
+  'Width': 'Szerokość',
+  'Undo straighten': 'Cofnij prostowanie',
+  'Could not straighten the photo': 'Nie udało się wyprostować zdjęcia',
 };

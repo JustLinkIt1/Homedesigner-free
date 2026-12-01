@@ -1172,4 +1172,19 @@ export const PT: Record<string, string> = {
   'Details': "Detalhes",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'Verificar com um segundo comprimento',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Meça outra parede em ângulo reto com a primeira e introduza o comprimento real.',
+  'Not now': 'Agora não',
+  'Pick a wall at a right angle to the first one.': 'Escolha uma parede em ângulo reto com a primeira.',
+  'Check scale': 'Verificar escala',
+  'The two directions differ by {n}%': 'As duas direções diferem {n}%',
+  'The photo was probably taken at an angle.': 'A foto foi provavelmente tirada em ângulo.',
+  'Straighten photo': 'Endireitar foto',
+  'Keep as is': 'Manter como está',
+  'Scale checked': 'Escala verificada',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Arraste os cantos para um retângulo cujo tamanho conhece, por exemplo uma divisão. Depois introduza a largura e o comprimento.',
+  'Width': 'Largura',
+  'Undo straighten': 'Anular endireitamento',
+  'Could not straighten the photo': 'Não foi possível endireitar a foto',
 };

@@ -1106,4 +1106,19 @@ export const FR: Record<string, string> = {
   // "Details" under the Settings email switch (short privacy text, hd-email-optin-text-2026-11-28 §3).
   'Details': "Détails",
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "Environ une fois par mois, nous vous envoyons par e-mail les nouveautés, les packs de points IA et les offres, uniquement si vous activez cette option. Ils sont envoyés à l'adresse de votre connexion Google. Désactivez-la ici ou via le lien présent dans chaque e-mail (un clic). Nous conservons votre choix (oui/non, date, texte affiché, langue) comme preuve, et le supprimons avec votre compte. Nous ne partageons jamais la liste.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'Vérifier avec une deuxième longueur',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Mesurez un autre mur à angle droit par rapport au premier, puis saisissez sa longueur réelle.',
+  'Not now': 'Pas maintenant',
+  'Pick a wall at a right angle to the first one.': 'Choisissez un mur à angle droit par rapport au premier.',
+  'Check scale': 'Vérifier l’échelle',
+  'The two directions differ by {n}%': 'Les deux directions diffèrent de {n} %',
+  'The photo was probably taken at an angle.': 'La photo a sans doute été prise de biais.',
+  'Straighten photo': 'Redresser la photo',
+  'Keep as is': 'Laisser tel quel',
+  'Scale checked': 'Échelle vérifiée',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Faites glisser les coins sur un rectangle dont vous connaissez la taille, par exemple une pièce. Saisissez ensuite sa largeur et sa longueur.',
+  'Width': 'Largeur',
+  'Undo straighten': 'Annuler le redressement',
+  'Could not straighten the photo': 'Impossible de redresser la photo',
 };

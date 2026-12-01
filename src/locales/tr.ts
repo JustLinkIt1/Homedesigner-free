@@ -1173,4 +1173,19 @@ export const TR: Record<string, string> = {
   'Details': "Ayrıntılar",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'İkinci bir uzunlukla kontrol et',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'İlkine dik açıyla duran başka bir duvarı ölç, sonra gerçek uzunluğunu gir.',
+  'Not now': 'Şimdi değil',
+  'Pick a wall at a right angle to the first one.': 'İlkine dik açıyla duran bir duvar seç.',
+  'Check scale': 'Ölçeği kontrol et',
+  'The two directions differ by {n}%': 'İki yön arasında %{n} fark var',
+  'The photo was probably taken at an angle.': 'Fotoğraf büyük olasılıkla açılı çekilmiş.',
+  'Straighten photo': 'Fotoğrafı düzelt',
+  'Keep as is': 'Olduğu gibi bırak',
+  'Scale checked': 'Ölçek kontrol edildi',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Köşeleri, boyutunu bildiğin bir dikdörtgenin (örneğin bir odanın) üzerine sürükle. Sonra genişliğini ve uzunluğunu gir.',
+  'Width': 'Genişlik',
+  'Undo straighten': 'Düzeltmeyi geri al',
+  'Could not straighten the photo': 'Fotoğraf düzeltilemedi',
 };

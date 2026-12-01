@@ -1171,4 +1171,19 @@ export const ES: Record<string, string> = {
   // "Details" under the Settings email switch (short privacy text, hd-email-optin-text-2026-11-28 §3).
   'Details': "Detalles",
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "Más o menos una vez al mes te enviamos novedades, paquetes de puntos de IA y ofertas, solo si activas esta opción. Los enviamos a la dirección de tu inicio de sesión con Google. Desactívala aquí o con el enlace de cualquier correo (un clic). Guardamos tu elección (sí/no, fecha, texto mostrado, idioma) como prueba y la borramos con tu cuenta. Nunca compartimos la lista.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'Comprobar con una segunda longitud',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Mide otra pared en ángulo recto con la primera e introduce su longitud real.',
+  'Not now': 'Ahora no',
+  'Pick a wall at a right angle to the first one.': 'Elige una pared en ángulo recto con la primera.',
+  'Check scale': 'Comprobar escala',
+  'The two directions differ by {n}%': 'Las dos direcciones difieren un {n} %',
+  'The photo was probably taken at an angle.': 'Es probable que la foto se tomara en ángulo.',
+  'Straighten photo': 'Enderezar foto',
+  'Keep as is': 'Dejar como está',
+  'Scale checked': 'Escala comprobada',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Arrastra las esquinas a un rectángulo cuyo tamaño conozcas, por ejemplo una habitación. Luego introduce su ancho y su longitud.',
+  'Width': 'Ancho',
+  'Undo straighten': 'Deshacer enderezado',
+  'Could not straighten the photo': 'No se pudo enderezar la foto',
 };

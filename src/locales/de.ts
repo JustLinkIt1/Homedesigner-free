@@ -1106,4 +1106,19 @@ export const DE: Record<string, string> = {
   // "Details" under the Settings email switch (short privacy text, hd-email-optin-text-2026-11-28 §3).
   'Details': "Details",
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "Etwa einmal im Monat schicken wir dir E-Mails zu neuen Funktionen, KI-Punktepaketen und Angeboten, nur wenn du das hier einschaltest. Sie gehen an die Adresse deiner Google-Anmeldung. Ausschalten kannst du hier oder mit dem Link in jeder E-Mail (ein Klick). Als Nachweis speichern wir deine Wahl (ja/nein, Datum, Wortlaut, Sprache) und löschen sie mit deinem Konto. Wir geben die Liste nie weiter.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'Mit einer zweiten Länge prüfen',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Miss eine weitere Wand im rechten Winkel zur ersten und gib ihre reale Länge ein.',
+  'Not now': 'Nicht jetzt',
+  'Pick a wall at a right angle to the first one.': 'Wähle eine Wand im rechten Winkel zur ersten.',
+  'Check scale': 'Maßstab prüfen',
+  'The two directions differ by {n}%': 'Die beiden Richtungen weichen um {n} % ab',
+  'The photo was probably taken at an angle.': 'Das Foto wurde vermutlich schräg aufgenommen.',
+  'Straighten photo': 'Foto entzerren',
+  'Keep as is': 'So lassen',
+  'Scale checked': 'Maßstab geprüft',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Ziehe die Ecken auf ein Rechteck, dessen Größe du kennst, zum Beispiel einen Raum. Gib dann Breite und Länge ein.',
+  'Width': 'Breite',
+  'Undo straighten': 'Entzerren rückgängig machen',
+  'Could not straighten the photo': 'Das Foto konnte nicht entzerrt werden',
 };
