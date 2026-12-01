@@ -1108,7 +1108,7 @@ export const NL: Record<string, string> = {
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
   // 1.22.61: second-length scale check and 'Straighten photo'.
-  'Check with a second length': 'Controleer met een tweede lengte',
+  'Check with a second length': 'Controleren met een tweede lengte',
   'Measure another wall at a right angle to the first one, then enter its real length.': 'Meet nog een muur die haaks op de eerste staat en vul de echte lengte in.',
   'Not now': 'Niet nu',
   'Pick a wall at a right angle to the first one.': 'Kies een muur die haaks op de eerste staat.',

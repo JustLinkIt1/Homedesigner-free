@@ -1113,7 +1113,7 @@ export const RU: Record<string, string> = {
   'Not now': 'Не сейчас',
   'Pick a wall at a right angle to the first one.': 'Выберите стену под прямым углом к первой.',
   'Check scale': 'Проверить масштаб',
-  'The two directions differ by {n}%': 'Два направления расходятся на {n} %',
+  'The two directions differ by {n}%': 'Масштаб по двум направлениям отличается на {n} %',
   'The photo was probably taken at an angle.': 'Похоже, фото снято под углом.',
   'Straighten photo': 'Выровнять фото',
   'Keep as is': 'Оставить как есть',

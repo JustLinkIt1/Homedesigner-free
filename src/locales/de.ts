@@ -1108,7 +1108,7 @@ export const DE: Record<string, string> = {
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "Etwa einmal im Monat schicken wir dir E-Mails zu neuen Funktionen, KI-Punktepaketen und Angeboten, nur wenn du das hier einschaltest. Sie gehen an die Adresse deiner Google-Anmeldung. Ausschalten kannst du hier oder mit dem Link in jeder E-Mail (ein Klick). Als Nachweis speichern wir deine Wahl (ja/nein, Datum, Wortlaut, Sprache) und löschen sie mit deinem Konto. Wir geben die Liste nie weiter.",
   // 1.22.61: second-length scale check and 'Straighten photo'.
   'Check with a second length': 'Mit einer zweiten Länge prüfen',
-  'Measure another wall at a right angle to the first one, then enter its real length.': 'Miss eine weitere Wand im rechten Winkel zur ersten und gib ihre reale Länge ein.',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Miss eine weitere Wand im rechten Winkel zur ersten und gib ihre echte Länge ein.',
   'Not now': 'Nicht jetzt',
   'Pick a wall at a right angle to the first one.': 'Wähle eine Wand im rechten Winkel zur ersten.',
   'Check scale': 'Maßstab prüfen',

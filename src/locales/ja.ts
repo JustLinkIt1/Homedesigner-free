@@ -1118,7 +1118,7 @@ export const JA: Record<string, string> = {
   'Straighten photo': '写真の歪みを補正',
   'Keep as is': 'このままにする',
   'Scale checked': '縮尺を確認しました',
-  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': '部屋など、大きさがわかっている長方形の四隅に角をドラッグし、幅と長さを入力してください。',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': '四隅のハンドルを、部屋など大きさがわかっている長方形の角までドラッグし、幅と長さを入力してください。',
   'Width': '幅',
   'Undo straighten': '歪み補正を元に戻す',
   'Could not straighten the photo': '写真の歪みを補正できませんでした',

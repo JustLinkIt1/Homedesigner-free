@@ -1173,7 +1173,7 @@ export const PL: Record<string, string> = {
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
   // 1.22.61: second-length scale check and 'Straighten photo'.
-  'Check with a second length': 'Sprawdź drugą długością',
+  'Check with a second length': 'Sprawdź za pomocą drugiej długości',
   'Measure another wall at a right angle to the first one, then enter its real length.': 'Zmierz kolejną ścianę pod kątem prostym do pierwszej i wpisz jej rzeczywistą długość.',
   'Not now': 'Nie teraz',
   'Pick a wall at a right angle to the first one.': 'Wybierz ścianę pod kątem prostym do pierwszej.',
