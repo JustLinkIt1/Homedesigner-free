@@ -59,6 +59,14 @@ function PathtracedContent({
 }) {
   const { pathtracer, reset, update } = usePathtracer();
   const { scene, gl } = useThree();
+  // Dev-only test seam, like window.__r3f in Scene3D: shoot scripts aim the
+  // photo camera and restart the tracer through it.
+  const getState = useThree((s) => s.get);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __r3fPhoto?: unknown }).__r3fPhoto = { get: getState, pathtracer, reset, update };
+    return () => { delete (window as unknown as { __r3fPhoto?: unknown }).__r3fPhoto; };
+  }, [getState, pathtracer, reset, update]);
 
   // The dollhouse fade edits material opacities the tracer has already baked;
   // re-sync them whenever the camera settles or the toggle flips. (The fade is
@@ -176,6 +184,12 @@ function RasterContent({
   dollhouse: boolean;
 }) {
   const composerRef = useRef<any>(null);
+  const getState = useThree((s) => s.get);
+  useEffect(() => {
+    if (!import.meta.env.DEV) return;
+    (window as unknown as { __r3fPhoto?: unknown }).__r3fPhoto = { get: getState, composer: composerRef };
+    return () => { delete (window as unknown as { __r3fPhoto?: unknown }).__r3fPhoto; };
+  }, [getState]);
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const sunTime = useDesign((s) => s.sunTime);
   const sun = sunModel(sunTime);
@@ -235,7 +249,8 @@ export default function PhotoMode({ onClose }: { onClose: () => void }) {
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const { center, radius } = useDesignBounds();
   const [mode, setMode] = useState<'trace' | 'raster'>(() =>
-    pathtracerSupported() ? 'trace' : 'raster',
+    // Dev-only: shoot scripts force the raster view on GPUs too slow to trace.
+    pathtracerSupported() && !(import.meta.env.DEV && (window as unknown as { __photoRaster?: boolean }).__photoRaster) ? 'trace' : 'raster',
   );
   const [samples, setSamples] = useState(0);
   const [saving, setSaving] = useState(false);
@@ -271,7 +286,7 @@ export default function PhotoMode({ onClose }: { onClose: () => void }) {
         photoEvent('trace_timer_fallback');
         setMode('raster');
       }
-    }, 6000);
+    }, (import.meta.env.DEV && (window as unknown as { __photoWaitMs?: number }).__photoWaitMs) || 6000);
     return () => window.clearTimeout(t);
   }, [mode, samples]);
 
