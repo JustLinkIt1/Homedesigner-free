@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import {
   OrbitControls, Environment, Lightformer, ContactShadows,
@@ -245,6 +245,9 @@ function RasterContent({
 
 /* ----------------------------------------------------------------------- shell */
 
+// SPIKE, dev-only: the same view on the WebGPU renderer (see PhotoWebGPU.tsx).
+const WebGPUPhoto = import.meta.env.DEV ? lazy(() => import('./PhotoWebGPU')) : null;
+
 export default function PhotoMode({ onClose }: { onClose: () => void }) {
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const { center, radius } = useDesignBounds();
@@ -312,7 +315,9 @@ export default function PhotoMode({ onClose }: { onClose: () => void }) {
 
   return (
     <div className="photo-overlay">
-      {mode === 'trace' ? (
+      {WebGPUPhoto && (window as unknown as { __photoWebGPU?: unknown }).__photoWebGPU ? (
+        <Suspense fallback={null}><WebGPUPhoto center={center} radius={radius} dollhouse={dollhouse} /></Suspense>
+      ) : mode === 'trace' ? (
         <Canvas
           // One render pixel per CSS pixel: on a 125-150 % scaled screen R3F's
           // default [1, 2] costs each tile ~2x the work and risks a GPU timeout.
