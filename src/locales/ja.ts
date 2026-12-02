@@ -486,6 +486,7 @@ export const JA: Record<string, string> = {
   'Timber Panel': '木製パネル',
   'Stone Tile': 'ストーンタイル',
   'Cream Tile': 'クリームタイル',
+  'Large Porcelain Tile': '大判磁器タイル',
   'Subway White': '白サブウェイ',
   'Matte Tile': 'マットタイル',
   'Checkerboard': '市松模様',

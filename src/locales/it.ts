@@ -486,6 +486,7 @@ export const IT: Record<string, string> = {
   'Timber Panel': 'Pannello in legno',
   'Stone Tile': 'Piastrella in pietra',
   'Cream Tile': 'Piastrella crema',
+  'Large Porcelain Tile': 'Piastrella in gres grande formato',
   'Subway White': 'Bianco metro',
   'Matte Tile': 'Piastrella opaca',
   'Checkerboard': 'Scacchiera',

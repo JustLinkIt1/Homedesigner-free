@@ -486,6 +486,7 @@ export const DE: Record<string, string> = {
   'Timber Panel': 'Holzpaneel',
   'Stone Tile': 'Steinfliese',
   'Cream Tile': 'Cremefarbene Fliese',
+  'Large Porcelain Tile': 'Großformatige Feinsteinzeugfliese',
   'Subway White': 'U-Bahn-Weiß',
   'Matte Tile': 'Matte Fliese',
   'Checkerboard': 'Schachbrett',

@@ -486,6 +486,7 @@ export const FR: Record<string, string> = {
   'Timber Panel': 'Panneau de bois',
   'Stone Tile': 'Carrelage pierre',
   'Cream Tile': 'Carrelage crème',
+  'Large Porcelain Tile': 'Grand carreau en grès cérame',
   'Subway White': 'Métro blanc',
   'Matte Tile': 'Carrelage mat',
   'Checkerboard': 'Damier',

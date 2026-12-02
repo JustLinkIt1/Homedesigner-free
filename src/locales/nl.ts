@@ -486,6 +486,7 @@ export const NL: Record<string, string> = {
   'Timber Panel': 'Houten paneel',
   'Stone Tile': 'Steentegel',
   'Cream Tile': 'Crème tegel',
+  'Large Porcelain Tile': 'Grote keramische tegel',
   'Subway White': 'Metrotegel wit',
   'Matte Tile': 'Matte tegel',
   'Checkerboard': 'Schaakbord',

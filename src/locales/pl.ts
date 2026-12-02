@@ -551,6 +551,7 @@ export const PL: Record<string, string> = {
   'Timber Panel': 'Panel drewniany',
   'Stone Tile': 'Płytka kamienna',
   'Cream Tile': 'Kremowa płytka',
+  'Large Porcelain Tile': 'Płytka gresowa wielkoformatowa',
   'Subway White': 'Biała cegiełka',
   'Matte Tile': 'Matowa płytka',
   'Checkerboard': 'Szachownica',

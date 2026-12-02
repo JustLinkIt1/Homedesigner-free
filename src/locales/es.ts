@@ -551,6 +551,7 @@ export const ES: Record<string, string> = {
   'Timber Panel': 'Panel de madera',
   'Stone Tile': 'Baldosa de piedra',
   'Cream Tile': 'Baldosa crema',
+  'Large Porcelain Tile': 'Baldosa porcelánica gran formato',
   'Subway White': 'Blanco metro',
   'Matte Tile': 'Baldosa mate',
   'Checkerboard': 'Ajedrezado',

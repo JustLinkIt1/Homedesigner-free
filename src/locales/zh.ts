@@ -486,6 +486,7 @@ export const ZH: Record<string, string> = {
   'Timber Panel': '木板墙板',
   'Stone Tile': '石材瓷砖',
   'Cream Tile': '奶油色瓷砖',
+  'Large Porcelain Tile': '大规格瓷砖',
   'Subway White': '白色地铁砖',
   'Matte Tile': '哑光瓷砖',
   'Checkerboard': '棋盘格',

@@ -928,7 +928,9 @@ function modernVilla(): MaybeFloored {
   const STOREY = 282;
   const PAINT = '#f1eee8';
   const FRONTS = '#2f4a3e'; // deep green, handleless
-  const WORKTOP = 'marble_01';
+  const WORKTOP = 'quartz_white';
+  // Large-format porcelain, 600 x 600: what a house like this is tiled in.
+  const TILE = { src: materialUrl('porcelain_600'), scaleCm: 60, roughness: 0.4, metalness: 0.03 };
   const ku = (type: string, x: number, y: number, rotation = 0): FurnitureItem => {
     const f = fur(type, x, y, rotation);
     // The hood keeps its steel finish; everything else gets the green fronts.
@@ -991,10 +993,10 @@ function modernVilla(): MaybeFloored {
       outdoor('Front terrace', rect(0, D, COL, 1750), 'out_paving'),
       outdoor('Front lawn', rect(0, 1750, COL, 2150), 'out_lawn'),
       outdoor('Driveway', rect(COL, D, 1250, 2150), 'out_asphalt'),
-      room('Kitchen & Dining', rect(0, 0, W, 600), 'marble', '#eeece7'),
+      { ...room('Kitchen & Dining', rect(0, 0, W, 600), 'tile_grey', '#eeece7'), texture: TILE },
       room('Living Room', rect(0, 600, COL, D), 'oak', '#f0eadc'),
-      room('Hall', [[COL, 600], [W, 600], [W, 1100], [800, 1100], [800, 920], [COL, 920]], 'marble', '#eeece7'),
-      room('WC', rect(COL, 920, 800, 1100), 'tile_grey', '#e8ecee'),
+      { ...room('Hall', [[COL, 600], [W, 600], [W, 1100], [800, 1100], [800, 920], [COL, 920]], 'tile_grey', '#eeece7'), texture: TILE },
+      { ...room('WC', rect(COL, 920, 800, 1100), 'tile_grey', '#e8ecee'), texture: TILE },
       room('Garage', rect(COL, 1100, W, D), 'concrete', '#d9dade'),
     ],
     furniture: [

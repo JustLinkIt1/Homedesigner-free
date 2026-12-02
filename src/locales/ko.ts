@@ -486,6 +486,7 @@ export const KO: Record<string, string> = {
   'Timber Panel': '목재 패널',
   'Stone Tile': '석재 타일',
   'Cream Tile': '크림 타일',
+  'Large Porcelain Tile': '대형 포세린 타일',
   'Subway White': '화이트 지하철 타일',
   'Matte Tile': '무광 타일',
   'Checkerboard': '체커보드',

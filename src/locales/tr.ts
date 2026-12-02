@@ -552,6 +552,7 @@ export const TR: Record<string, string> = {
   'Timber Panel': 'Ahşap panel',
   'Stone Tile': 'Taş karo',
   'Cream Tile': 'Krem karo',
+  'Large Porcelain Tile': 'Büyük boy porselen karo',
   'Subway White': 'Beyaz metro',
   'Matte Tile': 'Mat karo',
   'Checkerboard': 'Dama deseni',

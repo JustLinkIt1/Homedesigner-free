@@ -486,6 +486,7 @@ export const RU: Record<string, string> = {
   'Timber Panel': 'Деревянная панель',
   'Stone Tile': 'Каменная плитка',
   'Cream Tile': 'Кремовая плитка',
+  'Large Porcelain Tile': 'Крупноформатный керамогранит',
   'Subway White': 'Белый кабанчик',
   'Matte Tile': 'Матовая плитка',
   'Checkerboard': 'Шахматная клетка',
