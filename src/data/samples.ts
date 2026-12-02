@@ -1035,12 +1035,12 @@ function modernVilla(): MaybeFloored {
       // --- Living room: lounge at the front by the glass wall.
       fur('rug', 280, 1150, 90),
       fur('tv_stand', 12, 1150, 270),
-      fur('modern_sofa', 470, 1150, 90),
+      fur('sofa_sectional_l', 470, 1150, 90),
       fur('coffee_table', 280, 1150, 90),
       fur('accent_chair', 280, 990),
       fur('accent_chair', 280, 1310, 180),
-      fur('floor_lamp', 570, 1000),
-      fur('side_table', 570, 1300),
+      fur('floor_lamp', 585, 950),
+      fur('side_table', 585, 1345),
       fur('large_plant', 40, 1500),
       fur('large_plant', 580, 1500),
       fur('wall_art', 8, 780, 270),
@@ -1148,9 +1148,9 @@ function modernVilla(): MaybeFloored {
     ],
     furniture: [
       // --- Master
-      fur('bed_double', 310, 111),
-      fur('nightstand', 205, 26),
-      fur('nightstand', 415, 26),
+      fur('bed_king_upholstered', 310, 114),
+      fur('nightstand', 180, 26),
+      fur('nightstand', 440, 26),
       fur('rug', 310, 300),
       fur('dresser', 310, 669, 180),
       fur('accent_chair', 520, 450, 270),
@@ -1180,9 +1180,9 @@ function modernVilla(): MaybeFloored {
       fur('office_chair', 950, 1275, 270),
       fur('bookshelf', 935, 1171),
       // --- Bedroom 2
-      fur('bed_double', 111, 875, 270),
-      fur('nightstand', 26, 772, 270),
-      fur('nightstand', 26, 978, 270),
+      fur('bed_platform_oak', 114, 875, 270),
+      fur('nightstand', 26, 762, 270),
+      fur('nightstand', 26, 988, 270),
       fur('wardrobe', 584, 790, 90),
       fur('ceiling_light', 310, 875),
       // --- Bedroom 3

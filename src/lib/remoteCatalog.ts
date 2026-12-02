@@ -10,6 +10,10 @@ const DEFAULT_MANIFEST_URL =
   'https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/catalog/v1/catalog.json';
 const MANIFEST_URL = import.meta.env.VITE_MODEL_CATALOG_URL || DEFAULT_MANIFEST_URL;
 const CACHE_KEY = 'homedesigner.remote-catalog.v1';
+// Types whose bundled model must not be swapped by a manifest override. The
+// published override for modern_sofa is a 7 x 3 x 1.1 unit L-shaped couch: fitted
+// to the 200 x 92 cm footprint it draws 31 cm tall.
+const BUNDLED_MODEL_WINS = new Set(['modern_sofa']);
 const MAX_MANIFEST_BYTES = 2_000_000;
 const MAX_ENTRIES = 5_000;
 const GENERATED_MODEL_ENDPOINTS = [
@@ -327,6 +331,7 @@ function applyManifest(raw: unknown, urlString: string): CatalogEntry[] {
     remoteTypes.add(entry.type);
   });
   overrides.forEach(({ type, model }) => {
+    if (BUNDLED_MODEL_WINS.has(type)) return;
     CATALOG_BY_TYPE[type] = { ...bundledByType[type], model, cloud: true };
     overriddenTypes.add(type);
   });

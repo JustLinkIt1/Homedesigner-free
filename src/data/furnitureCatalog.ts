@@ -190,6 +190,9 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   // Bedroom
   { type: 'bed_double', name: 'Double Bed', category: 'Bedroom', width: 160, depth: 210, height: 50, color: '#b6a98f', shape: 'bed', icon: '🛏️' },
   { type: 'bed_single', name: 'Single Bed', category: 'Bedroom', width: 100, depth: 200, height: 50, color: '#b6a98f', shape: 'bed', icon: '🛏️' },
+  { type: 'bed_king_upholstered', name: 'Upholstered King Bed', category: 'Bedroom', width: 206, depth: 215, height: 110, color: '#d9cfc0', shape: 'bed', icon: '🛏️', searchTerms: ['king bed', 'headboard', 'boucle bed'] },
+  { type: 'bed_platform_oak', name: 'Oak Platform Bed', category: 'Bedroom', width: 170, depth: 215, height: 89, color: '#d4b183', shape: 'bed', icon: '🛏️', searchTerms: ['wooden bed', 'low bed', 'japandi bed'] },
+  { type: 'bed_single_upholstered', name: 'Upholstered Single Bed', category: 'Bedroom', width: 111, depth: 205, height: 100, color: '#8fa37e', shape: 'bed', icon: '🛏️', searchTerms: ['kids bed', 'guest bed', 'twin bed'] },
   { type: 'nightstand', name: 'Nightstand', category: 'Bedroom', width: 45, depth: 40, height: 50, color: '#9c6b3f', shape: 'box', icon: '🗄️' },
   { type: 'wardrobe', name: 'Wardrobe', category: 'Bedroom', width: 150, depth: 60, height: 210, color: '#7a5a3a', shape: 'box', icon: '🚪' },
   { type: 'dresser', name: 'Dresser', category: 'Bedroom', width: 120, depth: 50, height: 80, color: '#9c6b3f', shape: 'box', icon: '🗄️' },
@@ -302,6 +305,13 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'tall_side_table', pro: true, name: 'Tall Side Table', category: 'Living', width: 42, depth: 42, height: 62, color: '#8a5a30', shape: 'side_table', icon: '🪵' },
   { type: 'accent_table', pro: true, name: 'Accent Table', category: 'Living', width: 60, depth: 60, height: 52, color: '#9c6b3f', shape: 'table', icon: '🪵' },
   { type: 'modern_sofa', pro: true, name: 'Modern Sofa', category: 'Living', width: 200, depth: 92, height: 80, color: '#8a8f96', shape: 'sofa', icon: '🛋️' },
+  // HomeDesigner's own sofa and bed pack (tools/blender/furniture_pack.py):
+  // built at real-world size, so the footprint fit leaves them at true scale.
+  { type: 'sofa_sectional_l', name: 'L-shaped Sectional', category: 'Living', width: 280, depth: 170, height: 82, color: '#d9cfc0', shape: 'sofa', icon: '🛋️', searchTerms: ['L-shaped couch', 'L couch', 'corner sofa', 'sectional', 'chaise'] },
+  { type: 'sofa_three_seat', name: 'Three-seat Sofa', category: 'Living', width: 220, depth: 95, height: 82, color: '#55585c', shape: 'sofa', icon: '🛋️', searchTerms: ['couch', '3 seater'] },
+  { type: 'sofa_loveseat', name: 'Loveseat', category: 'Living', width: 160, depth: 92, height: 82, color: '#8fa37e', shape: 'sofa', icon: '🛋️', searchTerms: ['two-seat sofa', '2 seater', 'small couch'] },
+  { type: 'sofa_leather', name: 'Leather Sofa', category: 'Living', width: 210, depth: 95, height: 86, color: '#b5622f', shape: 'sofa', icon: '🛋️', searchTerms: ['leather couch', 'tan sofa'] },
+  { type: 'sofa_bed', name: 'Sofa Bed', category: 'Living', width: 200, depth: 100, height: 89, color: '#55585c', shape: 'sofa', icon: '🛋️', searchTerms: ['couch bed', 'sleeper sofa', 'futon', 'daybed'] },
   { type: 'display_cabinet', pro: true, name: 'Display Cabinet', category: 'Living', width: 100, depth: 45, height: 120, color: '#7a5a3a', shape: 'box', icon: '🗄️' },
   { type: 'sideboard', pro: true, name: 'Sideboard', category: 'Living', width: 120, depth: 45, height: 88, color: '#b7b0a0', shape: 'box', icon: '🗄️' },
   { type: 'worn_bookshelf', pro: true, name: 'Rustic Bookshelf', category: 'Living', width: 90, depth: 30, height: 180, color: '#8a5a30', shape: 'bookshelf', icon: '📚' },
