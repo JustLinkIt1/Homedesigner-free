@@ -125,7 +125,7 @@ function PlanUnderlay({ plan, texture, elevation, materialRef }: {
   plan: BackgroundPlan;
   texture: THREE.Texture | null;
   elevation: number;
-  materialRef: React.RefObject<THREE.MeshBasicMaterial>;
+  materialRef: React.RefObject<THREE.MeshBasicMaterial | null>;
 }) {
   const w = plan.imgWidth * plan.scale * M;
   const h = plan.imgHeight * plan.scale * M;
