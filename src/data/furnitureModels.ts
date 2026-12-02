@@ -22,9 +22,9 @@ export const MODEL_FILE: Record<string, string> = {
   wardrobe: 'wardrobe',
   dresser: 'dresser',
   mirror: 'mirror',
-  // Dining — swapped to cleaner models (the same-named files carry a picnic
-  // tablecloth / an oversized leather chair that read poorly from above).
-  dining_table: 'tea_table',
+  // Dining — the chair is swapped to a cleaner model (the same-named file is an
+  // oversized leather chair that reads poorly from above). The table is our own.
+  dining_table: 'dining_table',
   dining_chair: 'wooden_dining_chair',
   round_dining_table: 'round_dining_table',
   // Kitchen

@@ -32,6 +32,13 @@ MATS = {
     'shade': ('linen.jpg', 0.40, 0.9, 0.0, None),        # lampshade, lit from inside
     'ceramic': (None, 1.0, 0.55, 0.0, (0.80, 0.78, 0.74, 1)),
     'soil': (None, 1.0, 1.0, 0.0, (0.05, 0.035, 0.025, 1)),
+    'white': (None, 1.0, 0.5, 0.0, (0.86, 0.86, 0.83, 1)),
+    'steel': (None, 1.0, 0.38, 0.55, (0.55, 0.57, 0.6, 1)),
+    'galv': (None, 1.0, 0.45, 0.9, (0.6, 0.63, 0.66, 1)),
+    'book_a': (None, 1.0, 0.8, 0.0, (0.42, 0.12, 0.09, 1)),
+    'book_b': (None, 1.0, 0.8, 0.0, (0.09, 0.2, 0.3, 1)),
+    'book_c': (None, 1.0, 0.8, 0.0, (0.78, 0.72, 0.6, 1)),
+    'book_d': (None, 1.0, 0.8, 0.0, (0.16, 0.3, 0.2, 1)),
 }
 
 
@@ -327,6 +334,183 @@ def tree(name, radius, height, trunk_r, subdiv=2, seed=1):
     return join(name, parts)
 
 
+def rbox(size, loc, mat, bevel=0.01, rot=(0, 0, 0), segments=2):
+    """A rounded box `size` centred on `loc` (x, y, z), turned by `rot`."""
+    bpy.ops.mesh.primitive_cube_add(size=1, location=loc)
+    o = bpy.context.active_object
+    o.scale = size
+    o.rotation_euler = rot
+    return finish(o, mat, bevel, segments)
+
+
+def fronts(w, h, z0, y, rows, cols, mat, handle='metal', gap=0.006, vertical=False):
+    """Door or drawer fronts on the -Y face: a `rows` x `cols` grid with handles."""
+    parts = []
+    fw, fh = (w - gap * (cols + 1)) / cols, (h - gap * (rows + 1)) / rows
+    for r in range(rows):
+        for c in range(cols):
+            cx = -w / 2 + gap + fw / 2 + c * (fw + gap)
+            cz = z0 + gap + fh / 2 + r * (fh + gap)
+            parts.append(rbox((fw, 0.018, fh), (cx, y - 0.009, cz), mat, 0.004, segments=1))
+            if vertical:   # doors: a tall pull near the meeting edge
+                hx = cx + (fw / 2 - 0.04) * (1 if c < cols / 2 else -1)
+                parts.append(rbox((0.012, 0.014, 0.16), (hx, y - 0.025, z0 + h * 0.5), handle, 0.003, segments=1))
+            else:          # drawers: a bar across the top third
+                parts.append(rbox((min(0.16, fw * 0.4), 0.014, 0.012), (cx, y - 0.025, cz + fh * 0.2), handle, 0.003, segments=1))
+    return parts
+
+
+def cabinet(name, w, d, h, body, front, rows, cols, leg_h=0.0, leg_mat='oak', plinth=0.0, doors=False):
+    parts = []
+    base = leg_h + plinth
+    if leg_h:
+        parts += legs(w, d, leg_h, leg_mat, inset=0.06, r=0.02)
+    if plinth:
+        parts.append(rbox((w - 0.04, d - 0.05, plinth), (0, 0.01, plinth / 2), body, 0.003, segments=1))
+    parts.append(rbox((w, d - 0.018, h - base), (0, 0.009, base + (h - base) / 2), body, 0.006))
+    parts += fronts(w, h - base, base, -d / 2 + 0.018, rows, cols, front, vertical=doors)
+    return join(name, parts)
+
+
+def bookshelf(name, w, d, h, wood, shelves, seed=3, fill=0.8):
+    random.seed(seed)
+    t = 0.022
+    parts = [rbox((t, d, h), (sx * (w / 2 - t / 2), 0, h / 2), wood, 0.003, segments=1) for sx in (-1, 1)]
+    parts.append(rbox((w - 2 * t, 0.008, h), (0, d / 2 - 0.004, h / 2), wood, 0.0))
+    levels = [0.04 + i * (h - 0.04 - t) / shelves for i in range(shelves + 1)]
+    for z in levels:
+        parts.append(rbox((w - 2 * t, d - 0.01, t), (0, -0.005, z + t / 2), wood, 0.003, segments=1))
+    inner = w - 2 * t - 0.02
+    for i in range(shelves):
+        z = levels[i] + t
+        room = levels[i + 1] - z - 0.02
+        x = -inner / 2
+        end = -inner / 2 + inner * random.uniform(fill - 0.25, fill)
+        while x < end:
+            bw = random.uniform(0.025, 0.05)
+            bh = min(room, random.uniform(0.19, 0.27))
+            parts.append(rbox((bw, d * 0.62, bh), (x + bw / 2, -0.02, z + bh / 2), random.choice(['book_a', 'book_b', 'book_c', 'book_d']), 0.002, segments=1))
+            x += bw + 0.002
+    return join(name, parts)
+
+
+def table(name, w, d, h, top_mat, leg_mat, top_t=0.04, leg=0.06, inset=0.07, apron=True, shelf_z=0.0):
+    parts = legs(w, d, h - top_t, leg_mat, inset=inset, r=leg / 2, square=True)
+    parts.append(rbox((w, d, top_t), (0, 0, h - top_t / 2), top_mat, 0.012))
+    if apron:
+        for sy in (-1, 1):
+            parts.append(rbox((w - 2 * inset, 0.02, 0.08), (0, sy * (d / 2 - inset), h - top_t - 0.04), leg_mat, 0.003, segments=1))
+        for sx in (-1, 1):
+            parts.append(rbox((0.02, d - 2 * inset, 0.08), (sx * (w / 2 - inset), 0, h - top_t - 0.04), leg_mat, 0.003, segments=1))
+    if shelf_z:
+        parts.append(rbox((w - 2 * inset, d - 2 * inset, 0.02), (0, 0, shelf_z), top_mat, 0.005, segments=1))
+    return join(name, parts)
+
+
+def desk(name, w, d, h, top_mat, ped_mat, leg_mat, steel_frame=False):
+    """Desk with a three-drawer pedestal on the right and an open knee space."""
+    top_t = 0.03
+    parts = [rbox((w, d, top_t), (0, 0, h - top_t / 2), top_mat, 0.008)]
+    pw, ph = 0.40, h - top_t - 0.06
+    px = w / 2 - pw / 2 - 0.03
+    parts.append(rbox((pw, d - 0.10, ph), (px, 0.02, 0.06 + ph / 2), ped_mat, 0.005))
+    parts += [o for o in fronts(pw, ph, 0.06, -d / 2 + 0.07, 3, 1, ped_mat)]
+    for o in parts[-6:]:
+        o.location.x += px
+    if steel_frame:   # a U-shaped leg frame on the left
+        for sy in (-1, 1):
+            parts.append(rbox((0.03, 0.03, h - top_t), (-w / 2 + 0.06, sy * (d / 2 - 0.06), (h - top_t) / 2), leg_mat, 0.003, segments=1))
+        parts.append(rbox((0.03, d - 0.12, 0.03), (-w / 2 + 0.06, 0, 0.015), leg_mat, 0.003, segments=1))
+        parts.append(rbox((0.03, 0.03, 0.06), (px - pw / 2 + 0.05, 0, 0.03), leg_mat, 0.003, segments=1))
+        parts.append(rbox((0.03, 0.03, 0.06), (px + pw / 2 - 0.05, 0, 0.03), leg_mat, 0.003, segments=1))
+    else:             # a panel leg on the left, feet under the pedestal
+        parts.append(rbox((0.03, d - 0.06, h - top_t), (-w / 2 + 0.05, 0, (h - top_t) / 2), top_mat, 0.004, segments=1))
+        parts.append(rbox((pw - 0.04, d - 0.14, 0.06), (px, 0.02, 0.03), leg_mat, 0.003, segments=1))
+        parts.append(rbox((w - 0.50, 0.02, 0.30), (-0.20, d / 2 - 0.05, h - top_t - 0.15), top_mat, 0.003, segments=1))
+    return join(name, parts)
+
+
+def pedestal_table(name, r, h, top_mat):
+    parts = [cyl(r, 0.03, (0, 0), h - 0.03, top_mat, bevel=0.006)]
+    parts.append(cyl(0.022, h - 0.05, (0, 0), 0.02, 'metal'))
+    parts.append(cyl(r * 0.62, 0.02, (0, 0), 0, 'metal', bevel=0.005))
+    return join(name, parts)
+
+
+def office_chair(name):
+    parts = []
+    for i in range(5):
+        az = math.radians(i * 72)
+        dx, dy = math.cos(az), math.sin(az)
+        parts.append(rbox((0.27, 0.035, 0.025), (dx * 0.145, dy * 0.145, 0.075), 'metal', 0.006, rot=(0, 0, az), segments=1))
+        parts.append(cyl(0.028, 0.035, (dx * 0.27, dy * 0.27), 0.012, 'metal', rot=(math.radians(90), 0, az + math.radians(90))))
+    parts.append(cyl(0.028, 0.34, (0, 0), 0.07, 'steel'))
+    parts.append(rbox((0.50, 0.48, 0.09), (0, -0.01, 0.47), 'charcoal', 0.035, segments=4))
+    parts.append(rbox((0.06, 0.03, 0.34), (0, 0.24, 0.60), 'metal', 0.008, rot=(math.radians(-8), 0, 0), segments=1))
+    parts.append(rbox((0.46, 0.07, 0.56), (0, 0.27, 0.81), 'charcoal', 0.03, rot=(math.radians(-8), 0, 0), segments=4))
+    for sx in (-1, 1):
+        parts.append(rbox((0.03, 0.03, 0.20), (sx * 0.27, 0.0, 0.58), 'metal', 0.006, segments=1))
+        parts.append(rbox((0.05, 0.26, 0.03), (sx * 0.27, -0.02, 0.69), 'metal', 0.012, segments=2))
+    return join(name, parts)
+
+
+def bar_chair(name):
+    seat_z = 0.72
+    parts = []
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            parts.append(rbox((0.025, 0.025, seat_z), (sx * 0.17, sy * 0.17, seat_z / 2), 'metal', 0.004, segments=1))
+    for sy in (-1, 1):
+        parts.append(rbox((0.34, 0.02, 0.02), (0, sy * 0.17, 0.28), 'metal', 0.004, segments=1))
+    for sx in (-1, 1):
+        parts.append(rbox((0.02, 0.34, 0.02), (sx * 0.17, 0, 0.28), 'metal', 0.004, segments=1))
+    parts.append(rbox((0.39, 0.39, 0.07), (0, 0, seat_z + 0.035), 'leather', 0.028, segments=4))
+    for sx in (-1, 1):
+        parts.append(rbox((0.02, 0.02, 0.20), (sx * 0.15, 0.175, seat_z + 0.13), 'metal', 0.004, segments=1))
+    parts.append(rbox((0.38, 0.035, 0.14), (0, 0.18, 0.91), 'leather', 0.015, segments=3))
+    return join(name, parts)
+
+
+def picnic_table(name):
+    w, d, h = 1.50, 1.40, 0.75
+    parts = []
+    for i in range(5):   # table planks
+        parts.append(rbox((w, 0.135, 0.04), (0, -0.28 + i * 0.14, h - 0.02), 'oak', 0.006, segments=1))
+    for sy in (-1, 1):   # bench planks
+        for j in range(2):
+            parts.append(rbox((w, 0.125, 0.04), (0, sy * (0.56 + j * 0.13), 0.43), 'oak', 0.006, segments=1))
+    for sx in (-1, 1):   # A-frames
+        x = sx * 0.52
+        parts.append(rbox((0.05, d - 0.04, 0.07), (x, 0, 0.375), 'oak', 0.005, segments=1))
+        parts.append(rbox((0.05, 0.72, 0.07), (x, 0, h - 0.075), 'oak', 0.005, segments=1))
+        for sy in (-1, 1):
+            parts.append(rbox((0.05, 0.07, 0.80), (x, sy * 0.36, 0.36), 'oak', 0.005, rot=(math.radians(sy * 22), 0, 0), segments=1))
+    return join(name, parts)
+
+
+def watering_can(name):
+    parts = [cyl(0.085, 0.19, (-0.045, 0), 0, 'galv', bevel=0.008)]
+    parts.append(cyl(0.016, 0.20, (0.075, 0), 0.07, 'galv', rot=(0, math.radians(52), 0)))
+    parts.append(frustum(0.014, 0.03, 0.035, (0.142, 0), 0.20, 'galv', verts=14))
+    bpy.ops.mesh.primitive_torus_add(major_radius=0.07, minor_radius=0.008, major_segments=20, minor_segments=8, location=(-0.05, 0, 0.215), rotation=(math.radians(90), 0, 0))
+    parts.append(finish(bpy.context.active_object, 'galv', 0.0))
+    return join(name, parts)
+
+
+def dining_chair(name, pad='boucle'):
+    """Plain oak chair with a padded seat. 45 x 50 x 95."""
+    t, seat_z = 0.035, 0.44
+    parts = []
+    for sx in (-1, 1):
+        parts.append(rbox((t, t, seat_z), (sx * 0.195, -0.20, seat_z / 2), 'oak', 0.005, segments=1))
+        parts.append(rbox((t, t, 0.95), (sx * 0.195, 0.215, 0.475), 'oak', 0.005, rot=(math.radians(-4), 0, 0), segments=1))
+    parts.append(rbox((0.44, 0.44, 0.035), (0, -0.01, seat_z + 0.0175), 'oak', 0.008))
+    parts.append(rbox((0.41, 0.41, 0.045), (0, -0.015, seat_z + 0.055), pad, 0.02, segments=3))
+    parts.append(rbox((0.36, 0.022, 0.20), (0, 0.235, 0.82), 'oak', 0.008, rot=(math.radians(-4), 0, 0)))
+    parts.append(rbox((0.36, 0.02, 0.03), (0, 0.222, 0.60), 'oak', 0.005, rot=(math.radians(-4), 0, 0), segments=1))
+    return join(name, parts)
+
+
 PACK = [
     # type, builder
     ('sofa_sectional_l', lambda n: sofa(n, 2.80, 1.70, 3, 'boucle', chaise=(1.00, 0.74), right_arm=False)),
@@ -345,6 +529,24 @@ PACK = [
     ('plant', lambda n: snake_plant(n)),
     ('tree', lambda n: tree(n, 1.60, 4.80, 0.17, subdiv=3, seed=1)),
     ('tree_small', lambda n: tree(n, 0.90, 2.60, 0.09, subdiv=2, seed=5)),
+    # The bundled models the size test listed as known-undersized.
+    ('sofa', lambda n: sofa(n, 2.00, 0.90, 2, 'charcoal', arm=0.16)),
+    ('console', lambda n: table(n, 1.20, 0.35, 0.80, 'walnut', 'metal', top_t=0.03, leg=0.025, inset=0.04, apron=False, shelf_z=0.18)),
+    ('bookshelf', lambda n: bookshelf(n, 0.90, 0.30, 2.00, 'oak', 5)),
+    ('worn_bookshelf', lambda n: bookshelf(n, 0.90, 0.30, 1.80, 'walnut', 4, seed=8, fill=0.6)),
+    ('wardrobe', lambda n: cabinet(n, 1.50, 0.60, 2.10, 'oak', 'oak', 1, 3, plinth=0.08, doors=True)),
+    ('chest_of_drawers', lambda n: cabinet(n, 0.90, 0.45, 0.95, 'walnut', 'walnut', 4, 1, leg_h=0.12)),
+    ('filing_cabinet', lambda n: cabinet(n, 0.45, 0.55, 1.10, 'steel', 'steel', 3, 1, plinth=0.03)),
+    ('dining_table', lambda n: table(n, 1.60, 0.90, 0.75, 'oak', 'oak')),
+    ('desk', lambda n: desk(n, 1.40, 0.70, 0.75, 'oak', 'white', 'metal')),
+    ('metal_desk', lambda n: desk(n, 1.40, 0.70, 0.75, 'steel', 'steel', 'metal', steel_frame=True)),
+    ('accent_table', lambda n: pedestal_table(n, 0.30, 0.52, 'walnut')),
+    ('office_chair', lambda n: office_chair(n)),
+    ('bar_chair', lambda n: bar_chair(n)),
+    ('picnic_table', lambda n: picnic_table(n)),
+    ('watering_can', lambda n: watering_can(n)),
+    # The bundled dining chair was a carved gothic model.
+    ('wooden_dining_chair', lambda n: dining_chair(n)),
 ]
 
 
