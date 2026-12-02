@@ -191,7 +191,7 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'bed_double', name: 'Double Bed', category: 'Bedroom', width: 160, depth: 210, height: 50, color: '#b6a98f', shape: 'bed', icon: '🛏️' },
   { type: 'bed_single', name: 'Single Bed', category: 'Bedroom', width: 100, depth: 200, height: 50, color: '#b6a98f', shape: 'bed', icon: '🛏️' },
   { type: 'bed_king_upholstered', name: 'Upholstered King Bed', category: 'Bedroom', width: 206, depth: 215, height: 110, color: '#d9cfc0', shape: 'bed', icon: '🛏️', searchTerms: ['king bed', 'headboard', 'boucle bed'] },
-  { type: 'bed_platform_oak', name: 'Oak Platform Bed', category: 'Bedroom', width: 170, depth: 215, height: 89, color: '#d4b183', shape: 'bed', icon: '🛏️', searchTerms: ['wooden bed', 'low bed', 'japandi bed'] },
+  { type: 'bed_platform_oak', name: 'Oak Platform Bed', category: 'Bedroom', width: 170, depth: 215, height: 95, color: '#d4b183', shape: 'bed', icon: '🛏️', searchTerms: ['wooden bed', 'low bed', 'japandi bed'] },
   { type: 'bed_single_upholstered', name: 'Upholstered Single Bed', category: 'Bedroom', width: 111, depth: 205, height: 100, color: '#8fa37e', shape: 'bed', icon: '🛏️', searchTerms: ['kids bed', 'guest bed', 'twin bed'] },
   { type: 'nightstand', name: 'Nightstand', category: 'Bedroom', width: 45, depth: 40, height: 50, color: '#9c6b3f', shape: 'box', icon: '🗄️' },
   { type: 'wardrobe', name: 'Wardrobe', category: 'Bedroom', width: 150, depth: 60, height: 210, color: '#7a5a3a', shape: 'box', icon: '🚪' },

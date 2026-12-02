@@ -160,7 +160,7 @@ def sofa(name, w, d, seats, fabric, leg_mat='oak', arm=0.18, leg_h=0.12, soft=0.
         y0 = (-d / 2 if long else y_front) + 0.015
         sd = y_seat_back - y0
         parts.append(box((sw - 0.012, sd, seat_h), (x + sw / 2, y0 + sd / 2), seat_z, fabric, soft, segments=4))
-        parts.append(box((sw - 0.03, 0.17, 0.36), (x + sw / 2, y_seat_back - 0.10), seat_z + seat_h - 0.02, fabric, 0.07, rot_x=math.radians(10), segments=4))
+        parts.append(box((sw - 0.03, 0.17, 0.36), (x + sw / 2, y_seat_back - 0.10), seat_z + seat_h - 0.02, fabric, 0.07, rot_x=math.radians(-8), segments=4))
         x += sw
     return join(name, parts)
 
@@ -174,7 +174,7 @@ def sofa_bed(name, w, d, fabric, accent):
     for sx in (-1, 1):
         parts.append(cyl(0.10, d - 0.34, (sx * (w / 2 - 0.14), -0.12), leg_h + 0.34, fabric, rot=(math.radians(90), 0, 0), bevel=0.03))
     for sx in (-1, 1):
-        parts.append(box((0.42, 0.14, 0.40), (sx * 0.38, d / 2 - 0.36), leg_h + 0.34, accent, 0.06, rot_x=math.radians(18), segments=4))
+        parts.append(box((0.42, 0.14, 0.40), (sx * 0.38, d / 2 - 0.36), leg_h + 0.34, accent, 0.06, rot_x=math.radians(-18), segments=4))
     return join(name, parts)
 
 
@@ -203,10 +203,11 @@ def bed(name, w, l, head_h, frame, head, throw, pillows=2, platform=False):
     pw = min(0.72, (mw - 0.10) / pillows)
     for i in range(pillows):
         px = (i - (pillows - 1) / 2) * (pw + 0.04)
-        parts.append(box((pw, 0.42, 0.15), (px, head_face - 0.30), m_top - 0.01, 'linen', 0.065, rot_x=math.radians(-12), segments=4))
-    if pillows > 1:
-        for sx in (-1, 1):
-            parts.append(box((0.42, 0.13, 0.36), (sx * 0.30, head_face - 0.60), m_top + 0.02, throw, 0.06, rot_x=math.radians(20), segments=4))
+        # Propped upright against the headboard, top leaning back onto it.
+        parts.append(box((pw, 0.15, 0.42), (px, head_face - 0.14), m_top - 0.03, 'linen', 0.065, rot_x=math.radians(-18), segments=4))
+    # Scatter cushions rest against the pillows instead of standing on their own.
+    for sx in ((-1, 1) if pillows > 1 else (0.6,)):
+        parts.append(box((0.40, 0.12, 0.34), (sx * 0.27, head_face - 0.29), m_top - 0.02, throw, 0.055, rot_x=math.radians(-25), segments=4))
     return join(name, parts)
 
 
@@ -218,7 +219,7 @@ PACK = [
     ('sofa_leather', lambda n: sofa(n, 2.10, 0.95, 2, 'leather', leg_mat='metal', arm=0.14, leg_h=0.16, soft=0.04)),
     ('sofa_bed', lambda n: sofa_bed(n, 2.00, 1.00, 'charcoal', 'boucle')),
     ('bed_king_upholstered', lambda n: bed(n, 2.00, 2.15, 1.10, 'boucle', 'boucle', 'sage')),
-    ('bed_platform_oak', lambda n: bed(n, 1.70, 2.15, 0.85, 'oak', 'oak', 'charcoal', platform=True)),
+    ('bed_platform_oak', lambda n: bed(n, 1.70, 2.15, 0.95, 'oak', 'oak', 'charcoal', platform=True)),
     ('bed_single_upholstered', lambda n: bed(n, 1.05, 2.05, 1.00, 'sage', 'sage', 'boucle', pillows=1)),
 ]
 
