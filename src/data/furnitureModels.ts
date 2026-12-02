@@ -58,6 +58,9 @@ export const MODEL_FILE: Record<string, string> = {
   chest_of_drawers: 'chest_of_drawers',
   day_bed: 'day_bed',
   // Own pack, modelled in Blender at catalogue size.
+  floor_lamp: 'floor_lamp',
+  tree: 'tree',
+  tree_small: 'tree_small',
   sofa_sectional_l: 'sofa_sectional_l',
   sofa_three_seat: 'sofa_three_seat',
   sofa_loveseat: 'sofa_loveseat',
@@ -109,6 +112,8 @@ export const MODEL_FIT: Record<string, ModelFit> = {
   clay_planter: 'height',
   tree_stump: 'height',
   desk_lamp: 'height',
+  // The shade is the widest part, not the footprint that matters.
+  floor_lamp: 'height',
 };
 
 /** Corrections that WIN over a cloud catalogue definition.

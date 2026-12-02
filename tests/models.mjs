@@ -154,7 +154,7 @@ const SUSPICIOUSLY_TALL = 2.5;
 // either a corrected catalogue box or a better model — measure with
 // `node tests/models.mjs` after either.
 const KNOWN_UNDERSIZED = new Set([
-  'sofa', 'coffee_table', 'console', 'bookshelf', 'wardrobe', 'dining_table',
+  'sofa', 'console', 'bookshelf', 'wardrobe', 'dining_table',
   'desk', 'office_chair', 'filing_cabinet', 'accent_table', 'worn_bookshelf',
   'bar_chair', 'chest_of_drawers', 'metal_desk', 'picnic_table', 'watering_can',
 ]);
