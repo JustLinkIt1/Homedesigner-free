@@ -12,6 +12,12 @@ export type Shape3D =
   | 'cove_light'
   | 'sconce'
   | 'spotlight'
+  | 'elec_socket'
+  | 'elec_socket_double'
+  | 'elec_switch'
+  | 'elec_data'
+  | 'elec_light'
+  | 'elec_panel'
   | 'plant'
   | 'rug'
   | 'tv'
@@ -141,6 +147,7 @@ export const CATALOG_GROUP_ORDER = [
   'Bathroom fixtures',
   'Workspace',
   'Lighting',
+  'Electrical',
   'Decor',
   'Outdoor',
   'Other',
@@ -158,6 +165,7 @@ export function catalogGroupFor(entry: CatalogEntry): CatalogGroup {
   if (entry.category === 'Outdoor') return 'Outdoor';
   if (entry.category === 'Office') return 'Workspace';
   if (entry.category === 'Lighting') return 'Lighting';
+  if (entry.category === 'Electrical') return 'Electrical';
   if (entry.category === 'Bathroom') return 'Bathroom fixtures';
   if (entry.category === 'Kitchen' && !SEATING_SHAPES.has(entry.shape)) return 'Kitchen';
   if (entry.shape === 'bed' || entry.shape === 'crib') return 'Beds';
@@ -261,6 +269,14 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'table_lamp', name: 'Table Lamp', category: 'Lighting', width: 28, depth: 28, height: 55, color: '#e8d49a', shape: 'desk_lamp', icon: '💡' },
   { type: 'spotlight', name: 'Recessed Spotlight', category: 'Lighting', width: 12, depth: 12, height: 8, color: '#fff4e0', shape: 'spotlight', icon: '🔆' },
   { type: 'led_strip', pro: true, name: 'LED Strip', category: 'Lighting', width: 120, depth: 4, height: 3, color: '#ffd9a0', shape: 'led_strip', icon: '➖' },
+  // Electrical points: plan symbols for a builder or electrician. The footprint
+  // is the size of the SYMBOL on the plan; the 3D plate is drawn at real size.
+  { type: 'elec_socket', name: 'Socket', category: 'Electrical', width: 32, depth: 32, height: 9, color: '#f4f4f2', shape: 'elec_socket', icon: '🔌', mountY: 30, placement: 'wall', searchTerms: ['outlet', 'power point', 'plug'] },
+  { type: 'elec_socket_double', name: 'Double Socket', category: 'Electrical', width: 32, depth: 32, height: 9, color: '#f4f4f2', shape: 'elec_socket_double', icon: '🔌', mountY: 30, placement: 'wall', searchTerms: ['double outlet', 'twin socket'] },
+  { type: 'elec_switch', name: 'Light Switch', category: 'Electrical', width: 32, depth: 32, height: 9, color: '#f4f4f2', shape: 'elec_switch', icon: '🔘', mountY: 105, placement: 'wall' },
+  { type: 'elec_data', name: 'Data Point', category: 'Electrical', width: 32, depth: 32, height: 9, color: '#f4f4f2', shape: 'elec_data', icon: '🌐', mountY: 30, placement: 'wall', searchTerms: ['network', 'ethernet', 'internet', 'TV point'] },
+  { type: 'elec_light', name: 'Ceiling Light Point', category: 'Electrical', width: 32, depth: 32, height: 4, color: '#f4f4f2', shape: 'elec_light', icon: '💡', searchTerms: ['ceiling rose', 'light fitting'] },
+  { type: 'elec_panel', name: 'Fuse Box', category: 'Electrical', width: 40, depth: 12, height: 55, color: '#d9dbde', shape: 'elec_panel', icon: '⚡', mountY: 140, placement: 'wall', searchTerms: ['consumer unit', 'breaker panel', 'distribution board'] },
   { type: 'cove_light', pro: true, name: 'Cove / Niche Light', category: 'Lighting', width: 90, depth: 14, height: 10, color: '#ffe6c0', shape: 'cove_light', icon: '🔅' },
   { type: 'wall_sconce', pro: true, name: 'Wall Sconce', category: 'Lighting', width: 18, depth: 14, height: 30, color: '#ffe9c0', shape: 'sconce', icon: '💡' },
 

@@ -3030,6 +3030,9 @@ function FurnitureGhost({
   );
 }
 
+/** Ink for electrical plan symbols, legible on light and dark floors alike. */
+const ELECTRICAL_INK = '#e8590c';
+
 /** Ghost preview for the kitchen-run tool: dashed base-cabinet footprints tiled
  *  from a→b, each with a front-edge tick showing which way it faces. */
 function KitchenRunGhost({
@@ -3367,6 +3370,9 @@ function FurnitureItemGraphic({
   // and can be near-black or near-white, so its symbol picks whichever ink
   // reads against it rather than the theme's.
   const ink = worktopColor && !selected ? (hexLuma(worktopColor) > 0.5 ? '#242a33' : '#e4e7ec') : symbolColor;
+  // Electrical points are drawing symbols, not objects: no footprint box, and the
+  // orange an electrical layout is conventionally marked up in.
+  const electrical = shape.startsWith('elec_');
   // Wall units hang over the base run: a dashed outline with only a wash of
   // colour, so the worktop and the sink or hob beneath stay readable.
   const overhead = kitchenUnit && dashed;
@@ -3398,14 +3404,14 @@ function FurnitureItemGraphic({
         y={-depth / 2}
         width={width}
         height={depth}
-        fill={overhead ? undefined : worktopColor ?? color}
-        opacity={overhead ? 0.9 : worktopColor ? 0.96 : 0.55}
+        fill={overhead || electrical ? undefined : worktopColor ?? color}
+        opacity={overhead ? 0.9 : worktopColor ? 0.96 : electrical ? 1 : 0.55}
         cornerRadius={kitchenUnit ? 0 : Math.min(width, depth) * 0.08}
-        stroke={selected ? selectionColor : overhead ? symbolColor : outlineColor}
+        stroke={selected ? selectionColor : overhead ? symbolColor : electrical ? undefined : outlineColor}
         strokeWidth={(selected ? 3 : overhead ? 1.4 : 1) / zoom}
         dash={overhead ? [6 / zoom, 4 / zoom] : undefined}
       />
-      <FurnitureSymbol shape={shape} width={width} depth={depth} height={height} mirrored={mirrored} color={ink} opacity={overhead ? 0.5 : 0.85} dashed={dashed} />
+      <FurnitureSymbol shape={shape} width={width} depth={depth} height={height} mirrored={mirrored} color={electrical ? ELECTRICAL_INK : ink} opacity={electrical ? 1 : overhead ? 0.5 : 0.85} dashed={dashed} />
     </>
   );
 }

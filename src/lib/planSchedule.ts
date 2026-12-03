@@ -28,6 +28,13 @@ export interface OpeningRow {
   width: number;
   height: number;
   count: number;
+  /** Drawing tag shared with the plan: D1, D2 ... for doors, W1 ... for windows. */
+  tag: string;
+}
+
+/** Groups openings the way the schedule does: same kind and same size. */
+export function openingKey(o: Opening): string {
+  return `${openingLabel(o)}|${Math.round(o.width)}x${Math.round(o.height)}`;
 }
 
 /** English label for an opening; used as an i18n key by the PDF export. */
@@ -97,17 +104,41 @@ export function buildOpeningSchedule(
   floorGeom: Record<string, FloorGeom>,
 ): OpeningRow[] {
   const rows = new Map<string, OpeningRow>();
+  const kinds = new Map<string, Opening['type']>();
   for (const floor of byElevation(floors)) {
     for (const o of floorGeom[floor.id]?.openings ?? []) {
       const label = openingLabel(o);
-      const key = `${label}|${Math.round(o.width)}x${Math.round(o.height)}`;
+      const key = openingKey(o);
       const row = rows.get(key);
       if (row) row.count++;
-      else rows.set(key, { label, width: o.width, height: o.height, count: 1 });
+      else {
+        rows.set(key, { label, width: o.width, height: o.height, count: 1, tag: '' });
+        kinds.set(key, o.type);
+      }
     }
   }
   // Doors first (alphabetical groups read naturally), then most-numerous.
-  return [...rows.values()].sort(
-    (a, b) => a.label.localeCompare(b.label) || b.count - a.count || b.width - a.width,
+  const sorted = [...rows.entries()].sort(
+    ([, a], [, b]) => a.label.localeCompare(b.label) || b.count - a.count || b.width - a.width,
   );
+  // Tags count up separately for doors and windows, in the order the rows print.
+  let doors = 0;
+  let windows = 0;
+  for (const [key, row] of sorted) {
+    row.tag = kinds.get(key) === 'door' ? `D${++doors}` : `W${++windows}`;
+  }
+  return sorted.map(([, row]) => row);
+}
+
+/** Tag for each opening group, keyed by `openingKey`: the plan labels every door
+ *  and window with the same tag its row carries in the schedule. */
+export function buildOpeningTags(
+  floors: FloorInfo[],
+  floorGeom: Record<string, FloorGeom>,
+): Map<string, string> {
+  const tags = new Map<string, string>();
+  for (const row of buildOpeningSchedule(floors, floorGeom)) {
+    tags.set(`${row.label}|${Math.round(row.width)}x${Math.round(row.height)}`, row.tag);
+  }
+  return tags;
 }

@@ -281,7 +281,7 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   if (openings.length > 0) {
     sum.section(tp('Doors & windows'));
     for (const o of openings) {
-      sum.row(tp(o.label), dims(o.width, o.height), `× ${o.count}`, { rule: true });
+      sum.row(`${o.tag}  ${tp(o.label)}`, dims(o.width, o.height), `× ${o.count}`, { rule: true });
     }
   }
   // Furniture shopping list — same aggregation as the in-app panel.

@@ -39,7 +39,7 @@ function shade(hex: string, amt: number): string {
 // Shapes that belong on the ceiling rather than the floor. Their procedural
 // geometry is modelled pointing up toward the ceiling, so the whole group is
 // raised to the storey's ceiling height (see mountY below).
-const CEILING_SHAPES = new Set<Shape3D>(['pendant', 'ceiling_light', 'spotlight']);
+const CEILING_SHAPES = new Set<Shape3D>(['pendant', 'ceiling_light', 'spotlight', 'elec_light']);
 
 export default function Furniture3D({
   item,
@@ -752,6 +752,81 @@ export function ShapeMesh({
             <meshStandardMaterial color={glow} emissive={glow} emissiveIntensity={2.4} />
           </mesh>
           <LampLight position={[0, h * 2, 0]} intensity={5} distance={Math.max(3, w * 4)} color={glow} />
+        </group>
+      );
+    }
+    case 'elec_socket':
+    case 'elec_socket_double':
+    case 'elec_switch':
+    case 'elec_data': {
+      // A real-size faceplate on the wall face: the footprint (w, d) is only the
+      // size of the plan symbol, so the plate ignores it. The item backs onto
+      // the wall at -d/2.
+      const double = shape === 'elec_socket_double';
+      const pw = double ? 0.146 : 0.086;
+      const ph = 0.086;
+      const z = -d / 2 + 0.006;
+      const dark = '#3b3f45';
+      return (
+        <group position={[0, h / 2, z]}>
+          <mesh castShadow>
+            <boxGeometry args={[pw, ph, 0.012]} />
+            <meshStandardMaterial color={color || '#f4f4f2'} roughness={0.45} />
+          </mesh>
+          {shape === 'elec_switch' && (
+            <mesh position={[0, 0, 0.009]}>
+              <boxGeometry args={[0.03, 0.045, 0.008]} />
+              <meshStandardMaterial color="#ffffff" roughness={0.35} />
+            </mesh>
+          )}
+          {shape === 'elec_data' && (
+            <mesh position={[0, -0.008, 0.007]}>
+              <boxGeometry args={[0.018, 0.014, 0.004]} />
+              <meshStandardMaterial color={dark} roughness={0.6} />
+            </mesh>
+          )}
+          {(shape === 'elec_socket' || double) && (double ? [-0.034, 0.034] : [0]).map((x) => (
+            <group key={x} position={[x, 0, 0.007]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.02, 0.02, 0.004, 20]} />
+                <meshStandardMaterial color="#e6e6e3" roughness={0.5} />
+              </mesh>
+              {[-0.009, 0.009].map((px) => (
+                <mesh key={px} position={[px, 0, 0.003]} rotation={[Math.PI / 2, 0, 0]}>
+                  <cylinderGeometry args={[0.0028, 0.0028, 0.003, 10]} />
+                  <meshStandardMaterial color={dark} roughness={0.7} />
+                </mesh>
+              ))}
+            </group>
+          ))}
+        </group>
+      );
+    }
+    case 'elec_light': {
+      // A ceiling rose: marks where a light fitting goes. Not a light source.
+      return (
+        <mesh position={[0, h * 0.5, 0]} castShadow>
+          <cylinderGeometry args={[0.05, 0.055, h, 24]} />
+          <meshStandardMaterial color={color || '#f4f4f2'} roughness={0.5} />
+        </mesh>
+      );
+    }
+    case 'elec_panel': {
+      // Fuse box: a shallow cabinet with a door seam and a row of breakers.
+      return (
+        <group position={[0, h / 2, 0]}>
+          <mesh castShadow>
+            <boxGeometry args={[w, h, d]} />
+            <meshStandardMaterial color={color || '#d9dbde'} roughness={0.5} metalness={0.2} />
+          </mesh>
+          <mesh position={[0, 0, d / 2 + 0.003]}>
+            <boxGeometry args={[w * 0.86, h * 0.9, 0.006]} />
+            <meshStandardMaterial color="#eceef0" roughness={0.45} />
+          </mesh>
+          <mesh position={[0, h * 0.12, d / 2 + 0.008]}>
+            <boxGeometry args={[w * 0.6, h * 0.12, 0.006]} />
+            <meshStandardMaterial color="#3b3f45" roughness={0.6} />
+          </mesh>
         </group>
       );
     }

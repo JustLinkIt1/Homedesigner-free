@@ -1063,6 +1063,16 @@ function modernVilla(): MaybeFloored {
       fur('worn_bookshelf', 1029, 1250, 90),
       fur('outdoor_bin', 1020, 1150),
       fur('ceiling_light', 835, 1325),
+      // --- Electrical points: enough to show the plan symbols.
+      fur('elec_socket_double', 22, 1000, 270),
+      fur('elec_socket_double', 22, 1320, 270),
+      fur('elec_data', 22, 1235, 270),
+      fur('elec_socket', 598, 1300, 90),
+      fur('elec_switch', 500, 622),
+      fur('elec_switch', 500, 578, 180),
+      fur('elec_socket_double', 640, 22),
+      fur('elec_socket', 1028, 420, 90),
+      fur('elec_panel', 1038, 1440, 90),
       // --- Rear terrace and garden
       fur('patio_table', 750, -160, 90),
       fur('patio_chair', 650, -100, 270),
