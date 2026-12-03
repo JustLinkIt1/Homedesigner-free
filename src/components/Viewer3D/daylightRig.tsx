@@ -63,6 +63,12 @@ export function daylightRig(sun: Sun, outdoors: boolean): DaylightRig {
   };
 }
 
+/** The tint drawn outdoor ground (lawn, paving, drive) takes at this hour: none by
+ *  day, moonlit and sunk back at night, the same as the site lawn around it. */
+export function outdoorGroundTint(sun: Sun): THREE.Color {
+  return daylightRig(sun, true).groundTint;
+}
+
 /** Soft, fully-offline image-based lighting (no CDN HDR fetch). `day` (0..1)
  *  scales the sky-dome contribution so night actually reads dark and interior
  *  fixtures take over. Re-keyed on the day bucket so the env map rebakes. */

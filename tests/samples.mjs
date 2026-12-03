@@ -150,6 +150,8 @@ for (const sample of SAMPLES) {
         // Catalog items with a mount height (hood, wall shelves, microwave
         // cabinet) hang above the worktop, so sharing its footprint is the point.
         if (CATALOG_BY_TYPE[a.type]?.mountY || CATALOG_BY_TYPE[b.type]?.mountY) continue;
+        // An in-ground uplight is put under what it lights (a tree, a planter).
+        if (a.type === 'ext_uplight' || b.type === 'ext_uplight') continue;
         // Legitimate stacking/tucking: pillows on a sofa, a lamp on a desk,
         // chairs pushed under a table. These SHOULD overlap in plan.
         if (ON_TOP.has(a.type) || ON_TOP.has(b.type)) continue;

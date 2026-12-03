@@ -122,6 +122,14 @@ export function outsideGlassMaterial(): THREE.MeshStandardMaterial {
   return pane;
 }
 
+/** Lit rooms behind the glass: from dusk, with the Lights switch on, every
+ *  outside window pane glows warm. `glow` is 0 by day, 1 at night. */
+export function setWindowGlow(glow: number) {
+  const m = outsideGlassMaterial();
+  m.emissive.set('#ffbf7a');
+  m.emissiveIntensity = 1.5 * glow;
+}
+
 /** Follow the clock: glass mirrors a bright sky by day and next to nothing at night. */
 export function setReflectionDaylight(day: number) {
   daylight = 0.06 + 0.94 * Math.max(0, Math.min(1, day));

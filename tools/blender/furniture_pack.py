@@ -134,6 +134,10 @@ def legs(w, d, h, mat, inset=0.09, r=0.025, square=False):
 def join(name, parts):
     bpy.ops.object.select_all(action='DESELECT')
     for p in parts:
+        # One UV layer name for every part. Blender keeps layers apart by name when
+        # it joins, and a part left on a second layer exports with no texture at all.
+        if p.data.uv_layers:
+            p.data.uv_layers[0].name = 'UVMap'
         p.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()
@@ -358,24 +362,69 @@ def fit(o, width, height):
     return o
 
 
+def trunk(r, h, mat, seed, lean=0.08, rings=10, verts=10):
+    """A trunk that grows the way trunks do: it flares into the ground, leans and
+    bends a little on the way up, and thins toward the crown. Returns the object
+    and its spine, a function from 0..1 up the trunk to a point."""
+    rnd = random.Random(seed * 7 + 3)
+    ax, ay = rnd.uniform(-1, 1) * lean * h, rnd.uniform(-1, 1) * lean * h
+    px, py = rnd.uniform(0, math.tau), rnd.uniform(0, math.tau)
+    wob = 0.55 * lean * h
+
+    def spine(t):
+        ease = t * t * (3 - 2 * t)          # upright where it leaves the ground
+        sway = t * (1 - t) * 2              # the bend is in the middle, not at the ends
+        return Vector((ax * ease + wob * math.sin(t * 4.6 + px) * sway,
+                       ay * ease + wob * math.sin(t * 3.7 + py) * sway, t * h))
+
+    me = bpy.data.meshes.new('trunk')
+    bm = bmesh.new()
+    loops = []
+    for i in range(rings + 1):
+        t = i / rings
+        c = spine(t)
+        rad = r * (1 - 0.5 * t) + r * 0.6 * math.exp(-t * 14)   # taper, plus the root flare
+        ring = []
+        for k in range(verts):
+            a = k / verts * math.tau
+            lump = 1 + 0.08 * math.sin(k * 2.3 + i * 1.7 + px)   # not a perfect tube
+            ring.append(bm.verts.new(c + Vector((math.cos(a) * rad * lump, math.sin(a) * rad * lump, 0))))
+        loops.append(ring)
+    for i in range(rings):
+        for k in range(verts):
+            bm.faces.new([loops[i][k], loops[i][(k + 1) % verts], loops[i + 1][(k + 1) % verts], loops[i + 1][k]])
+    bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('trunk', me)
+    bpy.context.collection.objects.link(o)
+    return finish(o, mat, 0.0), spine
+
+
 def tree(name, radius, height, trunk_r, subdiv=2, seed=1):
     """A broadleaf tree: bark trunk and limbs, a leafy canopy, and cut-out leaf sprays
     over it that break up the outline and give it depth."""
     random.seed(seed)
     centre = height - radius * 0.95
-    c0 = Vector((0, 0, centre))
-    parts = [frustum(trunk_r, trunk_r * 0.5, centre + radius * 0.2, (0, 0), 0, 'bark', verts=12)]
+    trunk_h = centre + radius * 0.2
+    stem, spine = trunk(trunk_r, trunk_h, 'bark', seed)
+    parts = [stem]
+    # The crown sits on the trunk wherever its bend has carried it.
+    top = spine(centre / trunk_h)
+    lead = Vector((top.x, top.y, 0))
+    c0 = Vector((top.x, top.y, centre))
     lumps = [(c0, radius * 0.56)]
     for i in range(6):
         az = math.radians(i * 60 + random.uniform(-14, 14))
         dist = radius * random.uniform(0.36, 0.44)
         z = centre + radius * random.uniform(-0.2, 0.2)
-        lumps.append((Vector((math.cos(az) * dist, math.sin(az) * dist, z)), radius * random.uniform(0.34, 0.42)))
-    lumps.append((Vector((radius * 0.05, -radius * 0.04, centre + radius * 0.42)), radius * 0.4))
+        lumps.append((lead + Vector((math.cos(az) * dist, math.sin(az) * dist, z)), radius * random.uniform(0.34, 0.42)))
+    lumps.append((lead + Vector((radius * 0.05, -radius * 0.04, centre + radius * 0.42)), radius * 0.4))
     for i, (c, r) in enumerate(lumps):
         parts.append(blob(r, tuple(c), 'foliage', subdiv, seed=seed + i))
     # Limbs from the trunk out to the side lumps, where they show through the leaves.
-    fork = Vector((0, 0, centre - radius * 0.55))
+    fork = spine((centre - radius * 0.55) / trunk_h)
     for c, r in lumps[1:7:2]:
         v = c - fork
         bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=trunk_r * 0.42, radius2=trunk_r * 0.16, depth=v.length, location=tuple(fork + v / 2))

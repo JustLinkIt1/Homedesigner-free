@@ -7,6 +7,7 @@ import KitchenUnit3D from './KitchenUnit3D';
 import { isKitchenUnit, unitHeightCm } from '../../lib/kitchenUnits';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useDesign } from '../../store/designStore';
+import { ExtBollard, ExtUplight, ExtWallLight } from './ExteriorLights';
 import { getFoliageTexture, getBarkTexture } from '../../lib/textures';
 import { activeTier, tierCaps } from '../../lib/perfTier';
 import { sunModel } from '../../lib/sun';
@@ -235,7 +236,7 @@ export default function Furniture3D({
         <ResilientGltfFurniture
           item={item}
           preferRender={preferRenderModel}
-          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
+          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
       )}
     </group>
@@ -307,9 +308,11 @@ function FourLegs({
 }
 
 export function ShapeMesh({
-  shape, w, d, h, color, seed = 0, mirrored = false, railing, clipY, cutY,
+  shape, w, d, h, color, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0,
 }: {
   shape: Shape3D; w: number; d: number; h: number; color: string;
+  /** Wall-mounted items: how far below the item's base the floor is (m). */
+  floorDrop?: number;
   /** Turns otherwise identical garden shapes so two trees never match. */
   seed?: number;
   /** Turning stairs: the other hand. */
@@ -830,6 +833,12 @@ export function ShapeMesh({
         </group>
       );
     }
+    case 'ext_wall_light':
+      return <ExtWallLight w={w} d={d} h={h} floorDrop={floorDrop} />;
+    case 'ext_bollard':
+      return <ExtBollard w={w} h={h} />;
+    case 'ext_uplight':
+      return <ExtUplight w={w} h={h} />;
     case 'sconce': {
       // Wall sconce: a small shade throwing light up and down.
       const glow = color || '#ffe9c0';

@@ -5,11 +5,13 @@
 // Only drawn where the full effects run (the same switch as floor reflections).
 import { useContext, useEffect, useMemo } from 'react';
 import * as THREE from 'three';
+import { useThree } from '@react-three/fiber';
 import { pointInPolygon, polygonArea } from '../../lib/geometry';
 import type { Point } from '../../types';
 import { ReflectionsContext } from './reflections';
 
 const M = 0.01; // cm -> m
+const TUFT_LAYER = 1;
 const PER_M2 = 48;
 const MAX_TUFTS = 20000;
 const TUFT_W = 0.13;
@@ -86,9 +88,29 @@ function tuftGeometry(): THREE.BufferGeometry {
   return g;
 }
 
-/** `lawns` are the outlines of this storey's grass areas, in plan centimetres. */
-export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: string }) {
+const pixels = new WeakMap<object, { w: number; h: number; data: Uint8ClampedArray } | null>();
+/** The lawn texture's own pixels, read once: each tuft takes the colour of the
+ *  grass it stands on, so the blades never show up as a second, mottled colour. */
+function lawnPixels(texture: THREE.Texture) {
+  const cv = texture.image as HTMLCanvasElement | undefined;
+  if (!cv) return null;
+  if (!pixels.has(cv)) {
+    let read = null;
+    try {
+      const img = cv.getContext('2d')?.getImageData(0, 0, cv.width, cv.height);
+      if (img) read = { w: cv.width, h: cv.height, data: img.data };
+    } catch { /* an unreadable canvas: fall back to one flat colour */ }
+    pixels.set(cv, read);
+  }
+  return pixels.get(cv) ?? null;
+}
+
+/** `lawns` are this storey's grass outlines in plan centimetres; `texture` is the
+ *  lawn's own tile, repeating every `patchM` metres. */
+export default function GrassTufts({ lawns, texture, patchM, tint: lawnTint }: { lawns: Point[][]; texture: THREE.Texture; patchM: number; tint?: THREE.Color }) {
   const on = useContext(ReflectionsContext).floors;
+  const camera = useThree((s) => s.camera);
+  useEffect(() => { camera.layers.enable(TUFT_LAYER); }, [camera]);
   const mesh = useMemo(() => {
     if (!on || lawns.length === 0) return null;
     const areas = lawns.map((p) => polygonArea(p) * M * M);
@@ -96,7 +118,11 @@ export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: 
     if (total < 0.5) return null;
     const density = Math.min(PER_M2, MAX_TUFTS / total);
     const material = new THREE.MeshStandardMaterial({
-      map: bladeTexture(), color, alphaTest: 0.45, roughness: 1, metalness: 0,
+      map: bladeTexture(), alphaTest: 0.45, roughness: 1, metalness: 0,
+      // Drawn after the solid scene and kept out of the depth buffer. The depth
+      // shading (ambient occlusion) reads that buffer, and took a lawn full of
+      // little cards for a lawn full of crevices: every tuft came out dark.
+      transparent: true, depthWrite: false,
     });
     // Blades only where the eye can pick them out. Past a few metres they turn
     // into a speckle over the lawn texture, so each tuft shrinks away at its own
@@ -113,6 +139,8 @@ export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: 
     const count = Math.max(1, Math.floor(total * density));
     const m = new THREE.InstancedMesh(tuftGeometry(), material, count);
     const at = new THREE.Object3D();
+    const px = lawnPixels(texture);
+    const frac = (v: number) => v - Math.floor(v);
     const tint = new THREE.Color();
     let n = 0;
     lawns.forEach((poly, li) => {
@@ -130,9 +158,16 @@ export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: 
         at.updateMatrix();
         m.setMatrixAt(n, at.matrix);
         // A little lighter, darker or more straw-coloured from tuft to tuft.
-        const v = 0.98 + rand() * 0.22;
-        const straw = rand() < 0.08 ? 0.07 : 0;
-        m.setColorAt(n, tint.setRGB(v + straw, v + straw * 0.5, v - straw));
+        // The lawn's UVs are plan metres, the tile repeats every patchM, and a
+        // canvas texture is flipped, so v runs up from the bottom row.
+        if (px) {
+          const col = Math.min(px.w - 1, Math.floor(frac((p.x * M) / patchM) * px.w));
+          const row = Math.min(px.h - 1, Math.floor((1 - frac((p.y * M) / patchM)) * px.h));
+          const i = (row * px.w + col) * 4;
+          tint.setRGB(px.data[i] / 255, px.data[i + 1] / 255, px.data[i + 2] / 255, THREE.SRGBColorSpace);
+        } else tint.set('#5f7c3c');
+        // The blade card is a little darker at its foot; lift the tip side back up.
+        m.setColorAt(n, tint.multiplyScalar(1.02 + rand() * 0.14));
         n++;
         made++;
       }
@@ -141,14 +176,22 @@ export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: 
     m.instanceMatrix.needsUpdate = true;
     if (m.instanceColor) m.instanceColor.needsUpdate = true;
     m.receiveShadow = true;
+    m.renderOrder = 1; // over the lawn, under glass and painted light
+    // On a layer of their own, which only the viewing camera looks at. The soft
+    // contact-shadow pass photographs the scene from below with its own camera;
+    // it took 20,000 tufts for 20,000 objects standing on the lawn and laid a
+    // shadow under every one, so the grass between them went dark and blotchy.
+    m.layers.set(TUFT_LAYER);
     m.frustumCulled = false; // one mesh spans every lawn; its own bounds are a single tuft
     m.raycast = () => {}; // taps go through to the lawn
     return m;
-  }, [on, lawns, color]);
+  }, [on, lawns, texture, patchM]);
   useEffect(() => () => {
     if (!mesh) return;
     (mesh.material as THREE.Material).dispose();
     mesh.dispose();
   }, [mesh]);
+  // The lawn sinks back at night; the blades go with it.
+  if (mesh && lawnTint) (mesh.material as THREE.MeshStandardMaterial).color.copy(lawnTint);
   return mesh ? <primitive object={mesh} /> : null;
 }

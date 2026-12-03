@@ -11,6 +11,9 @@ export type Shape3D =
   | 'led_strip'
   | 'cove_light'
   | 'sconce'
+  | 'ext_wall_light'
+  | 'ext_bollard'
+  | 'ext_uplight'
   | 'spotlight'
   | 'elec_socket'
   | 'elec_socket_double'
@@ -279,6 +282,10 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'elec_panel', name: 'Fuse Box', category: 'Electrical', width: 40, depth: 12, height: 55, color: '#d9dbde', shape: 'elec_panel', icon: '⚡', mountY: 140, placement: 'wall', searchTerms: ['consumer unit', 'breaker panel', 'distribution board'] },
   { type: 'cove_light', pro: true, name: 'Cove / Niche Light', category: 'Lighting', width: 90, depth: 14, height: 10, color: '#ffe6c0', shape: 'cove_light', icon: '🔅' },
   { type: 'wall_sconce', pro: true, name: 'Wall Sconce', category: 'Lighting', width: 18, depth: 14, height: 30, color: '#ffe9c0', shape: 'sconce', icon: '💡' },
+  // Exterior lighting: comes up at dusk with the Lights switch (see Viewer3D/ExteriorLights.tsx).
+  { type: 'ext_wall_light', name: 'Outdoor Wall Light', category: 'Lighting', width: 12, depth: 14, height: 24, color: '#2b2e33', shape: 'ext_wall_light', icon: '💡', mountY: 190, placement: 'wall', searchTerms: ['exterior light', 'up down light', 'facade light', 'porch light'] },
+  { type: 'ext_bollard', name: 'Bollard Light', category: 'Lighting', width: 14, depth: 14, height: 65, color: '#2b2e33', shape: 'ext_bollard', icon: '💡', searchTerms: ['path light', 'driveway light', 'garden light'] },
+  { type: 'ext_uplight', name: 'Garden Uplight', category: 'Lighting', width: 16, depth: 16, height: 9, color: '#2b2e33', shape: 'ext_uplight', icon: '💡', searchTerms: ['spike light', 'tree light', 'ground light', 'spotlight outdoor'] },
 
   // Decor
   { type: 'wall_art', pro: true, name: 'Wall Art', category: 'Decor', width: 80, depth: 4, height: 60, color: '#b0795a', shape: 'wall_art', icon: '🖼️' },
