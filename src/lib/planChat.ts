@@ -1,0 +1,631 @@
+// The engine behind "Ask AI to change the plan".
+//
+// Three things, all pure (no DOM, no three.js), so they run in node tests and
+// could run headless for agents:
+//
+//   describePlan     one storey as short text an AI can read: rooms with sizes
+//                    and neighbours, every door and window by a reference, the
+//                    furniture in each room.
+//   applyPlanOps     a small list of edit operations applied to that storey.
+//                    Each one is validated; a bad one is refused with a reason
+//                    the AI (or the user) can act on, and the rest still apply.
+//   capabilityBrief  what the app can do, read straight from the catalogue and
+//                    material lists, so the assistant's knowledge of the app
+//                    cannot drift from the app.
+//
+// Anything the assistant is asked for that no operation can do goes back as an
+// "unmet" entry, which the server logs for the team (see workers/design-sync
+// ai-chat.ts): that list is how we learn what to build next.
+//
+// The idea of an AI editing a model as text and checking its own work with
+// commands is text-to-cad's (github.com/earthtojake/text-to-cad, MIT). This is
+// HomeDesigner's own implementation over its own plan model.
+import { FURNITURE_CATALOG as CATALOG, CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, OUTDOOR_MATERIALS } from '../data/furnitureCatalog';
+import { boundsOf, pointInPolygon, polygonArea, uid } from './geometry';
+import { checkPlan, FINDING_TEXT, type FloorPlan } from './planCheck';
+import type { FurnitureItem, Opening, OpeningStyle, Point, Room, Wall } from '../types';
+
+export type Side = 'north' | 'south' | 'east' | 'west';
+export type Place = Side | 'centre';
+
+/** One edit. Fields an operation does not use are left out (or null). */
+export interface PlanOp {
+  op:
+    | 'add_furniture' | 'remove_furniture' | 'move_furniture' | 'rotate_furniture'
+    | 'set_floor' | 'rename_room'
+    | 'add_door' | 'add_window' | 'remove_opening' | 'resize_opening'
+    | 'move_wall' | 'add_room';
+  /** Room name as written in the description. */
+  room?: string | null;
+  /** Second room: the other side of a new door, or the room a new room goes beside. */
+  room_b?: string | null;
+  /** Catalogue type of a piece of furniture (e.g. "sofa"). */
+  item?: string | null;
+  /** Where in the room: against a wall, or the middle. */
+  place?: Place | null;
+  /** Which wall of the room. */
+  side?: Side | null;
+  /** A door or window reference from the description (e.g. "door 3"). */
+  ref?: string | null;
+  /** Centimetres. */
+  width?: number | null;
+  depth?: number | null;
+  /** Centimetres to move a wall: positive pushes it outwards (room grows). */
+  by?: number | null;
+  /** Degrees, clockwise. */
+  rotation?: number | null;
+  /** New room name, or floor material id. */
+  name?: string | null;
+  material?: string | null;
+  style?: string | null;
+  /** How many to remove; 0 or missing means one, -1 means all. */
+  count?: number | null;
+}
+
+export interface OpResult { op: PlanOp; ok: boolean; message: string }
+
+const M2 = (cm2: number) => (cm2 / 10000).toFixed(1);
+const m = (cm: number) => (cm / 100).toFixed(2).replace(/\.?0+$/, '');
+const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, ' ');
+const SIDES: Side[] = ['north', 'east', 'south', 'west'];
+/** Rotation that turns a piece's back to that wall (0 = back to the north wall). */
+const BACK_TO: Record<Side, number> = { north: 0, east: 90, south: 180, west: 270 };
+
+// ---- geometry over one storey ---------------------------------------------------
+
+interface Edge { a: Point; b: Point; side: Side }
+
+/** The four sides of a room's bounding box, as edges. */
+function roomEdges(room: Room): Record<Side, Edge> {
+  const { min, max } = boundsOf(room.points);
+  return {
+    north: { a: { x: min.x, y: min.y }, b: { x: max.x, y: min.y }, side: 'north' },
+    south: { a: { x: min.x, y: max.y }, b: { x: max.x, y: max.y }, side: 'south' },
+    west: { a: { x: min.x, y: min.y }, b: { x: min.x, y: max.y }, side: 'west' },
+    east: { a: { x: max.x, y: min.y }, b: { x: max.x, y: max.y }, side: 'east' },
+  };
+}
+
+const horizontal = (w: { start: Point; end: Point }) => Math.abs(w.start.y - w.end.y) <= 4;
+const vertical = (w: { start: Point; end: Point }) => Math.abs(w.start.x - w.end.x) <= 4;
+
+/** How much of an axis-aligned wall lies along one edge, as [from, to] along the edge's axis, or null. */
+function overlapOnEdge(w: Wall, e: Edge): [number, number] | null {
+  const tol = w.thickness / 2 + 8;
+  if (e.side === 'north' || e.side === 'south') {
+    if (!horizontal(w) || Math.abs(w.start.y - e.a.y) > tol) return null;
+    const from = Math.max(Math.min(w.start.x, w.end.x), e.a.x);
+    const to = Math.min(Math.max(w.start.x, w.end.x), e.b.x);
+    return to - from > 20 ? [from, to] : null;
+  }
+  if (!vertical(w) || Math.abs(w.start.x - e.a.x) > tol) return null;
+  const from = Math.max(Math.min(w.start.y, w.end.y), e.a.y);
+  const to = Math.min(Math.max(w.start.y, w.end.y), e.b.y);
+  return to - from > 20 ? [from, to] : null;
+}
+
+const structural = (w: Wall) => w.kind !== 'fence';
+
+/** The wall carrying most of one side of a room, with the stretch of it on that side. */
+function wallOnSide(plan: FloorPlan, room: Room, side: Side): { wall: Wall; span: [number, number] } | null {
+  const edge = roomEdges(room)[side];
+  let best: { wall: Wall; span: [number, number] } | null = null;
+  for (const w of plan.walls.filter(structural)) {
+    const span = overlapOnEdge(w, edge);
+    if (span && (!best || span[1] - span[0] > best.span[1] - best.span[0])) best = { wall: w, span };
+  }
+  return best;
+}
+
+/** The side of `a` that `b` lies against, with the shared wall and the stretch both rooms touch. */
+function sharedWall(plan: FloorPlan, a: Room, b: Room): { wall: Wall; span: [number, number]; side: Side } | null {
+  const eb = roomEdges(b);
+  const opposite: Record<Side, Side> = { north: 'south', south: 'north', east: 'west', west: 'east' };
+  for (const side of SIDES) {
+    const hit = wallOnSide(plan, a, side);
+    if (!hit) continue;
+    const other = overlapOnEdge(hit.wall, eb[opposite[side]]);
+    if (!other) continue;
+    const from = Math.max(hit.span[0], other[0]);
+    const to = Math.min(hit.span[1], other[1]);
+    if (to - from > 60) return { wall: hit.wall, span: [from, to], side };
+  }
+  return null;
+}
+
+const roomOf = (plan: FloorPlan, p: Point): Room | null =>
+  plan.rooms.find((r) => !r.outdoor && pointInPolygon(p, r.points))
+  ?? plan.rooms.find((r) => pointInPolygon(p, r.points)) ?? null;
+
+/** Position of an opening's centre in plan space. */
+function openingPoint(plan: FloorPlan, o: Opening): Point | null {
+  const w = plan.walls.find((x) => x.id === o.wallId);
+  if (!w) return null;
+  return { x: w.start.x + (w.end.x - w.start.x) * o.offset, y: w.start.y + (w.end.y - w.start.y) * o.offset };
+}
+
+/** The rooms either side of an opening (one of them may be "outside"). */
+function openingRooms(plan: FloorPlan, o: Opening): string[] {
+  const w = plan.walls.find((x) => x.id === o.wallId);
+  const p = openingPoint(plan, o);
+  if (!w || !p) return [];
+  const len = Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y) || 1;
+  const nx = -(w.end.y - w.start.y) / len, ny = (w.end.x - w.start.x) / len;
+  const reach = w.thickness / 2 + 25;
+  const names = [1, -1].map((s) => roomOf(plan, { x: p.x + nx * reach * s, y: p.y + ny * reach * s })?.name ?? 'outside');
+  return names[0] === names[1] ? [names[0]] : names;
+}
+
+// ---- references ------------------------------------------------------------------
+
+/** "door 1", "window 4": stable for as long as the plan's openings keep their order. */
+export function openingRefs(plan: FloorPlan): Map<string, Opening> {
+  const refs = new Map<string, Opening>();
+  let d = 0, w = 0;
+  for (const o of plan.openings) refs.set(o.type === 'door' ? `door ${++d}` : `window ${++w}`, o);
+  return refs;
+}
+
+function findRoom(plan: FloorPlan, name: string | null | undefined): Room | string {
+  if (!name) return 'No room was named.';
+  const want = norm(name);
+  const exact = plan.rooms.filter((r) => norm(r.name) === want);
+  if (exact.length === 1) return exact[0];
+  const loose = exact.length ? exact : plan.rooms.filter((r) => norm(r.name).includes(want) || want.includes(norm(r.name)));
+  if (loose.length === 1) return loose[0];
+  if (loose.length > 1) return `"${name}" matches more than one room (${loose.map((r) => r.name).join(', ')}). Rename one first or use the exact name.`;
+  return `There is no room called "${name}". Rooms: ${plan.rooms.map((r) => r.name).join(', ')}.`;
+}
+
+// ---- describe ---------------------------------------------------------------------
+
+/**
+ * One storey in words. Compass: north is the top of the plan (smaller y), west
+ * is the left (smaller x). Positions are metres from the storey's north-west corner.
+ */
+export function describePlan(plan: FloorPlan, title = 'This storey'): string {
+  if (plan.rooms.length === 0 && plan.walls.length === 0) return `${title}: empty. No walls or rooms yet.`;
+  const all = [...plan.walls.flatMap((w) => [w.start, w.end]), ...plan.rooms.flatMap((r) => r.points)];
+  const { min, max } = boundsOf(all);
+  const lines: string[] = [];
+  lines.push(`${title}: ${m(max.x - min.x)} m wide (west to east) by ${m(max.y - min.y)} m deep (north to south). North is the top of the plan.`);
+  const refs = openingRefs(plan);
+  const refOf = new Map([...refs].map(([ref, o]) => [o.id, ref]));
+  const inRoom = new Map<string, FurnitureItem[]>();
+  for (const f of plan.furniture) {
+    const r = roomOf(plan, f.position);
+    const key = r?.id ?? '';
+    inRoom.set(key, [...(inRoom.get(key) ?? []), f]);
+  }
+  const listItems = (items: FurnitureItem[]) => {
+    const count = new Map<string, number>();
+    for (const f of items) count.set(f.type, (count.get(f.type) ?? 0) + 1);
+    return [...count].map(([type, n]) => (n > 1 ? `${n} x ${type}` : type)).join(', ');
+  };
+  lines.push('Rooms:');
+  for (const r of plan.rooms) {
+    const b = boundsOf(r.points);
+    const floor = FLOOR_BY_ID[r.floorMaterial]?.name ?? r.floorMaterial;
+    const neighbours = SIDES.map((side) => {
+      const others = plan.rooms.filter((o) => o.id !== r.id && sharedWall(plan, r, o)?.side === side).map((o) => o.name);
+      return others.length ? `${side}: ${others.join(' and ')}` : null;
+    }).filter(Boolean);
+    const openings = plan.openings
+      .filter((o) => openingRooms(plan, o).includes(r.name))
+      .map((o) => {
+        const others = openingRooms(plan, o).filter((n) => n !== r.name);
+        return `${refOf.get(o.id)} (${o.style && o.style !== 'single' && o.style !== 'standard' ? `${o.style} ` : ''}${m(o.width)} m${others.length ? `, to ${others[0]}` : ''})`;
+      });
+    const items = inRoom.get(r.id) ?? [];
+    lines.push(
+      `- ${r.name}${r.outdoor ? ' (outdoor)' : ''}: ${m(b.max.x - b.min.x)} x ${m(b.max.y - b.min.y)} m, ${M2(polygonArea(r.points))} m2, ` +
+      `corner at ${m(b.min.x - min.x)}, ${m(b.min.y - min.y)}; floor ${floor}.` +
+      (neighbours.length ? ` Beside it: ${neighbours.join('; ')}.` : '') +
+      (openings.length ? ` Openings: ${openings.join(', ')}.` : r.outdoor ? '' : ' No doors or windows.') +
+      (items.length ? ` Furniture: ${listItems(items)}.` : ''),
+    );
+  }
+  const loose = inRoom.get('') ?? [];
+  if (loose.length) lines.push(`Not in any room: ${listItems(loose)}.`);
+  const findings = checkPlan(plan);
+  if (findings.length) {
+    lines.push('Problems found by Check plan:');
+    for (const f of findings.slice(0, 8)) {
+      const what = f.target.kind === 'room' ? plan.rooms.find((x) => x.id === f.target.id)?.name
+        : f.target.kind === 'furniture' ? plan.furniture.find((x) => x.id === f.target.id)?.type
+        : f.target.kind === 'opening' ? refOf.get(f.target.id) : 'a wall';
+      lines.push(`- ${what ?? 'something'} ${FINDING_TEXT[f.code]}`);
+    }
+  }
+  return lines.join('\n');
+}
+
+// ---- apply ---------------------------------------------------------------------------
+
+const DOOR_STYLES: OpeningStyle[] = ['single', 'double', 'sliding', 'pocket', 'bifold', 'passage', 'arch', 'front', 'front_glazed', 'front_modern', 'garage'];
+const WINDOW_STYLES: OpeningStyle[] = ['standard', 'french', 'casement', 'sliding'];
+
+const footprint = (f: Pick<FurnitureItem, 'position' | 'rotation' | 'width' | 'depth'>): [number, number, number, number] => {
+  const turned = Math.round(f.rotation / 90) % 2 !== 0;
+  const hw = (turned ? f.depth : f.width) / 2, hd = (turned ? f.width : f.depth) / 2;
+  return [f.position.x - hw, f.position.y - hd, f.position.x + hw, f.position.y + hd];
+};
+const overlap = (a: [number, number, number, number], b: [number, number, number, number], gap = 2) =>
+  Math.min(a[2], b[2]) - Math.max(a[0], b[0]) > gap && Math.min(a[3], b[3]) - Math.max(a[1], b[1]) > gap;
+
+/** A free spot for a piece in a room: against the named wall, or in the middle. Null when the room is full there. */
+function placeIn(plan: FloorPlan, room: Room, size: { width: number; depth: number }, place: Place, wallMounted: boolean, skipId?: string): { position: Point; rotation: number } | null {
+  const b = boundsOf(room.points);
+  const others = plan.furniture.filter((f) => f.id !== skipId && !CATALOG_BY_TYPE[f.type]?.mountY).map(footprint);
+  const inset = 8; // half a typical wall, so a piece sits on the wall's face
+  const fits = (position: Point, rotation: number) => {
+    const fp = footprint({ position, rotation, width: size.width, depth: size.depth });
+    const corners: Point[] = [{ x: fp[0] + 1, y: fp[1] + 1 }, { x: fp[2] - 1, y: fp[1] + 1 }, { x: fp[2] - 1, y: fp[3] - 1 }, { x: fp[0] + 1, y: fp[3] - 1 }];
+    if (!wallMounted && !corners.every((c) => pointInPolygon(c, room.points))) return false;
+    return wallMounted || !others.some((o) => overlap(fp, o));
+  };
+  if (place === 'centre') {
+    const c = { x: (b.min.x + b.max.x) / 2, y: (b.min.y + b.max.y) / 2 };
+    for (let ring = 0; ring <= 6; ring++) {
+      for (const [dx, dy] of ring === 0 ? [[0, 0]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const position = { x: c.x + dx * ring * 40, y: c.y + dy * ring * 40 };
+        if (fits(position, 0)) return { position, rotation: 0 };
+      }
+    }
+    return null;
+  }
+  const rotation = BACK_TO[place];
+  const along = place === 'north' || place === 'south';
+  const half = (along ? size.width : size.width) / 2; // the piece's width runs along the wall either way
+  const back = size.depth / 2 + (wallMounted ? 0 : inset);
+  const lo = (along ? b.min.x : b.min.y) + half + inset, hi = (along ? b.max.x : b.max.y) - half - inset;
+  if (hi < lo) return null;
+  const mid = (lo + hi) / 2;
+  for (let step = 0; step <= 40; step++) {
+    for (const sign of step === 0 ? [1] : [1, -1]) {
+      const t = mid + sign * step * 20;
+      if (t < lo - 0.5 || t > hi + 0.5) continue;
+      const position = place === 'north' ? { x: t, y: b.min.y + back }
+        : place === 'south' ? { x: t, y: b.max.y - back }
+        : place === 'west' ? { x: b.min.x + back, y: t }
+        : { x: b.max.x - back, y: t };
+      if (fits(position, rotation)) return { position, rotation };
+    }
+  }
+  return null;
+}
+
+/**
+ * Where on a wall an opening of `width` can go: the middle of the given stretch
+ * if it is free, otherwise the nearest free place either side. Returns the
+ * distance of its centre from the wall's start, or null when nothing is free.
+ * 'none' means the stretch is too short for it at all. A door also keeps clear of
+ * furniture standing where it would open (the same 55 cm Check plan asks for).
+ */
+function freeCentre(plan: FloorPlan, wall: Wall, span: [number, number], width: number, door = false): number | null | 'none' {
+  const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+  const along = horizontal(wall) ? (v: number) => Math.abs(v - wall.start.x) : (v: number) => Math.abs(v - wall.start.y);
+  const taken = plan.openings.filter((o) => o.wallId === wall.id).map((o) => [o.offset * len - o.width / 2 - 10, o.offset * len + o.width / 2 + 10]);
+  const lo = Math.min(along(span[0]), along(span[1])) + width / 2 + 12;
+  const hi = Math.max(along(span[0]), along(span[1])) - width / 2 - 12;
+  if (hi < lo) return 'none';
+  const mid = (lo + hi) / 2;
+  const standing = door ? plan.furniture.filter((f) => CATALOG_BY_TYPE[f.type]?.mountY == null).map(footprint) : [];
+  const ux = (wall.end.x - wall.start.x) / (len || 1), uy = (wall.end.y - wall.start.y) / (len || 1);
+  const blocked = (c: number) => {
+    const x = wall.start.x + ux * c, y = wall.start.y + uy * c;
+    const zone: [number, number, number, number] = horizontal(wall)
+      ? [x - width / 2, y - 55, x + width / 2, y + 55]
+      : [x - 55, y - width / 2, x + 55, y + width / 2];
+    return standing.some((fp) => overlap(zone, fp, 1));
+  };
+  for (let step = 0; step <= 80; step++) {
+    for (const sign of step === 0 ? [1] : [1, -1]) {
+      const c = mid + sign * step * 10;
+      if (c < lo || c > hi) continue;
+      if (!taken.some(([a, b]) => c + width / 2 > a && c - width / 2 < b) && !blocked(c)) return c;
+    }
+  }
+  return null;
+}
+
+/** Furniture of one type standing in a room. */
+const itemsIn = (plan: FloorPlan, room: Room | null, type: string) =>
+  plan.furniture.filter((f) => f.type === type && (!room || pointInPolygon(f.position, room.points)));
+
+function resolveItem(type: string | null | undefined): string | null {
+  if (!type) return null;
+  const want = norm(type).replace(/ /g, '_');
+  if (CATALOG_BY_TYPE[want] && !CATALOG_BY_TYPE[want].opening) return want;
+  const byName = CATALOG.find((e) => !e.opening && norm(e.name) === norm(type));
+  return byName?.type ?? null;
+}
+
+export interface ApplyOptions {
+  /** May Pro catalogue items be placed? (Rendering placed ones is never gated.) */
+  allowPro?: boolean;
+}
+
+/**
+ * Apply the operations in order to a copy of the storey. Every operation
+ * reports what it did or why it was refused; a refusal does not stop the rest.
+ */
+export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions = {}): { plan: FloorPlan; results: OpResult[] } {
+  const plan: FloorPlan = {
+    walls: input.walls.map((w) => ({ ...w, start: { ...w.start }, end: { ...w.end } })),
+    rooms: input.rooms.map((r) => ({ ...r, points: r.points.map((p) => ({ ...p })) })),
+    openings: input.openings.map((o) => ({ ...o })),
+    furniture: input.furniture.map((f) => ({ ...f, position: { ...f.position } })),
+  };
+  // References are read once, from the plan the description was made from.
+  const refs = openingRefs(input);
+  const results: OpResult[] = [];
+  const done = (op: PlanOp, message: string) => results.push({ op, ok: true, message });
+  const refuse = (op: PlanOp, message: string) => results.push({ op, ok: false, message });
+
+  for (const op of ops.slice(0, 24)) {
+    switch (op.op) {
+      case 'add_furniture': {
+        const type = resolveItem(op.item);
+        if (!type) { refuse(op, `"${op.item}" is not in the catalogue.`); break; }
+        const entry = CATALOG_BY_TYPE[type];
+        if (entry.pro && !options.allowPro) { refuse(op, `${entry.name} is a Pro item.`); break; }
+        const room = findRoom(plan, op.room);
+        if (typeof room === 'string') { refuse(op, room); break; }
+        const size = { width: entry.width, depth: entry.depth };
+        const wallMounted = entry.mountY != null;
+        const wanted: Place[] = op.place ? [op.place] : wallMounted ? [...SIDES] : ['centre', ...SIDES];
+        let spot: { position: Point; rotation: number } | null = null;
+        for (const place of wanted) { spot = placeIn(plan, room, size, place, wallMounted); if (spot) break; }
+        if (!spot) { refuse(op, `There is no free space for a ${entry.name} ${op.place ? `on the ${op.place} side of` : 'in'} ${room.name}.`); break; }
+        plan.furniture.push({
+          id: uid(), type, name: entry.name, position: spot.position,
+          rotation: op.rotation != null ? ((op.rotation % 360) + 360) % 360 : spot.rotation,
+          width: entry.width, depth: entry.depth, height: entry.height, color: entry.color,
+        });
+        done(op, `Added a ${entry.name} to ${room.name}.`);
+        break;
+      }
+      case 'remove_furniture': {
+        const type = resolveItem(op.item);
+        if (!type) { refuse(op, `"${op.item}" is not in the catalogue.`); break; }
+        const room = op.room ? findRoom(plan, op.room) : null;
+        if (typeof room === 'string') { refuse(op, room); break; }
+        const found = itemsIn(plan, room, type);
+        if (found.length === 0) { refuse(op, `There is no ${CATALOG_BY_TYPE[type].name}${room ? ` in ${room.name}` : ''}.`); break; }
+        const gone = new Set((op.count === -1 ? found : found.slice(0, Math.max(1, op.count ?? 1))).map((f) => f.id));
+        plan.furniture = plan.furniture.filter((f) => !gone.has(f.id));
+        done(op, `Removed ${gone.size} ${CATALOG_BY_TYPE[type].name}${room ? ` from ${room.name}` : ''}.`);
+        break;
+      }
+      case 'move_furniture':
+      case 'rotate_furniture': {
+        const type = resolveItem(op.item);
+        if (!type) { refuse(op, `"${op.item}" is not in the catalogue.`); break; }
+        const room = findRoom(plan, op.room);
+        if (typeof room === 'string') { refuse(op, room); break; }
+        const item = itemsIn(plan, room, type)[0];
+        if (!item) { refuse(op, `There is no ${CATALOG_BY_TYPE[type].name} in ${room.name}.`); break; }
+        if (op.op === 'rotate_furniture') {
+          if (op.rotation == null) { refuse(op, 'No angle was given.'); break; }
+          item.rotation = (((item.rotation + op.rotation) % 360) + 360) % 360;
+          done(op, `Turned the ${item.name} in ${room.name} by ${op.rotation} degrees.`);
+          break;
+        }
+        const target = op.room_b ? findRoom(plan, op.room_b) : room;
+        if (typeof target === 'string') { refuse(op, target); break; }
+        const spot = placeIn(plan, target, item, op.place ?? 'centre', CATALOG_BY_TYPE[type].mountY != null, item.id);
+        if (!spot) { refuse(op, `There is no free space for the ${item.name} ${op.place ? `on the ${op.place} side of` : 'in'} ${target.name}.`); break; }
+        item.position = spot.position;
+        item.rotation = spot.rotation;
+        done(op, `Moved the ${item.name} to ${op.place ? `the ${op.place} side of ` : ''}${target.name}.`);
+        break;
+      }
+      case 'set_floor': {
+        const room = findRoom(plan, op.room);
+        if (typeof room === 'string') { refuse(op, room); break; }
+        const want = norm(op.material ?? '').replace(/ /g, '_');
+        const list = room.outdoor ? OUTDOOR_MATERIALS : FLOOR_MATERIALS;
+        const mat = list.find((x) => x.id === want) ?? list.find((x) => norm(x.name) === norm(op.material ?? ''));
+        if (!mat) { refuse(op, `"${op.material}" is not a floor for ${room.outdoor ? 'an outdoor area' : 'a room'}. Choices: ${list.map((x) => x.id).join(', ')}.`); break; }
+        room.floorMaterial = mat.id;
+        delete room.texture;
+        done(op, `${room.name} now has a ${mat.name} floor.`);
+        break;
+      }
+      case 'rename_room': {
+        const room = findRoom(plan, op.room);
+        if (typeof room === 'string') { refuse(op, room); break; }
+        const name = (op.name ?? '').trim().slice(0, 40);
+        if (!name) { refuse(op, 'No new name was given.'); break; }
+        const old = room.name;
+        room.name = name;
+        done(op, `Renamed ${old} to ${name}.`);
+        break;
+      }
+      case 'add_door':
+      case 'add_window': {
+        const door = op.op === 'add_door';
+        const room = findRoom(plan, op.room);
+        if (typeof room === 'string') { refuse(op, room); break; }
+        let host: { wall: Wall; span: [number, number] } | null;
+        let where: string;
+        if (op.room_b) {
+          const other = findRoom(plan, op.room_b);
+          if (typeof other === 'string') { refuse(op, other); break; }
+          host = sharedWall(plan, room, other);
+          if (!host) { refuse(op, `${room.name} and ${other.name} do not share a wall.`); break; }
+          where = `between ${room.name} and ${other.name}`;
+        } else {
+          if (!op.side) { refuse(op, 'Say which wall: north, south, east or west, or name the room on the other side.'); break; }
+          host = wallOnSide(plan, room, op.side);
+          if (!host) { refuse(op, `${room.name} has no wall on its ${op.side} side.`); break; }
+          where = `on the ${op.side} wall of ${room.name}`;
+        }
+        const styles = door ? DOOR_STYLES : WINDOW_STYLES;
+        const style = op.style && styles.includes(op.style as OpeningStyle) ? (op.style as OpeningStyle) : undefined;
+        if (op.style && !style) { refuse(op, `"${op.style}" is not a ${door ? 'door' : 'window'} style. Choices: ${styles.join(', ')}.`); break; }
+        const width = Math.round(Math.max(door ? 60 : 40, Math.min(600, op.width ?? (door ? (style === 'sliding' || style === 'double' ? 180 : 90) : 120))));
+        const { wall, span } = host;
+        const len = Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y);
+        const at = freeCentre(plan, wall, span, width, door);
+        if (at === 'none') { refuse(op, `A ${m(width)} m ${door ? 'door' : 'window'} does not fit ${where}.`); break; }
+        if (at == null) { refuse(op, `There is no free stretch of wall ${where} for a ${m(width)} m ${door ? 'door' : 'window'}.`); break; }
+        plan.openings.push({
+          id: uid(), wallId: wall.id, type: door ? 'door' : 'window', ...(style ? { style } : {}),
+          offset: at / len, width, height: door ? 210 : style === 'french' ? 210 : 120, sill: door || style === 'french' ? 0 : 90,
+        });
+        done(op, `Added a ${m(width)} m ${style ? `${style} ` : ''}${door ? 'door' : 'window'} ${where}.`);
+        break;
+      }
+      case 'remove_opening':
+      case 'resize_opening': {
+        const target = op.ref ? refs.get(norm(op.ref)) : undefined;
+        const live = target && plan.openings.find((o) => o.id === target.id);
+        if (!live) { refuse(op, `There is no "${op.ref}". Use a reference from the description, such as "door 2".`); break; }
+        if (op.op === 'remove_opening') {
+          plan.openings = plan.openings.filter((o) => o.id !== live.id);
+          done(op, `Removed ${op.ref}.`);
+          break;
+        }
+        const wall = plan.walls.find((w) => w.id === live.wallId);
+        const len = wall ? Math.hypot(wall.end.x - wall.start.x, wall.end.y - wall.start.y) : 0;
+        const width = Math.round(op.width ?? 0);
+        if (!wall || width < 40 || width > 600) { refuse(op, 'Give a width between 40 and 600 cm.'); break; }
+        const c = live.offset * len;
+        if (c - width / 2 < 5 || c + width / 2 > len - 5) { refuse(op, `${op.ref} cannot be ${m(width)} m wide where it is: it would run past the end of its wall.`); break; }
+        const clash = plan.openings.some((o) => o.id !== live.id && o.wallId === wall.id
+          && Math.min(c + width / 2, o.offset * len + o.width / 2) - Math.max(c - width / 2, o.offset * len - o.width / 2) > -8);
+        if (clash) { refuse(op, `${op.ref} cannot be ${m(width)} m wide: it would run into the opening next to it.`); break; }
+        live.width = width;
+        done(op, `${op.ref} is now ${m(width)} m wide.`);
+        break;
+      }
+      case 'move_wall': {
+        const room = findRoom(plan, op.room);
+        if (typeof room === 'string') { refuse(op, room); break; }
+        if (!op.side || !op.by) { refuse(op, 'Say which wall (north, south, east or west) and how far in centimetres.'); break; }
+        const by = Math.round(Math.max(-600, Math.min(600, op.by)));
+        const hit = wallOnSide(plan, room, op.side);
+        if (!hit) { refuse(op, `${room.name} has no wall on its ${op.side} side.`); break; }
+        const b = boundsOf(room.points);
+        const horiz = op.side === 'north' || op.side === 'south';
+        const line = op.side === 'north' ? b.min.y : op.side === 'south' ? b.max.y : op.side === 'west' ? b.min.x : b.max.x;
+        const outward = op.side === 'north' || op.side === 'west' ? -1 : 1;
+        const shift = by * outward;
+        const size = horiz ? b.max.y - b.min.y : b.max.x - b.min.x;
+        if (size + by < 120) { refuse(op, `${room.name} would be under 1.2 m ${horiz ? 'deep' : 'wide'}.`); break; }
+        // The whole straight line moves: every wall end and room corner on it. A wall
+        // moved only over one room's length would leave a jog with no wall across it.
+        const on = (p: Point) => Math.abs((horiz ? p.y : p.x) - line) <= 6;
+        const squeezed = plan.rooms.filter((r) => r.id !== room.id && r.points.some(on)).find((r) => {
+          const rb = boundsOf(r.points);
+          const rsize = horiz ? rb.max.y - rb.min.y : rb.max.x - rb.min.x;
+          const grows = Math.abs((horiz ? (outward < 0 ? rb.max.y : rb.min.y) : (outward < 0 ? rb.max.x : rb.min.x)) - line) > 6;
+          return !r.outdoor && !grows && rsize - by < 120;
+        });
+        if (squeezed) { refuse(op, `That would leave ${squeezed.name} under 1.2 m ${horiz ? 'deep' : 'wide'}.`); break; }
+        const move = (p: Point) => { if (on(p)) { if (horiz) p.y += shift; else p.x += shift; } };
+        // Furniture standing against that wall goes with it.
+        for (const f of plan.furniture) {
+          const d = (horiz ? f.position.y : f.position.x) - line;
+          if (Math.abs(d) <= (f.rotation % 180 === 0 ? (horiz ? f.depth : f.width) : (horiz ? f.width : f.depth)) / 2 + 30) {
+            if (horiz) f.position.y += shift; else f.position.x += shift;
+          }
+        }
+        for (const w of plan.walls) { move(w.start); move(w.end); }
+        for (const r of plan.rooms) r.points.forEach(move);
+        done(op, `Moved the ${op.side} wall of ${room.name} ${m(Math.abs(by))} m ${by > 0 ? 'out' : 'in'}. ${room.name} is now ${m(size + by)} m ${horiz ? 'deep' : 'wide'}.`);
+        break;
+      }
+      case 'add_room': {
+        const beside = findRoom(plan, op.room_b ?? op.room);
+        if (typeof beside === 'string') { refuse(op, beside); break; }
+        const name = (op.name ?? '').trim().slice(0, 40);
+        if (!name || !op.side) { refuse(op, 'A new room needs a name and the side of the existing room it goes on.'); break; }
+        if (plan.rooms.some((r) => norm(r.name) === norm(name))) { refuse(op, `There is already a room called ${name}.`); break; }
+        const hit = wallOnSide(plan, beside, op.side);
+        if (!hit) { refuse(op, `${beside.name} has no wall on its ${op.side} side to build against.`); break; }
+        const b = boundsOf(beside.points);
+        const horiz = op.side === 'north' || op.side === 'south';
+        const sideLen = horiz ? b.max.x - b.min.x : b.max.y - b.min.y;
+        const width = Math.round(Math.max(120, Math.min(1500, op.width ?? sideLen)));
+        const depth = Math.round(Math.max(120, Math.min(1500, op.depth ?? 300)));
+        const from = (horiz ? b.min.x : b.min.y);
+        const x0 = horiz ? from : op.side === 'west' ? b.min.x - depth : b.max.x;
+        const y0 = horiz ? (op.side === 'north' ? b.min.y - depth : b.max.y) : from;
+        const x1 = x0 + (horiz ? width : depth), y1 = y0 + (horiz ? depth : width);
+        const box: [number, number, number, number] = [x0, y0, x1, y1];
+        const blocked = plan.rooms.find((r) => !r.outdoor && (() => { const rb = boundsOf(r.points); return overlap(box, [rb.min.x, rb.min.y, rb.max.x, rb.max.y], 10); })());
+        if (blocked) { refuse(op, `There is no room for it there: ${blocked.name} is in the way.`); break; }
+        const like = hit.wall;
+        const wall = (a: Point, c: Point): Wall => ({ id: uid(), start: a, end: c, thickness: like.thickness, height: like.height, color: like.color });
+        // Three new walls; the fourth is the wall the room is built against.
+        const corners: Record<Side, [Point, Point, Point, Point]> = {
+          north: [{ x: x0, y: y1 }, { x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }],
+          south: [{ x: x0, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }, { x: x1, y: y0 }],
+          west: [{ x: x1, y: y0 }, { x: x0, y: y0 }, { x: x0, y: y1 }, { x: x1, y: y1 }],
+          east: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }],
+        };
+        const [c0, c1, c2, c3] = corners[op.side];
+        plan.walls.push(wall({ ...c0 }, { ...c1 }), wall({ ...c1 }, { ...c2 }), wall({ ...c2 }, { ...c3 }));
+        // The shared side needs a wall for its whole length: the old one may be shorter than the new room.
+        const covered = overlapOnEdge(like, { a: horiz ? { x: x0, y: op.side === 'north' ? y1 : y0 } : { x: op.side === 'west' ? x1 : x0, y: y0 }, b: horiz ? { x: x1, y: op.side === 'north' ? y1 : y0 } : { x: op.side === 'west' ? x1 : x0, y: y1 }, side: op.side });
+        if (!covered || covered[1] - covered[0] < (horiz ? width : width) - 8) plan.walls.push(wall({ ...c3 }, { ...c0 }));
+        const floor = op.material && FLOOR_MATERIALS.some((x) => x.id === op.material) ? op.material : beside.outdoor ? 'oak' : beside.floorMaterial;
+        const room: Room = { id: uid(), name, points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], floorMaterial: floor, color: beside.color };
+        plan.rooms.push(room);
+        // A way in, so the new room is not sealed.
+        const shared = sharedWall(plan, room, beside);
+        let way = '';
+        if (shared && !beside.outdoor) {
+          const at = freeCentre(plan, shared.wall, shared.span, 90, true);
+          if (typeof at === 'number') {
+            const len = Math.hypot(shared.wall.end.x - shared.wall.start.x, shared.wall.end.y - shared.wall.start.y);
+            plan.openings.push({ id: uid(), wallId: shared.wall.id, type: 'door', offset: at / len, width: 90, height: 210, sill: 0 });
+            way = ` It has a door to ${beside.name}.`;
+          } else way = ` It has no door yet: furniture or other openings take up the wall between it and ${beside.name}.`;
+        }
+        done(op, `Added ${name}, ${m(horiz ? width : depth)} x ${m(horiz ? depth : width)} m, on the ${op.side} side of ${beside.name}.${way}`);
+        break;
+      }
+      default:
+        refuse(op, `"${String((op as { op?: unknown }).op)}" is not something I can do to a plan.`);
+    }
+  }
+  return { plan, results };
+}
+
+// ---- what the app can do ----------------------------------------------------------------
+
+/** Features outside plan editing that people ask a chat box about, and where each one lives. */
+const APP_FEATURES = [
+  'Draw walls, half walls, fences and rooms by hand in the 2D editor; type an exact wall length by tapping its measurement.',
+  '3D view, dollhouse view and first-person walk mode; time of day and a Lights switch.',
+  'Several storeys with straight, L, U and spiral stairs; roofs (flat, gable, hip, shed) with roof windows.',
+  'Import a photo or PDF of a plan to trace over, with a scale check and straightening.',
+  'Kitchen builder: runs of base, wall and tall units with worktops.',
+  'Export: PDF with a door and window schedule, DXF, and images; Photo mode for a rendered picture.',
+  '2D drawing aids: dimensions, door and window tags, a Textures switch for a line drawing, Check plan.',
+  'AI tools (points): design a whole plan from a brief, designer review, voice tour, room names, colour scheme, listing description, AI render.',
+  'Share a plan by link; community gallery.',
+];
+
+/** Everything the assistant may use or mention, generated from the app's own data. */
+export function capabilityBrief(): string {
+  const groups = new Map<string, string[]>();
+  for (const e of CATALOG) {
+    if (e.opening) continue;
+    groups.set(e.category, [...(groups.get(e.category) ?? []), e.pro ? `${e.type}*` : e.type]);
+  }
+  return [
+    'FURNITURE (the "item" of add_furniture; * needs Pro):',
+    ...[...groups].map(([category, types]) => `${category}: ${types.join(', ')}`),
+    `FLOORS for rooms: ${FLOOR_MATERIALS.map((x) => x.id).join(', ')}`,
+    `FLOORS for outdoor areas: ${OUTDOOR_MATERIALS.map((x) => x.id).join(', ')}`,
+    `DOOR STYLES: ${DOOR_STYLES.join(', ')}`,
+    `WINDOW STYLES: ${WINDOW_STYLES.join(', ')}`,
+    'THE APP ALSO DOES (you cannot do these for the user, but you can say where they are):',
+    ...APP_FEATURES.map((f) => `- ${f}`),
+  ].join('\n');
+}

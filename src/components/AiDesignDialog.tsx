@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Check, Copy, Palette, Sparkles, Tags, WandSparkles } from 'lucide-react';
+import { Check, Copy, Palette, Sparkles, Tags, WandSparkles, MessageSquareText } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import Modal from './Modal';
 import AiPointPacks from './AiPointPacks';
@@ -24,16 +24,16 @@ interface MeteredResult { charged: number; balance: number }
 interface BoundSuggestion<T> { context: string; value: T }
 const readContext = () => aiDesignContext(getActiveId(), useDesign.getState());
 
-export default function AiDesignDialog({ onClose, onAiPlan }: { onClose: () => void; onAiPlan?: () => void }) {
+export default function AiDesignDialog({ onClose, onAiPlan, onAiChat }: { onClose: () => void; onAiPlan?: () => void; onAiChat?: () => void }) {
   const account = useAuthStore(state => state.account);
   const floor = useDesign(state => state.activeFloorId);
   // Also subscribe to room replacement: importing another project can retain
   // the same floor id while changing its persistent project identity.
   useDesign(state => state.rooms);
-  return <AiDesignSession key={`${account?.subject ?? 'signed-out'}:${getActiveId()}:${floor}`} onClose={onClose} onAiPlan={onAiPlan} />;
+  return <AiDesignSession key={`${account?.subject ?? 'signed-out'}:${getActiveId()}:${floor}`} onClose={onClose} onAiPlan={onAiPlan} onAiChat={onAiChat} />;
 }
 
-function AiDesignSession({ onClose, onAiPlan }: { onClose: () => void; onAiPlan?: () => void }) {
+function AiDesignSession({ onClose, onAiPlan, onAiChat }: { onClose: () => void; onAiPlan?: () => void; onAiChat?: () => void }) {
   const t = useI18n();
   const account = useAuthStore(state => state.account);
   const signIn = useAuthStore(state => state.signIn);
@@ -159,6 +159,17 @@ function AiDesignSession({ onClose, onAiPlan }: { onClose: () => void; onAiPlan?
 
         {/* The Claude-backed tools lead: they are what points are bought for.
             Each shows only when this server can actually run it. */}
+        {points?.available?.plan_chat && onAiChat && (
+          <section className="ai-tool-card ai-premium-card">
+            <div className="ai-tool-title"><MessageSquareText className="icon" /><div>
+              <h3>{t('Ask AI to change the plan')}</h3>
+              <p>{t('Say what you want changed, in your own words, and the assistant edits this floor. One step to undo.')}</p>
+            </div></div>
+            <div className="ai-tool-actions">
+              <button className="btn primary" disabled={busy} onClick={onAiChat}>{t('Start')} · {cost('plan_chat') ?? '—'} {t('points')}</button>
+            </div>
+          </section>
+        )}
         {points?.available?.plan_design && onAiPlan && (
           <section className="ai-tool-card ai-premium-card">
             <div className="ai-tool-title"><WandSparkles className="icon" /><div>

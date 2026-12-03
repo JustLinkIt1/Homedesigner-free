@@ -1,0 +1,223 @@
+// The chat engine (src/lib/planChat.ts): the plan in words, the edit operations,
+// and the capability list. Pure logic, no browser.
+//
+//   node tests/plan-chat.mjs
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { build } from 'esbuild';
+
+const root = process.cwd();
+const dir = mkdtempSync(join(tmpdir(), 'hd-planchat-'));
+const sourceRoot = root.replaceAll('\\', '/');
+const entry = join(root, '.planchat-entry.tmp.ts');
+writeFileSync(entry, `
+export * from '${sourceRoot}/src/lib/planChat.ts';
+export { checkPlan } from '${sourceRoot}/src/lib/planCheck.ts';
+export { SAMPLES } from '${sourceRoot}/src/data/samples.ts';
+`);
+const bundle = join(dir, 'app.mjs');
+try {
+  await build({
+    entryPoints: [entry], bundle: true, format: 'esm', platform: 'node',
+    define: { 'import.meta.env.BASE_URL': '"/"' }, outfile: bundle, logLevel: 'silent',
+  });
+} finally {
+  rmSync(entry, { force: true });
+}
+const { describePlan, applyPlanOps, capabilityBrief, openingRefs, checkPlan, SAMPLES } = await import(pathToFileURL(bundle).href);
+rmSync(dir, { recursive: true, force: true });
+
+let failed = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` -- ${detail}`}`);
+  if (!ok) failed++;
+};
+
+// Two rooms side by side: Kitchen (0..400) | Lounge (400..900), 300 deep, a door between, a front door.
+const wall = (id, a, b) => ({ id, start: { x: a[0], y: a[1] }, end: { x: b[0], y: b[1] }, thickness: 12, height: 275, color: '#fff' });
+const room = (id, name, x0, y0, x1, y1) => ({ id, name, points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }], floorMaterial: 'oak', color: '#fff' });
+const house = () => ({
+  walls: [wall('n', [0, 0], [900, 0]), wall('e', [900, 0], [900, 300]), wall('s', [900, 300], [0, 300]), wall('w', [0, 300], [0, 0]), wall('mid', [400, 0], [400, 300])],
+  rooms: [room('k', 'Kitchen', 0, 0, 400, 300), room('l', 'Lounge', 400, 0, 900, 300)],
+  openings: [
+    { id: 'd1', wallId: 'mid', type: 'door', offset: 0.5, width: 90, height: 210, sill: 0 },
+    { id: 'd2', wallId: 's', type: 'door', offset: 0.25, width: 90, height: 210, sill: 0 },
+    { id: 'w1', wallId: 'n', type: 'window', offset: 0.75, width: 120, height: 120, sill: 90 },
+  ],
+  furniture: [{ id: 'f1', type: 'sofa', name: 'Sofa', position: { x: 650, y: 60 }, rotation: 0, width: 200, depth: 90, height: 80, color: '#888' }],
+});
+const run = (ops, plan = house(), options) => applyPlanOps(plan, ops, options);
+const okAll = (r) => r.results.every((x) => x.ok);
+const why = (r) => r.results.filter((x) => !x.ok).map((x) => x.message).join(' | ');
+
+// --- the description
+const text = describePlan(house(), 'Ground floor');
+check('describes the storey size and compass', text.includes('9 m wide') && text.includes('3 m deep') && text.includes('North is the top'), text.split('\n')[0]);
+check('describes each room with its size', /Kitchen: 4 x 3 m, 12\.0 m2/.test(text) && /Lounge: 5 x 3 m, 15\.0 m2/.test(text), text);
+check('names the neighbours by side', text.includes('Kitchen') && /Kitchen.*Beside it: east: Lounge/.test(text) && /Lounge.*Beside it: west: Kitchen/.test(text));
+check('gives every opening a reference', text.includes('door 1') && text.includes('door 2') && text.includes('window 1'));
+check('says where a door leads', /door 1 \(0\.9 m, to Lounge\)/.test(text) && /door 2 \(0\.9 m, to outside\)/.test(text), text);
+check('lists furniture by room', /Lounge.*Furniture: sofa\./.test(text));
+check('an empty plan says so', describePlan({ walls: [], rooms: [], openings: [], furniture: [] }).includes('empty'));
+
+// --- furniture
+let r = run([{ op: 'add_furniture', item: 'bed_double', room: 'Kitchen', place: 'north' }], house(), { allowPro: false });
+const bed = r.plan.furniture.find((f) => f.type === 'bed_double');
+check('adds furniture against the named wall', okAll(r) && bed && bed.rotation === 0 && bed.position.y < 150 && bed.position.x > 0 && bed.position.x < 400, why(r));
+check('the input plan is not changed', house().furniture.length === 1 && r.plan.furniture.length === 2);
+r = run([{ op: 'add_furniture', item: 'armchair', room: 'Lounge' }]);
+check('a Pro item is refused without Pro', !r.results[0].ok && /Pro/.test(r.results[0].message));
+r = run([{ op: 'add_furniture', item: 'armchair', room: 'Lounge' }], house(), { allowPro: true });
+check('and placed with Pro', okAll(r) && r.plan.furniture.length === 2, why(r));
+r = run([{ op: 'add_furniture', item: 'teleporter', room: 'Lounge' }]);
+check('an unknown item is refused with a reason', !r.results[0].ok && /catalogue/.test(r.results[0].message));
+r = run([{ op: 'add_furniture', item: 'sofa', room: 'Garage' }]);
+check('an unknown room is refused and the real rooms are listed', !r.results[0].ok && /Kitchen, Lounge/.test(r.results[0].message));
+r = run([{ op: 'add_furniture', item: 'side_table', room: 'Lounge', place: 'north' }]);
+const table = r.plan.furniture.find((f) => f.type === 'side_table');
+check('a piece added on an occupied wall goes beside what is there, not on it', okAll(r) && table && Math.abs(table.position.x - 650) >= 100 + table.width / 2, why(r));
+r = run([{ op: 'add_furniture', item: 'sofa', room: 'Lounge', place: 'north' }]);
+check('a piece with no room left on that wall is refused', !r.results[0].ok && /no free space/.test(r.results[0].message), r.results[0].message);
+r = run([{ op: 'move_furniture', item: 'sofa', room: 'Lounge', place: 'south' }]);
+check('moves a piece to another wall and turns its back to it', okAll(r) && r.plan.furniture[0].position.y > 200 && r.plan.furniture[0].rotation === 180, why(r));
+r = run([{ op: 'move_furniture', item: 'sofa', room: 'Lounge', room_b: 'Kitchen', place: 'west' }]);
+check('moves a piece to another room', okAll(r) && r.plan.furniture[0].position.x < 400 && r.plan.furniture[0].rotation === 270, why(r));
+r = run([{ op: 'rotate_furniture', item: 'sofa', room: 'Lounge', rotation: 90 }]);
+check('turns a piece', okAll(r) && r.plan.furniture[0].rotation === 90);
+r = run([{ op: 'remove_furniture', item: 'sofa', room: 'Lounge' }]);
+check('removes a piece', okAll(r) && r.plan.furniture.length === 0);
+r = run([{ op: 'remove_furniture', item: 'sofa', room: 'Kitchen' }]);
+check('removing what is not there is refused', !r.results[0].ok);
+
+// --- floors and names
+r = run([{ op: 'set_floor', room: 'Kitchen', material: 'tile_white' }, { op: 'rename_room', room: 'Lounge', name: 'Living Room' }]);
+check('changes a floor and a name', okAll(r) && r.plan.rooms[0].floorMaterial === 'tile_white' && r.plan.rooms[1].name === 'Living Room', why(r));
+r = run([{ op: 'set_floor', room: 'Kitchen', material: 'lava' }]);
+check('an unknown floor is refused and the choices listed', !r.results[0].ok && /oak/.test(r.results[0].message));
+
+// --- openings
+r = run([{ op: 'add_window', room: 'Kitchen', side: 'west', width: 100 }]);
+check('adds a window on a named wall', okAll(r) && r.plan.openings.length === 4 && r.plan.openings[3].wallId === 'w' && r.plan.openings[3].sill === 90, why(r));
+r = run([{ op: 'add_door', room: 'Lounge', side: 'east', style: 'sliding' }]);
+check('adds a sliding door and sizes it', okAll(r) && r.plan.openings[3].style === 'sliding' && r.plan.openings[3].width === 180, why(r));
+r = run([{ op: 'add_door', room: 'Kitchen', room_b: 'Lounge' }]);
+check('a second door with no wall left between two rooms is refused', !r.results[0].ok && /no free stretch/.test(r.results[0].message), r.results[0].message);
+r = run([{ op: 'remove_opening', ref: 'door 1' }, { op: 'add_door', room: 'Kitchen', room_b: 'Lounge', style: 'pocket' }]);
+check('a door goes between two named rooms', okAll(r) && r.plan.openings.filter((o) => o.wallId === 'mid').length === 1 && r.plan.openings.at(-1).style === 'pocket', why(r));
+r = run([{ op: 'add_window', room: 'Lounge', side: 'north' }]);
+const wins = r.plan.openings.filter((o) => o.wallId === 'n');
+check('a second window on a wall keeps clear of the first', okAll(r) && wins.length === 2 && Math.abs(wins[0].offset - wins[1].offset) * 900 >= 130, why(r));
+r = run([{ op: 'add_window', room: 'Kitchen', side: 'north', width: 300 }, { op: 'add_window', room: 'Kitchen', side: 'north', width: 300 }]);
+check('a window with no wall left for it is refused', r.results[0].ok && !r.results[1].ok, r.results.map((x) => x.message).join(' | '));
+r = run([{ op: 'remove_opening', ref: 'window 1' }]);
+check('removes an opening by reference', okAll(r) && r.plan.openings.length === 2 && !r.plan.openings.some((o) => o.id === 'w1'));
+r = run([{ op: 'resize_opening', ref: 'door 2', width: 120 }]);
+check('resizes an opening by reference', okAll(r) && r.plan.openings.find((o) => o.id === 'd2').width === 120);
+r = run([{ op: 'resize_opening', ref: 'door 9', width: 120 }]);
+check('an unknown reference is refused', !r.results[0].ok);
+check('references follow plan order', [...openingRefs(house()).keys()].join(',') === 'door 1,door 2,window 1');
+
+// --- walls and rooms
+r = run([{ op: 'move_wall', room: 'Kitchen', side: 'east', by: 100 }]);
+const kb = r.plan.rooms[0].points.map((p) => p.x), lb = r.plan.rooms[1].points.map((p) => p.x);
+check('moving a shared wall grows one room and shrinks the other', okAll(r) && Math.max(...kb) === 500 && Math.min(...lb) === 500 && r.plan.walls.find((w) => w.id === 'mid').start.x === 500, why(r));
+check('and leaves the plan sound', checkPlan(r.plan).length === 0, JSON.stringify(checkPlan(r.plan)));
+r = run([{ op: 'move_wall', room: 'Kitchen', side: 'north', by: 100 }]);
+check('moving an outside wall moves the whole line', okAll(r) && r.plan.rooms.every((x) => Math.min(...x.points.map((p) => p.y)) === -100) && r.plan.walls.find((w) => w.id === 'n').start.y === -100, why(r));
+check('furniture against the moved wall goes with it', r.plan.furniture[0].position.y === -40, String(r.plan.furniture[0].position.y));
+r = run([{ op: 'move_wall', room: 'Kitchen', side: 'east', by: 450 }]);
+check('a move that would crush the next room is refused', !r.results[0].ok && /Lounge/.test(r.results[0].message), r.results[0].message);
+r = run([{ op: 'move_wall', room: 'Kitchen', side: 'east', by: -320 }]);
+check('a move that would crush the room itself is refused', !r.results[0].ok);
+r = run([{ op: 'add_room', name: 'Utility', room_b: 'Kitchen', side: 'south', width: 300, depth: 250 }]);
+const util = r.plan.rooms.find((x) => x.name === 'Utility');
+check('adds a room against an existing wall', okAll(r) && util && r.plan.walls.length >= 8, why(r));
+check('the new room has a door and the plan is sound', util && checkPlan(r.plan).length === 0, JSON.stringify(checkPlan(r.plan)));
+check('the new room shows up in the description', describePlan(r.plan).includes('Utility: 3 x 2.5 m'), describePlan(r.plan));
+{
+  // A window sits in the middle of the wall the new room is built against: the door goes beside it.
+  const withWindow = house();
+  withWindow.openings.push({ id: 'w9', wallId: 's', type: 'window', offset: (900 - 200) / 900, width: 120, height: 120, sill: 90 });
+  const built = run([{ op: 'add_room', name: 'Utility', room_b: 'Kitchen', side: 'south', width: 400, depth: 250 }], withWindow);
+  const way = built.plan.openings.at(-1);
+  check('a new room finds free wall for its door when a window is in the way', okAll(built) && way.type === 'door' && Math.abs(way.offset * 900 - 700) >= 110 && /door to Kitchen/.test(built.results[0].message) && checkPlan(built.plan).length === 0, built.results[0].message);
+}
+r = run([{ op: 'add_room', name: 'Study', room_b: 'Kitchen', side: 'east', width: 300, depth: 250 }]);
+check('a new room on top of an existing one is refused', !r.results[0].ok && /Lounge/.test(r.results[0].message), r.results[0].message);
+
+// --- mixed batches
+r = run([{ op: 'frobnicate' }, { op: 'rename_room', room: 'Kitchen', name: 'Galley' }]);
+check('an unknown operation is refused and the rest still apply', !r.results[0].ok && r.results[1].ok && r.plan.rooms[0].name === 'Galley');
+
+// --- the capability list comes from the app's own data
+const brief = capabilityBrief();
+check('capabilities list furniture, floors and styles', /sofa/.test(brief) && /armchair\*/.test(brief) && /tile_white/.test(brief) && /out_lawn/.test(brief) && /sliding/.test(brief));
+check('capabilities stay small enough to send with every request', brief.length < 5600, String(brief.length));
+
+// --- every bundled sample can be described, and a harmless edit leaves it sound
+for (const s of SAMPLES) {
+  const built = s.build();
+  const floors = built.floorGeom ? Object.values(built.floorGeom) : [built];
+  const sizes = floors.map((g) => describePlan(g).length);
+  check(`${s.id}: describes in under 5200 characters a storey`, sizes.every((n) => n > 40 && n < 5200), sizes.join(','));
+  const g = floors[0];
+  const indoor = g.rooms.find((x) => !x.outdoor);
+  if (!indoor) continue;
+  const out = applyPlanOps(g, [{ op: 'set_floor', room: indoor.name, material: 'walnut' }, { op: 'rename_room', room: indoor.name, name: 'Renamed' }]);
+  check(`${s.id}: a floor change and a rename apply cleanly`, out.results.every((x) => x.ok) && checkPlan(out.plan).length === 0, out.results.map((x) => x.message).join(' | '));
+}
+
+// --- the server half (workers/design-sync/src/ai-chat.ts): what goes to the model and what is accepted back
+{
+  const { readFileSync } = await import('node:fs');
+  const dir2 = mkdtempSync(join(tmpdir(), 'hd-planchat-w-'));
+  const out = join(dir2, 'chat.mjs');
+  await build({ entryPoints: [join(root, 'workers/design-sync/src/ai-chat.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent' });
+  const chat = await import(pathToFileURL(out).href);
+  rmSync(dir2, { recursive: true, force: true });
+
+  const answer = chat.sanitizeChat({
+    reply: 'Done.',
+    ops: [
+      { op: 'add_furniture', room: 'Kitchen', item: 'sofa', place: 'north', width: 99999, by: null },
+      { op: 'drop_tables', room: 'Kitchen' },
+      { op: 'move_wall', room: 'Kitchen', side: 'up', by: 5000 },
+      'nonsense',
+    ],
+    unmet: [
+      { kind: 'missing_feature', wanted: 'paint walls blue, call me on +44 7700 900123 or me@example.com see https://x.example/a' },
+      { kind: 'made_up', wanted: 'x' },
+    ],
+  });
+  check('server keeps known operations and drops unknown ones', answer.ops.length === 2 && answer.ops[0].op === 'add_furniture' && answer.ops[1].op === 'move_wall');
+  check('server clamps numbers and rejects unknown sides', answer.ops[0].width === 2000 && answer.ops[1].side === null && answer.ops[1].by === 1000);
+  check('unmet requests are scrubbed of contact details', answer.unmet.length === 1 && !/@|7700|https/.test(answer.unmet[0].wanted) && /paint walls blue/.test(answer.unmet[0].wanted), answer.unmet[0]?.wanted);
+  let threw = false;
+  try { chat.sanitizeChat({ reply: '', ops: [], unmet: [] }); } catch { threw = true; }
+  check('an answer with no reply is rejected', threw);
+  check('requests are length-checked', chat.chatRequest('hi') === null && chat.chatRequest('x'.repeat(301)) === null && chat.chatRequest('make the kitchen wider') !== null);
+  check('plan text over the cap is rejected', chat.chatPlanText('x'.repeat(chat.MAX_CHAT_PLAN_CHARS + 1)) === null);
+  const prompt = chat.chatPrompt(describePlan(house()), capabilityBrief(), 'make the kitchen wider', 'de');
+  check('the prompt carries the storey, the capability list and the request as data', prompt.user.includes('Kitchen: 4 x 3 m') && prompt.user.includes('FLOORS for rooms') && prompt.user.endsWith('make the kitchen wider'));
+  check('the prompt asks for the reply in the language of the app', prompt.system.includes('German'));
+  check('the prompt explains every operation the schema allows', chat.CHAT_OPS.every((op) => prompt.system.includes(op)));
+  // The engine understands every operation the server lets through.
+  const engineSource = readFileSync(join(root, 'src/lib/planChat.ts'), 'utf-8');
+  check('server and app agree on the list of operations', chat.CHAT_OPS.every((op) => engineSource.includes(`case '${op}'`)));
+  // Worst-case cost: the caps and the price have to agree (points.ts G1).
+  const points = readFileSync(join(root, 'workers/design-sync/src/points.ts'), 'utf-8');
+  const price = /plan_chat:\s*\{\s*points:\s*(\d+),\s*maxCostUsd:\s*([0-9.]+)/.exec(points);
+  const usdPerPoint = Number(/USD_PER_POINT = ([0-9.]+)/.exec(points)[1]);
+  const inputTokens = 900 + (chat.MAX_CHAT_CAPABILITY_CHARS + chat.MAX_CHAT_PLAN_CHARS + chat.MAX_CHAT_REQUEST_CHARS) / 3.5;
+  const worst = (inputTokens * 4 + chat.CHAT_MAX_TOKENS * 20) / 1e6;
+  check('the chat price covers its worst case', price && Number(price[1]) * usdPerPoint >= Number(price[2]) && Number(price[2]) >= worst - 1e-9, `${price?.[1]} points, max ${price?.[2]}, worst ${worst.toFixed(4)}`);
+  const worker = readFileSync(join(root, 'workers/design-sync/src/index.ts'), 'utf-8');
+  check('the route is metered and logs what could not be done', worker.includes("url.pathname === '/v1/ai/plan-chat'") && /runMetered\([\s\S]{0,200}'plan_chat'/.test(worker) && worker.includes('logUnmet('));
+  const migration = readFileSync(join(root, 'workers/design-sync/migrations/0015_chat_unmet.sql'), 'utf-8');
+  check('the unmet table stores no account or install', /CREATE TABLE IF NOT EXISTS chat_unmet/.test(migration) && !/subject|install|email|\bip\b/i.test(migration.split('CREATE TABLE')[1]));
+}
+
+console.log(failed ? `\nPLAN CHAT: ${failed} FAILED` : '\nPLAN CHAT: all green');
+process.exit(failed ? 1 : 0);

@@ -24,6 +24,10 @@ import {
   MAX_PREVIOUS_PLAN_CHARS, PLAN_MAX_TOKENS, PLAN_SCHEMA, compilePlan, planBrief, planChange, planPrompt,
   sanitizePlan, type PlanSource,
 } from './ai-plan';
+import {
+  CHAT_MAX_TOKENS, CHAT_SCHEMA, chatCapabilityText, chatLanguage, chatPlanText, chatPrompt, chatRequest, logUnmet,
+  sanitizeChat,
+} from './ai-chat';
 import { stripeSignatureValid } from './stripe';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
@@ -1161,6 +1165,7 @@ async function pointsState(request: Request, env: Env, identity: AuthIdentity): 
       design_review: !!env.ANTHROPIC_API_KEY,
       voice_tour: !!env.ANTHROPIC_API_KEY && !!env.ELEVENLABS_API_KEY,
       plan_design: !!env.ANTHROPIC_API_KEY,
+      plan_chat: !!env.ANTHROPIC_API_KEY,
     },
     // Whether card checkout is available at all. The client hides the button
     // rather than offering one that 503s.
@@ -1642,6 +1647,60 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
   return json(request, { plan: outcome.result, charged: outcome.charged, balance: outcome.balance });
 }
 
+/**
+ * "Ask AI to change the plan". The app sends one storey in words, what the app
+ * can do, and the customer's request; the answer is a reply, edit operations
+ * for the app to apply, and whatever was asked for that could not be done.
+ *
+ * A request that produces no edit and no answer to a question is not charged:
+ * being told "I can't do that" is not something to pay for. Whatever could not
+ * be done is logged for the team either way (ai-chat.ts, logUnmet).
+ */
+async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity): Promise<Response> {
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey) return json(request, { error: 'The assistant is not available yet.' }, 503);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(new TextDecoder().decode(await boundedBody(request, 40_000))) as Record<string, unknown>;
+  } catch {
+    return json(request, { error: 'The request could not be read.' }, 400);
+  }
+  if (!body || typeof body !== 'object') return json(request, { error: 'The request could not be read.' }, 400);
+  const key = validAiKey(body.idempotencyKey);
+  if (!key) return json(request, { error: 'A valid idempotencyKey is required' }, 400);
+  const wanted = chatRequest(body.request);
+  if (!wanted) return json(request, { error: 'Say what to change in a sentence (up to 300 characters).' }, 400);
+  const plan = chatPlanText(body.plan);
+  if (!plan) return json(request, { error: 'This storey is too large for the assistant. Try it on a smaller plan.' }, 400);
+  const capabilities = chatCapabilityText(body.capabilities);
+  if (!capabilities) return json(request, { error: 'The request could not be read.' }, 400);
+  const language = chatLanguage(body.language);
+  const appVersion = typeof body.appVersion === 'string' && /^\d+\.\d+\.\d+$/.test(body.appVersion) ? body.appVersion : null;
+  const pro = identity.emailVerified && await isProSubject(env, identity.subject);
+
+  const prompt = chatPrompt(`${plan}\nThe customer ${pro ? 'has' : 'does not have'} Pro.`, capabilities, wanted, language);
+  const outcome = await runMetered(
+    env.COMMUNITY, identity.subject, 'plan_chat',
+    `plan_chat:${identity.subject}:${key}`,
+    async () => {
+      const answer = sanitizeChat(await claudeJson(apiKey, {
+        ...prompt, schema: CHAT_SCHEMA, maxTokens: CHAT_MAX_TOKENS, effort: 'low',
+      }));
+      await logUnmet(env.COMMUNITY, answer.unmet, language, appVersion);
+      // Nothing changed and something was refused: refund, and let the reply be the message.
+      if (answer.ops.length === 0 && answer.unmet.length > 0) {
+        throw new Error(`${answer.reply} Your points were returned, and the team has been told what you asked for.`);
+      }
+      return answer;
+    },
+  );
+  if (!outcome.ok) return meteredError(request, outcome);
+  return json(request, {
+    reply: outcome.result.reply, ops: outcome.result.ops, unmet: outcome.result.unmet.length,
+    charged: outcome.charged, balance: outcome.balance,
+  });
+}
+
 async function suggestModelMetadata(request: Request, env: Env, job: ModelStudioJob): Promise<Response> {
   if (!env.AI) return json(request, { error: 'The metadata assistant is not configured' }, 503);
   const body = await request.json().catch(() => ({})) as Record<string, unknown>;
@@ -1967,6 +2026,7 @@ export default {
         design_review: !!env.ANTHROPIC_API_KEY,
         voice_tour: !!env.ANTHROPIC_API_KEY && !!env.ELEVENLABS_API_KEY,
         plan_design: !!env.ANTHROPIC_API_KEY,
+        plan_chat: !!env.ANTHROPIC_API_KEY,
       }, 200, { 'Cache-Control': 'public, max-age=300' });
     }
 
@@ -2172,6 +2232,9 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/v1/ai/plan') {
         return await designPlan(request, env, identity);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/ai/plan-chat') {
+        return await chatAboutPlan(request, env, identity);
       }
       if (request.method === 'POST' && url.pathname === '/v1/sync') return await sync(request, env, identity.subject);
       if (request.method === 'DELETE' && url.pathname === '/v1/account') {

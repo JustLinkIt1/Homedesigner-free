@@ -59,6 +59,7 @@ const PhotoMode = lazy(() => import('./components/Viewer3D/PhotoMode'));
 const AiRenderDialog = lazy(() => import('./components/AiRenderDialog'));
 const AiDesignDialog = lazy(() => import('./components/AiDesignDialog'));
 const AiPlanDialog = lazy(() => import('./components/AiPlanDialog'));
+const AiChatDialog = lazy(() => import('./components/AiChatDialog'));
 
 export default function App() {
   const {
@@ -141,6 +142,7 @@ export default function App() {
   const [aiRenderOpen, setAiRenderOpen] = useState(false);
   const [aiDesignOpen, setAiDesignOpen] = useState(false);
   const [aiPlanOpen, setAiPlanOpen] = useState(false);
+  const [aiChatOpen, setAiChatOpen] = useState(false);
   useEffect(() => { loadAiCapabilities(); }, []);
   const [rendering, setRendering] = useState(false);
   const [renderScale, setRenderScale] = useState(3); // supersample factor for captures
@@ -256,8 +258,8 @@ export default function App() {
   };
 
   // Keep latest UI state for the hardware back-button handler.
-  const stateRef = useRef({ photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings });
-  stateRef.current = { photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings };
+  const stateRef = useRef({ photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings });
+  stateRef.current = { photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings };
 
   // Going home: capture the plan synchronously (the canvas may unmount right
   // after), switch screens immediately so the tap feels instant, and finish
@@ -403,6 +405,7 @@ export default function App() {
         return true;
       }
       if (st.aiPlanOpen) { setAiPlanOpen(false); return true; }
+      if (st.aiChatOpen) { setAiChatOpen(false); return true; }
       if (st.aiDesignOpen) { setAiDesignOpen(false); return true; }
       if (st.aiRenderOpen) { setAiRenderOpen(false); return true; }
       if (st.photoMode) {
@@ -1271,7 +1274,8 @@ export default function App() {
         </Suspense>
       )}
       {aiRenderOpen && <Suspense fallback={null}><AiRenderDialog onClose={() => setAiRenderOpen(false)} /></Suspense>}
-      {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} /></Suspense>}
+      {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} onAiChat={() => { setAiDesignOpen(false); setAiChatOpen(true); }} /></Suspense>}
+      {aiChatOpen && <Suspense fallback={null}><AiChatDialog onClose={() => setAiChatOpen(false)} /></Suspense>}
       {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} /></Suspense>}
 
       <ProUpsellModal />
