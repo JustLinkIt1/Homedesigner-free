@@ -1,0 +1,106 @@
+// The daylight balance shared by the live 3D view and Photo mode, so a photo is
+// lit the way the view it was framed in is. One place to tune: how hard the sun
+// keys, how far the fill steps back by day, and how much light the ground
+// bounces back up at walls and ceilings.
+import { useMemo } from 'react';
+import * as THREE from 'three';
+import { Environment, Lightformer } from '@react-three/drei';
+import { getGroundTexture, getGroundMacroTexture, GROUND_DEFAULTS } from '../../lib/textures';
+import type { sunModel } from '../../lib/sun';
+
+type Sun = ReturnType<typeof sunModel>;
+
+export interface DaylightRig {
+  /** 0 at night, 1 through the day: how far the daytime contrast is switched in. */
+  keyed: number;
+  ambient: number;
+  ambientColor: string;
+  hemi: number;
+  /** Ground side of the hemisphere light: by day, the bounce off sunlit ground. */
+  hemiGround: THREE.Color;
+  sun: number;
+  shadow: number;
+  /** Cool directional fill from the side opposite the sun. */
+  skyFill: number;
+  /** Multiplier on the baked studio environment. */
+  envGain: number;
+  /** Tint for the site lawn, which sinks back at night. */
+  groundTint: THREE.Color;
+}
+
+/**
+ * `outdoors`: looking AT the house with its roof on. The bounce that stands in
+ * for second-hand light inside a room is far too much there (it lights the
+ * shaded walls as brightly as the sunlit ones), so outdoors the fill steps
+ * further back and the sun does the modelling.
+ */
+export function daylightRig(sun: Sun, outdoors: boolean): DaylightRig {
+  // After dark the white fill turns moonlit blue and the lawn sinks back, so
+  // the lit rooms carry the picture.
+  const nightMix = (to: string) => new THREE.Color('#ffffff').lerp(new THREE.Color(to), sun.moon);
+  // By day the fill steps back and the key steps up; `keyed` fades the change
+  // out toward dusk, so the evening and night balance stay as they were tuned.
+  const keyed = Math.min(1, sun.day * 1.6);
+  const hemi = (0.3 + sun.light * 0.46) * (1 - 0.45 * keyed);
+  // The hemisphere light's ground side carries the bounce off sunlit floor and
+  // lawn. It reaches walls, ceilings and the sides of furniture but not
+  // upward-facing floors, which keeps walls bright while cast shadows on the
+  // floor stay dark. Colour values above 1 are intentional.
+  const bounce = new THREE.Color('#fff1dc').multiplyScalar((outdoors ? 0.6 : 2) / hemi);
+  return {
+    keyed,
+    ambient: (sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed),
+    ambientColor: `#${nightMix('#a9bcee').getHexString()}`,
+    hemi,
+    hemiGround: new THREE.Color('#4d4840').lerp(bounce, keyed * keyed),
+    sun: sun.sunIntensity * (1 + (outdoors ? 0.6 : 0.38) * keyed),
+    shadow: 0.8 + 0.12 * keyed,
+    skyFill: (0.1 + sun.light * 0.24) * (1 - 0.6 * keyed),
+    envGain: 1 - 0.6 * keyed,
+    // The lawn's albedo is chosen for full daylight; the tint lifts it back as
+    // the daylight contrast fades toward dusk.
+    groundTint: nightMix('#6f84ad').multiplyScalar(1 + 0.7 * (1 - keyed)),
+  };
+}
+
+/** Soft, fully-offline image-based lighting (no CDN HDR fetch). `day` (0..1)
+ *  scales the sky-dome contribution so night actually reads dark and interior
+ *  fixtures take over. Re-keyed on the day bucket so the env map rebakes. */
+export function StudioEnvironment({ day, envResolution, gain }: { day: number; envResolution: number; gain: number }) {
+  const k = 0.24 + day * 0.96; // keep a dim floor so nothing goes pure black
+  return (
+    // `gain` scales the baked map at use (scene.environmentIntensity), so it
+    // can follow the clock continuously without re-baking the environment.
+    <Environment resolution={envResolution} frames={1} environmentIntensity={gain}>
+      <Lightformer intensity={1.35 * k} position={[0, 6, 0]} scale={[12, 12, 1]} rotation={[Math.PI / 2, 0, 0]} color="#ffffff" />
+      <Lightformer intensity={0.95 * k} position={[7, 3, 3]} scale={[4, 8, 1]} color="#fff3e0" />
+      <Lightformer intensity={0.7 * k} position={[-7, 3, -3]} scale={[4, 8, 1]} color="#cfe0ff" />
+      <Lightformer intensity={0.3 * k} position={[0, -4, 0]} scale={[12, 12, 1]} rotation={[-Math.PI / 2, 0, 0]} color="#202225" />
+    </Environment>
+  );
+}
+
+/** Site lawn albedo. Separate from GROUND_DEFAULTS.grass (a drawn lawn area),
+ *  so a garden the user lays out still reads against the surrounding ground. */
+const SITE_GRASS = '#526b3c';
+/** Metres. Runs past the camera's far plane, so the lawn always reaches full
+ *  fog (the sky's horizon colour) and never ends in a visible edge. */
+export const GROUND_SIZE = 2400;
+
+/** Textures for the lawn the plot sits in: a fine grass tile and a broad
+ *  light/dark drift over it (37 m, deliberately not a multiple of the 4 m tile). */
+export function useSiteLawn() {
+  const map = useMemo(() => {
+    const patchM = 4;
+    const t = getGroundTexture('grass', SITE_GRASS, patchM);
+    // The plane's UVs are 0..1, so repeat = size / patch.
+    t.repeat.set(GROUND_SIZE / patchM, GROUND_SIZE / patchM);
+    return t;
+  }, []);
+  const macro = useMemo(() => {
+    const t = getGroundMacroTexture();
+    t.repeat.set(GROUND_SIZE / 37, GROUND_SIZE / 37);
+    return t;
+  }, []);
+  return { map, macro, roughness: GROUND_DEFAULTS.grass.roughness };
+}

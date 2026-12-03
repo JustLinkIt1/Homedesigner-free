@@ -22,6 +22,8 @@ const KEYS = {
   night: { zenith: '#070b17', horizon: '#18233d', hemi: '#2a3654' },
 } as const;
 
+const WHITE = new THREE.Color('#ffffff');
+
 const mixHex = (a: string, b: string, t: number) =>
   `#${new THREE.Color(a).lerp(new THREE.Color(b), t).getHexString()}`;
 
@@ -35,6 +37,20 @@ export function skyPalette(day: number, moon: number): SkyPalette {
     horizon: mixHex(KEYS.dusk.horizon, to.horizon, t),
     hemi: mixHex(KEYS.dusk.hemi, to.hemi, t),
   };
+}
+
+const TREES = new THREE.Color('#2f4a2c');
+/** The far tree line before haze: dark by night, full green by mid-morning. */
+const treeLineColor = (day: number, moon: number) =>
+  TREES.clone().multiplyScalar(moon > 0 ? 0.12 : 0.3 + 0.7 * Math.min(1, day * 2));
+
+/**
+ * The colour the ground should fade to in the distance: the hazed tree line it
+ * runs up to, not the pale sky above it (which left a white band between the
+ * lawn and the trees). Use it as the scene fog colour.
+ */
+export function horizonHaze(palette: SkyPalette, day: number, moon: number): string {
+  return `#${treeLineColor(day, moon).lerp(new THREE.Color(palette.horizon), 0.42).getHexString()}`;
 }
 
 const VERT = /* glsl */ `
@@ -53,13 +69,47 @@ uniform vec3 uGlowDir;
 uniform vec3 uGlowColor;
 uniform float uGlow;
 uniform float uDisc;
+uniform float uCloud;
+uniform vec3 uCloudColor;
+uniform vec3 uTreeColor;
+const float TREE_HAZE = 0.42;
 varying vec3 vDir;
+// Value noise, four octaves: loose fair-weather cloud. Fixed, not animated, so a
+// still frame and the next one match.
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+float noise(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), u.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x), u.y);
+}
+float fbm(vec2 p) {
+  float v = 0.0, a = 0.5;
+  for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + vec2(17.0, 9.0); a *= 0.5; }
+  return v;
+}
 void main() {
   vec3 d = normalize(vDir);
   float h = clamp(d.y, 0.0, 1.0);
   vec3 col = mix(uHorizon, uZenith, 1.0 - pow(1.0 - h, 2.5));
   float s = max(dot(d, uGlowDir), 0.0);
   col += uGlowColor * uGlow * (pow(s, uDisc) * 3.0 + pow(s, 40.0) * 0.22 + pow(s, 6.0) * 0.07);
+  if (uCloud > 0.0 && d.y > 0.02) {
+    // A flat cloud deck seen from below: project the view ray onto it.
+    vec2 p = d.xz / (d.y + 0.12) * 1.15;
+    float n = fbm(p + vec2(3.7, 1.3));
+    float cover = smoothstep(0.52, 0.78, n);
+    // Thin out to nothing at the horizon (haze) and a little overhead.
+    cover *= smoothstep(0.02, 0.2, d.y) * (1.0 - 0.35 * smoothstep(0.6, 1.0, d.y));
+    // Lit side toward the sun, a grey base away from it.
+    float lit = 0.82 + 0.18 * smoothstep(0.0, 1.0, s) + 0.1 * (n - 0.65);
+    col = mix(col, uCloudColor * lit, cover * uCloud);
+  }
+  // A far tree line: woods and hedgerows a long way off, hazed toward the sky.
+  // Without it the lawn meets the sky on a ruled line.
+  float az = atan(d.z, d.x);
+  float top = 0.008 + 0.011 * noise(vec2(az * 14.0, 2.0)) + 0.006 * noise(vec2(az * 70.0, 7.0)) + 0.003 * noise(vec2(az * 260.0, 3.0));
+  float trees = 1.0 - smoothstep(top - 0.002, top + 0.0015, d.y);
+  col = mix(col, mix(uTreeColor, uHorizon, TREE_HAZE), trees);
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -95,6 +145,9 @@ export function GradientSky({
           uGlowColor: { value: new THREE.Color() },
           uGlow: { value: 0 },
           uDisc: { value: 900 },
+          uCloud: { value: 0 },
+          uCloudColor: { value: new THREE.Color() },
+          uTreeColor: { value: new THREE.Color() },
         },
       }),
     [],
@@ -109,6 +162,10 @@ export function GradientSky({
   // The sun fades out as it sets; the moon is a smaller, dimmer disc.
   u.uGlow.value = moon > 0 ? moon * 0.55 : Math.min(1, day * 5);
   u.uDisc.value = moon > 0 ? 2600 : 900;
+  // Fair-weather cloud: white by day, warmed by the low sun, a faint grey veil at night.
+  u.uCloud.value = moon > 0 ? 0.22 * moon : 0.35 + 0.5 * Math.min(1, day * 2);
+  u.uTreeColor.value.copy(treeLineColor(day, moon));
+  u.uCloudColor.value.set(palette.horizon).lerp(WHITE, moon > 0 ? 0.1 : 0.35 + 0.6 * Math.min(1, day * 1.5));
 
   // Keep the dome centred on the camera so it never shows parallax.
   useFrame(({ camera }) => {

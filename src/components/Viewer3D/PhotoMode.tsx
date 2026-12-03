@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
-import {
-  OrbitControls, Environment, Lightformer, ContactShadows,
-} from '@react-three/drei';
+import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
+import { daylightRig, StudioEnvironment, useSiteLawn, GROUND_SIZE } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
 import { Pathtracer, usePathtracer } from '@react-three/gpu-pathtracer';
 import { GradientEquirectTexture } from 'three-gpu-pathtracer';
@@ -14,7 +13,8 @@ import { photoCapture } from '../../lib/renderBridge';
 import { saveImage } from '../../lib/native';
 import { slugify } from '../../lib/appInfo';
 import { sunModel } from '../../lib/sun';
-import { GradientSky, skyPalette } from './GradientSky';
+import { pointInPolygon } from '../../lib/geometry';
+import { GradientSky, skyPalette, horizonHaze } from './GradientSky';
 import { useDesign } from '../../store/designStore';
 import { useProStore } from '../../store/proStore';
 import { applyWatermark } from '../../lib/watermark';
@@ -173,6 +173,28 @@ function RasterCapture({ composerRef }: { composerRef: React.MutableRefObject<an
   return null;
 }
 
+/** True while the camera stands inside a room (under a roof), on any storey. */
+function useCameraInside(): boolean {
+  const floors = useDesign((st) => st.floors);
+  const floorGeom = useDesign((st) => st.floorGeom);
+  const [inside, setInside] = useState(false);
+  const last = useRef(false);
+  useFrame(({ camera }) => {
+    const p = { x: camera.position.x * 100, y: camera.position.z * 100 };
+    const h = camera.position.y * 100;
+    const now = floors.some((f) => {
+      if (h < f.elevation || h > f.elevation + 300) return false;
+      const rooms = floorGeom[f.id]?.rooms ?? [];
+      return rooms.some((r) => !r.outdoor && r.points.length >= 3 && pointInPolygon(p, r.points));
+    });
+    if (now !== last.current) {
+      last.current = now;
+      setInside(now);
+    }
+  });
+  return inside;
+}
+
 /** A real-time "beauty" view: the same time-of-day sun rig and film look as the
  *  3D scene, but rendered with the standard rasteriser so it runs anywhere. */
 function RasterContent({
@@ -194,41 +216,60 @@ function RasterContent({
   const mobile = window.matchMedia('(pointer: coarse)').matches;
   const sunTime = useDesign((s) => s.sunTime);
   const sun = sunModel(sunTime);
+  // Same rig as the live 3D view, so the photo is lit like the view it was
+  // framed in. Standing in a room switches to the interior balance (more
+  // bounce off the floor, a softer sun), the way a camera opens up indoors.
+  const inside = useCameraInside();
+  const rig = daylightRig(sun, !dollhouse && !inside);
+  const lawn = useSiteLawn();
+  const sunDist = radius * 2.5 + 10;
   const sunPos: [number, number, number] = [
-    center[0] + sun.dir[0] * radius * 1.5,
-    sun.dir[1] * radius * 1.6 + 4,
-    center[2] + sun.dir[2] * radius * 1.5,
+    center[0] + sun.dir[0] * sunDist,
+    center[1] + sun.dir[1] * sunDist,
+    center[2] + sun.dir[2] * sunDist,
   ];
+  // A low sun throws long shadows, so the shadow frustum widens as it drops.
+  const shadowExtent = radius * (1.25 + (1 - sun.day) * 0.9);
   const sky = skyPalette(sun.day, sun.moon);
   setReflectionDaylight(sun.day); // glass mirrors a bright sky by day, almost nothing at night
-  const k = 0.18 + sun.light * 0.82;
 
   return (
     <>
       <GradientSky palette={sky} glowDir={sun.dir} glowColor={sun.sunColor} day={sun.day} moon={sun.moon} />
-      <fog attach="fog" args={[sky.horizon, radius * 5, radius * 14]} />
+      {/* Haze from just beyond the plot, so the far lawn fades into the horizon
+          instead of meeting the sky on a line. A photo is framed close; the live
+          view keeps its fog further out so zooming away never greys the house. */}
+      <fog attach="fog" args={[horizonHaze(sky, sun.day, sun.moon), radius * 2.5 + 20, radius * 10 + 60]} />
       {/* NB: no drei <SoftShadows> here — it globally patches the shadow shader
           and the live 3D canvas underneath already applies it; a second copy
           double-defines the PCSS functions and fails to compile. */}
-      <ambientLight intensity={sun.ambient} />
-      <hemisphereLight intensity={0.2 + sun.light * 0.32} groundColor="#4d4840" color={sky.hemi} />
+      <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
+      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
       <directionalLight
-        position={sunPos} intensity={sun.sunIntensity} color={sun.sunColor} castShadow={!mobile}
-        shadow-mapSize={[1024, 1024]} shadow-bias={-0.0004}
-        shadow-camera-left={-radius * 2} shadow-camera-right={radius * 2}
-        shadow-camera-top={radius * 2} shadow-camera-bottom={-radius * 2} shadow-camera-far={80} />
+        // Aim at the design, not the world origin (the default target).
+        ref={(light: THREE.DirectionalLight | null) => {
+          if (!light) return;
+          light.target.position.set(center[0], center[1], center[2]);
+          light.target.updateMatrixWorld();
+        }}
+        position={sunPos} intensity={rig.sun} color={sun.sunColor} castShadow={!mobile}
+        shadow-intensity={rig.shadow}
+        // A photo is not a frame-rate problem: four times the live view's shadow
+        // texels, so a chair leg and a leaf spray cast a shadow with an edge.
+        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0001} shadow-normalBias={0.02}
+        shadow-camera-left={-shadowExtent} shadow-camera-right={shadowExtent}
+        shadow-camera-top={shadowExtent} shadow-camera-bottom={-shadowExtent}
+        shadow-camera-far={sunDist + radius * 2 + 20} />
+      {/* Cool sky fill from the opposite side (fades at night). */}
       <directionalLight position={[center[0] - sun.dir[0] * 14, 12, center[2] - sun.dir[2] * 10]}
-        intensity={0.1 + sun.light * 0.24} color="#cdd8ff" />
-      <Environment resolution={mobile ? 64 : 256} frames={1}>
-        <Lightformer intensity={1.1 * k} position={[0, 6, 0]} scale={[12, 12, 1]} rotation={[Math.PI / 2, 0, 0]} color="#ffffff" />
-        <Lightformer intensity={0.8 * k} position={[7, 3, 3]} scale={[4, 8, 1]} color="#fff3e0" />
-        <Lightformer intensity={0.6 * k} position={[-7, 3, -3]} scale={[4, 8, 1]} color="#cfe0ff" />
-      </Environment>
-      {!mobile && <ContactShadows position={[center[0], 0.015, center[2]]} scale={Math.max(20, radius * 4)}
-        resolution={1024} blur={2.4} far={2.2} opacity={0.42} color="#0a0c10" />}
+        intensity={rig.skyFill} color="#cdd8ff" />
+      <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={mobile ? 64 : 256} gain={rig.envGain} />
+      {!mobile && <ContactShadows position={[center[0], 0.015, center[2]]} scale={Math.max(20, radius * 2)}
+        resolution={1024} blur={2} far={2.2} opacity={0.55} color="#100d0a" />}
+      {/* The plot sits in a lawn that runs to the horizon and fades into the sky. */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[2]]} receiveShadow>
-        <planeGeometry args={[400, 400]} />
-        <meshStandardMaterial color="#e6e8eb" roughness={1} />
+        <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
+        <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
       </mesh>
 
       <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile ? 'glass' : 'full'} />

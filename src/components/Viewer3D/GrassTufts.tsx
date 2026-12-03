@@ -98,6 +98,18 @@ export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: 
     const material = new THREE.MeshStandardMaterial({
       map: bladeTexture(), color, alphaTest: 0.45, roughness: 1, metalness: 0,
     });
+    // Blades only where the eye can pick them out. Past a few metres they turn
+    // into a speckle over the lawn texture, so each tuft shrinks away at its own
+    // distance (8 to 22 m): no pop, and far lawn stays the clean painted grass.
+    material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+        #ifdef USE_INSTANCING
+          vec3 tuftAt = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz;
+          float tuftSeed = fract(sin(dot(tuftAt.xz, vec2(12.9898, 78.233))) * 43758.5453);
+          float tuftFar = distance(cameraPosition, tuftAt) - tuftSeed * 10.0;
+          transformed *= 1.0 - smoothstep(8.0, 12.0, tuftFar);
+        #endif`);
+    };
     const count = Math.max(1, Math.floor(total * density));
     const m = new THREE.InstancedMesh(tuftGeometry(), material, count);
     const at = new THREE.Object3D();
@@ -118,8 +130,8 @@ export default function GrassTufts({ lawns, color }: { lawns: Point[][]; color: 
         at.updateMatrix();
         m.setMatrixAt(n, at.matrix);
         // A little lighter, darker or more straw-coloured from tuft to tuft.
-        const v = 1.04 + rand() * 0.26;
-        const straw = rand() < 0.12 ? 0.1 : 0;
+        const v = 0.98 + rand() * 0.22;
+        const straw = rand() < 0.08 ? 0.07 : 0;
         m.setColorAt(n, tint.setRGB(v + straw, v + straw * 0.5, v - straw));
         n++;
         made++;
