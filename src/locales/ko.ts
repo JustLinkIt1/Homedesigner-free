@@ -1162,4 +1162,19 @@ export const KO: Record<string, string> = {
   'Details': "자세히",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': '두 번째 길이로 확인',
+  'Measure another wall at a right angle to the first one, then enter its real length.': '첫 번째 벽과 직각인 다른 벽을 측정한 다음 실제 길이를 입력하세요.',
+  'Not now': '나중에',
+  'Pick a wall at a right angle to the first one.': '첫 번째 벽과 직각인 벽을 선택하세요.',
+  'Check scale': '축척 확인',
+  'The two directions differ by {n}%': '두 방향의 축척이 {n}% 다릅니다',
+  'The photo was probably taken at an angle.': '사진이 비스듬히 촬영된 것 같습니다.',
+  'Straighten photo': '사진 바로잡기',
+  'Keep as is': '그대로 두기',
+  'Scale checked': '축척 확인 완료',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': '방처럼 크기를 아는 직사각형의 네 모서리로 꼭짓점을 끌어 놓은 다음 너비와 길이를 입력하세요.',
+  'Width': '너비',
+  'Undo straighten': '바로잡기 취소',
+  'Could not straighten the photo': '사진을 바로잡지 못했습니다',
 };

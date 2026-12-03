@@ -922,11 +922,24 @@ if (process.env.SMOKE_SKIP_3D) {
   // GL that compile stalls the main thread; settle first, then click.
   await settleIdle('Side Table select');
   await sideTableCard.locator('.cat-item-select').click({ ...CLICK_3D, force: true });
+  // A forced click under software GL can land while the main thread is still
+  // stalled on the docked WebGL surface and be lost (the card never becomes
+  // the previewed item). Selecting is idempotent, so if the static preview has
+  // not appeared, settle and select once more before asserting.
+  const staticPreview = page.locator('.catalog.docked .catalog-preview-static');
+  let staticShown = await staticPreview
+    .waitFor({ state: 'visible', timeout: 30000 }).then(() => true).catch(() => false);
+  if (!staticShown) {
+    await settleIdle('Side Table select retry');
+    await sideTableCard.locator('.cat-item-select').click({ ...CLICK_3D, force: true });
+    staticShown = await staticPreview
+      .waitFor({ state: 'visible', timeout: WAIT_3D }).then(() => true).catch(() => false);
+  }
+  const previewCanvases = await page.locator('.catalog.docked .catalog-preview-canvas').count();
   check(
     'catalog selection stays GPU-light until 3D preview is requested',
-    await page.locator('.catalog.docked .catalog-preview-static')
-      .waitFor({ state: 'visible', timeout: WAIT_3D }).then(() => true).catch(() => false)
-      && await page.locator('.catalog.docked .catalog-preview-canvas').count() === 0,
+    staticShown && previewCanvases === 0,
+    `static=${staticShown} canvases=${previewCanvases}`,
   );
   check(
     'catalog card uses a lazy photoreal sprite when one exists',

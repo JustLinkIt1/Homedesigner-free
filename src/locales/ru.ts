@@ -1162,4 +1162,19 @@ export const RU: Record<string, string> = {
   'Details': "Подробнее",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': 'Проверить по второй длине',
+  'Measure another wall at a right angle to the first one, then enter its real length.': 'Измерьте ещё одну стену под прямым углом к первой и введите её реальную длину.',
+  'Not now': 'Не сейчас',
+  'Pick a wall at a right angle to the first one.': 'Выберите стену под прямым углом к первой.',
+  'Check scale': 'Проверить масштаб',
+  'The two directions differ by {n}%': 'Масштаб по двум направлениям отличается на {n} %',
+  'The photo was probably taken at an angle.': 'Похоже, фото снято под углом.',
+  'Straighten photo': 'Выровнять фото',
+  'Keep as is': 'Оставить как есть',
+  'Scale checked': 'Масштаб проверен',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': 'Перетащите углы на прямоугольник, размеры которого вы знаете, например на комнату. Затем введите его ширину и длину.',
+  'Width': 'Ширина',
+  'Undo straighten': 'Отменить выравнивание',
+  'Could not straighten the photo': 'Не удалось выровнять фото',
 };

@@ -5,7 +5,7 @@ import {
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Crown,
   ArrowLeftRight, ArrowUpDown, RotateCcw, RotateCw, Home,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../store/designStore';
 import { FLOOR_MATERIALS, FLOOR_BY_ID, OUTDOOR_MATERIALS, OUTDOOR_BY_ID, CATALOG_BY_TYPE, FURNITURE_CATALOG } from '../data/furnitureCatalog';
@@ -13,7 +13,7 @@ import { requirePro } from '../lib/pro';
 import { useProStore } from '../store/proStore';
 import { ROOM_STYLES } from '../data/roomStyles';
 import { floorThumbnail, prepareTextureImage, ROOF_COVERINGS } from '../lib/textures';
-import { toast } from '../lib/ui';
+import { toast, useStraightenUi } from '../lib/ui';
 import { dist, polygonArea } from '../lib/geometry';
 import { formatLength, formatArea } from '../lib/units';
 import { finishForFace, withFaceFinish } from '../lib/wallFaces';
@@ -1410,6 +1410,18 @@ function BackgroundProps() {
   const s = useDesign();
   const t = useI18n();
   const bg = s.background!;
+  // 'Undo straighten' needs the kept original, which lives in IndexedDB.
+  const [canUndo, setCanUndo] = useState(false);
+  const straightened = bg.straighten;
+  useEffect(() => {
+    let alive = true;
+    if (!straightened) {
+      setCanUndo(false);
+      return;
+    }
+    void useDesign.getState().canUnstraighten().then((ok) => { if (alive) setCanUndo(ok); });
+    return () => { alive = false; };
+  }, [straightened]);
   return (
     <div className="props">
       <div className="prop-card">
@@ -1434,6 +1446,16 @@ function BackgroundProps() {
           <label>{t('Rotation')}</label>
           <input type="range" min={0} max={360} step={1} value={bg.rotation}
             onChange={(e) => s.updateBackground({ rotation: Number(e.target.value) })} />
+        </div>
+        <div className="straighten-row">
+          <button className="btn" onClick={() => useStraightenUi.getState().setOpen(true)}>
+            {t('Straighten photo')}
+          </button>
+          {canUndo && (
+            <button className="btn" onClick={() => void s.unstraightenBackground()}>
+              {t('Undo straighten')}
+            </button>
+          )}
         </div>
       </div>
       <button className="btn-danger" onClick={() => s.setBackground(null)}>

@@ -1898,6 +1898,51 @@ button.brand:hover .brand-name {
 .measure-card.mc-result .mc-dismiss:hover {
   background: var(--surface-3);
 }
+/* Second-length scale check (1.22.61): prompt, entry and warning cards. Same
+   shell; a little wider so the instruction wraps to two or three lines. */
+.measure-card.mc-check {
+  width: 290px;
+  max-width: calc(100% - 24px);
+}
+.measure-card.mc-check .mc-sub {
+  line-height: 1.4;
+  margin-top: 4px;
+}
+.measure-card .mc-warn-text {
+  color: var(--warn-text, #b45309);
+  font-weight: 600;
+}
+.measure-card .mc-actions-end {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+.measure-card .mc-actions-stack {
+  margin-top: 12px;
+}
+.measure-card .mc-actions-stack .mc-dismiss {
+  white-space: nowrap;
+}
+.measure-card.mc-warn {
+  border-color: rgba(217, 119, 6, 0.55);
+}
+.measure-card.mc-warn .mc-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.measure-card .mc-warn-mark {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #d97706;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 18px;
+  text-align: center;
+}
 /* Phones and small tablets: the floor switcher (top-left) and the Pro chip
    (top-right) share the card's old row and stuck out from behind it on both
    sides. Both measure cards drop to the row beneath them. */
@@ -6944,4 +6989,194 @@ input[type='checkbox']:disabled {
     width: 18px;
     height: 18px;
   }
+}
+
+/* 'Straighten photo' overlay (1.22.61). Fields and buttons on top, picture
+   below: the soft keyboard covers the bottom of a phone, never the fields. */
+.straighten {
+  /* The overlay is dark in both themes; its own colours live here. */
+  --st-width: #38bdf8;
+  --st-length: #fbbf24;
+  --st-paper: #fff;
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  background: #10141c;
+  color: #fff;
+  padding: var(--safe-top) env(safe-area-inset-right, 0px) var(--safe-bottom) env(safe-area-inset-left, 0px);
+}
+.straighten .st-top {
+  flex: none;
+  width: 100%;
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 12px 14px 10px;
+}
+.straighten .st-title {
+  font-size: 16px;
+  font-weight: 800;
+}
+.straighten .st-hint {
+  margin-top: 3px;
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.72);
+}
+.straighten .st-fields {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.straighten .st-field {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+}
+.straighten .st-key {
+  flex: 0 0 100%;
+  font-weight: 700;
+  padding-left: 9px;
+  border-left: 3px solid;
+}
+.straighten .st-key-w {
+  border-color: var(--st-width);
+}
+.straighten .st-key-l {
+  border-color: var(--st-length);
+}
+.straighten .st-field input {
+  flex: 1;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 16px;
+  font-weight: 700;
+  outline: none;
+}
+.straighten .st-field input:focus {
+  border-color: #6ea8ff;
+}
+.straighten .st-unit {
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.72);
+}
+.straighten .st-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 10px;
+}
+.straighten .st-actions button {
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 700;
+}
+.straighten .st-cancel {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.straighten .st-apply {
+  flex: 1;
+  background: var(--brand);
+  color: #fff;
+}
+.straighten .st-apply:disabled {
+  opacity: 0.45;
+}
+.straighten .st-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.straighten .st-img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+  background: var(--st-paper);
+}
+.straighten .st-quad {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.straighten .st-quad polygon {
+  fill: rgba(13, 99, 248, 0.14);
+  stroke: #fff;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+.straighten .st-quad line {
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+.straighten .st-edge-w {
+  stroke: var(--st-width);
+}
+.straighten .st-edge-l {
+  stroke: var(--st-length);
+}
+.straighten .st-tag {
+  position: absolute;
+  /* Centred on the edge, but never past the stage's sides (4 px margin). */
+  transform: translate(clamp(4px - var(--st-x, 9999px), -50%, var(--st-w, 9999px) - 4px - var(--st-x, 0px) - 100%), -50%);
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 800;
+  color: #10141c;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.straighten .st-tag-w {
+  background: var(--st-width);
+}
+.straighten .st-tag-l {
+  background: var(--st-length);
+}
+/* 44 px hit target around a 20 px knob. */
+.straighten .st-handle {
+  position: absolute;
+  width: 44px;
+  height: 44px;
+  margin: -22px 0 0 -22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+.straighten .st-handle:active {
+  cursor: grabbing;
+}
+.straighten .st-handle i {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--brand);
+  border: 3px solid #fff;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.55);
+}
+.straighten-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.straighten-row .btn {
+  flex: 1 1 auto;
 }

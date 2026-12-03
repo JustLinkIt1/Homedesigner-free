@@ -13,6 +13,7 @@ import { toast } from '../lib/ui';
 import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
 import { openFirst3DAfterImport } from '../lib/first3d';
+import { useImportScaleCheck } from '../lib/importScaleCheck';
 import Modal from './Modal';
 
 type Stage = 'pick' | 'raster' | 'dxf' | 'busy';
@@ -40,6 +41,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
   const [realWidthM, setRealWidthM] = useState(12);
+  // True once the user has set the width themselves (12 m is only a placeholder).
+  const [widthTyped, setWidthTyped] = useState(false);
   const [autoMode, setAutoMode] = useState(true); // Otsu auto-threshold (default)
   const [sensitivity, setSensitivity] = useState(150); // luminance threshold (manual)
   const [minLenCm, setMinLenCm] = useState(40);
@@ -167,6 +170,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         setStage('busy');
         const r = await renderPlanFile(file, 1);
         setPlanFile(file);
+        setWidthTyped(false);
         setPageNo(1);
         setRendered(r);
         // Default placement & calibration.
@@ -207,6 +211,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     if (rendered) s.updateBackground({ scale: cmPerPx });
   };
 
+  // A photo whose scale came from the typed width: Canvas2D offers the
+  // second-length check once the plan is on the canvas (lib/importScaleCheck.ts).
+  const offerScaleCheck = () => {
+    const bg = useDesign.getState().background;
+    if (planFile && bg) useImportScaleCheck.getState().noteImport(planFile, widthTyped, bg.src);
+  };
+
   const runTrace = (replace: boolean) => {
     if (!rendered) return;
     recalibrate();
@@ -232,6 +243,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.setView(openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d');
     trackEvent('import_result', 'ok');
     noteImportDone();
+    offerScaleCheck();
     onClose();
   };
 
@@ -399,7 +411,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   max={40}
                   step={0.5}
                   value={realWidthM}
-                  onChange={(e) => setRealWidthM(Number(e.target.value))}
+                  onChange={(e) => { setRealWidthM(Number(e.target.value)); setWidthTyped(true); }}
                   onMouseUp={recalibrate}
                 />
                 <p className="muted">{t('Sets the scale so dimensions come out correct')} (~{cmPerPx.toFixed(1)} cm/px).</p>
@@ -493,7 +505,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           </button>
           {stage === 'raster' && (
             <>
-              <button className="btn" onClick={() => { recalibrate(); onClose(); }}>
+              <button className="btn" onClick={() => { recalibrate(); offerScaleCheck(); onClose(); }}>
                 {t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={previewCount === 0}>

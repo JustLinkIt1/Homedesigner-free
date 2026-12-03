@@ -1162,4 +1162,19 @@ export const ZH: Record<string, string> = {
   'Details': "详情",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': '用第二个长度检查',
+  'Measure another wall at a right angle to the first one, then enter its real length.': '再测量一面与第一面垂直的墙，然后输入它的实际长度。',
+  'Not now': '暂不',
+  'Pick a wall at a right angle to the first one.': '请选择一面与第一面垂直的墙。',
+  'Check scale': '检查比例',
+  'The two directions differ by {n}%': '两个方向相差 {n}%',
+  'The photo was probably taken at an angle.': '照片可能是斜着拍的。',
+  'Straighten photo': '校正照片',
+  'Keep as is': '保持原样',
+  'Scale checked': '比例已检查',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': '把四个角拖到一个已知尺寸的矩形上（例如一个房间），然后输入它的宽度和长度。',
+  'Width': '宽度',
+  'Undo straighten': '撤销校正',
+  'Could not straighten the photo': '无法校正照片',
 };

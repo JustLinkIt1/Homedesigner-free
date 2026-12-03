@@ -37,7 +37,8 @@ import { TOOLS } from './data/tools';
 import { isStairShape } from './lib/stairs';
 import { sceneCapture } from './lib/renderBridge';
 import { capturePlanThumbnail } from './lib/thumb';
-import { useDraw, drawBridge, useConfirm, confirmDialog, toast } from './lib/ui';
+import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
+import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
@@ -163,6 +164,7 @@ export default function App() {
   const webglOk = useMemo(() => isWebGLAvailable(), [glRetry]);
   const drawing = useDraw((s) => s.active);
   const calibrating = useDraw((s) => s.calibrating);
+  const straightenOpen = useStraightenUi((s) => s.open);
   // One-time first-run tour + dismissible tip bar.
   const [showTour, setShowTour] = useState(false);
   const [offerTour, setOfferTour] = useState(false);
@@ -1281,6 +1283,7 @@ export default function App() {
       <ProUpsellModal />
       <UpdateBanner />
       <EmailOptinCard />
+      {straightenOpen && background && <StraightenOverlay />}
       <Toaster />
       <ConfirmHost />
       <TooltipHost />

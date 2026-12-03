@@ -1162,4 +1162,19 @@ export const JA: Record<string, string> = {
   'Details': "詳細",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  // 1.22.61: second-length scale check and 'Straighten photo'.
+  'Check with a second length': '2つ目の長さで確認',
+  'Measure another wall at a right angle to the first one, then enter its real length.': '最初の壁と直角になる別の壁を測り、実際の長さを入力してください。',
+  'Not now': '今はしない',
+  'Pick a wall at a right angle to the first one.': '最初の壁と直角になる壁を選んでください。',
+  'Check scale': '縮尺を確認',
+  'The two directions differ by {n}%': '2方向の縮尺が{n}%ずれています',
+  'The photo was probably taken at an angle.': '写真が斜めから撮影された可能性があります。',
+  'Straighten photo': '写真の歪みを補正',
+  'Keep as is': 'このままにする',
+  'Scale checked': '縮尺を確認しました',
+  'Drag the corners onto a rectangle whose size you know, such as a room. Then enter its width and length.': '四隅のハンドルを、部屋など大きさがわかっている長方形の角までドラッグし、幅と長さを入力してください。',
+  'Width': '幅',
+  'Undo straighten': '歪み補正を元に戻す',
+  'Could not straighten the photo': '写真の歪みを補正できませんでした',
 };

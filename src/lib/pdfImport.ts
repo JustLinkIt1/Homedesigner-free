@@ -7,7 +7,9 @@ import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 pdfjs.GlobalWorkerOptions.workerSrc = PdfWorker;
 
 export interface RenderedPlan {
-  /** PNG data URL for display. */
+  /** Data URL for display and the saved background: PNG for a PDF page, JPEG
+   *  within MAX_BACKGROUND_CHARS for a photo (it may have fewer pixels than
+   *  width x height; it is always shown at width x height). */
   src: string;
   /** Pixels for analysis. */
   imageData: ImageData;
@@ -17,32 +19,25 @@ export interface RenderedPlan {
   pageCount?: number;
 }
 
-/** Longest side we will trace. A 12 MP phone photo is 4000+ px and the tracer's
- *  cost grows with pixel count; every size the dialog uses afterwards (scale
- *  slider, cm/px, preview overlay, background) comes from the RENDERED width and
- *  height, so downscaling here keeps them all consistent. */
-export const MAX_TRACE_SIDE = 4000;
+import { fitWithin } from './imageSize';
+import { canvasJpegEncoder, encodeWithinBudget, isPdfSource } from './backgroundBudget';
 
-/** Size to draw an image at so its longer side is at most `max`, aspect kept. */
-export function fitWithin(width: number, height: number, max = MAX_TRACE_SIDE): { width: number; height: number } {
-  const longer = Math.max(width, height);
-  if (longer <= max) return { width, height };
-  const k = max / longer;
-  return {
-    width: Math.max(1, Math.round(width * k)),
-    height: Math.max(1, Math.round(height * k)),
-  };
-}
+// Moved to imageSize.ts (no pdfjs) so the photo straightener can share the cap.
+export { MAX_TRACE_SIDE, fitWithin } from './imageSize';
 
 /** iPhone photo format, by MIME type or extension. Chrome/Android cannot decode it. */
 export function isHeic(file: { name: string; type: string }): boolean {
   return /^image\/hei[cf]$/i.test(file.type) || /\.hei[cf]$/i.test(file.name);
 }
 
-function canvasToResult(canvas: HTMLCanvasElement, pageCount?: number): RenderedPlan {
+/** `photo`: an image file (saved as size-capped JPEG); otherwise a PDF page
+ *  render (saved as PNG). Tracing always uses the full canvas pixels. */
+function canvasToResult(canvas: HTMLCanvasElement, pageCount?: number, photo = false): RenderedPlan {
   const ctx = canvas.getContext('2d')!;
   return {
-    src: canvas.toDataURL('image/png'),
+    src: photo
+      ? encodeWithinBudget(canvas.width, canvas.height, canvasJpegEncoder(canvas)).dataUrl
+      : canvas.toDataURL('image/png'),
     imageData: ctx.getImageData(0, 0, canvas.width, canvas.height),
     width: canvas.width,
     height: canvas.height,
@@ -87,13 +82,13 @@ export async function renderImage(file: File): Promise<RenderedPlan> {
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return canvasToResult(canvas);
+    return canvasToResult(canvas, undefined, true);
   } finally {
     URL.revokeObjectURL(url);
   }
 }
 
-export const isPdfFile = (file: File) => file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+export const isPdfFile = (file: File) => isPdfSource(file);
 
 export async function renderPlanFile(file: File, pageNumber = 1): Promise<RenderedPlan> {
   return isPdfFile(file) ? renderPdf(file, pageNumber) : renderImage(file);

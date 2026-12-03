@@ -155,7 +155,7 @@ check('wiring: calibration card only in the calibrate phase',
 check('wiring: result card offers Set scale and Dismiss',
   /measure\.phase === 'result'[\s\S]{0,600}tr\('Set scale'\)[\s\S]{0,200}tr\('Dismiss'\)/.test(canvas));
 check('wiring: tip bubble still hidden while a measure card is open',
-  /const on = tool === 'measure' && !!measureSeg;\s*useDraw\.getState\(\)\.setCalibrating\(on\);/.test(canvas));
+  /const on = tool === 'measure' && \(!!measureSeg \|\| !!scaleCheck\);\s*useDraw\.getState\(\)\.setCalibrating\(on\);/.test(canvas));
 check('wiring: plain Measure hint is the tap / click pair',
   app.includes("t('Measure tool: tap two points to read a distance')")
   && app.includes("t('Measure tool: click two points to read a distance')"));

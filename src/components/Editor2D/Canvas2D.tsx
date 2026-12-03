@@ -29,7 +29,9 @@ import DimensionsLayer, { DimensionPlate } from './DimensionsLayer';
 import { useCanvasColors, DRAWING_PAPER, DRAWING_WALL } from './useCanvasColors';
 import { boxAround, clearLabelCentre, dimensionObstacles, type Box as LabelBox } from './annotationLayout';
 import SelectionRing from '../SelectionRing';
-import { drawBridge, useDraw, toast } from '../../lib/ui';
+import { drawBridge, useDraw, useStraightenUi, toast } from '../../lib/ui';
+import { needsStraighten, roughlyPerpendicular, scaleDisagreement, scaleFromSegment } from '../../lib/scaleCheck';
+import { useImportScaleCheck } from '../../lib/importScaleCheck';
 import { useI18n } from '../../lib/i18n';
 import { planCapture } from '../../lib/renderBridge';
 import FurnitureSymbol from './FurnitureSymbol';
@@ -48,7 +50,7 @@ import { BAY_DEPTH, isBay } from '../../lib/bayWindow';
 import { wallDistances } from '../../lib/distanceGuides';
 import { formatLength, formatArea, type Units } from '../../lib/units';
 import { measureTextPx } from '../../lib/textMeasure';
-import { resolveTypedLength, measureReducer, MEASURE_IDLE } from '../../lib/typedLength';
+import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } from '../../lib/typedLength';
 
 /** Konva's default line height is 1.0, which crowds a wrapped room name. */
 const NAME_LINE_H = 1.12;
@@ -277,6 +279,13 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   const measureA = measure.a;
   const measureSeg = measure.seg;
   const [realInput, setRealInput] = useState(''); // real-world length for calibration
+  // Second-length check (1.22.61): after 'Set scale' on a photographed plan,
+  // a second known length across the other axis tells whether the photo is
+  // stretched. `dir` is the first segment's direction (plan space; a uniform
+  // rescale keeps it). 'measure' = waiting for / holding the second segment,
+  // 'warn' = the two directions disagree by `pct` %.
+  const [scaleCheck, setScaleCheck] = useState<null | { dir: Point; stage: 'measure' | 'warn'; pct: number; notSquare: boolean }>(null);
+  const [checkInput, setCheckInput] = useState('');
   // Type-a-length while chaining walls/rooms (SketchUp-style): digits typed
   // while a draft is in progress lock the next point's distance from the last
   // point along the current cursor direction; Enter commits it.
@@ -356,6 +365,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   useEffect(() => {
     setDraft([]);
     dispatchMeasure({ type: 'reset' });
+    setScaleCheck(null);
     setLengthInput('');
     setLengthEntry(null);
     // Switching tools mid-drag must not leave a live preview behind. Safe to
@@ -1603,10 +1613,10 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // calibration card after 'Set scale'. Signal it so App hides the measure tip
   // bubble, which would otherwise overlap the card.
   useEffect(() => {
-    const on = tool === 'measure' && !!measureSeg;
+    const on = tool === 'measure' && (!!measureSeg || !!scaleCheck);
     useDraw.getState().setCalibrating(on);
     return () => useDraw.getState().setCalibrating(false);
-  }, [tool, measureSeg]);
+  }, [tool, measureSeg, scaleCheck]);
 
   // Nearest wall to a point, with the parametric position along it.
   const nearestWall = (p: Point): { wall: (typeof walls)[number]; t: number; dist: number } | null => {
@@ -1777,7 +1787,95 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     s.scaleDesign(realCm / measured);
     dispatchMeasure({ type: 'dismiss' });
     toast.success(`Drawing scaled — that wall is now ${formatLength(realCm, units)}`);
+    // A photographed plan: offer to check the scale against a second length.
+    if (useDesign.getState().background) {
+      setCheckInput('');
+      setScaleCheck({
+        dir: { x: measureSeg.b.x - measureSeg.a.x, y: measureSeg.b.y - measureSeg.a.y },
+        stage: 'measure',
+        pct: 0,
+        notSquare: false,
+      });
+    }
   };
+
+  // The second segment of the scale check, once it is frozen. A segment that
+  // runs along the first one says nothing about the other axis: drop it and
+  // ask for one at a right angle.
+  const checkSeg = scaleCheck?.stage === 'measure' && measure.phase === 'result' ? measureSeg : null;
+  useEffect(() => {
+    if (!checkSeg || !scaleCheck) return;
+    const square = roughlyPerpendicular([{ x: 0, y: 0 }, scaleCheck.dir], [checkSeg.a, checkSeg.b]);
+    if (!square) {
+      dispatchMeasure({ type: 'dismiss' });
+      setScaleCheck({ ...scaleCheck, notSquare: true });
+    } else if (scaleCheck.notSquare) {
+      setScaleCheck({ ...scaleCheck, notSquare: false });
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [checkSeg]);
+
+  const applyScaleCheck = () => {
+    const bg = useDesign.getState().background;
+    if (!checkSeg || !scaleCheck || !bg) return;
+    const realCm = parseTypedLength(checkInput, units);
+    const measured = dist(checkSeg.a, checkSeg.b);
+    if (realCm === null || !(measured > 0)) {
+      toast.error('Enter the real length of the measured wall');
+      return;
+    }
+    // In image px: the first length set bg.scale, the second one votes again.
+    const second = scaleFromSegment(measured / bg.scale, realCm);
+    dispatchMeasure({ type: 'dismiss' });
+    if (needsStraighten(bg.scale, second)) {
+      const pct = Math.max(1, Math.round(scaleDisagreement(bg.scale, second) * 100));
+      setScaleCheck({ ...scaleCheck, stage: 'warn', pct });
+    } else {
+      setScaleCheck(null);
+      toast.success(tr('Scale checked'));
+    }
+  };
+
+  // The same check after a photo import whose scale came from the width typed
+  // in the import dialog (lib/importScaleCheck.ts). That width runs along the
+  // image's x axis, so it stands in for the first segment. Two steps: switch
+  // to Measure (which resets the cards), then open the prompt.
+  const importCheckFor = useImportScaleCheck((st) => st.offerFor);
+  const backgroundSrc = background?.src;
+  useEffect(() => {
+    if (!importCheckFor) return;
+    if (!backgroundSrc) return; // plan not on the canvas yet
+    if (backgroundSrc !== importCheckFor) {
+      useImportScaleCheck.getState().clear(); // a different plan by now
+      return;
+    }
+    if (tool !== 'measure') {
+      s.setTool('measure');
+      return;
+    }
+    useImportScaleCheck.getState().clear();
+    setCheckInput('');
+    setScaleCheck({ dir: { x: 1, y: 0 }, stage: 'measure', pct: 0, notSquare: false });
+    // Frame the photo below the card so there is a wall to measure.
+    if (background && size.w > 0) {
+      const bw = Math.max(1, background.imgWidth * background.scale);
+      const bh = Math.max(1, background.imgHeight * background.scale);
+      const narrow = size.w < 880;
+      // Phones: the zoom stack floats over the bottom-right corner.
+      const padL = narrow ? 16 : 84;
+      const padR = narrow ? 76 : 84;
+      const padT = Math.min(size.h * 0.4, 190);
+      const padB = Math.min(size.h * 0.25, narrow ? 130 : 96);
+      const availW = size.w - padL - padR;
+      const availH = size.h - padT - padB;
+      const z = Math.max(0.05, Math.min(2, Math.min(availW / bw, availH / bh)));
+      s.setViewport({
+        x: padL + availW / 2 - (background.x + bw / 2) * z,
+        y: padT + availH / 2 - (background.y + bh / 2) * z,
+      }, z);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [importCheckFor, backgroundSrc, tool]);
 
   // Mitered wall-body polygons, recomputed from the live (drag-preview)
   // positions so corners stay mitered while dragging a wall or a shared corner.
@@ -2786,7 +2884,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           .measure-card shell; DESIGN MANAGER TAKES OVER its look
           (.mc-result, .mc-setscale). 'Set scale' opens the calibration card
           below. */}
-      {tool === 'measure' && measureSeg && measure.phase === 'result' && (
+      {tool === 'measure' && measureSeg && measure.phase === 'result' && !scaleCheck && (
         <div className="measure-card mc-result" role="status">
           <div className="mc-sub">{tr('Measured:')}</div>
           <div className="mc-value">{formatLength(dist(measureSeg.a, measureSeg.b), units)}</div>
@@ -2829,6 +2927,74 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             >
               {tr('Dismiss')}
             </button>
+          </div>
+        </div>
+      )}
+
+      {/* Second-length check (1.22.61), offered after 'Scale drawing' when the
+          plan is a photo. Prompt, then the real length of the second wall,
+          then either a 'Scale checked' toast or the warning with
+          'Straighten photo'. */}
+      {tool === 'measure' && scaleCheck?.stage === 'measure' && !checkSeg && (
+        <div className="measure-card mc-check" role="status">
+          <div className="mc-title">{tr('Check with a second length')}</div>
+          <div className={`mc-sub${scaleCheck.notSquare ? ' mc-warn-text' : ''}`}>
+            {scaleCheck.notSquare
+              ? tr('Pick a wall at a right angle to the first one.')
+              : tr('Measure another wall at a right angle to the first one, then enter its real length.')}
+          </div>
+          <div className="mc-actions mc-actions-end">
+            <button className="mc-dismiss" onClick={() => { dispatchMeasure({ type: 'dismiss' }); setScaleCheck(null); useImportScaleCheck.getState().clear(); }}>
+              {tr('Not now')}
+            </button>
+          </div>
+        </div>
+      )}
+      {tool === 'measure' && scaleCheck?.stage === 'measure' && checkSeg && (
+        <div className="measure-card mc-check">
+          <div className="mc-title">{tr('Check with a second length')}</div>
+          <div className="mc-sub">{tr('Measured:')} {formatLength(dist(checkSeg.a, checkSeg.b), units)}</div>
+          <div className="mc-row">
+            <span>{tr('Real length')}</span>
+            <input
+              type="text"
+              inputMode="decimal"
+              value={checkInput}
+              autoFocus
+              aria-label={tr('Real length')}
+              onChange={(e) => setCheckInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') applyScaleCheck();
+              }}
+            />
+            <span className="mc-unit">{units === 'imperial' ? 'ft' : 'm'}</span>
+          </div>
+          <div className="mc-actions">
+            <button className="mc-apply" onClick={applyScaleCheck}>{tr('Check scale')}</button>
+            <button className="mc-dismiss" onClick={() => { dispatchMeasure({ type: 'dismiss' }); setScaleCheck(null); useImportScaleCheck.getState().clear(); }}>
+              {tr('Not now')}
+            </button>
+          </div>
+        </div>
+      )}
+      {tool === 'measure' && scaleCheck?.stage === 'warn' && (
+        <div className="measure-card mc-check mc-warn" role="alert">
+          <div className="mc-title">
+            <span className="mc-warn-mark" aria-hidden="true">!</span>
+            {tr('The two directions differ by {n}%').replace('{n}', String(scaleCheck.pct))}
+          </div>
+          <div className="mc-sub">{tr('The photo was probably taken at an angle.')}</div>
+          <div className="mc-actions mc-actions-stack">
+            <button
+              className="mc-apply"
+              onClick={() => {
+                setScaleCheck(null);
+                useStraightenUi.getState().setOpen(true);
+              }}
+            >
+              {tr('Straighten photo')}
+            </button>
+            <button className="mc-dismiss" onClick={() => setScaleCheck(null)}>{tr('Keep as is')}</button>
           </div>
         </div>
       )}

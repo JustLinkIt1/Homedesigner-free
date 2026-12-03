@@ -37,6 +37,8 @@ import { recordRecent } from '../lib/recent';
 import { useProStore } from './proStore';
 import { sampleContentKey } from '../lib/sampleContent';
 import * as projects from '../lib/projects';
+import { backgroundOriginals, originalKeyFor, type StoredOriginal } from '../lib/backgroundOriginals';
+import { warpImageDataUrl } from '../lib/homography';
 import type { Units } from '../lib/units';
 
 /**
@@ -240,6 +242,23 @@ interface DesignState extends DesignSnapshot {
   addStarterRoom: (sizeCm?: number) => void;
   setBackground: (bg: BackgroundPlan | null) => void;
   updateBackground: (patch: Partial<BackgroundPlan>) => void;
+  /** Straighten (perspective-correct) the active floor's background: warp the
+   *  quad `corners` (TL, TR, BR, BL, in the px of `straightenSource()`'s
+   *  image) to a widthCm x lengthCm rectangle and replace the background
+   *  (undoable). The first straighten keeps the original in IndexedDB; a
+   *  re-straighten warps that original again, not the warped image. Resolves
+   *  false when there is no background or it changed meanwhile; rejects only
+   *  when the warp itself fails (degenerate corners, image won't load). */
+  straightenBackground: (opts: { corners: [Point, Point, Point, Point]; widthCm: number; lengthCm: number }) => Promise<boolean>;
+  /** Put the un-straightened original back (undoable). False when there is
+   *  none. Never rejects. */
+  unstraightenBackground: () => Promise<boolean>;
+  /** True only if the background has `straighten` AND its original is still in
+   *  IndexedDB. Never rejects. */
+  canUnstraighten: () => Promise<boolean>;
+  /** The image `straightenBackground` corners refer to: the kept original if
+   *  there is one, else the current background. Null without a background. */
+  straightenSource: () => Promise<{ src: string; imgWidth: number; imgHeight: number; corners?: [Point, Point, Point, Point] } | null>;
 
   newProject: () => void;
   loadSample: (sampleId?: string) => void;
@@ -481,6 +500,10 @@ if (typeof window !== 'undefined') {
     if (document.visibilityState === 'hidden') flush();
   });
 }
+
+/** The pixel warp straightenBackground uses (browser canvas). Swappable so the
+ *  store logic can be tested in Node. */
+export const straightenDeps: { warp: typeof warpImageDataUrl } = { warp: warpImageDataUrl };
 
 export const useDesign = create<DesignState>((set, get) => {
   /** Wrap a mutation so it pushes onto the undo stack and persists. */
@@ -1509,6 +1532,99 @@ export const useDesign = create<DesignState>((set, get) => {
         if (clean.opacity !== undefined) clean.opacity = Math.max(0.05, Math.min(1, clean.opacity));
         d.background = { ...d.background, ...clean };
       }),
+
+    straightenBackground: async ({ corners, widthCm, lengthCm }) => {
+      const st = get();
+      const bg = st.background;
+      if (!bg || corners?.length !== 4) return false;
+      const floorId = st.activeFloorId;
+      const store = backgroundOriginals();
+      let source: StoredOriginal = { src: bg.src, imgWidth: bg.imgWidth, imgHeight: bg.imgHeight, scale: bg.scale };
+      let originalKey: string | undefined;
+      if (bg.straighten) {
+        // Re-straighten works from the kept original. Without one (it could not
+        // be saved, or was cleared) the current image is all there is.
+        const key = bg.straighten.originalKey;
+        const orig = key ? await store.get(key) : null;
+        if (key && orig) {
+          source = orig;
+          originalKey = key;
+        }
+      } else {
+        const key = originalKeyFor(projects.getActiveId() ?? `unsaved-${uid()}`, floorId);
+        if (await store.put(key, source)) originalKey = key;
+      }
+      const out = await straightenDeps.warp(source.src, corners, widthCm, lengthCm, {
+        width: source.imgWidth,
+        height: source.imgHeight,
+      });
+      // The user may have switched floor or replaced the plan while we worked.
+      const now = get();
+      if (now.activeFloorId !== floorId || !now.background || now.background.src !== bg.src) return false;
+      commit((d) => {
+        if (!d.background) return;
+        d.background = {
+          ...d.background,
+          src: out.src,
+          imgWidth: out.imgWidth,
+          imgHeight: out.imgHeight,
+          scale: out.scale,
+          straighten: {
+            corners: corners.map((p) => ({ x: p.x, y: p.y })) as [Point, Point, Point, Point],
+            widthCm,
+            lengthCm,
+            ...(originalKey ? { originalKey } : {}),
+          },
+        };
+      });
+      return true;
+    },
+
+    unstraightenBackground: async () => {
+      const st = get();
+      const bg = st.background;
+      const key = bg?.straighten?.originalKey;
+      if (!bg || !key) return false;
+      const orig = await backgroundOriginals().get(key);
+      if (!orig) return false;
+      const now = get();
+      if (now.activeFloorId !== st.activeFloorId || now.background?.src !== bg.src) return false;
+      commit((d) => {
+        const cur = d.background;
+        if (!cur?.straighten) return;
+        // Carry over any rescale since straightening (scaleDesign, the trace
+        // tool): the straightened scale is recomputed exactly as rectifiedSize did.
+        const sw = cur.straighten;
+        const warpScale = (sw.widthCm / cur.imgWidth + sw.lengthCm / cur.imgHeight) / 2;
+        const f = warpScale > 0 && cur.scale > 0 ? cur.scale / warpScale : 1;
+        const rest: BackgroundPlan = { ...cur };
+        delete rest.straighten;
+        d.background = {
+          ...rest,
+          src: orig.src,
+          imgWidth: orig.imgWidth,
+          imgHeight: orig.imgHeight,
+          scale: Number.isFinite(f) && Math.abs(f - 1) > 1e-12 ? orig.scale * f : orig.scale,
+        };
+      });
+      return true;
+    },
+
+    canUnstraighten: async () => {
+      const key = get().background?.straighten?.originalKey;
+      if (!key) return false;
+      return (await backgroundOriginals().get(key)) !== null;
+    },
+
+    straightenSource: async () => {
+      const bg = get().background;
+      if (!bg) return null;
+      const corners = bg.straighten?.corners;
+      const key = bg.straighten?.originalKey;
+      const orig = key ? await backgroundOriginals().get(key) : null;
+      const img = orig ?? bg;
+      return { src: img.src, imgWidth: img.imgWidth, imgHeight: img.imgHeight, ...(orig && corners ? { corners } : {}) };
+    },
 
     newProject: () => {
       const empty = emptySnapshot();
