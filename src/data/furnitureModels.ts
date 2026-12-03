@@ -22,9 +22,9 @@ export const MODEL_FILE: Record<string, string> = {
   wardrobe: 'wardrobe',
   dresser: 'dresser',
   mirror: 'mirror',
-  // Dining — swapped to cleaner models (the same-named files carry a picnic
-  // tablecloth / an oversized leather chair that read poorly from above).
-  dining_table: 'tea_table',
+  // Dining — the chair is swapped to a cleaner model (the same-named file is an
+  // oversized leather chair that reads poorly from above). The table is our own.
+  dining_table: 'dining_table',
   dining_chair: 'wooden_dining_chair',
   round_dining_table: 'round_dining_table',
   // Kitchen
@@ -57,6 +57,18 @@ export const MODEL_FILE: Record<string, string> = {
   metal_stool: 'metal_stool',
   chest_of_drawers: 'chest_of_drawers',
   day_bed: 'day_bed',
+  // Own pack, modelled in Blender at catalogue size.
+  floor_lamp: 'floor_lamp',
+  tree: 'tree',
+  tree_small: 'tree_small',
+  sofa_sectional_l: 'sofa_sectional_l',
+  sofa_three_seat: 'sofa_three_seat',
+  sofa_loveseat: 'sofa_loveseat',
+  sofa_leather: 'sofa_leather',
+  sofa_bed: 'sofa_bed',
+  bed_king_upholstered: 'bed_king_upholstered',
+  bed_platform_oak: 'bed_platform_oak',
+  bed_single_upholstered: 'bed_single_upholstered',
   metal_desk: 'metal_desk',
   throw_pillows: 'throw_pillows',
   clay_planter: 'clay_planter',
@@ -100,6 +112,8 @@ export const MODEL_FIT: Record<string, ModelFit> = {
   clay_planter: 'height',
   tree_stump: 'height',
   desk_lamp: 'height',
+  // The shade is the widest part, not the footprint that matters.
+  floor_lamp: 'height',
 };
 
 /** Corrections that WIN over a cloud catalogue definition.

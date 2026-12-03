@@ -144,7 +144,12 @@ const worktopMaterials = new Map<string, THREE.MeshStandardMaterial>();
 function worktopMaterialFor(mat: Material): THREE.MeshStandardMaterial {
   const hit = worktopMaterials.get(mat.id);
   if (hit) return hit;
-  const m = new THREE.MeshStandardMaterial({ color: mat.color, roughness: mat.roughness, metalness: mat.metalness });
+  const base = { color: mat.color, roughness: mat.roughness, metalness: mat.metalness };
+  // Polished stone (marble, quartz) gets a clear coat: a crisp highlight from
+  // the lights and windows over the stone's own softer sheen.
+  const m = mat.roughness <= 0.42
+    ? new THREE.MeshPhysicalMaterial({ ...base, clearcoat: 0.6, clearcoatRoughness: 0.08 })
+    : new THREE.MeshStandardMaterial(base);
   worktopMaterials.set(mat.id, m);
   if (typeof Image !== 'undefined') {
     const img = new Image();

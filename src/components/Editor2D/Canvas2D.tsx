@@ -26,6 +26,8 @@ import { spriteBox } from '../../lib/spriteFit';
 import { cornerFootprint, hasWorktop, isKitchenUnit, worktopMaterial } from '../../lib/kitchenUnits';
 import { CORNER_RUN_DEPTH } from '../../lib/symbols';
 import DimensionsLayer, { DimensionPlate } from './DimensionsLayer';
+import { useCanvasColors, DRAWING_PAPER, DRAWING_WALL } from './useCanvasColors';
+import { boxAround, clearLabelCentre, dimensionObstacles, type Box as LabelBox } from './annotationLayout';
 import SelectionRing from '../SelectionRing';
 import { drawBridge, useDraw, useStraightenUi, toast } from '../../lib/ui';
 import { needsStraighten, roughlyPerpendicular, scaleDisagreement, scaleFromSegment } from '../../lib/scaleCheck';
@@ -53,7 +55,6 @@ import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } fr
 /** Konva's default line height is 1.0, which crowds a wrapped room name. */
 const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
-import { useTheme, canvasColors } from '../../lib/theme';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -98,8 +99,86 @@ const LONG_PRESS_MS = 500; // matches Android's ViewConfiguration long-press
 
 // Handle visuals (screen-space px; divided by zoom at render to stay constant).
 
+/**
+ * Size and text of a room's name plate at this zoom, or null when the room is
+ * too small on screen to carry one. Laid out apart from the drawing so the
+ * dimension layer can be told where the plates are and keep off them.
+ */
+function layoutRoomLabel(points: Point[], nameText: string, zoom: number, units: Units, allowArea = true) {
+  // Sizing is SCREEN-space: font and box scale by 1/zoom so names
+  // never wrap mid-word when zoomed out (a fixed cm box did exactly
+  // that — "Great Room" became "Gre / at / Roo / m").
+  const { min, max } = boundsOf(points);
+  const screenW = (max.x - min.x) * zoom;
+  const screenH = (max.y - min.y) * zoom;
+  // Only label a room big enough on screen to hold one.
+  if (!(screenW > 34 && screenH > 20)) return null;
+  const showArea = allowArea && screenH > 40;
+  const areaFs = 11 / zoom;
+  const lineGap = 3 / zoom;
+  const areaText = formatArea(polygonArea(points), units);
+  // Never wider than the room itself, so a long name in a narrow room
+  // is ellipsised instead of running into the room next door —
+  // "Living R" ended up printed across "Kitchen & Dining".
+  const padX = 9 / zoom;
+  const padY = 6 / zoom;
+  // Clamp the PLATE, not the text — padding is added after the text is
+  // sized, so clamping the text still let the plate itself overrun the
+  // room by 2x padX. Measured on the suburban template: 8 of 13 plates
+  // hung over a neighbouring room that way.
+  const maxPlateW = Math.min(186 / zoom, (max.x - min.x) * 0.94);
+  const avail = Math.max(0, maxPlateW - padX * 2);
+  // At the default fit-the-whole-plan zoom a 5m room is only ~70
+  // screen px wide, and "Sitting Room" needs ~85px at 13px bold. It
+  // does not fit on one line at any honest size, so it wraps rather
+  // than being cut to "Sittin…". Shrinking alone was tried and made it
+  // worse — truncated AND small reads worse than truncated at full
+  // size. Wrapping plus a modest shrink actually fits the longest word.
+  const wantW = measureTextPx(nameText, 13 / zoom, true);
+  const fit = wantW > 0 ? avail / wantW : 1;
+  let nameFs = (13 / zoom) * (fit >= 1 ? 1 : fit >= 0.75 ? fit : 0.78);
+  // Greedy word wrap, the way Konva's wrap="word" lays the name out. The old check
+  // ("wider than one line → 2 lines") missed names that need THREE lines at this width:
+  // "Cozinha e sala de jantar" printed its third line over its own area figure.
+  const wrappedLines = (fs: number): number => {
+    let lines = 1;
+    let line = '';
+    for (const word of nameText.split(/\s+/)) {
+      const next = line ? `${line} ${word}` : word;
+      if (line && measureTextPx(next, fs, true) > avail) { lines += 1; line = word; } else line = next;
+    }
+    return lines;
+  };
+  // Two lines at most: shrink a little (to 0.7 of the normal size) before giving up.
+  while (wrappedLines(nameFs) > 2 && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
+  // Konva falls back to breaking mid-WORD when a single word is wider
+  // than the box, which turns a 2.4m hallway into "Hal / lwa / y". If
+  // the longest word cannot fit, no honest label exists at this zoom —
+  // drop it and let the user zoom in, rather than print debris.
+  const longestWordW = Math.max(
+    ...nameText.split(/\s+/).map((w) => measureTextPx(w, nameFs, true)),
+  );
+  if (longestWordW > avail) return null;
+  const nameLines = Math.min(2, wrappedLines(nameFs));
+  // Same rule for the area line: a truncated "1…" says nothing, so it
+  // is shown only when it fits whole.
+  const areaW = showArea ? measureTextPx(areaText, areaFs) : 0;
+  const withArea = showArea && areaW <= avail;
+  // Measured, not estimated. The plate and the text derive from ONE
+  // width, so truncation lands exactly at the plate's inner edge and
+  // the name can never hang outside its own backing.
+  const textW = Math.max(0, Math.min(
+    avail,
+    Math.max(nameLines > 1 ? avail : measureTextPx(nameText, nameFs, true), withArea ? areaW : 0),
+  ));
+  const nameH = nameFs * NAME_LINE_H * nameLines;
+  const plateW = textW + padX * 2;
+  const plateH = (withArea ? nameH + areaFs + lineGap : nameH) + padY * 2;
+  return { plateW, plateH, textW, nameFs, nameH, withArea, areaFs, lineGap, nameText, areaText };
+}
+
 export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => void } = {}) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const tr = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -133,6 +212,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     moveLock: st.moveLock,
     selectedIds: st.selectedIds,
     showDimensions: st.showDimensions,
+    showTextures: st.showTextures,
     units: st.units,
     fitRequest: st.fitRequest,
     pendingFurnitureType: st.pendingFurnitureType,
@@ -169,7 +249,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   })));
   const {
     walls, rooms, furniture, openings, background,
-    tool, zoom, pan, showGrid, gridSize, wallAngleLock, selection, selectedIds, showDimensions, units, moveLock,
+    tool, zoom, pan, showGrid, gridSize, wallAngleLock, selection, selectedIds, showDimensions, showTextures, units, moveLock,
   } = s;
   // "Show the floor below" (1.22.59): walls of the storey directly underneath
   // the active one, read-only. Empty when the setting is off or there is no
@@ -1821,6 +1901,32 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     return m;
   }, [rooms]);
 
+  // Room name plates. With dimensions on, a name that would print over the
+  // dimension lines (a lawn or terrace beside the house) moves to clear floor
+  // inside its own room. Failing that it gives up its area line, then lets a
+  // line (never a figure) pass under it, and as a last resort is left out at
+  // this zoom: the same rule as a room too small to carry its name.
+  const dimObstacles = showDimensions ? dimensionObstacles(walls, zoom) : null;
+  const roomLabels = rooms.flatMap((r) => {
+    const name = tr(r.name);
+    const full = layoutRoomLabel(r.points, name, zoom, units);
+    if (!full) return [];
+    const usual = roomLabelCenters.get(r.id) ?? polygonCentroid(r.points);
+    if (!dimObstacles) return [{ id: r.id, c: usual, ...full }];
+    const everything = [...dimObstacles.lines, ...dimObstacles.figures];
+    const nameOnly = full.withArea ? layoutRoomLabel(r.points, name, zoom, units, false) : null;
+    const tries: [typeof full | null, LabelBox[]][] = [
+      [full, everything], [full, dimObstacles.figures], [nameOnly, everything], [nameOnly, dimObstacles.figures],
+    ];
+    for (const [layout, avoid] of tries) {
+      if (!layout) continue;
+      const c = clearLabelCentre(r.points, usual, layout.plateW, layout.plateH, avoid);
+      if (c) return [{ id: r.id, c, ...layout }];
+    }
+    return [];
+  });
+  const labelBoxes = roomLabels.map((l) => boxAround(l.c.x, l.c.y, l.plateW, l.plateH));
+
   const loupeSource = useCallback(() => layerRef.current?.getNativeCanvasElement() ?? null, []);
 
   // Keep the live pan ref in sync with committed state whenever we're not
@@ -1831,7 +1937,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   }
 
   return (
-    <div ref={wrapRef} style={{ position: 'absolute', inset: 0 }}>
+    <div ref={wrapRef} style={{ position: 'absolute', inset: 0, background: showTextures ? undefined : DRAWING_PAPER }}>
       <Loupe
         source={loupeSource}
         at={fingerDrawing && cursor ? { x: cursor.x * zoom + pan.x, y: cursor.y * zoom + pan.y } : null}
@@ -1888,7 +1994,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             openMenu(e.evt.clientX, e.evt.clientY, 'empty', '');
           }
         }}
-        style={{ cursor: cursorStyle, background: 'var(--canvas-bg)' }}
+        style={{ cursor: cursorStyle, background: showTextures ? 'var(--canvas-bg)' : DRAWING_PAPER }}
       >
         <Layer ref={layerRef} x={pan.x} y={pan.y} scaleX={zoom} scaleY={zoom}>
           {/* Background plan */}
@@ -1926,11 +2032,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               - (selection.kind === 'room' && b.id === selection.id ? 1 : 0))
             .map((r) => {
             const floorMat = FLOOR_BY_ID[r.floorMaterial];
-            const fill = floorMat?.color ?? r.color;
+            const fill = showTextures ? floorMat?.color ?? r.color : r.outdoor ? '#eef2ea' : DRAWING_PAPER;
             // A custom uploaded floor image wins; otherwise the material's
             // built-in photoreal texture drives the pattern fill.
             const texId = floorMat?.texture;
-            const textureSrc = r.texture?.src ?? (texId ? materialUrl(texId) : undefined);
+            const textureSrc = showTextures ? r.texture?.src ?? (texId ? materialUrl(texId) : undefined) : undefined;
             const textureScaleCm = r.texture
               ? r.texture.scaleCm
               : (texId ? MATERIAL_BY_ID[texId]?.scaleCm ?? 200 : 200);
@@ -2003,7 +2109,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   <Line
                     points={(wallPolys.get(w.id) ?? [start, end, end, start]).flatMap((p) => [p.x, p.y])}
                     closed
-                    fill={sel ? C.selection : C.wallBody}
+                    fill={sel ? C.selection : showTextures ? C.wallBody : DRAWING_WALL}
                     stroke={sel ? C.selection : C.wallEdge}
                     strokeWidth={1 / zoom}
                     lineJoin="round"
@@ -2420,6 +2526,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   }}
                 >
                   <FurnitureItemGraphic
+                    plain={!showTextures}
                     type={f.type}
                     shape={entry?.shape ?? 'box'}
                     width={width}
@@ -2494,85 +2601,22 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             );
           })}
 
-          {/* Room names — drawn HERE, above furniture, for the same reason the
-              dimension annotations below are. They used to render inside the
+          {/* Dimension annotations — drawn above furniture so labels stay
+              visible and tappable (in Select mode) even over objects. */}
+          {showDimensions && (
+            <DimensionsLayer zoom={zoom} labelBoxes={labelBoxes} onEditWall={tool === 'select' ? openDimEdit : undefined} />
+          )}
+
+          {/* Room names, last, so a name plate covers any dimension line it has to
+              sit over. Above furniture too, for the same reason the dimension
+              annotations are. They used to render inside the
               rooms group, so every sofa and bed drew straight over the label
               that was supposed to be sitting on a plate above the floor: a bed
               covered "Master Bedroom", a rug covered "Deck". */}
-          {rooms.map((r) => {
-            const c = roomLabelCenters.get(r.id) ?? polygonCentroid(r.points);
-            // Sizing is SCREEN-space: font and box scale by 1/zoom so names
-            // never wrap mid-word when zoomed out (a fixed cm box did exactly
-            // that — "Great Room" became "Gre / at / Roo / m").
-            const { min, max } = boundsOf(r.points);
-            const screenW = (max.x - min.x) * zoom;
-            const screenH = (max.y - min.y) * zoom;
-            // Only label a room big enough on screen to hold one.
-            if (!(screenW > 34 && screenH > 20)) return null;
-            const showArea = screenH > 40;
-            const areaFs = 11 / zoom;
-            const lineGap = 3 / zoom;
-            const nameText = tr(r.name);
-            const areaText = formatArea(polygonArea(r.points), units);
-            // Never wider than the room itself, so a long name in a narrow room
-            // is ellipsised instead of running into the room next door —
-            // "Living R" ended up printed across "Kitchen & Dining".
-            const padX = 9 / zoom;
-            const padY = 6 / zoom;
-            // Clamp the PLATE, not the text — padding is added after the text is
-            // sized, so clamping the text still let the plate itself overrun the
-            // room by 2x padX. Measured on the suburban template: 8 of 13 plates
-            // hung over a neighbouring room that way.
-            const maxPlateW = Math.min(186 / zoom, (max.x - min.x) * 0.94);
-            const avail = Math.max(0, maxPlateW - padX * 2);
-            // At the default fit-the-whole-plan zoom a 5m room is only ~70
-            // screen px wide, and "Sitting Room" needs ~85px at 13px bold. It
-            // does not fit on one line at any honest size, so it wraps rather
-            // than being cut to "Sittin…". Shrinking alone was tried and made it
-            // worse — truncated AND small reads worse than truncated at full
-            // size. Wrapping plus a modest shrink actually fits the longest word.
-            const wantW = measureTextPx(nameText, 13 / zoom, true);
-            const fit = wantW > 0 ? avail / wantW : 1;
-            let nameFs = (13 / zoom) * (fit >= 1 ? 1 : fit >= 0.75 ? fit : 0.78);
-            // Greedy word wrap, the way Konva's wrap="word" lays the name out. The old check
-            // ("wider than one line → 2 lines") missed names that need THREE lines at this width:
-            // "Cozinha e sala de jantar" printed its third line over its own area figure.
-            const wrappedLines = (fs: number): number => {
-              let lines = 1;
-              let line = '';
-              for (const word of nameText.split(/\s+/)) {
-                const next = line ? `${line} ${word}` : word;
-                if (line && measureTextPx(next, fs, true) > avail) { lines += 1; line = word; } else line = next;
-              }
-              return lines;
-            };
-            // Two lines at most: shrink a little (to 0.7 of the normal size) before giving up.
-            while (wrappedLines(nameFs) > 2 && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
-            // Konva falls back to breaking mid-WORD when a single word is wider
-            // than the box, which turns a 2.4m hallway into "Hal / lwa / y". If
-            // the longest word cannot fit, no honest label exists at this zoom —
-            // drop it and let the user zoom in, rather than print debris.
-            const longestWordW = Math.max(
-              ...nameText.split(/\s+/).map((w) => measureTextPx(w, nameFs, true)),
-            );
-            if (longestWordW > avail) return null;
-            const nameLines = Math.min(2, wrappedLines(nameFs));
-            // Same rule for the area line: a truncated "1…" says nothing, so it
-            // is shown only when it fits whole.
-            const areaW = showArea ? measureTextPx(areaText, areaFs) : 0;
-            const withArea = showArea && areaW <= avail;
-            // Measured, not estimated. The plate and the text derive from ONE
-            // width, so truncation lands exactly at the plate's inner edge and
-            // the name can never hang outside its own backing.
-            const textW = Math.max(0, Math.min(
-              avail,
-              Math.max(nameLines > 1 ? avail : measureTextPx(nameText, nameFs, true), withArea ? areaW : 0),
-            ));
-            const nameH = nameFs * NAME_LINE_H * nameLines;
-            const plateW = textW + padX * 2;
-            const plateH = (withArea ? nameH + areaFs + lineGap : nameH) + padY * 2;
+          {roomLabels.map((label) => {
+            const { c, plateW, plateH, textW, nameFs, nameH, withArea, areaFs, lineGap, nameText, areaText } = label;
             return (
-              <Group key={`label-${r.id}`} listening={false}>
+              <Group key={`label-${label.id}`} listening={false}>
                 <Rect
                   x={c.x - plateW / 2}
                   y={c.y - plateH / 2}
@@ -2617,12 +2661,6 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               </Group>
             );
           })}
-
-          {/* Dimension annotations — drawn above furniture so labels stay
-              visible and tappable (in Select mode) even over objects. */}
-          {showDimensions && (
-            <DimensionsLayer zoom={zoom} onEditWall={tool === 'select' ? openDimEdit : undefined} />
-          )}
 
           {/* Ghost preview of the object about to be placed */}
           {tool === 'furniture' &&
@@ -3122,7 +3160,7 @@ function WallDistanceGuides({
   zoom: number;
   units: Units;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const px = (n: number) => n / zoom;
   const legs = wallDistances(box, rotation, walls);
 
@@ -3177,7 +3215,7 @@ function FurnitureGhost({
   at: Point;
   zoom: number;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   return (
     <Group x={at.x} y={at.y} listening={false} opacity={0.75}>
       <Rect
@@ -3195,6 +3233,9 @@ function FurnitureGhost({
     </Group>
   );
 }
+
+/** Ink for electrical plan symbols, legible on light and dark floors alike. */
+const ELECTRICAL_INK = '#e8590c';
 
 /** Ghost preview for the kitchen-run tool: dashed base-cabinet footprints tiled
  *  from a→b, each with a front-edge tick showing which way it faces. */
@@ -3232,7 +3273,7 @@ function KitchenRunGhost({
 // Tape-measure overlay: a dashed line between two points with end ticks and a
 // pill-backed distance label at the midpoint (respects the units toggle).
 function MeasureView({ a, b, zoom, units }: { a: Point; b: Point; zoom: number; units: Units }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const len = dist(a, b);
   const mid = midpoint(a, b);
   const dx = (b.x - a.x) / (len || 1);
@@ -3321,7 +3362,7 @@ function DraftView({
    *  placed and would otherwise cover the number it is about to commit. */
   readoutDy: number | null;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const last = draft[draft.length - 1];
   // While typing a length, lock the ghost segment's endpoint to that distance
   // (direction still follows the mouse — angle/guide snapping still applies).
@@ -3466,7 +3507,7 @@ function hexLuma(hex: string): number {
 // the 3D model) draw the photo; fixtures without a model (toilet, bathtub, TV,
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
-  type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
+  plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
   height, mirrored = false,
 }: {
   type: string;
@@ -3482,6 +3523,8 @@ function FurnitureItemGraphic({
   selectionColor: string;
   zoom: number;
   dashed: boolean;
+  /** Line drawing: the symbol on a white footprint, never the photo. */
+  plain?: boolean;
   /** Stairs: their step count follows the height. */
   height?: number;
   mirrored?: boolean;
@@ -3489,7 +3532,7 @@ function FurnitureItemGraphic({
   // Modular kitchen units are drawn, not photographed: the old sprites were
   // renders of models they no longer use, and could not show the worktop.
   const kitchenUnit = isKitchenUnit(type);
-  const hasSprite = FURNITURE_SPRITES.has(type) && !kitchenUnit;
+  const hasSprite = !plain && FURNITURE_SPRITES.has(type) && !kitchenUnit;
   const img = useHtmlImage(hasSprite ? spriteUrl(type) : undefined);
   const outline = selected ? (
     <Rect
@@ -3532,7 +3575,10 @@ function FurnitureItemGraphic({
   // Fallback: the classic flat footprint + line symbol. A worktop is opaque
   // and can be near-black or near-white, so its symbol picks whichever ink
   // reads against it rather than the theme's.
-  const ink = worktopColor && !selected ? (hexLuma(worktopColor) > 0.5 ? '#242a33' : '#e4e7ec') : symbolColor;
+  const ink = !plain && worktopColor && !selected ? (hexLuma(worktopColor) > 0.5 ? '#242a33' : '#e4e7ec') : symbolColor;
+  // Electrical points are drawing symbols, not objects: no footprint box, and the
+  // orange an electrical layout is conventionally marked up in.
+  const electrical = shape.startsWith('elec_');
   // Wall units hang over the base run: a dashed outline with only a wash of
   // colour, so the worktop and the sink or hob beneath stay readable.
   const overhead = kitchenUnit && dashed;
@@ -3564,14 +3610,14 @@ function FurnitureItemGraphic({
         y={-depth / 2}
         width={width}
         height={depth}
-        fill={overhead ? undefined : worktopColor ?? color}
-        opacity={overhead ? 0.9 : worktopColor ? 0.96 : 0.55}
+        fill={overhead || electrical ? undefined : plain ? DRAWING_PAPER : worktopColor ?? color}
+        opacity={overhead ? 0.9 : plain || worktopColor ? 0.96 : electrical ? 1 : 0.55}
         cornerRadius={kitchenUnit ? 0 : Math.min(width, depth) * 0.08}
-        stroke={selected ? selectionColor : overhead ? symbolColor : outlineColor}
+        stroke={selected ? selectionColor : overhead ? symbolColor : electrical ? undefined : outlineColor}
         strokeWidth={(selected ? 3 : overhead ? 1.4 : 1) / zoom}
         dash={overhead ? [6 / zoom, 4 / zoom] : undefined}
       />
-      <FurnitureSymbol shape={shape} width={width} depth={depth} height={height} mirrored={mirrored} color={ink} opacity={overhead ? 0.5 : 0.85} dashed={dashed} />
+      <FurnitureSymbol shape={shape} width={width} depth={depth} height={height} mirrored={mirrored} color={electrical ? ELECTRICAL_INK : ink} opacity={electrical ? 1 : overhead ? 0.5 : 0.85} dashed={dashed} />
     </>
   );
 }
@@ -3587,7 +3633,7 @@ function WallEndpointHandle({
   onMove: (p: Point) => Point;
   onEnd: () => void;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   return (
     <Circle
       x={x}
@@ -3644,7 +3690,7 @@ function FurnitureHandles({
   onRotate: (deg: number) => void;
   onCommit: () => void;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const hr = (IS_COARSE ? 11 : 7) / zoom; // corner handle radius (cm) — bigger on touch
   const grab = (IS_COARSE ? 22 : 0) / zoom; // extra invisible hit area for fingertips
   const { width, depth, position } = box;

@@ -202,6 +202,13 @@ export const SYMBOLS: Partial<Record<Shape3D, SymbolPath[]>> = {
   led_strip: [{ d: 'M6,50 H94', sw: 6 }, { d: 'M14,42 V58 M34,42 V58 M54,42 V58 M74,42 V58 M90,42 V58', sw: 1.5 }],
   cove_light: [{ d: rect(8, 40, 84, 20, 4) }, { d: 'M18,50 H82', sw: 3 }],
   sconce: [{ d: 'M28,20 H72 L82,80 H18 Z', sw: 2 }, { d: 'M40,20 A10,10 0 0 1 60,20', sw: 2 }],
+  // Electrical drawing symbols. The wall is at the top edge.
+  elec_socket: [{ d: 'M50,0 V32', sw: 3 }, { d: 'M18,32 H82', sw: 3 }, { d: 'M18,32 A32,32 0 0 0 82,32', sw: 3 }],
+  elec_socket_double: [{ d: 'M38,0 V32 M62,0 V32', sw: 3 }, { d: 'M18,32 H82', sw: 3 }, { d: 'M18,32 A32,32 0 0 0 82,32', sw: 3 }],
+  elec_switch: [{ d: circle(40, 62, 14), sw: 3 }, { d: 'M50,52 L86,14 M86,14 L96,24', sw: 3 }],
+  elec_data: [{ d: 'M50,8 L88,74 L12,74 Z', sw: 3 }, { d: 'M50,30 L70,66 L30,66 Z', fill: true }],
+  elec_light: [{ d: circle(50, 50, 36), sw: 3 }, { d: 'M25,25 L75,75 M75,25 L25,75', sw: 3 }],
+  elec_panel: [{ d: rect(6, 8, 88, 84, 2), sw: 3 }, { d: 'M6,92 L94,8 V92 Z', fill: true }, { d: 'M6,92 L94,8', sw: 2 }],
   mirror: [
     { d: rect(4, 26, 92, 48, 4) },
     { d: 'M30,66 L52,34 M46,66 L68,34', sw: 2 },

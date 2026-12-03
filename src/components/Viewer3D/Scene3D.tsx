@@ -3,6 +3,7 @@ import { canCompileAsync, compileAsync, setComposited } from './compileAsync';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { AdaptiveDpr, OrbitControls, Grid, Environment, Lightformer, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { setReflectionDaylight } from './reflections';
 import { ToneMappingMode } from 'postprocessing';
 import { Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
@@ -1037,6 +1038,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // One palette drives the sky dome, the fog and the sky fill light, so the
   // lawn fades into the horizon and the light always matches the sky.
   const sky = skyPalette(sun.day, sun.moon);
+  setReflectionDaylight(sun.day); // glass mirrors a bright sky by day, almost nothing at night
   // After dark the white fill turns moonlit blue and the lawn sinks back, so
   // the lit rooms carry the picture. Under white fill the grass stayed a
   // bright olive at midnight and sat lighter than the sky above it.
@@ -1478,6 +1480,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         interactive
         dollhouse={walkMode ? false : dollhouse}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
+        reflections={noPost ? 'glass' : 'full'}
       />
       {buildOn && !walkMode && (
         <BuildAnimation

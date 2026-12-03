@@ -44,6 +44,8 @@ export const MATERIALS: Material[] = [
   { id: 'floor_tiles_06', name: 'Cream Tile', group: 'Tile', target: 'floor', scaleCm: 60, roughness: 0.35, metalness: 0.05, color: '#d8d4cc' },
   { id: 'long_white_tiles', name: 'Subway White', group: 'Tile', target: 'both', scaleCm: 30, roughness: 0.3, metalness: 0.05, color: '#e8e6e0' },
   { id: 'interior_tiles', name: 'Matte Tile', group: 'Tile', target: 'floor', scaleCm: 60, roughness: 0.4, metalness: 0.04, color: '#c7c2b8' },
+  // One 600 x 600 mm tile per image, with its grout joint, so it lays at true size.
+  { id: 'porcelain_600', name: 'Large Porcelain Tile', group: 'Tile', target: 'floor', scaleCm: 60, roughness: 0.3, metalness: 0.03, color: '#cbc7c0' },
   { id: 'checkered_pavement_tiles', name: 'Checkerboard', group: 'Tile', target: 'floor', scaleCm: 40, roughness: 0.4, metalness: 0.03, color: '#cfccc6' },
   { id: 'brown_floor_tiles', name: 'Terracotta', group: 'Tile', target: 'floor', scaleCm: 60, roughness: 0.45, metalness: 0.02, color: '#9e7a55' },
   { id: 'hex_tile_white', name: 'White Hex Tile', group: 'Tile', target: 'both', scaleCm: 40, roughness: 0.3, metalness: 0.05, color: '#e9e8e3' },

@@ -910,6 +910,327 @@ function suburbanClassic(): MaybeFloored {
   };
 }
 
+/* ------------------------------------------------------------------ 6. Modern villa */
+
+/** A two-storey modern home built to show off the modular kitchen: a long
+ *  green handleless run with tall units, an island with stools, and a dining
+ *  end opening onto the rear terrace. Upstairs a master suite (ensuite and
+ *  walk-in), two bedrooms, a study and a front balcony with a glass railing.
+ *  Footprint 10.5 × 15.5 m, one rectangle on both storeys, so the single hip
+ *  roof closes over everything; the balcony sits outside the upper walls and
+ *  takes the eaves as its cover. */
+function modernVilla(): MaybeFloored {
+  n = 0;
+  const W = 1050;
+  const D = 1550;
+  const UD = 1400; // upper storey's front wall; the balcony runs in front of it
+  const COL = 620; // living/bedrooms | hall/garage column on both storeys
+  const STOREY = 282;
+  const PAINT = '#f1eee8';
+  const FRONTS = '#2f4a3e'; // deep green, handleless
+  const WORKTOP = 'quartz_white';
+  // Large-format porcelain, 600 x 600: what a house like this is tiled in.
+  const TILE = { src: materialUrl('porcelain_600'), scaleCm: 60, roughness: 0.3, metalness: 0.03 };
+  const ku = (type: string, x: number, y: number, rotation = 0): FurnitureItem => {
+    const f = fur(type, x, y, rotation);
+    // The hood keeps its steel finish; everything else gets the green fronts.
+    return type === 'kitchen_hood' ? f : { ...f, color: FRONTS, worktop: WORKTOP, handles: 'none' };
+  };
+
+  // ---------- Ground floor ----------
+  const g1 = wall([0, 0], [W, 0], PAINT); // rear
+  const g2 = wall([W, 0], [W, D], PAINT); // east
+  const g3 = wall([W, D], [0, D], PAINT); // front
+  const g4 = wall([0, D], [0, 0], PAINT); // west
+  const g5 = wall([0, 600], [W, 600], PAINT); // kitchen | living + hall
+  const g6 = wall([COL, 600], [COL, D], PAINT); // living | hall, WC, garage
+  const g7 = wall([COL, 1100], [W, 1100], PAINT); // hall | garage
+  const g8 = wall([800, 920], [800, 1100], PAINT); // WC | hall
+  const g9 = wall([COL, 920], [800, 920], PAINT); // WC | hall
+
+  const gN = (cm: number) => at([0, 0], [W, 0], cm);
+  const gE = (cm: number) => at([W, 0], [W, D], cm);
+  const gS = (cm: number) => at([W, D], [0, D], W - cm); // cm measured from x = 0
+  const gW = (cm: number) => at([0, D], [0, 0], D - cm); // cm measured from y = 0
+  const g5x = (cm: number) => at([0, 600], [W, 600], cm);
+  const g6y = (cm: number) => at([COL, 600], [COL, D], cm - 600);
+  const g7x = (cm: number) => at([COL, 1100], [W, 1100], cm - COL);
+  const g8y = (cm: number) => at([800, 920], [800, 1100], cm - 920);
+
+  const groundGeom: FloorGeom = {
+    walls: [g1, g2, g3, g4, g5, g6, g7, g8, g9],
+    openings: [
+      // Rear: window over the sink, wide slider from the dining end to the terrace.
+      opening(g1.id, 'window', gN(461), 120, 100, 110),
+      opening(g1.id, 'door', gN(820), 300, 230, 0, 'sliding'),
+      // East: dining window, the front door off the side path, a garage window.
+      opening(g2.id, 'window', gE(470), 120, 140, 90),
+      opening(g2.id, 'door', gE(990), 100, 230, 0, 'front_modern'),
+      opening(g2.id, 'window', gE(1330), 90, 90, 140, 'casement'),
+      // Front: the living room's glass wall and the garage door.
+      opening(g3.id, 'door', gS(310), 400, 230, 0, 'sliding'),
+      opening(g3.id, 'door', gS(835), 330, 230, 0, 'garage'),
+      // West: kitchen and living windows.
+      opening(g4.id, 'window', gW(300), 150, 140, 90),
+      opening(g4.id, 'window', gW(780), 150, 160, 70),
+      opening(g4.id, 'window', gW(1250), 150, 160, 70),
+      // Interior
+      opening(g5.id, 'door', g5x(300), 300, 230, 0, 'passage'), // kitchen ↔ living, wide open
+      opening(g5.id, 'door', g5x(715), 100, 210, 0, 'passage'), // kitchen ↔ hall
+      opening(g6.id, 'door', g6y(760), 100, 210, 0, 'passage'), // hall ↔ living
+      opening(g7.id, 'door', g7x(925), 90, 210, 0), // hall ↔ garage
+      opening(g8.id, 'door', g8y(1010), 80, 210, 0), // WC
+    ],
+    rooms: [
+      outdoor('Terrace', rect(450, -320, W, 0), 'out_deck'),
+      outdoor('Back lawn', rect(-400, -700, 1450, -320), 'out_lawn'),
+      outdoor('Garden', rect(-400, -320, 450, 0), 'out_lawn'),
+      outdoor('Side garden', rect(W, -320, 1450, 0), 'out_lawn'),
+      outdoor('West lawn', rect(-400, 0, 0, 2150), 'out_lawn'),
+      outdoor('East lawn', rect(W, 0, 1450, 800), 'out_lawn'),
+      outdoor('Side path', rect(W, 800, 1250, D), 'out_paving'),
+      outdoor('Hedge strip', rect(1250, 800, 1450, 2150), 'out_lawn'),
+      outdoor('Front terrace', rect(0, D, COL, 1750), 'out_paving'),
+      outdoor('Front lawn', rect(0, 1750, COL, 2150), 'out_lawn'),
+      outdoor('Driveway', rect(COL, D, 1250, 2150), 'out_asphalt'),
+      { ...room('Kitchen & Dining', rect(0, 0, W, 600), 'tile_grey', '#eeece7'), texture: TILE },
+      room('Living Room', rect(0, 600, COL, D), 'oak', '#f0eadc'),
+      { ...room('Hall', [[COL, 600], [W, 600], [W, 1100], [800, 1100], [800, 920], [COL, 920]], 'tile_grey', '#eeece7'), texture: TILE },
+      { ...room('WC', rect(COL, 920, 800, 1100), 'tile_grey', '#e8ecee'), texture: TILE },
+      room('Garage', rect(COL, 1100, W, D), 'concrete', '#d9dade'),
+    ],
+    furniture: [
+      // --- Kitchen: one long handleless run on the back wall, tall units
+      //     at the end, hob under the hood, sink under the window.
+      ku('kitchen_fridge_tall', 36, 36),
+      ku('kitchen_oven_tower', 96, 36),
+      ku('kitchen_larder', 156, 36),
+      ku('kitchen_drawer_cabinet', 213.5, 36),
+      ku('kitchen_hob_induction', 271, 36),
+      ku('kitchen_hood', 271, 31),
+      ku('kitchen_drawer_cabinet', 328.5, 36),
+      ku('dishwasher', 386, 36),
+      ku('kitchen_sink', 461, 36),
+      ku('kitchen_base_cabinet', 533.5, 36),
+      ku('wall_cabinet', 341, 23.5),
+      ku('kitchen_open_shelf', 213.5, 18.5),
+      // Island with three stools on the living side.
+      ku('island', 300, 235),
+      fur('bar_stool', 240, 305, 180),
+      fur('bar_stool', 300, 305, 180),
+      fur('bar_stool', 360, 305, 180),
+      fur('pendant', 255, 235),
+      fur('pendant', 345, 235),
+      // Dining end, six places, by the slider.
+      fur('rug', 820, 300),
+      fur('dining_table', 820, 300),
+      fur('wooden_dining_chair', 780, 230),
+      fur('wooden_dining_chair', 860, 230),
+      fur('wooden_dining_chair', 780, 370, 180),
+      fur('wooden_dining_chair', 860, 370, 180),
+      fur('wooden_dining_chair', 700, 300, 270),
+      fur('wooden_dining_chair', 940, 300, 90),
+      fur('pendant', 820, 300),
+      fur('sideboard', 1021, 250, 90),
+      fur('large_plant', 1010, 560),
+      fur('large_plant', 600, 40),
+      // --- Living room: lounge at the front by the glass wall.
+      fur('rug', 280, 1150, 90),
+      fur('tv_stand', 12, 1150, 270),
+      fur('sofa_sectional_l', 470, 1150, 90),
+      fur('coffee_table', 280, 1150, 90),
+      fur('accent_chair', 280, 990),
+      fur('accent_chair', 280, 1310, 180),
+      fur('floor_lamp', 585, 950),
+      fur('side_table', 585, 1345),
+      fur('large_plant', 40, 1500),
+      fur('large_plant', 580, 1500),
+      fur('wall_art', 8, 780, 270),
+      fur('ceiling_light', 300, 1150),
+      // Reading corner by the kitchen opening.
+      fur('bookshelf', 21, 720, 270),
+      fur('lounge_chair', 140, 800, 90),
+      fur('floor_lamp', 60, 880),
+      fur('ceiling_light', 300, 760),
+      // --- Hall
+      fur('stairs_u', 934, 751),
+      fur('wall_art', 700, 926),
+      fur('ceiling_light', 720, 760),
+      // --- WC
+      fur('toilet', 680, 958),
+      fur('sink', 648, 1055, 270),
+      // --- Garage
+      fur('worn_bookshelf', 1029, 1250, 90),
+      fur('outdoor_bin', 1020, 1150),
+      fur('ceiling_light', 835, 1325),
+      // --- Electrical points: enough to show the plan symbols.
+      fur('elec_socket_double', 22, 1000, 270),
+      fur('elec_socket_double', 22, 1320, 270),
+      fur('elec_data', 22, 1235, 270),
+      fur('elec_socket', 598, 1300, 90),
+      fur('elec_switch', 500, 622),
+      fur('elec_switch', 500, 578, 180),
+      fur('elec_socket_double', 640, 22),
+      fur('elec_socket', 1028, 420, 90),
+      fur('elec_panel', 1038, 1440, 90),
+      // --- Rear terrace and garden
+      fur('patio_table', 750, -160, 90),
+      fur('patio_chair', 650, -100, 270),
+      fur('patio_chair', 650, -220, 270),
+      fur('patio_chair', 850, -100, 90),
+      fur('patio_chair', 850, -220, 90),
+      fur('sun_lounger', 100, -480, 90),
+      fur('sun_lounger', 300, -480, 90),
+      fur('tree', -200, -450),
+      fur('tree', 1250, -480),
+      fur('hedge', -300, 400, 90),
+      fur('hedge', -300, 1000, 90),
+      // --- Front garden
+      fur('tree_small', 150, 1950),
+      fur('planter_box_long', 310, 1730),
+      fur('garden_lamp', 600, 1770),
+      fur('garden_lamp', 1230, 1700),
+      fur('hedge', 1350, 1300, 90),
+      fur('hedge', 1350, 1900, 90),
+      fur('tree_small', 1350, 400),
+    ],
+    background: null,
+  };
+
+  // ---------- Upper floor ----------
+  const u1 = wall([0, 0], [W, 0], PAINT);
+  const u2 = wall([W, 0], [W, UD], PAINT);
+  const u3 = wall([W, UD], [0, UD], PAINT);
+  const u4 = wall([0, UD], [0, 0], PAINT);
+  const u5 = wall([COL, 0], [COL, UD], PAINT); // west rooms | suite + landing
+  const u6 = wall([COL, 330], [W, 330], PAINT); // ensuite | walk-in
+  const u7 = wall([COL, 560], [W, 560], PAINT); // walk-in | landing
+  const u8 = wall([0, 700], [COL, 700], PAINT); // master | bedroom 2
+  const u9 = wall([0, 1050], [COL, 1050], PAINT); // bedroom 2 | bedroom 3
+  const u10 = wall([820, 900], [820, UD], PAINT); // landing | bath + study
+  const u11 = wall([820, 900], [W, 900], PAINT); // stairwell | bath
+  const u12 = wall([820, 1150], [W, 1150], PAINT); // bath | study
+  // Glass balcony railing along the front and both ends.
+  const r1 = fence([0, D], [W, D], 'glass');
+  const r2 = fence([0, UD], [0, D], 'glass');
+  const r3 = fence([W, UD], [W, D], 'glass');
+
+  const uN = (cm: number) => at([0, 0], [W, 0], cm);
+  const uE = (cm: number) => at([W, 0], [W, UD], cm);
+  const uS = (cm: number) => at([W, UD], [0, UD], W - cm);
+  const uW = (cm: number) => at([0, UD], [0, 0], UD - cm);
+  const u5y = (cm: number) => at([COL, 0], [COL, UD], cm);
+  const u10y = (cm: number) => at([820, 900], [820, UD], cm - 900);
+
+  const upperGeom: FloorGeom = {
+    walls: [u1, u2, u3, u4, u5, u6, u7, u8, u9, u10, u11, u12, r1, r2, r3],
+    openings: [
+      opening(u1.id, 'window', uN(120), 120, 150, 80),
+      opening(u1.id, 'window', uN(500), 120, 150, 80),
+      opening(u1.id, 'window', uN(930), 90, 90, 140, 'casement'), // ensuite
+      opening(u2.id, 'window', uE(445), 90, 110, 110, 'casement'), // walk-in
+      opening(u2.id, 'window', uE(740), 150, 200, 40), // stairwell
+      opening(u2.id, 'window', uE(1025), 70, 90, 140, 'casement'), // bathroom
+      opening(u3.id, 'door', uS(400), 240, 230, 0, 'sliding'), // bedroom 3 → balcony
+      opening(u3.id, 'window', uS(720), 120, 150, 80), // landing
+      opening(u3.id, 'door', uS(935), 160, 230, 0, 'sliding'), // study → balcony
+      opening(u4.id, 'window', uW(400), 200, 160, 70), // master
+      opening(u4.id, 'window', uW(780), 100, 140, 90),
+      opening(u4.id, 'window', uW(1240), 150, 140, 90),
+      opening(u5.id, 'door', u5y(165), 90, 210, 0), // master → ensuite
+      opening(u5.id, 'door', u5y(445), 90, 210, 0, 'passage'), // master → walk-in
+      opening(u5.id, 'door', u5y(640), 90, 210, 0), // master → landing
+      opening(u5.id, 'door', u5y(1000), 90, 210, 0), // bedroom 2
+      opening(u5.id, 'door', u5y(1100), 90, 210, 0), // bedroom 3
+      opening(u10.id, 'door', u10y(1025), 80, 210, 0), // bathroom
+      opening(u10.id, 'door', u10y(1275), 90, 210, 0), // study
+    ],
+    rooms: [
+      room('Master Bedroom', rect(0, 0, COL, 700), 'oak', '#f0eadc'),
+      room('Ensuite', rect(COL, 0, W, 330), 'marble', '#eaf0f0'),
+      room('Walk-in Wardrobe', rect(COL, 330, W, 560), 'oak', '#f0eadc'),
+      room('Landing', [[COL, 560], [W, 560], [W, 900], [820, 900], [820, UD], [COL, UD]], 'oak', '#f0eadc'),
+      room('Bathroom', rect(820, 900, W, 1150), 'marble', '#eaf0f0'),
+      room('Study', rect(820, 1150, W, UD), 'oak', '#f0eadc'),
+      room('Bedroom 2', rect(0, 700, COL, 1050), 'carpet_beige', '#efe6d7'),
+      room('Bedroom 3', rect(0, 1050, COL, UD), 'carpet_beige', '#efe6d7'),
+      // Covered: it runs past the roof's eave, and an uncovered top-storey room
+      // gets a bare white ceiling slab that reads as a box from outside.
+      { ...room('Balcony', rect(0, UD, W, D), 'tile_grey', '#e8ecee'), covered: true },
+    ],
+    furniture: [
+      // --- Master
+      fur('bed_king_upholstered', 310, 114),
+      fur('nightstand', 180, 26),
+      fur('nightstand', 440, 26),
+      fur('rug', 310, 300),
+      fur('dresser', 310, 669, 180),
+      fur('accent_chair', 520, 450, 270),
+      fur('large_plant', 570, 60),
+      fur('ceiling_light', 310, 350),
+      // --- Ensuite
+      fur('bathtub', 760, 44),
+      fur('vanity', 1019, 165, 90),
+      fur('mirror', 1042, 165, 90),
+      fur('shower', 999, 279),
+      fur('toilet', 760, 292, 180),
+      // --- Walk-in wardrobe
+      fur('wardrobe', 760, 366),
+      fur('wardrobe', 910, 366),
+      fur('wardrobe', 760, 524, 180),
+      fur('wardrobe', 910, 524, 180),
+      // --- Landing
+      fur('large_plant', 700, 1360),
+      fur('wall_art', 626, 1250, 90),
+      fur('ceiling_light', 720, 1000),
+      // --- Bathroom
+      fur('shower', 999, 951),
+      fur('toilet', 1012, 1080, 90),
+      fur('vanity', 900, 1119, 180),
+      // --- Study
+      fur('desk', 1009, 1275, 90),
+      fur('office_chair', 950, 1275, 270),
+      fur('bookshelf', 935, 1171),
+      // --- Bedroom 2
+      fur('bed_platform_oak', 114, 875, 270),
+      fur('nightstand', 26, 762, 270),
+      fur('nightstand', 26, 988, 270),
+      fur('wardrobe', 584, 790, 90),
+      fur('ceiling_light', 310, 875),
+      // --- Bedroom 3
+      fur('bed_double', 111, 1225, 270),
+      fur('nightstand', 26, 1122, 270),
+      fur('nightstand', 26, 1328, 270),
+      fur('wardrobe', 450, 1086),
+      fur('rug', 330, 1230),
+      fur('ceiling_light', 310, 1225),
+      // --- Balcony
+      fur('patio_chair', 120, 1475),
+      fur('patio_chair', 210, 1475),
+      fur('clay_planter', 30, 1520),
+      fur('planter_box_long', 760, 1515),
+    ],
+    background: null,
+  };
+
+  const groundId = uid();
+  const upperId = uid();
+  return {
+    walls: groundGeom.walls,
+    rooms: groundGeom.rooms,
+    furniture: groundGeom.furniture,
+    openings: groundGeom.openings,
+    background: null,
+    projectName: 'Modern villa',
+    floors: [
+      { id: groundId, name: 'Ground floor', elevation: 0 },
+      { id: upperId, name: 'Upper floor', elevation: STOREY },
+    ],
+    floorGeom: { [groundId]: groundGeom, [upperId]: upperGeom },
+    activeFloorId: groundId,
+  };
+}
+
 /* ------------------------------------------------------------------ registry */
 
 /**
@@ -996,6 +1317,9 @@ export const ROOFS = {
   // Deep eaves and asphalt shingle: the American suburban roof, and the thing
   // that stops the salmon walls reading as a Mediterranean villa.
   orangeGable: { type: 'gable', pitch: 34, overhang: 55, thickness: 18, covering: 'shingle', coveringScaleCm: 90, color: '#b4652f' },
+  // Low dark hip with deep eaves: the modern tropical look, and the eaves
+  // cover the front balcony.
+  darkHip: { type: 'hip', pitch: 24, overhang: 80, thickness: 18, covering: 'tile', coveringScaleCm: 100, color: '#45484d' },
 } satisfies Record<string, Roof>;
 
 export interface SampleDef {
@@ -1058,6 +1382,17 @@ export const SAMPLES: SampleDef[] = [
     build: () => dressed(suburbanClassic(), {
       roof: ROOFS.orangeGable,
       exterior: { color: '#e8a07c', material: 'beige_wall_001' },
+    }),
+  },
+  {
+    id: 'modern-villa',
+    name: 'Modern villa',
+    blurb: 'Two storeys, balcony, garage and a modular kitchen with island',
+    build: () => dressed(modernVilla(), {
+      roof: ROOFS.darkHip,
+      // Plain render, no texture: the plaster textures all read dark grey
+      // from outside, and the crisp white wall is half of this look.
+      exterior: { color: '#f4f1ec' },
     }),
   },
 ];

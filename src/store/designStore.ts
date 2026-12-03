@@ -97,6 +97,8 @@ interface DesignState extends DesignSnapshot {
   zoom: number; // px per cm
   pan: Point; // px offset
   showGrid: boolean;
+  /** 2D: floor textures and furniture photos. Off gives a plain line drawing. */
+  showTextures: boolean;
   /** 2D: show (and snap to) the walls of the floor directly below the active
    *  one. Persisted setting, default on. View-only: never touches floor data. */
   showFloorBelow: boolean;
@@ -134,6 +136,7 @@ interface DesignState extends DesignSnapshot {
   setPan: (p: Point) => void;
   setViewport: (p: Point, z: number) => void;
   setShowGrid: (b: boolean) => void;
+  setShowTextures: (b: boolean) => void;
   setShowFloorBelow: (b: boolean) => void;
   setWallAngleLock: (m: WallAngleLock) => void;
   setShowDimensions: (b: boolean) => void;
@@ -271,8 +274,8 @@ const SETTINGS_KEY = 'homedesigner.settings.v1';
 
 /** Load persisted display settings (units, lighting) from their own key — kept
  *  out of the undo snapshot so changing them never pollutes history. */
-const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number } => {
-  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, moveLock: false, showFloorBelow: true, gridSize: 25 };
+const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; showTextures: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number } => {
+  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, showTextures: true, moveLock: false, showFloorBelow: true, gridSize: 25 };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {
@@ -287,6 +290,8 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
         wallAngleLock: s.wallAngleLock === 'off' || s.wallAngleLock === '90' ? s.wallAngleLock : def.wallAngleLock,
         // B4 (IFC customer, 28 Nov): grid and lock used to reset every session.
         showGrid: typeof s.showGrid === 'boolean' ? s.showGrid : def.showGrid,
+        // Off draws the 2D plan as a plain line drawing (no floor textures or photos).
+        showTextures: typeof s.showTextures === 'boolean' ? s.showTextures : def.showTextures,
         moveLock: typeof s.moveLock === 'boolean' ? s.moveLock : def.moveLock,
         gridSize: typeof s.gridSize === 'number' && s.gridSize >= 1 && s.gridSize <= 500 ? s.gridSize : def.gridSize,
         // 1.22.59: the floor below is shown/snappable in 2D unless switched off.
@@ -300,7 +305,7 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
 };
 
 /** Merge-write a settings patch so each setter keeps the others' values. */
-const persistSettings = (patch: Partial<{ units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number }>) => {
+const persistSettings = (patch: Partial<{ units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; showTextures: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number }>) => {
   try {
     const cur = loadSettings();
     localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...cur, ...patch }));
@@ -540,6 +545,7 @@ export const useDesign = create<DesignState>((set, get) => {
     zoom: 0.35,
     pan: { x: 400, y: 300 },
     showGrid: loadSettings().showGrid,
+    showTextures: loadSettings().showTextures,
     showFloorBelow: loadSettings().showFloorBelow,
     gridSize: loadSettings().gridSize,
     floorMovePick: null,
@@ -570,6 +576,10 @@ export const useDesign = create<DesignState>((set, get) => {
     setShowGrid: (b) => {
       persistSettings({ showGrid: b });
       set({ showGrid: b });
+    },
+    setShowTextures: (b) => {
+      persistSettings({ showTextures: b });
+      set({ showTextures: b });
     },
     setShowFloorBelow: (b) => {
       persistSettings({ showFloorBelow: b });
