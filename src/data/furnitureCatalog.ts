@@ -340,6 +340,18 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'sofa_bed', name: 'Sofa Bed', category: 'Living', width: 200, depth: 100, height: 89, color: '#55585c', shape: 'sofa', icon: '🛋️', searchTerms: ['couch bed', 'sleeper sofa', 'futon', 'daybed'] },
   { type: 'display_cabinet', pro: true, name: 'Display Cabinet', category: 'Living', width: 100, depth: 45, height: 120, color: '#7a5a3a', shape: 'box', icon: '🗄️' },
   { type: 'sideboard', pro: true, name: 'Sideboard', category: 'Living', width: 120, depth: 45, height: 88, color: '#b7b0a0', shape: 'box', icon: '🗄️' },
+  // Luxury pack (3 Dec 2026): modelled in forma (tools/forma), finished in Blender with
+  // our own textures (tools/blender/forma_finish.py). Pro, by the Boss's order.
+  { type: 'wood_stove', pro: true, name: 'Wood Stove', category: 'Living', width: 60, depth: 50, height: 110, color: '#2a2a2d', shape: 'box', icon: '🔥', searchTerms: ['wood burner', 'log burner', 'fire', 'heater'] },
+  { type: 'fireplace_modern', pro: true, name: 'Linear Fireplace', category: 'Living', width: 160, depth: 39, height: 120, color: '#3a3c40', shape: 'box', icon: '🔥', searchTerms: ['fire', 'chimney', 'hearth'] },
+  { type: 'piano_upright', pro: true, name: 'Upright Piano', category: 'Living', width: 150, depth: 61, height: 125, color: '#151517', shape: 'box', icon: '🎹', searchTerms: ['music', 'keyboard'] },
+  { type: 'wine_cabinet', pro: true, name: 'Wine Cabinet', category: 'Dining', width: 80, depth: 42, height: 180, color: '#5c3a22', shape: 'box', icon: '🍷', searchTerms: ['wine rack', 'bar', 'drinks cabinet'] },
+  { type: 'dressing_table', pro: true, name: 'Dressing Table', category: 'Bedroom', width: 110, depth: 45, height: 140, color: '#5c3a22', shape: 'box', icon: '🪞', searchTerms: ['vanity table', 'make-up table', 'mirror'] },
+  { type: 'bathtub_freestanding', pro: true, name: 'Freestanding Bath', category: 'Bathroom', width: 170, depth: 88, height: 95, color: '#f2f2f0', shape: 'bathtub', icon: '🛁', searchTerms: ['oval bath', 'soaking tub', 'luxury bath'] },
+  { type: 'vanity_double', pro: true, name: 'Double Vanity', category: 'Bathroom', width: 142, depth: 52, height: 97, color: '#b8905e', shape: 'vanity', icon: '🚰', searchTerms: ['his and hers', 'twin basin', 'double sink'] },
+  { type: 'hot_tub', pro: true, name: 'Hot Tub', category: 'Outdoor', width: 210, depth: 245, height: 90, color: '#9a6a42', shape: 'box', icon: '♨️', searchTerms: ['jacuzzi', 'spa', 'whirlpool'] },
+  { type: 'pergola', pro: true, name: 'Pergola', category: 'Outdoor', width: 300, depth: 300, height: 250, color: '#9e7347', shape: 'box', icon: '⛩️', searchTerms: ['arbour', 'gazebo', 'shade'] },
+  { type: 'outdoor_sofa', pro: true, name: 'Outdoor Sofa', category: 'Outdoor', width: 200, depth: 85, height: 74, color: '#9e7347', shape: 'sofa', icon: '🛋️', searchTerms: ['garden sofa', 'patio sofa', 'lounge'] },
   { type: 'worn_bookshelf', pro: true, name: 'Rustic Bookshelf', category: 'Living', width: 90, depth: 30, height: 180, color: '#8a5a30', shape: 'bookshelf', icon: '📚' },
   { type: 'tea_table', pro: true, name: 'Tea Table', category: 'Living', width: 100, depth: 60, height: 38, color: '#6f4b2e', shape: 'table', icon: '🪵' },
   { type: 'wooden_dining_chair', pro: true, name: 'Wooden Chair', category: 'Dining', width: 45, depth: 50, height: 95, color: '#8a5a30', shape: 'chair', icon: '🪑' },

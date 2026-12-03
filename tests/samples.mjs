@@ -152,6 +152,8 @@ for (const sample of SAMPLES) {
         if (CATALOG_BY_TYPE[a.type]?.mountY || CATALOG_BY_TYPE[b.type]?.mountY) continue;
         // An in-ground uplight is put under what it lights (a tree, a planter).
         if (a.type === 'ext_uplight' || b.type === 'ext_uplight') continue;
+        // A pergola is a roof on four posts: things stand under it.
+        if (a.type === 'pergola' || b.type === 'pergola') continue;
         // Legitimate stacking/tucking: pillows on a sofa, a lamp on a desk,
         // chairs pushed under a table. These SHOULD overlap in plan.
         if (ON_TOP.has(a.type) || ON_TOP.has(b.type)) continue;

@@ -1,0 +1,7 @@
+# Wine cabinet: walnut carcass, a rack of bottles above, two doors below. 0.80 x 0.40 x 1.80. Front faces -Y.
+carcass = box(0.80, 0.40, 1.80, z0=0) | cut(box(0.74, 0.37, 1.08), at=(0,-0.03,1.20)) | mat("walnut", color=(0.36,0.22,0.13), metallic=0.0, roughness=0.5)
+shelves = box(0.74, 0.34, 0.015, at=[(0,0.0,0.84),(0,0.0,1.02),(0,0.0,1.20),(0,0.0,1.38),(0,0.0,1.56)]) | mat("walnut", color=(0.36,0.22,0.13), metallic=0.0, roughness=0.5)
+bottles = cyl(0.04, 0.30, axis=y, segs=14, at=[(-0.28 + 0.14*c, 0.0, 0.735) for c in range(5)]) | array(6, (0,0,0.18)) | mat("bottle", color=(0.03,0.09,0.05), metallic=0.2, roughness=0.15)
+caps = cyl(0.016, 0.07, axis=y, segs=10, at=[(-0.28 + 0.14*c, -0.18, 0.735) for c in range(5)]) | array(6, (0,0,0.18)) | mat("foil", color=(0.5,0.08,0.1), metallic=0.6, roughness=0.3)
+doors = box(0.385, 0.018, 0.60, at=[(-0.197,-0.201,0.34),(0.197,-0.201,0.34)]) | mat("walnut_light", color=(0.46,0.3,0.18), metallic=0.0, roughness=0.5)
+pulls = box(0.012, 0.012, 0.16, at=[(-0.03,-0.216,0.44),(0.03,-0.216,0.44)]) | mat("brass", color=(0.78,0.62,0.3), metallic=1.0, roughness=0.25)

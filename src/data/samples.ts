@@ -1045,7 +1045,7 @@ function modernVilla(): MaybeFloored {
       fur('floor_lamp', 585, 1345),
       fur('side_table', 585, 1210),
       fur('large_plant', 40, 1500),
-      fur('large_plant', 580, 1500),
+      fur('wood_stove', 585, 1470, 90), // in the corner by the glass wall
       fur('wall_art', 612, 900, 90), // over the sofa
       fur('radiator', 16, 1250, 270), // under the front window
       fur('ceiling_light', 300, 1015),
@@ -1081,6 +1081,9 @@ function modernVilla(): MaybeFloored {
       fur('patio_chair', 650, -220, 270),
       fur('patio_chair', 850, -100, 90),
       fur('patio_chair', 850, -220, 90),
+      fur('hot_tub', 110, -160),
+      fur('pergola', 1250, -160),
+      fur('outdoor_sofa', 1250, -70, 180),
       fur('sun_lounger', 100, -480, 90),
       fur('sun_lounger', 300, -480, 90),
       fur('tree', -200, -450),
