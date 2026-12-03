@@ -272,7 +272,7 @@ function RasterContent({
         <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
       </mesh>
 
-      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile ? 'glass' : 'full'} />
+      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile || dollhouse ? 'glass' : 'full'} />
 
       {!mobile && <EffectComposer ref={composerRef} multisampling={4} enableNormalPass>
         <N8AO aoRadius={0.6} intensity={1.35} distanceFalloff={1} halfRes />

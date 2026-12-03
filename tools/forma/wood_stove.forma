@@ -1,13 +1,17 @@
-# Wood burner: cast body on four feet, glazed door with the fire behind it, a flue.
+# Wood burner: cast body on four feet, an open-fronted firebox with logs, a flue collar.
+# The app carries the flue on up through the roof (src/components/Viewer3D/Flues.tsx).
 # Metres, Z up, front faces -Y. 0.60 wide x 0.50 deep x 1.10 tall.
 def iron(m) = m | mat("cast_iron", color=(0.05,0.05,0.055), metallic=0.6, roughness=0.55)
 def steel(m) = m | mat("steel", color=(0.6,0.62,0.65), metallic=0.9, roughness=0.3)
-body = iron(box(0.56, 0.44, 0.62, z0=0.12) | bevel(vertical, 0.03, segs=3))
+# The firebox is a real hollow: logs on a bed of embers, the flames are drawn by the app.
+body = iron(box(0.56, 0.44, 0.62, z0=0.12) | bevel(vertical, 0.03, segs=3) | cut(box(0.36, 0.30, 0.30), at=(0,-0.12,0.46)))
 top = iron(box(0.60, 0.48, 0.035, z0=0.74) | bevel(vertical, 0.035, segs=3))
 base = iron(box(0.58, 0.46, 0.03, z0=0.09) | bevel(vertical, 0.03, segs=3))
 feet = iron(cyl(0.022, 0.09, at=[(-0.23,-0.17,0.045),(0.23,-0.17,0.045),(-0.23,0.17,0.045),(0.23,0.17,0.045)]))
-door = iron(box(0.44, 0.02, 0.40, at=(0,-0.225,0.44)) | bevel(vertical, 0.015, segs=2))
-glass = box(0.34, 0.012, 0.28, at=(0,-0.238,0.46)) | mat("fire", color=(1.0,0.45,0.12), metallic=0.0, roughness=0.2)
+door = iron(box(0.44, 0.02, 0.40, at=(0,-0.225,0.44)) | bevel(vertical, 0.015, segs=2) | cut(box(0.34, 0.06, 0.28), at=(0,-0.225,0.46)))
+lining = box(0.36, 0.01, 0.30, at=(0,0.024,0.46)) | mat("soot", color=(0.02,0.02,0.02), metallic=0.0, roughness=0.95)
+embers = box(0.34, 0.26, 0.016, at=(0,-0.10,0.319)) | mat("ember", color=(0.6,0.18,0.05), metallic=0.0, roughness=0.9)
+logs = cyl(0.03, 0.27, axis=x, at=[(0,-0.13,0.357),(0,-0.05,0.357),(0.01,-0.09,0.41)]) | mat("log", color=(0.16,0.10,0.06), metallic=0.0, roughness=0.9)
 handle = steel(cyl(0.008, 0.16, at=(0.19,-0.255,0.44)))
 vent = steel(box(0.30, 0.012, 0.03, at=(0,-0.232,0.18)))
 flue = iron(cyl(0.075, 0.34, at=(0,0.08,0.93)))

@@ -1042,10 +1042,10 @@ function modernVilla(): MaybeFloored {
       fur('coffee_table', 280, 1015, 90),
       fur('accent_chair', 280, 855),
       fur('accent_chair', 280, 1175, 180),
-      fur('floor_lamp', 585, 1345),
+      fur('floor_lamp', 585, 1495), // in the corner by the glass wall
       fur('side_table', 585, 1210),
       fur('large_plant', 40, 1500),
-      fur('wood_stove', 585, 1470, 90), // in the corner by the glass wall
+      fur('wood_stove', 585, 1345, 90), // under Bedroom 3, not the balcony: its flue runs up indoors to the roof
       fur('wall_art', 612, 900, 90), // over the sofa
       fur('radiator', 16, 1250, 270), // under the front window
       fur('ceiling_light', 300, 1015),

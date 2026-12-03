@@ -27,6 +27,7 @@ import Furniture3D from './Furniture3D';
 import GrassTufts from './GrassTufts';
 import { outdoorGroundTint } from './daylightRig';
 import { sunModel } from '../../lib/sun';
+import Flues from './Flues';
 import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, setWindowGlow } from './reflections';
 import { useNightGlow } from './ExteriorLights';
 import type { CustomTexture, FloorGeom, FurnitureItem, Opening, Point, Roof, Room, Wall, WallFaceFinish, WallFaceRange } from '../../types';
@@ -2081,6 +2082,7 @@ export default function DesignScene({
           />
         );
       })}
+      <Flues floors={floors} floorGeom={floorGeom} activeFloorId={activeFloorId} cutOpen={cutaway} />
     </ReflectionsContext.Provider>
   );
 }

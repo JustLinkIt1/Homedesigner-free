@@ -19,7 +19,7 @@ MAP = {
     'cast_iron': 'cast_iron', 'slate': 'slate', 'marble': 'marble',
     'ceramic_white': 'gloss_white', 'chrome': 'chrome', 'brass': 'brass',
     'gloss_black': 'gloss_black', 'ebony': 'gloss_black', 'ivory': 'ivory', 'mirror': 'mirror',
-    'bottle': 'bottle', 'foil': 'foil', 'soot': 'soot', 'log': 'bark', 'fire': 'fire', 'water': 'water',
+    'bottle': 'bottle', 'foil': 'foil', 'soot': 'soot', 'log': 'bark', 'fire': 'fire', 'ember': 'ember', 'water': 'water',
 }
 
 

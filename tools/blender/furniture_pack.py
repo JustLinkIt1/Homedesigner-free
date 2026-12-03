@@ -45,6 +45,7 @@ MATS = {
     'foil': (None, 1.0, 0.3, 0.6, (0.3, 0.03, 0.04, 1)),
     'water': (None, 1.0, 0.05, 0.0, (0.16, 0.45, 0.55, 1)),
     'fire': (None, 1.0, 0.4, 0.0, (1.0, 0.36, 0.06, 1)),      # glows (see material())
+    'ember': ('ember.jpg', 0.2, 0.9, 0.0, (0.5, 0.15, 0.04, 1)),   # the texture is also what glows
     'shade': ('linen.jpg', 0.40, 0.9, 0.0, None),        # lampshade, lit from inside
     'ceramic': (None, 1.0, 0.55, 0.0, (0.80, 0.78, 0.74, 1)),
     'soil': (None, 1.0, 1.0, 0.0, (0.05, 0.035, 0.025, 1)),
@@ -78,6 +79,9 @@ def material(name):
             mat.node_tree.links.new(node.outputs['Alpha'], bsdf.inputs['Alpha'])
     else:
         bsdf.inputs['Base Color'].default_value = colour
+    if name == 'ember':
+        mat.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Emission Color'])
+        bsdf.inputs['Emission Strength'].default_value = 3.0
     if name == 'fire':
         bsdf.inputs['Emission Color'].default_value = (1.0, 0.42, 0.08, 1)
         bsdf.inputs['Emission Strength'].default_value = 2.5

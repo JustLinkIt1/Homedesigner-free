@@ -1405,7 +1405,11 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         interactive
         dollhouse={walkMode ? false : dollhouse}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
-        reflections={noPost ? 'glass' : 'full'}
+        // The floor mirror needs a ceiling over it. In the cut-away view there is
+        // none, so polished floors mirrored the open sky: seen from low down they
+        // washed out to white and came back as the camera rose (a tester saw the
+        // floor flicker and vanish while orbiting).
+        reflections={noPost || (dollhouse && !walkMode) ? 'glass' : 'full'}
       />
       {buildOn && !walkMode && (
         <BuildAnimation
