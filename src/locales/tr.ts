@@ -576,6 +576,7 @@ export const TR: Record<string, string> = {
   'Beige Plaster': 'Bej sıva',
   'Grey Plaster': 'Gri sıva',
   'Modern Sofa': 'Modern kanepe',
+  Radiator: 'Radyatör',
   'Outdoor Wall Light': 'Dış duvar lambası',
   'Bollard Light': 'Bahçe babası lambası',
   'Garden Uplight': 'Bahçe spotu',

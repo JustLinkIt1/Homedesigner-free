@@ -510,6 +510,7 @@ export const NL: Record<string, string> = {
   'Beige Plaster': 'Beige stucwerk',
   'Grey Plaster': 'Grijs stucwerk',
   'Modern Sofa': 'Moderne bank',
+  Radiator: 'Radiator',
   'Outdoor Wall Light': 'Buitenwandlamp',
   'Bollard Light': 'Tuinpaal met licht',
   'Garden Uplight': 'Grondspot',

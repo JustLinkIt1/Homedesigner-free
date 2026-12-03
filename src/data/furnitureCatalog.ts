@@ -11,6 +11,7 @@ export type Shape3D =
   | 'led_strip'
   | 'cove_light'
   | 'sconce'
+  | 'radiator'
   | 'ext_wall_light'
   | 'ext_bollard'
   | 'ext_uplight'
@@ -188,7 +189,7 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'sofa', name: 'Sofa', category: 'Living', width: 200, depth: 90, height: 80, color: '#6b7a8f', shape: 'sofa', icon: '🛋️' },
   { type: 'armchair', pro: true, name: 'Armchair', category: 'Living', width: 80, depth: 80, height: 80, color: '#8a9bb0', shape: 'chair', icon: '🪑' },
   { type: 'coffee_table', name: 'Coffee Table', category: 'Living', width: 110, depth: 60, height: 40, color: '#9c6b3f', shape: 'table', icon: '🪵' },
-  { type: 'tv_stand', name: 'TV', category: 'Living', width: 130, depth: 12, height: 75, color: '#1c1c22', shape: 'tv', icon: '📺' },
+  { type: 'tv_stand', name: 'TV', category: 'Living', width: 160, depth: 40, height: 125, color: '#6a4a34', shape: 'tv', icon: '📺', searchTerms: ['television', 'media unit', 'tv stand'] },
   { type: 'rug', name: 'Rug', category: 'Living', width: 200, depth: 140, height: 1, color: '#c98f6a', shape: 'rug', icon: '🟫' },
   { type: 'plant', name: 'Plant', category: 'Living', width: 40, depth: 40, height: 120, color: '#3f7d4f', shape: 'plant', icon: '🪴' },
   { type: 'floor_lamp', name: 'Floor Lamp', category: 'Living', width: 35, depth: 35, height: 160, color: '#d9c27a', shape: 'lamp', icon: '💡' },
@@ -288,7 +289,9 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'ext_uplight', name: 'Garden Uplight', category: 'Lighting', width: 16, depth: 16, height: 9, color: '#2b2e33', shape: 'ext_uplight', icon: '💡', searchTerms: ['spike light', 'tree light', 'ground light', 'spotlight outdoor'] },
 
   // Decor
-  { type: 'wall_art', pro: true, name: 'Wall Art', category: 'Decor', width: 80, depth: 4, height: 60, color: '#b0795a', shape: 'wall_art', icon: '🖼️' },
+  // Hung at eye level. It used to have no mounting height, so every picture stood on the floor.
+  { type: 'wall_art', pro: true, name: 'Wall Art', category: 'Decor', width: 80, depth: 4, height: 60, color: '#b0795a', shape: 'wall_art', icon: '🖼️', mountY: 120, placement: 'wall' },
+  { type: 'radiator', name: 'Radiator', category: 'Living', width: 100, depth: 10, height: 55, color: '#f1f1ee', shape: 'radiator', icon: '♨️', mountY: 12, placement: 'wall', searchTerms: ['heater', 'heating', 'panel radiator', 'central heating'] },
   { type: 'floor_mirror', pro: true, name: 'Floor Mirror', category: 'Decor', width: 60, depth: 5, height: 170, color: '#cfe6ef', shape: 'mirror', icon: '🪞' },
   { type: 'large_plant', name: 'Large Plant', category: 'Decor', width: 55, depth: 55, height: 170, color: '#346b41', shape: 'plant', icon: '🪴' },
   { type: 'round_rug', pro: true, name: 'Round Rug', category: 'Decor', width: 160, depth: 160, height: 1, color: '#c0738f', shape: 'rug', icon: '🟣' },

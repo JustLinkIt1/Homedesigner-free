@@ -146,7 +146,8 @@ await page.route('https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/catalog/v1
         },
       }],
       overrides: [{
-        type: 'tv_stand',
+        // Not the TV: its built-in model is pinned (BUNDLED_MODEL_WINS in remoteCatalog.ts).
+        type: 'bench',
         model: {
           url: 'https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/models/tests/cloud-smoke-tv.glb',
           fit: 'width',
@@ -886,7 +887,7 @@ if (process.env.SMOKE_SKIP_3D) {
   );
   const cloudTv = await page.evaluate(async () => {
     const { modelDefinition } = await import('/src/components/Viewer3D/GltfFurniture.tsx');
-    return modelDefinition('tv_stand');
+    return modelDefinition('bench');
   });
   check(
     'cloud catalog can upgrade a bundled furniture model',

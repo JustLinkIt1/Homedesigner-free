@@ -510,6 +510,7 @@ export const FR: Record<string, string> = {
   'Beige Plaster': 'Enduit beige',
   'Grey Plaster': 'Enduit gris',
   'Modern Sofa': 'Canapé moderne',
+  Radiator: 'Radiateur',
   'Outdoor Wall Light': 'Applique extérieure',
   'Bollard Light': 'Borne lumineuse',
   'Garden Uplight': 'Spot de jardin',

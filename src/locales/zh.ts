@@ -510,6 +510,7 @@ export const ZH: Record<string, string> = {
   'Beige Plaster': '米色灰泥',
   'Grey Plaster': '灰色灰泥',
   'Modern Sofa': '现代沙发',
+  Radiator: '暖气片',
   'Outdoor Wall Light': '户外壁灯',
   'Bollard Light': '草坪柱灯',
   'Garden Uplight': '花园地插灯',

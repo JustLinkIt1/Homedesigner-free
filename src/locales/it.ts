@@ -510,6 +510,7 @@ export const IT: Record<string, string> = {
   'Beige Plaster': 'Intonaco beige',
   'Grey Plaster': 'Intonaco grigio',
   'Modern Sofa': 'Divano moderno',
+  Radiator: 'Termosifone',
   'Outdoor Wall Light': 'Applique da esterno',
   'Bollard Light': 'Paletto luminoso',
   'Garden Uplight': 'Faretto da giardino',

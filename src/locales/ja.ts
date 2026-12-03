@@ -510,6 +510,7 @@ export const JA: Record<string, string> = {
   'Beige Plaster': 'ベージュ漆喰',
   'Grey Plaster': 'グレー漆喰',
   'Modern Sofa': 'モダンソファ',
+  Radiator: 'ラジエーター',
   'Outdoor Wall Light': '屋外ウォールライト',
   'Bollard Light': 'ボラードライト',
   'Garden Uplight': 'ガーデンアップライト',

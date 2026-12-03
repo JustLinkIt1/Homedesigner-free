@@ -575,6 +575,7 @@ export const ES: Record<string, string> = {
   'Beige Plaster': 'Revoco beige',
   'Grey Plaster': 'Revoco gris',
   'Modern Sofa': 'Sofá moderno',
+  Radiator: 'Radiador',
   'Outdoor Wall Light': 'Aplique de exterior',
   'Bollard Light': 'Baliza luminosa',
   'Garden Uplight': 'Foco de jardín',

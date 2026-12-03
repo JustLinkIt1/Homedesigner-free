@@ -19,6 +19,9 @@ const CACHE_KEY = 'homedesigner.remote-catalog.v1';
 // scripts/model-catalog/audit_fit.py; drop a type once its override is fixed.
 const BUNDLED_MODEL_WINS = new Set([
   'modern_sofa', 'accent_chair', 'large_plant', 'plant', 'fridge', 'wooden_dining_chair', 'floor_lamp',
+  // The built-in television (media unit, 16:9 set, the app's advert on screen) replaces
+  // the cloud model, which is a bare set standing on the floor with a blank screen.
+  'tv_stand',
 ]);
 const MAX_MANIFEST_BYTES = 2_000_000;
 const MAX_ENTRIES = 5_000;

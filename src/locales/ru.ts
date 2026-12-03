@@ -510,6 +510,7 @@ export const RU: Record<string, string> = {
   'Beige Plaster': 'Бежевая штукатурка',
   'Grey Plaster': 'Серая штукатурка',
   'Modern Sofa': 'Современный диван',
+  Radiator: 'Радиатор',
   'Outdoor Wall Light': 'Уличный настенный светильник',
   'Bollard Light': 'Садовый столбик-светильник',
   'Garden Uplight': 'Садовый прожектор',
