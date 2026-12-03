@@ -1791,7 +1791,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             openMenu(e.evt.clientX, e.evt.clientY, 'empty', '');
           }
         }}
-        style={{ cursor: cursorStyle, background: 'var(--canvas-bg)' }}
+        style={{ cursor: cursorStyle, background: showTextures ? 'var(--canvas-bg)' : DRAWING_PAPER }}
       >
         <Layer ref={layerRef} x={pan.x} y={pan.y} scaleX={zoom} scaleY={zoom}>
           {/* Background plan */}

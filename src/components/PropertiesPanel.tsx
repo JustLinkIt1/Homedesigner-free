@@ -30,6 +30,8 @@ import type { CustomTexture, FacadeStyle, FenceStyle, OpeningStyle, RoofType, Ro
 import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, WALL_PAINTS } from '../data/materials';
 import { hasFronts, hasWorktop, swapTargets, worktopId } from '../lib/kitchenUnits';
 import { isStairs, stairTurns, type StairRailing } from '../lib/stairs';
+import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
+import { openingLabel } from '../lib/planSchedule';
 
 // Opening styles whose catalog entry is Pro — derived from the catalog's
 // `pro` flags so the Style dropdown gate can never drift from it.
@@ -248,6 +250,24 @@ function PlanCard() {
   const floorCount = useDesign((st) => st.floors.length);
   const [mx, setMx] = useState('');
   const [my, setMy] = useState('');
+  // Check plan: findings from the last run on this floor (null = not run yet).
+  const [findings, setFindings] = useState<Finding[] | null>(null);
+  const runCheck = () => {
+    const st = useDesign.getState();
+    const found = checkPlan({ walls: st.walls, rooms: st.rooms, openings: st.openings, furniture: st.furniture });
+    setFindings(found);
+    if (found.length === 0) toast.success(t('No problems found on this floor.'));
+  };
+  const nameOf = (f: Finding): string => {
+    const st = useDesign.getState();
+    if (f.target.kind === 'furniture') return t(st.furniture.find((x) => x.id === f.target.id)?.name ?? 'Item');
+    if (f.target.kind === 'room') return st.rooms.find((x) => x.id === f.target.id)?.name ?? t('Room');
+    if (f.target.kind === 'opening') {
+      const o = st.openings.find((x) => x.id === f.target.id);
+      return o ? t(openingLabel(o)) : t('Door');
+    }
+    return t('Wall');
+  };
   const unitCm = units === 'imperial' ? 2.54 : 1;
   const unitLabel = units === 'imperial' ? 'in' : 'cm';
   const wallCount = useDesign((st) => st.walls.length);
@@ -310,6 +330,28 @@ function PlanCard() {
             </button>
           </div>
         </div>
+      </div>
+      <div className="prop-card">
+        <div className="prop-title">{t('Check plan')}</div>
+        <p className="prop-hint">{t('Look for blocked doors, rooms without a door and openings that do not fit.')}</p>
+        <div className="prop-row">
+          <button className="btn" style={{ width: '100%' }} onClick={runCheck}>{t('Check this floor')}</button>
+        </div>
+        {findings && findings.length > 0 && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
+            <div className="prop-hint" style={{ margin: 0 }}>{t('Things to look at')} ({findings.length})</div>
+            {findings.map((f, i) => (
+              <button
+                key={`${f.code}-${f.target.id}-${i}`}
+                className="btn"
+                style={{ width: '100%', textAlign: 'left', whiteSpace: 'normal', height: 'auto', padding: '8px 10px' }}
+                onClick={() => useDesign.getState().select({ kind: f.target.kind, id: f.target.id })}
+              >
+                <span><b>{nameOf(f)}</b> {t(FINDING_TEXT[f.code])}</span>
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
