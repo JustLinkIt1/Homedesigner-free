@@ -1051,8 +1051,8 @@ function modernVilla(): MaybeFloored {
       fur('ceiling_light', 300, 1015),
       // Reading corner by the kitchen opening.
       fur('bookshelf', 21, 652, 270), // on the wall beside the window, not across it
-      fur('lounge_chair', 150, 790, 300), // turned to the room
-      fur('floor_lamp', 60, 880),
+      fur('lounge_chair', 65, 880, 285), // by the wall, turned to the room
+      fur('floor_lamp', 150, 790),
       fur('ceiling_light', 300, 760),
       // --- Hall
       fur('stairs_u', 934, 751),
