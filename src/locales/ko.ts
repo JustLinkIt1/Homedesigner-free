@@ -510,6 +510,7 @@ export const KO: Record<string, string> = {
   'Beige Plaster': '베이지 회반죽',
   'Grey Plaster': '회색 회반죽',
   'Modern Sofa': '모던 소파',
+  Textures: '텍스처',
   'Electrical': '전기',
   'Socket': '콘센트',
   'Double Socket': '2구 콘센트',

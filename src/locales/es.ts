@@ -575,6 +575,7 @@ export const ES: Record<string, string> = {
   'Beige Plaster': 'Revoco beige',
   'Grey Plaster': 'Revoco gris',
   'Modern Sofa': 'Sofá moderno',
+  Textures: 'Texturas',
   'Electrical': 'Electricidad',
   'Socket': 'Enchufe',
   'Double Socket': 'Enchufe doble',

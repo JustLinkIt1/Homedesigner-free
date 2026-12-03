@@ -510,6 +510,7 @@ export const IT: Record<string, string> = {
   'Beige Plaster': 'Intonaco beige',
   'Grey Plaster': 'Intonaco grigio',
   'Modern Sofa': 'Divano moderno',
+  Textures: 'Texture',
   'Electrical': 'Elettrico',
   'Socket': 'Presa',
   'Double Socket': 'Presa doppia',

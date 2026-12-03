@@ -26,6 +26,7 @@ import { spriteBox } from '../../lib/spriteFit';
 import { cornerFootprint, hasWorktop, isKitchenUnit, worktopMaterial } from '../../lib/kitchenUnits';
 import { CORNER_RUN_DEPTH } from '../../lib/symbols';
 import DimensionsLayer, { DimensionPlate } from './DimensionsLayer';
+import { useCanvasColors, DRAWING_PAPER, DRAWING_WALL } from './useCanvasColors';
 import SelectionRing from '../SelectionRing';
 import { drawBridge, useDraw, toast } from '../../lib/ui';
 import { useI18n } from '../../lib/i18n';
@@ -51,7 +52,6 @@ import { resolveTypedLength, measureReducer, MEASURE_IDLE } from '../../lib/type
 /** Konva's default line height is 1.0, which crowds a wrapped room name. */
 const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
-import { useTheme, canvasColors } from '../../lib/theme';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -97,7 +97,7 @@ const LONG_PRESS_MS = 500; // matches Android's ViewConfiguration long-press
 // Handle visuals (screen-space px; divided by zoom at render to stay constant).
 
 export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => void } = {}) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const tr = useI18n();
   const wrapRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
@@ -131,6 +131,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     moveLock: st.moveLock,
     selectedIds: st.selectedIds,
     showDimensions: st.showDimensions,
+    showTextures: st.showTextures,
     units: st.units,
     fitRequest: st.fitRequest,
     pendingFurnitureType: st.pendingFurnitureType,
@@ -167,7 +168,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   })));
   const {
     walls, rooms, furniture, openings, background,
-    tool, zoom, pan, showGrid, gridSize, wallAngleLock, selection, selectedIds, showDimensions, units, moveLock,
+    tool, zoom, pan, showGrid, gridSize, wallAngleLock, selection, selectedIds, showDimensions, showTextures, units, moveLock,
   } = s;
   // "Show the floor below" (1.22.59): walls of the storey directly underneath
   // the active one, read-only. Empty when the setting is off or there is no
@@ -1733,7 +1734,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   }
 
   return (
-    <div ref={wrapRef} style={{ position: 'absolute', inset: 0 }}>
+    <div ref={wrapRef} style={{ position: 'absolute', inset: 0, background: showTextures ? undefined : DRAWING_PAPER }}>
       <Loupe
         source={loupeSource}
         at={fingerDrawing && cursor ? { x: cursor.x * zoom + pan.x, y: cursor.y * zoom + pan.y } : null}
@@ -1828,11 +1829,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               - (selection.kind === 'room' && b.id === selection.id ? 1 : 0))
             .map((r) => {
             const floorMat = FLOOR_BY_ID[r.floorMaterial];
-            const fill = floorMat?.color ?? r.color;
+            const fill = showTextures ? floorMat?.color ?? r.color : r.outdoor ? '#eef2ea' : DRAWING_PAPER;
             // A custom uploaded floor image wins; otherwise the material's
             // built-in photoreal texture drives the pattern fill.
             const texId = floorMat?.texture;
-            const textureSrc = r.texture?.src ?? (texId ? materialUrl(texId) : undefined);
+            const textureSrc = showTextures ? r.texture?.src ?? (texId ? materialUrl(texId) : undefined) : undefined;
             const textureScaleCm = r.texture
               ? r.texture.scaleCm
               : (texId ? MATERIAL_BY_ID[texId]?.scaleCm ?? 200 : 200);
@@ -1905,7 +1906,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   <Line
                     points={(wallPolys.get(w.id) ?? [start, end, end, start]).flatMap((p) => [p.x, p.y])}
                     closed
-                    fill={sel ? C.selection : C.wallBody}
+                    fill={sel ? C.selection : showTextures ? C.wallBody : DRAWING_WALL}
                     stroke={sel ? C.selection : C.wallEdge}
                     strokeWidth={1 / zoom}
                     lineJoin="round"
@@ -2322,6 +2323,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   }}
                 >
                   <FurnitureItemGraphic
+                    plain={!showTextures}
                     type={f.type}
                     shape={entry?.shape ?? 'box'}
                     width={width}
@@ -2956,7 +2958,7 @@ function WallDistanceGuides({
   zoom: number;
   units: Units;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const px = (n: number) => n / zoom;
   const legs = wallDistances(box, rotation, walls);
 
@@ -3011,7 +3013,7 @@ function FurnitureGhost({
   at: Point;
   zoom: number;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   return (
     <Group x={at.x} y={at.y} listening={false} opacity={0.75}>
       <Rect
@@ -3069,7 +3071,7 @@ function KitchenRunGhost({
 // Tape-measure overlay: a dashed line between two points with end ticks and a
 // pill-backed distance label at the midpoint (respects the units toggle).
 function MeasureView({ a, b, zoom, units }: { a: Point; b: Point; zoom: number; units: Units }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const len = dist(a, b);
   const mid = midpoint(a, b);
   const dx = (b.x - a.x) / (len || 1);
@@ -3158,7 +3160,7 @@ function DraftView({
    *  placed and would otherwise cover the number it is about to commit. */
   readoutDy: number | null;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const last = draft[draft.length - 1];
   // While typing a length, lock the ghost segment's endpoint to that distance
   // (direction still follows the mouse — angle/guide snapping still applies).
@@ -3303,7 +3305,7 @@ function hexLuma(hex: string): number {
 // the 3D model) draw the photo; fixtures without a model (toilet, bathtub, TV,
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
-  type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
+  plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
   height, mirrored = false,
 }: {
   type: string;
@@ -3319,6 +3321,8 @@ function FurnitureItemGraphic({
   selectionColor: string;
   zoom: number;
   dashed: boolean;
+  /** Line drawing: the symbol on a white footprint, never the photo. */
+  plain?: boolean;
   /** Stairs: their step count follows the height. */
   height?: number;
   mirrored?: boolean;
@@ -3326,7 +3330,7 @@ function FurnitureItemGraphic({
   // Modular kitchen units are drawn, not photographed: the old sprites were
   // renders of models they no longer use, and could not show the worktop.
   const kitchenUnit = isKitchenUnit(type);
-  const hasSprite = FURNITURE_SPRITES.has(type) && !kitchenUnit;
+  const hasSprite = !plain && FURNITURE_SPRITES.has(type) && !kitchenUnit;
   const img = useHtmlImage(hasSprite ? spriteUrl(type) : undefined);
   const outline = selected ? (
     <Rect
@@ -3369,7 +3373,7 @@ function FurnitureItemGraphic({
   // Fallback: the classic flat footprint + line symbol. A worktop is opaque
   // and can be near-black or near-white, so its symbol picks whichever ink
   // reads against it rather than the theme's.
-  const ink = worktopColor && !selected ? (hexLuma(worktopColor) > 0.5 ? '#242a33' : '#e4e7ec') : symbolColor;
+  const ink = !plain && worktopColor && !selected ? (hexLuma(worktopColor) > 0.5 ? '#242a33' : '#e4e7ec') : symbolColor;
   // Electrical points are drawing symbols, not objects: no footprint box, and the
   // orange an electrical layout is conventionally marked up in.
   const electrical = shape.startsWith('elec_');
@@ -3404,8 +3408,8 @@ function FurnitureItemGraphic({
         y={-depth / 2}
         width={width}
         height={depth}
-        fill={overhead || electrical ? undefined : worktopColor ?? color}
-        opacity={overhead ? 0.9 : worktopColor ? 0.96 : electrical ? 1 : 0.55}
+        fill={overhead || electrical ? undefined : plain ? DRAWING_PAPER : worktopColor ?? color}
+        opacity={overhead ? 0.9 : plain || worktopColor ? 0.96 : electrical ? 1 : 0.55}
         cornerRadius={kitchenUnit ? 0 : Math.min(width, depth) * 0.08}
         stroke={selected ? selectionColor : overhead ? symbolColor : electrical ? undefined : outlineColor}
         strokeWidth={(selected ? 3 : overhead ? 1.4 : 1) / zoom}
@@ -3427,7 +3431,7 @@ function WallEndpointHandle({
   onMove: (p: Point) => Point;
   onEnd: () => void;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   return (
     <Circle
       x={x}
@@ -3484,7 +3488,7 @@ function FurnitureHandles({
   onRotate: (deg: number) => void;
   onCommit: () => void;
 }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const hr = (IS_COARSE ? 11 : 7) / zoom; // corner handle radius (cm) — bigger on touch
   const grab = (IS_COARSE ? 22 : 0) / zoom; // extra invisible hit area for fingertips
   const { width, depth, position } = box;

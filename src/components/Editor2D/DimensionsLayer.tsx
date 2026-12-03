@@ -3,7 +3,7 @@ import { Group, Line, Text, Rect } from 'react-konva';
 import { useDesign } from '../../store/designStore';
 import { dist, midpoint, boundsOf } from '../../lib/geometry';
 import { formatLength, type Units } from '../../lib/units';
-import { useTheme, canvasColors } from '../../lib/theme';
+import { useCanvasColors } from './useCanvasColors';
 import { buildOpeningTags, openingKey } from '../../lib/planSchedule';
 import type { Opening, Point, Wall } from '../../types';
 
@@ -163,7 +163,7 @@ function WallDimension({
   onEdit?: (wallId: string) => void;
 }) {
   // Themed inks (legible on the light or dark canvas).
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const TEXT_COLOR = C.dimensionText;
   const PLATE_FILL = C.dimensionPlate;
   const PLATE_STROKE = C.dimensionPlateStroke;
@@ -241,7 +241,7 @@ function WallDimension({
 
 /** Exterior overall width (top) and height (left) for the whole building. */
 function OverallDimension({ walls, px, units }: { walls: Wall[]; px: (n: number) => number; units: Units }) {
-  const OVERALL_COLOR = canvasColors(useTheme((t) => t.theme)).dimensionOverall;
+  const OVERALL_COLOR = useCanvasColors().dimensionOverall;
   if (walls.length === 0) return null;
   const pts = walls.flatMap((w) => [w.start, w.end]);
   const { min, max } = boundsOf(pts);
@@ -317,7 +317,7 @@ const isStructural = (w: Wall) => w.kind !== 'fence';
  * break it up is left to the overall figure (top, left) or shown whole.
  */
 function ChainDimensions({ walls, px, zoom, units }: { walls: Wall[]; px: (n: number) => number; zoom: number; units: Units }) {
-  const COLOR = canvasColors(useTheme((t) => t.theme)).dimensionOverall;
+  const COLOR = useCanvasColors().dimensionOverall;
   const chains = useMemo(() => {
     const solid = walls.filter(isStructural);
     if (solid.length === 0) return null;
@@ -409,7 +409,7 @@ function ChainDimensions({ walls, px, zoom, units }: { walls: Wall[]; px: (n: nu
 
 /** D1 / W1 tags beside each door and window, on the side facing out of the building. */
 function OpeningTags({ walls, px, zoom }: { walls: Wall[]; px: (n: number) => number; zoom: number }) {
-  const C = canvasColors(useTheme((t) => t.theme));
+  const C = useCanvasColors();
   const openings = useDesign((s) => s.openings);
   const floors = useDesign((s) => s.floors);
   const floorGeom = useDesign((s) => s.floorGeom);

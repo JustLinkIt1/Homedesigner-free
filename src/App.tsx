@@ -1,31 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
-import {
-  Minus,
-  Plus,
-  Maximize2,
-  Grid3x3,
-  Ruler,
-  House,
-  Footprints,
-  Image as ImageIcon,
-  Camera,
-  ChevronDown,
-  Sofa,
-  SlidersHorizontal,
-  Lightbulb,
-  Fence,
-  Sun,
-  Moon,
-  PenTool,
-  X,
-  Crown,
-  Sparkles,
-  RotateCcw,
-  RotateCw,
-  Play,
-  Layers2,
-} from 'lucide-react';
+import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette } from 'lucide-react';
 import Toolbar from './components/Toolbar';
 import { floorBelowId } from './lib/floorUnderlay';
 import ToolDock from './components/ToolDock';
@@ -87,7 +62,7 @@ const AiPlanDialog = lazy(() => import('./components/AiPlanDialog'));
 
 export default function App() {
   const {
-    view, setView, walls, tool, setTool, zoom, showGrid, setZoom, setShowGrid,
+    view, setView, walls, tool, setTool, zoom, showGrid, showTextures, setShowTextures, setZoom, setShowGrid,
     showDimensions, setShowDimensions, dollhouse, setDollhouse,
     walkMode, setWalkMode, pendingFurnitureType, setPendingFurniture, selection,
     units, setUnits,
@@ -111,6 +86,8 @@ export default function App() {
     setTool: s.setTool,
     zoom: s.zoom,
     showGrid: s.showGrid,
+    showTextures: s.showTextures,
+    setShowTextures: s.setShowTextures,
     setZoom: s.setZoom,
     setShowGrid: s.setShowGrid,
     showDimensions: s.showDimensions,
@@ -836,6 +813,10 @@ export default function App() {
                 <label className="toggle" data-tip={t('Dimensions')} aria-label={t('Dimensions')}>
                   <input type="checkbox" checked={showDimensions} onChange={(e) => setShowDimensions(e.target.checked)} />
                   <Ruler className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Dimensions')}</span>
+                </label>
+                <label className="toggle" data-tip={t('Textures')} aria-label={t('Textures')}>
+                  <input type="checkbox" checked={showTextures} onChange={(e) => setShowTextures(e.target.checked)} />
+                  <Palette className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Textures')}</span>
                 </label>
                 {multiFloor && (
                   <label

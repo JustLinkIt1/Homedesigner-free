@@ -510,6 +510,7 @@ export const NL: Record<string, string> = {
   'Beige Plaster': 'Beige stucwerk',
   'Grey Plaster': 'Grijs stucwerk',
   'Modern Sofa': 'Moderne bank',
+  Textures: 'Texturen',
   'Electrical': 'Elektra',
   'Socket': 'Stopcontact',
   'Double Socket': 'Dubbel stopcontact',
