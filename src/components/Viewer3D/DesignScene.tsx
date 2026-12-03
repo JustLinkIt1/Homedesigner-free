@@ -24,6 +24,8 @@ import { toast } from '../../lib/ui';
 import { t as translate } from '../../lib/i18n';
 import { useRemoteCatalog } from '../../lib/remoteCatalog';
 import Furniture3D from './Furniture3D';
+import GrassTufts from './GrassTufts';
+import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial } from './reflections';
 import type { CustomTexture, FloorGeom, FurnitureItem, Opening, Point, Roof, Room, Wall, WallFaceFinish, WallFaceRange } from '../../types';
 
 export const M = 0.01; // cm -> m
@@ -634,6 +636,7 @@ function FenceMesh({
     >
       {geos.frame && <mesh geometry={geos.frame} material={mats.frame} castShadow receiveShadow />}
       {geos.infill && <mesh geometry={geos.infill} material={mats.infill} castShadow={wall.fenceStyle !== 'glass'} receiveShadow />}
+      {geos.infill && wall.fenceStyle === 'glass' && <GlassSheenMesh geometry={geos.infill} />}
     </group>
   );
 }
@@ -726,10 +729,12 @@ const STONE = '#d8d4cb';
  *  view out from indoors is unchanged. */
 function OutsideGlass({ x, y, z, w, h, outSide }: { x: number; y: number; z: number; w: number; h: number; outSide: 1 | -1 }) {
   return (
-    <mesh position={[x, y, z]} rotation={[0, outSide === 1 ? 0 : Math.PI, 0]}>
-      <planeGeometry args={[w, h]} />
-      <meshStandardMaterial color="#27333d" transparent opacity={0.66} roughness={0.08} metalness={0.55} envMapIntensity={1.5} depthWrite={false} />
-    </mesh>
+    <>
+      <mesh position={[x, y, z]} rotation={[0, outSide === 1 ? 0 : Math.PI, 0]} material={outsideGlassMaterial()}>
+        <planeGeometry args={[w, h]} />
+      </mesh>
+      <GlassSheenPlane x={x} y={y} z={z + outSide * 0.002} w={w} h={h} outSide={outSide} />
+    </>
   );
 }
 
@@ -941,6 +946,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
                 thickness={0.01}
               />
             </mesh>
+            {exterior && <GlassSheenPlane x={0} y={ph / 2} z={outSide * 0.008} w={pw - bar * 2} h={ph - bar * 2} outSide={outSide} />}
             {/* stiles */}
             <mesh position={[-half + bar / 2, ph / 2, 0]} castShadow>
               <boxGeometry args={[bar, ph, 0.045]} />{frameMat}
@@ -1497,6 +1503,21 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
   );
 }
 
+/** The roughness FloorMesh gives a room's floor (same rules, without the textures). */
+function floorRoughness(room: Room): number {
+  const mat = FLOOR_BY_ID[room.floorMaterial];
+  if (room.texture) return room.texture.roughness ?? 0.6;
+  const builtIn = mat?.texture ? MATERIAL_BY_ID[mat.texture]?.roughness : undefined;
+  return builtIn ?? FLOOR_ROUGHNESS[mat?.kind ?? 'wood'];
+}
+
+/** Indoor floors polished enough to mirror the room, for the floor reflection. */
+function polishedFloors(rooms: Room[], stairsBelow: FurnitureItem[]) {
+  return rooms
+    .filter((r) => !r.outdoor && r.points.length >= 3 && floorRoughness(r) <= GLOSS_ROUGHNESS)
+    .map((r) => ({ shape: roomShape(r, stairsBelow), gloss: glossOf(floorRoughness(r)) }));
+}
+
 function FloorMesh({ room, stairsBelow, onTap }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void }) {
   const geometry = useMemo(() => {
     return new THREE.ShapeGeometry(roomShape(room, stairsBelow));
@@ -1690,6 +1711,11 @@ function FloorContent({
 }) {
   const selection = useDesign((s) => s.selection);
   const select = useDesign((s) => s.select);
+  const polished = useMemo(() => polishedFloors(geom.rooms, stairsBelow), [geom.rooms, stairsBelow]);
+  const lawns = useMemo(
+    () => geom.rooms.filter((r) => r.outdoor && r.points.length >= 3 && FLOOR_BY_ID[r.floorMaterial]?.ground === 'grass').map((r) => r.points),
+    [geom.rooms],
+  );
   // Bay windows add three short walls, their glazing and a floor patch each.
   const bays = useMemo(() => bayParts(geom.walls, geom.openings, geom.rooms), [geom.walls, geom.openings, geom.rooms]);
   const openingsByWall = useMemo(() => {
@@ -1814,6 +1840,8 @@ function FloorContent({
       {bayFloors.map((r) => (
         <FloorMesh key={r.id} room={r} stairsBelow={NO_STAIRS} />
       ))}
+      <FloorGloss rooms={polished} />
+      <GrassTufts lawns={lawns} color={GROUND_DEFAULTS.grass.color} />
       </group>
       <group name="walls">
       {geom.walls.map((w) => (
@@ -1892,6 +1920,7 @@ export default function DesignScene({
   onSurfaceTap,
   useRenderModels = false,
   stairCut = 'planes',
+  reflections = 'glass',
 }: {
   interactive?: boolean;
   dollhouse?: boolean;
@@ -1905,7 +1934,11 @@ export default function DesignScene({
    *  clipping planes (the 3D view and raster Photo), or its geometry itself
    *  for the path tracer, which ignores clipping planes. */
   stairCut?: 'planes' | 'geometry';
+  /** Sky reflections on glass ('glass'), plus the room mirrored in polished
+   *  floors ('full', a second scene render). 'off' for the path tracer. */
+  reflections?: 'off' | 'glass' | 'full';
 }) {
+  const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full' }), [reflections]);
   // Subscribe once for the entire scene so a cached/fetched cloud manifest can
   // replace procedural fallbacks even if 3D opened before the request finished.
   const cloudCatalog = useRemoteCatalog();
@@ -2010,7 +2043,7 @@ export default function DesignScene({
     if (floorGeom[next.id]) aboveByFloor.set(f.id, floorGeom[next.id]);
   }
   return (
-    <>
+    <ReflectionsContext.Provider value={reflect}>
       {visible.map((f) => {
         const geom = floorGeom[f.id];
         if (!geom) return null;
@@ -2040,6 +2073,6 @@ export default function DesignScene({
           />
         );
       })}
-    </>
+    </ReflectionsContext.Provider>
   );
 }

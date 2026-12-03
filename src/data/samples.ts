@@ -930,7 +930,7 @@ function modernVilla(): MaybeFloored {
   const FRONTS = '#2f4a3e'; // deep green, handleless
   const WORKTOP = 'quartz_white';
   // Large-format porcelain, 600 x 600: what a house like this is tiled in.
-  const TILE = { src: materialUrl('porcelain_600'), scaleCm: 60, roughness: 0.4, metalness: 0.03 };
+  const TILE = { src: materialUrl('porcelain_600'), scaleCm: 60, roughness: 0.3, metalness: 0.03 };
   const ku = (type: string, x: number, y: number, rotation = 0): FurnitureItem => {
     const f = fur(type, x, y, rotation);
     // The hood keeps its steel finish; everything else gets the green fronts.

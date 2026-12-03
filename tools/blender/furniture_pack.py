@@ -29,6 +29,7 @@ MATS = {
     'bark': ('bark.jpg', 0.60, 0.95, 0.0, None),
     'foliage': ('foliage.jpg', 1.20, 0.85, 0.0, None),   # tree canopies
     'leaf': ('foliage.jpg', 0.45, 0.6, 0.0, None),       # house plants
+    'leafcard': ('leafcard.png', 1.0, 0.7, 0.0, None),   # cut-out leaf sprays (make_leafcard.py)
     'shade': ('linen.jpg', 0.40, 0.9, 0.0, None),        # lampshade, lit from inside
     'ceramic': (None, 1.0, 0.55, 0.0, (0.80, 0.78, 0.74, 1)),
     'soil': (None, 1.0, 1.0, 0.0, (0.05, 0.035, 0.025, 1)),
@@ -58,6 +59,8 @@ def material(name):
         node = nodes.new('ShaderNodeTexImage')
         node.image = img
         mat.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Base Color'])
+        if name == 'leafcard':
+            mat.node_tree.links.new(node.outputs['Alpha'], bsdf.inputs['Alpha'])
     else:
         bsdf.inputs['Base Color'].default_value = colour
     if name == 'shade':
@@ -319,19 +322,93 @@ def snake_plant(name):
     return join(name, parts)
 
 
+def leaf_cards(sprays, centre):
+    """Cut-out leaf sprays as one mesh. Each spray is (stalk point, direction it grows,
+    the way it faces, size). Normals fan out from `centre`, so the canopy shades as one
+    soft mass instead of a pile of flat cards."""
+    me = bpy.data.meshes.new('cards')
+    bm = bmesh.new()
+    uv = bm.loops.layers.uv.verify()
+    for origin, up, facing, size in sprays:
+        right = up.cross(facing).normalized()
+        a, b = origin - right * size / 2, origin + right * size / 2
+        face = bm.faces.new([bm.verts.new(p) for p in (a, b, b + up * size, a + up * size)])
+        for loop, t in zip(face.loops, ((0, 0), (1, 0), (1, 1), (0, 1))):
+            loop[uv].uv = t
+        face.smooth = True
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('cards', me)
+    bpy.context.collection.objects.link(o)
+    me.uv_layers[0].name = 'UVMap'  # the same layer as every other part, or the join keeps two
+    me.materials.append(material('leafcard'))
+    me.normals_split_custom_set_from_vertices([(v.co - centre).normalized() for v in me.vertices])
+    return o
+
+
+def fit(o, width, height):
+    """Scale a finished model to `width` across and `height` tall, on the floor."""
+    d = o.dimensions
+    k = width / max(d.x, d.y)
+    o.scale = (k, k, height / d.z)
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.transform_apply(location=False, rotation=False, scale=True)
+    return o
+
+
 def tree(name, radius, height, trunk_r, subdiv=2, seed=1):
-    """A rounded broadleaf tree: bark trunk under a cluster of foliage blobs."""
+    """A broadleaf tree: bark trunk and limbs, a leafy canopy, and cut-out leaf sprays
+    over it that break up the outline and give it depth."""
     random.seed(seed)
     centre = height - radius * 0.95
-    parts = [frustum(trunk_r, trunk_r * 0.55, centre, (0, 0), 0, 'bark', verts=12)]
-    parts.append(blob(radius * 0.72, (0, 0, centre), 'foliage', subdiv, seed=seed))
+    c0 = Vector((0, 0, centre))
+    parts = [frustum(trunk_r, trunk_r * 0.5, centre + radius * 0.2, (0, 0), 0, 'bark', verts=12)]
+    lumps = [(c0, radius * 0.56)]
     for i in range(6):
-        az = math.radians(i * 60 + random.uniform(-12, 12))
-        dist = radius * 0.46
-        z = centre + radius * random.uniform(-0.22, 0.18)
-        parts.append(blob(radius * random.uniform(0.44, 0.52), (math.cos(az) * dist, math.sin(az) * dist, z), 'foliage', subdiv, seed=seed + i + 1))
-    parts.append(blob(radius * 0.5, (radius * 0.05, -radius * 0.04, centre + radius * 0.45), 'foliage', subdiv, seed=seed + 9))
-    return join(name, parts)
+        az = math.radians(i * 60 + random.uniform(-14, 14))
+        dist = radius * random.uniform(0.36, 0.44)
+        z = centre + radius * random.uniform(-0.2, 0.2)
+        lumps.append((Vector((math.cos(az) * dist, math.sin(az) * dist, z)), radius * random.uniform(0.34, 0.42)))
+    lumps.append((Vector((radius * 0.05, -radius * 0.04, centre + radius * 0.42)), radius * 0.4))
+    for i, (c, r) in enumerate(lumps):
+        parts.append(blob(r, tuple(c), 'foliage', subdiv, seed=seed + i))
+    # Limbs from the trunk out to the side lumps, where they show through the leaves.
+    fork = Vector((0, 0, centre - radius * 0.55))
+    for c, r in lumps[1:7:2]:
+        v = c - fork
+        bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=trunk_r * 0.42, radius2=trunk_r * 0.16, depth=v.length, location=tuple(fork + v / 2))
+        limb = bpy.context.active_object
+        limb.rotation_euler = v.to_track_quat('Z', 'Y').to_euler()
+        parts.append(finish(limb, 'bark', 0.0))
+    sprays = []
+    for bi, (c, r) in enumerate(lumps):
+        n = max(56, round(130 * (r / (radius * 0.56)) ** 2))
+        for k in range(n):
+            z = 1 - 2 * (k + 0.5) / n
+            ang = k * 2.39996 + bi
+            ring = math.sqrt(max(0.0, 1 - z * z))
+            out = Vector((math.cos(ang) * ring, math.sin(ang) * ring, z))
+            if out.z < -0.75:
+                continue  # nobody sees the underside; a few stragglers are enough
+            p = c + Vector((out.x * r, out.y * r, out.z * r * 0.88)) * 0.86
+            if any(o is not c and (p - o).length < q * 0.55 for o, q in lumps):
+                continue  # buried inside a neighbouring lump
+            jitter = Vector((random.uniform(-1, 1), random.uniform(-1, 1), random.uniform(-1, 1)))
+            size = r * random.uniform(0.9, 1.35)
+            if random.random() < 0.45:
+                # A spray growing outwards: this is what frays the silhouette.
+                up = (out + jitter * 0.4).normalized()
+                facing = up.cross(jitter).normalized()
+                sprays.append((p - up * size * 0.25, up, facing, size))
+            else:
+                # A spray lying on the canopy, facing out.
+                facing = (out + jitter * 0.45).normalized()
+                up = facing.cross(jitter).normalized()
+                sprays.append((p - up * size * 0.5, up, facing, size))
+    parts.append(leaf_cards(sprays, c0))
+    return fit(join(name, parts), radius * 2, height)
 
 
 def rbox(size, loc, mat, bevel=0.01, rot=(0, 0, 0), segments=2):
@@ -550,6 +627,28 @@ PACK = [
 ]
 
 
+def cut_out(path, names=('hd_leafcard',)):
+    """Mark the leaf-spray material in an exported GLB as an alpha cut-out seen from
+    both sides. Done on the file so it does not depend on the exporter's version."""
+    import json, struct
+    data = open(path, 'rb').read()
+    magic, version, _total = struct.unpack('<III', data[:12])
+    jlen, jtype = struct.unpack('<II', data[12:20])
+    doc = json.loads(data[20:20 + jlen])
+    rest = data[20 + jlen:]
+    hit = False
+    for m in doc.get('materials', []):
+        if m.get('name') in names:
+            m['alphaMode'], m['alphaCutoff'], m['doubleSided'] = 'MASK', 0.5, True
+            hit = True
+    if not hit:
+        return
+    js = json.dumps(doc, separators=(',', ':')).encode()
+    js += b' ' * ((4 - len(js) % 4) % 4)
+    with open(path, 'wb') as f:
+        f.write(struct.pack('<III', magic, version, 20 + len(js) + len(rest)) + struct.pack('<II', len(js), jtype) + js + rest)
+
+
 def build_all(export=True):
     bpy.ops.object.select_all(action='SELECT')
     bpy.ops.object.delete()
@@ -566,6 +665,7 @@ def build_all(export=True):
             bpy.context.view_layer.objects.active = o
             path = os.path.join(OUT, name + '.glb')
             bpy.ops.export_scene.gltf(filepath=path, export_format='GLB', use_selection=True, export_apply=True, export_yup=True)
+            cut_out(path)
             size = os.path.getsize(path)
         else:
             size = 0

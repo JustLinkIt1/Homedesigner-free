@@ -4,6 +4,7 @@ import {
   OrbitControls, Environment, Lightformer, ContactShadows,
 } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
+import { setReflectionDaylight } from './reflections';
 import { ToneMappingMode } from 'postprocessing';
 import { Pathtracer, usePathtracer } from '@react-three/gpu-pathtracer';
 import { GradientEquirectTexture } from 'three-gpu-pathtracer';
@@ -138,7 +139,7 @@ function PathtracedContent({
 
   return (
     <>
-      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels stairCut="geometry" />
+      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels stairCut="geometry" reflections="off" />
       <OrbitControls
         makeDefault
         target={center}
@@ -199,6 +200,7 @@ function RasterContent({
     center[2] + sun.dir[2] * radius * 1.5,
   ];
   const sky = skyPalette(sun.day, sun.moon);
+  setReflectionDaylight(sun.day); // glass mirrors a bright sky by day, almost nothing at night
   const k = 0.18 + sun.light * 0.82;
 
   return (
@@ -229,7 +231,7 @@ function RasterContent({
         <meshStandardMaterial color="#e6e8eb" roughness={1} />
       </mesh>
 
-      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} />
+      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile ? 'glass' : 'full'} />
 
       {!mobile && <EffectComposer ref={composerRef} multisampling={4} enableNormalPass>
         <N8AO aoRadius={0.6} intensity={1.35} distanceFalloff={1} halfRes />
