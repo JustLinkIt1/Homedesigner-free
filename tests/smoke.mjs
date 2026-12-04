@@ -958,10 +958,23 @@ if (process.env.SMOKE_SKIP_3D) {
       && await page.locator('.catalog.docked .cat-section', { hasText: 'Favourites' }).isVisible().catch(() => false),
   );
   await settleIdle('catalog 3D preview');
-  await page.locator('.catalog.docked .catalog-preview-3d').click({ ...CLICK_3D, force: true });
+  // "View in 3D" only ever turns the preview on (setInteractivePreview(true)), so a second
+  // press is harmless. Under software GL a forced click can be lost while the main thread
+  // stalls; and the preview is a lazy chunk (CatalogPreview), which a cold dev server
+  // compiles on first use, taking longer than WAIT_3D on a busy machine. So: confirm the
+  // press landed (the static card goes away), press once more if not, then give the lazy
+  // chunk a second budget. Test timing only (EXEC cycle 524).
+  const preview3dButton = page.locator('.catalog.docked .catalog-preview-3d');
+  await preview3dButton.click({ ...CLICK_3D, force: true });
+  const pressLanded = await page.locator('.catalog.docked .catalog-preview-static')
+    .waitFor({ state: 'detached', timeout: 30000 }).then(() => true).catch(() => false);
+  if (!pressLanded) {
+    await settleIdle('catalog 3D preview retry');
+    await preview3dButton.click({ ...CLICK_3D, force: true }).catch(() => {});
+  }
   check(
     'on-demand catalog 3D preview opens',
-    await page.waitForSelector('.catalog.docked .catalog-preview-canvas', { timeout: WAIT_3D }).then(() => true).catch(() => false),
+    await page.waitForSelector('.catalog.docked .catalog-preview-canvas', { timeout: WAIT_3D * 2 }).then(() => true).catch(() => false),
   );
   // ---- Pro items are legible before they are tapped ------------------------
   // Reported: "the user has no idea it is a paid feature, only after clicking on
