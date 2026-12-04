@@ -23,7 +23,7 @@ export interface PointsState {
   balance: number; features: Record<string, { points: number }>; packs: PointPack[]; cardCheckout: boolean;
   /** Provider-backed tools this server can run. Absent on an older Worker,
    *  which is read as "none" so the app never offers a tool that would 404. */
-  available?: { design_review?: boolean; voice_tour?: boolean; plan_design?: boolean; plan_chat?: boolean };
+  available?: { design_review?: boolean; voice_tour?: boolean; plan_design?: boolean };
 }
 
 async function aiRequest<T>(path: string, body: unknown, read: (response: Response) => Promise<T>, timeoutMs = 30_000): Promise<T> {

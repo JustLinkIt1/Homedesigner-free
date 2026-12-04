@@ -40,8 +40,7 @@ export type FeatureId =
   | 'text_to_layout'
   | 'design_review'
   | 'voice_tour'
-  | 'plan_design'
-  | 'plan_chat';
+  | 'plan_design';
 
 interface FeaturePrice {
   /** Points charged. Must satisfy G1 against `maxCostUsd`. */
@@ -95,15 +94,6 @@ export const FEATURES: Record<FeatureId, FeaturePrice> = {
    * $0.080. See ai-plan.ts for the caps.
    */
   plan_design: { points: 300, maxCostUsd: 0.1, label: 'AI plan' },
-  /**
-   * One chat edit of one storey, at the same Claude rates as above. Input is
-   * capped in ai-chat.ts: instructions (~900 tokens), the app's capability
-   * list (5,600 characters), the storey in words (5,200) and the request
-   * (300), about 4,100 tokens = $0.0164. Output is CHAT_MAX_TOKENS = $0.020.
-   * 100 points is the smallest price G1 allows for that worst case, and it is
-   * what is left of the free grant after one AI plan.
-   */
-  plan_chat: { points: 100, maxCostUsd: 0.0365, label: 'AI plan edit' },
 };
 
 /**
