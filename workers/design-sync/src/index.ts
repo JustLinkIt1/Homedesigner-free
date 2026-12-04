@@ -19,7 +19,7 @@ import {
   describePlan, planImageBase64, reviewFocus, reviewPrompt, roomLabels, speechLanguage,
   tourPrompt, validVoiceId, validateReview, validateTourScript,
 } from './ai-advisor';
-import { claudeJson, elevenLabsSpeech, toBase64 } from './ai-providers';
+import { claudeJson, elevenLabsSpeech, toBase64, type ClaudeUsage } from './ai-providers';
 import {
   MAX_PREVIOUS_PLAN_CHARS, PLAN_MAX_TOKENS, PLAN_SCHEMA, compilePlan, planBrief, planChange, planPrompt,
   sanitizePlan, type PlanSource,
@@ -1648,6 +1648,20 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
 }
 
 /**
+ * One structured line per metered Claude call in the Workers Logs (observability
+ * is on in wrangler.jsonc). No account id, no request text: tokens, the cost they
+ * imply at CLAUDE_MODEL list rates ($4 in / $20 out per million), and what the
+ * call was worth to the customer. `usage` is null when no reply came back
+ * (network error, timeout).
+ */
+function logAiUsage(feature: string, usage: ClaudeUsage | null, extra: Record<string, unknown>): void {
+  const costUsd = usage
+    ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * 4e-6 + usage.outputTokens * 20e-6).toFixed(6))
+    : null;
+  console.log(JSON.stringify({ event: 'ai_usage', feature, ...(usage ?? { inputTokens: null, outputTokens: null }), costUsd, ...extra }));
+}
+
+/**
  * "Ask AI to change the plan". The app sends one storey in words, what the app
  * can do, and the customer's request; the answer is a reply, edit operations
  * for the app to apply, and whatever was asked for that could not be done.
@@ -1679,12 +1693,17 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
   const pro = identity.emailVerified && await isProSubject(env, identity.subject);
 
   const prompt = chatPrompt(`${plan}\nThe customer ${pro ? 'has' : 'does not have'} Pro.`, capabilities, wanted, language);
+  // Real token use per call (cycle 544): checked against plan_chat.maxCostUsd and
+  // the $0.049 a Pro buyer's 100 points net. One Claude call per edit; there is
+  // no repair pass, so `repair` is always false and kept only to make that explicit.
+  let usage: ClaudeUsage | null = null;
   const outcome = await runMetered(
     env.COMMUNITY, identity.subject, 'plan_chat',
     `plan_chat:${identity.subject}:${key}`,
     async () => {
       const answer = sanitizeChat(await claudeJson(apiKey, {
         ...prompt, schema: CHAT_SCHEMA, maxTokens: CHAT_MAX_TOKENS, effort: 'low',
+        onUsage: (u) => { usage = u; },
       }));
       await logUnmet(env.COMMUNITY, answer.unmet, language, appVersion);
       // Nothing changed and something was refused: refund, and let the reply be the message.
@@ -1694,6 +1713,13 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
       return answer;
     },
   );
+  logAiUsage('plan_chat', usage, {
+    charged: outcome.ok ? outcome.charged : 0,
+    refunded: !outcome.ok && outcome.reason === 'failed',
+    ops: outcome.ok ? outcome.result.ops.length : 0,
+    repair: false,
+    appVersion,
+  });
   if (!outcome.ok) return meteredError(request, outcome);
   return json(request, {
     reply: outcome.result.reply, ops: outcome.result.ops, unmet: outcome.result.unmet.length,

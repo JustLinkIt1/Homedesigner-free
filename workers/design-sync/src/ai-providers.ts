@@ -22,6 +22,18 @@ interface ClaudeJsonRequest {
   effort?: 'low' | 'medium';
   /** One attempt, this long. Defaults to 50 seconds. */
   timeoutMs?: number;
+  /** Called once with the token usage of the reply, before its contents are
+   *  checked, so a call that is later refunded is still counted. */
+  onUsage?: (usage: ClaudeUsage) => void;
+}
+
+/** Tokens one call actually used, for checking a feature's real cost. */
+export interface ClaudeUsage {
+  inputTokens: number;
+  outputTokens: number;
+  cacheReadTokens: number;
+  cacheWriteTokens: number;
+  stopReason: string | null;
 }
 
 /**
@@ -69,6 +81,18 @@ export async function claudeJson(apiKey: string, request: ClaudeJsonRequest): Pr
       throw new Error('The AI designer could not answer. Your points were returned; please try again.', { cause: error });
     }
     throw new Error('The AI designer could not be reached. Your points were returned; please try again.', { cause: error });
+  }
+
+  try {
+    request.onUsage?.({
+      inputTokens: response.usage?.input_tokens ?? 0,
+      outputTokens: response.usage?.output_tokens ?? 0,
+      cacheReadTokens: response.usage?.cache_read_input_tokens ?? 0,
+      cacheWriteTokens: response.usage?.cache_creation_input_tokens ?? 0,
+      stopReason: response.stop_reason ?? null,
+    });
+  } catch {
+    /* accounting must never fail the customer's request */
   }
 
   if (response.stop_reason === 'refusal') {
