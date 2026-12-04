@@ -307,7 +307,7 @@ export default function App() {
         toast.error(translate('This plan link has expired or was removed.'));
         return;
       }
-      const { blueprint, exterior, roof } = result.plan;
+      const { blueprint, exterior, roof, units: planUnits } = result.plan;
       const pro = useProStore.getState().isPro;
       const design = useDesign.getState();
       const hasWork = Object.values(design.floorGeom).some((geom) => geom.walls.length || geom.rooms.length || geom.furniture.length);
@@ -333,6 +333,9 @@ export default function App() {
         roof,
       }));
       useDesign.getState().setDollhouse(false);
+      // A plan drawn from someone's own measurements says which units they
+      // used, so their sizes read the way they wrote them.
+      if (planUnits) useDesign.getState().setUnits(planUnits);
       // Furnished plans open in 3D (what the person was shown); empty rooms
       // from the kitchen-layout pages open in 2D, where units are placed.
       // Setting the view here is not a toolbar exit from 3D, so it never
