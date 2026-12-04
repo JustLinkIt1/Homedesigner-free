@@ -28,7 +28,7 @@ import GrassTufts from './GrassTufts';
 import { outdoorGroundTint } from './daylightRig';
 import { sunModel } from '../../lib/sun';
 import Flues from './Flues';
-import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, setWindowGlow } from './reflections';
+import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, nightGlassMaterial, setWindowGlow } from './reflections';
 import { useNightGlow } from './ExteriorLights';
 import type { CustomTexture, FloorGeom, FurnitureItem, Opening, Point, Roof, Room, Wall, WallFaceFinish, WallFaceRange } from '../../types';
 
@@ -732,14 +732,14 @@ const STONE = '#d8d4cb';
  *  and mirror-like. The plain pane alone lets the lit room show through, and
  *  from the garden every window read as a pale blank board. One-sided, so the
  *  view out from indoors is unchanged. */
-function OutsideGlass({ x, y, z, w, h, outSide }: { x: number; y: number; z: number; w: number; h: number; outSide: 1 | -1 }) {
+function OutsideGlass({ x, y, z, w, h, outSide, nightOnly = false }: { x: number; y: number; z: number; w: number; h: number; outSide: 1 | -1; nightOnly?: boolean }) {
   setWindowGlow(useNightGlow()); // one shared pane material: every window follows the clock together
   return (
     <>
-      <mesh position={[x, y, z]} rotation={[0, outSide === 1 ? 0 : Math.PI, 0]} material={outsideGlassMaterial()}>
+      <mesh position={[x, y, z]} rotation={[0, outSide === 1 ? 0 : Math.PI, 0]} material={nightOnly ? nightGlassMaterial() : outsideGlassMaterial()}>
         <planeGeometry args={[w, h]} />
       </mesh>
-      <GlassSheenPlane x={x} y={y} z={z + outSide * 0.002} w={w} h={h} outSide={outSide} />
+      {!nightOnly && <GlassSheenPlane x={x} y={y} z={z + outSide * 0.002} w={w} h={h} outSide={outSide} />}
     </>
   );
 }
@@ -1062,8 +1062,10 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
   const transom = exterior && plain && h >= 1.15;
   return (
     <group>
-      {exterior && o.style !== 'casement' && (
-        <OutsideGlass x={cx} y={sill + h / 2} z={outSide * (td * 0.25 + 0.004)} w={w} h={h} outSide={outSide} />
+      {/* A casement stands open, so it has no backing pane by day; from dusk it
+          gets the same glowing pane as every other window. */}
+      {exterior && (
+        <OutsideGlass x={cx} y={sill + h / 2} z={outSide * (td * 0.25 + 0.004)} w={w} h={h} outSide={outSide} nightOnly={o.style === 'casement'} />
       )}
       {exterior && <WindowDressing cx={cx} sill={sill} w={w} h={h} thickness={thickness} outSide={outSide} />}
       {Array.from({ length: lights - 1 }, (_, i) => (

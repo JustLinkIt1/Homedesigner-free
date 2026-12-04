@@ -1100,7 +1100,7 @@ function modernVilla(): MaybeFloored {
       fur('ext_wall_light', 30, 1567),
       fur('ext_wall_light', 600, 1567),
       fur('ext_wall_light', 1030, 1567),
-      fur('ext_wall_light', 480, -17, 180),
+      fur('ext_wall_light', 610, -17, 180), // on the pier between the sink window and the slider
       fur('ext_wall_light', 1020, -17, 180),
       fur('ext_wall_light', 1067, 1180, 270),
       fur('ext_bollard', 600, 1900),
