@@ -1655,10 +1655,17 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
  * (network error, timeout).
  */
 function logAiUsage(feature: string, usage: ClaudeUsage | null, extra: Record<string, unknown>): void {
-  const costUsd = usage
-    ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * 4e-6 + usage.outputTokens * 20e-6).toFixed(6))
-    : null;
-  console.log(JSON.stringify({ event: 'ai_usage', feature, ...(usage ?? { inputTokens: null, outputTokens: null }), costUsd, ...extra }));
+  try {
+    // claudeJson sets no cache_control, so cache tokens are 0; if caching is ever
+    // turned on, price reads and writes at their own rates here.
+    const costUsd = usage
+      ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * 4e-6 + usage.outputTokens * 20e-6).toFixed(6))
+      : null;
+    const tokens = usage ?? { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, stopReason: null };
+    console.log(JSON.stringify({ event: 'ai_usage', feature, ...tokens, costUsd, ...extra }));
+  } catch {
+    /* accounting must never fail the customer's request */
+  }
 }
 
 /**
@@ -1714,6 +1721,7 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
     },
   );
   logAiUsage('plan_chat', usage, {
+    outcome: outcome.ok ? 'ok' : outcome.reason,
     charged: outcome.ok ? outcome.charged : 0,
     refunded: !outcome.ok && outcome.reason === 'failed',
     ops: outcome.ok ? outcome.result.ops.length : 0,
