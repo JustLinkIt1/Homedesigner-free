@@ -365,6 +365,8 @@ export default function Toolbar({
       <div className="view-toggle">
         <button
           className={s.view === '2d' ? 'active' : ''}
+          aria-label={t('2D Plan')}
+          data-tip={t('2D Plan')}
           onClick={() => {
             const from = s.view;
             s.setView('2d');
@@ -384,6 +386,8 @@ export default function Toolbar({
         </button>
         <button
           className={s.view === '3d' ? 'active' : ''}
+          aria-label={t('3D View')}
+          data-tip={t('3D View')}
           onClick={() => {
             // Stash a plan thumbnail while the 2D canvas is still mounted, so a
             // project the user only ever viewed in 3D still gets a preview.
