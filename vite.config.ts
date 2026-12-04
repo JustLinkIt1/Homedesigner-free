@@ -54,7 +54,19 @@ export default defineConfig({
     dedupe: ['three', 'three-mesh-bvh'],
   },
   optimizeDeps: {
-    include: ['pdfjs-dist'],
+    // The 3D stack is pre-bundled at dev-server start (dev only; the production build is
+    // unaffected). Discovered lazily on the first 3D view, Vite re-optimized these mid-session
+    // and reloaded the page ("optimized dependencies changed. reloading"), which failed the
+    // smoke's catalog 3D preview check on cold runs of 1.22.62 and 1.22.63 alike (EXEC cycle 524).
+    include: [
+      'pdfjs-dist',
+      '@react-three/fiber',
+      '@react-three/drei',
+      '@react-three/postprocessing',
+      'postprocessing',
+      'three/examples/jsm/objects/Reflector.js',
+      'three/examples/jsm/utils/BufferGeometryUtils.js',
+    ],
     // The path tracer + BVH ship large modules; pre-bundling avoids dev hiccups.
     // libredwg ships an emscripten wasm next to its glue; optimizing it would
     // relocate the glue away from the wasm (404 → HTML → magic-word crash).
