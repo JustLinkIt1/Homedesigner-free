@@ -1654,17 +1654,37 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
  * call was worth to the customer. `usage` is null when no reply came back
  * (network error, timeout).
  */
-function logAiUsage(feature: string, usage: ClaudeUsage | null, extra: Record<string, unknown>): void {
+async function logAiUsage(
+  db: D1Database,
+  feature: string,
+  usage: ClaudeUsage | null,
+  extra: { outcome: string; charged: number; refunded: boolean; ops: number; repair: boolean; appVersion: string | null },
+): Promise<void> {
+  let costUsd: number | null = null;
   try {
     // claudeJson sets no cache_control, so cache tokens are 0; if caching is ever
     // turned on, price reads and writes at their own rates here.
-    const costUsd = usage
+    costUsd = usage
       ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * 4e-6 + usage.outputTokens * 20e-6).toFixed(6))
       : null;
     const tokens = usage ?? { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, stopReason: null };
     console.log(JSON.stringify({ event: 'ai_usage', feature, ...tokens, costUsd, ...extra }));
   } catch {
     /* accounting must never fail the customer's request */
+  }
+  // The durable copy (migration 0016): Workers Logs expire before a two-week read.
+  try {
+    await db.prepare(
+      `INSERT INTO ai_usage (feature, input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, stop_reason,
+         cost_usd, outcome, charged, refunded, ops, repair, app_version, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    ).bind(
+      feature, usage?.inputTokens ?? null, usage?.outputTokens ?? null, usage?.cacheReadTokens ?? null,
+      usage?.cacheWriteTokens ?? null, usage?.stopReason ?? null, costUsd, extra.outcome, extra.charged,
+      extra.refunded ? 1 : 0, extra.ops, extra.repair ? 1 : 0, extra.appVersion, Date.now(),
+    ).run();
+  } catch (error) {
+    console.error('ai_usage row was not written', error instanceof Error ? error.message : error);
   }
 }
 
@@ -1720,7 +1740,7 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
       return answer;
     },
   );
-  logAiUsage('plan_chat', usage, {
+  await logAiUsage(env.COMMUNITY, 'plan_chat', usage, {
     outcome: outcome.ok ? 'ok' : outcome.reason,
     charged: outcome.ok ? outcome.charged : 0,
     refunded: !outcome.ok && outcome.reason === 'failed',
