@@ -890,7 +890,7 @@ if (process.env.SMOKE_SKIP_3D) {
     .catch(() => 'timeout');
   check(
     'cloud catalog manifest loads',
-    /ready/.test(cloudStatus ?? '') && await page.locator('.catalog.docked .cat-item', { hasText: 'Cloud Smoke Chair' })
+    (cloudStatus ?? '').split(' ').includes('ready') && await page.locator('.catalog.docked .cat-item', { hasText: 'Cloud Smoke Chair' })
       .waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false),
     `status: ${cloudStatus}`,
   );
