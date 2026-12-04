@@ -880,10 +880,19 @@ if (process.env.SMOKE_SKIP_3D) {
   await objectsButton.click(CLICK_3D);
   check('3D object catalog opens', await page.locator('.catalog.docked')
     .waitFor({ state: 'visible', timeout: WAIT_3D }).then(() => true).catch(() => false));
+  // The manifest fetch tolerates a frozen page (stallTolerantTimeout, up to
+  // 30 s), and smoke's software-GL 3D compile freezes it, so wait for the
+  // catalog's own visible status to settle (ready or offline, <= 45 s) before
+  // looking for the chair. Ending offline still fails the check.
+  const cloudStatus = await page.locator('.catalog.docked .catalog-cloud-status.ready, .catalog.docked .catalog-cloud-status.offline')
+    .first().waitFor({ state: 'visible', timeout: 45000 })
+    .then(() => page.locator('.catalog.docked .catalog-cloud-status').first().getAttribute('class'))
+    .catch(() => 'timeout');
   check(
     'cloud catalog manifest loads',
-    await page.locator('.catalog.docked .cat-item', { hasText: 'Cloud Smoke Chair' })
+    /ready/.test(cloudStatus ?? '') && await page.locator('.catalog.docked .cat-item', { hasText: 'Cloud Smoke Chair' })
       .waitFor({ state: 'visible', timeout: 10000 }).then(() => true).catch(() => false),
+    `status: ${cloudStatus}`,
   );
   const cloudTv = await page.evaluate(async () => {
     const { modelDefinition } = await import('/src/components/Viewer3D/GltfFurniture.tsx');
