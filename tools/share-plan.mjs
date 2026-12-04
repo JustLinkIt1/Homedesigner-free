@@ -7,7 +7,8 @@
 //
 // The blueprint is the same file tools/make-plan-sample.mjs renders: the AI
 // plan format (title, widthCm, depthCm, floors with rooms and openings), with
-// an optional "exterior" and "roof".
+// an optional "exterior" and "roof", and an optional "units" ("imperial" for a
+// plan measured in feet: the link then opens showing feet).
 //
 // Nothing is sent anywhere. This writes <blueprint>.share.sql next to the
 // blueprint and prints the link it will answer to. Run that SQL against the
@@ -53,6 +54,8 @@ const payload = JSON.stringify({
   })),
   ...(bp.exterior ? { exterior: bp.exterior } : {}),
   ...(bp.roof ? { roof: bp.roof } : {}),
+  // "units": "imperial" opens the plan showing feet and inches.
+  ...(bp.units === 'imperial' || bp.units === 'metric' ? { units: bp.units } : {}),
 });
 if (payload.length > 60000) {
   console.error(`That plan is ${payload.length} characters; the limit is 60000.`);

@@ -10,6 +10,7 @@
 
 import { ROOM_FILL, isBlueprint, type Blueprint, type BlueprintOpening } from './aiPlan';
 import type { Roof, RoofCovering, RoofType } from '../types';
+import type { Units } from './units';
 
 const BASE = (import.meta.env.VITE_CLOUD_SYNC_URL ?? '').replace(/\/$/, '');
 const ID = /^[a-z0-9]{10,24}$/;
@@ -23,6 +24,9 @@ export interface SharedPlan {
   blueprint: Blueprint;
   exterior?: { color: string; material?: string };
   roof?: Roof;
+  /** The units the plan was drawn in, when the sender said: a plan sent to
+   *  someone who measured in feet opens showing feet. */
+  units?: Units;
 }
 
 export type SharedPlanResult =
@@ -67,7 +71,8 @@ function parseRoof(value: unknown): Roof | undefined {
  */
 export function parseSharedPlan(value: unknown): SharedPlan | null {
   if (!isBlueprint(value)) return null;
-  const raw = value as Blueprint & { exterior?: unknown; roof?: unknown };
+  const raw = value as Blueprint & { exterior?: unknown; roof?: unknown; units?: unknown };
+  const { units } = raw;
   if (!within(raw.widthCm, 100, 10000) || !within(raw.depthCm, 100, 10000)) return null;
   const floors: Blueprint['floors'] = [];
   for (const floor of raw.floors) {
@@ -100,6 +105,7 @@ export function parseSharedPlan(value: unknown): SharedPlan | null {
     },
     exterior: parseExterior(raw.exterior),
     roof: parseRoof(raw.roof),
+    ...(units === 'imperial' || units === 'metric' ? { units } : {}),
   };
 }
 

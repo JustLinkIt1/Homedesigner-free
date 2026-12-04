@@ -72,6 +72,11 @@ check('id: missing, short, long or odd ids are refused',
   check('a well-formed plan is accepted', !!parsed && parsed.blueprint.floors[0].rooms.length === 2 && parsed.blueprint.floors[0].openings.length === 3);
   check('finish and roof come through', parsed.exterior.material === 'brick_wall_001' && parsed.roof.type === 'gable' && parsed.roof.pitch === 40);
   check('notes and source never come from a link', parsed.blueprint.notes === '' && parsed.blueprint.source === null);
+  check('units: none unless the plan says', !('units' in parsed));
+  check('units: feet or metres come through',
+    parseSharedPlan({ ...good(), units: 'imperial' }).units === 'imperial' && parseSharedPlan({ ...good(), units: 'metric' }).units === 'metric');
+  const oddUnits = parseSharedPlan({ ...good(), units: 'cubits' });
+  check('units: anything else is dropped, the plan still opens', !!oddUnits && !('units' in oddUnits));
   const snap = plans.blueprintToSnapshot(parsed.blueprint, { allowPro: false, exterior: parsed.exterior, roof: parsed.roof });
   const geom = Object.values(snap.floorGeom)[0];
   check('the builder makes a furnished project from it',
