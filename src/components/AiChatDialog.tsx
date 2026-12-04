@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MessageSquareText, Sparkles, Undo2 } from 'lucide-react';
+import { playChange } from '../lib/playPlanChange';
 import Modal from './Modal';
 import AiPointPacks from './AiPointPacks';
 import { aiJson, type PointsState } from '../lib/aiRender';
@@ -21,7 +22,7 @@ interface Line {
 }
 
 /** The server allows this many characters of plan description (MAX_CHAT_PLAN_CHARS). */
-const MAX_PLAN_CHARS = 5200;
+const MAX_PLAN_CHARS = 7000;
 const CHAT_TIMEOUT_MS = 70_000;
 
 /**
@@ -45,6 +46,9 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState('');
   const [text, setText] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
+  /** The dialog steps aside after an edit so the change can be seen happening. */
+  const [peek, setPeek] = useState(false);
+  const stopAnimation = useRef<() => void>(() => undefined);
   const inFlight = useRef(false);
   const alive = useRef(true);
   const end = useRef<HTMLDivElement>(null);
@@ -56,7 +60,7 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     alive.current = true;
     if (account) void reload().catch((e) => { if (alive.current) setError(e instanceof Error ? e.message : String(e)); });
-    return () => { alive.current = false; };
+    return () => { alive.current = false; stopAnimation.current(); };
   }, [account, reload]);
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [lines, busy]);
 
@@ -83,14 +87,18 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
     const design = useDesign.getState();
     const plan = { walls: design.walls, rooms: design.rooms, openings: design.openings, furniture: design.furniture };
     const storey = design.floors.find((f) => f.id === design.activeFloorId)?.name ?? 'This storey';
-    const described = describePlan(plan, storey);
+    // A big furnished storey is sent without furniture positions rather than refused.
+    let described = describePlan(plan, storey);
+    if (described.length > MAX_PLAN_CHARS) described = describePlan(plan, storey, { positions: false });
     if (described.length > MAX_PLAN_CHARS) throw new Error(t('This storey is too large for the assistant. Try it on a smaller plan.'));
+    // The last few turns, so "do it your way" means something to the assistant.
+    const history = lines.slice(-6).map(({ who, text: said }) => ({ who, text: said.slice(0, 240) }));
     setLines((current) => [...current, { who: 'you', text: wanted }]);
     setText('');
     let result: ChatResult;
     try {
       result = await aiJson<ChatResult>('/v1/ai/plan-chat', {
-        plan: described, capabilities: capabilityBrief(), request: wanted,
+        plan: described, capabilities: capabilityBrief(), request: wanted, history,
         language: useLang.getState().lang, appVersion: APP_VERSION, idempotencyKey: crypto.randomUUID(),
       }, CHAT_TIMEOUT_MS);
     } catch (e) {
@@ -106,7 +114,13 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
     const live = { walls: now.walls, rooms: now.rooms, openings: now.openings, furniture: now.furniture };
     const outcome = applyPlanOps(live, Array.isArray(result.ops) ? result.ops : [], { allowPro: isPro });
     const changed = outcome.results.some((r) => r.ok);
-    if (changed) now.applyPlanEdit(outcome.plan);
+    if (changed) {
+      now.applyPlanEdit(outcome.plan);
+      const after = useDesign.getState().furniture;
+      setPeek(true);
+      stopAnimation.current();
+      stopAnimation.current = playChange(live.furniture, after, () => undefined);
+    }
     setLines((current) => [...current, {
       who: 'ai', text: result.reply, changed,
       notes: outcome.results.map((r) => (r.ok ? `✓ ${r.message}` : `✗ ${r.message}`)),
@@ -114,9 +128,33 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
   });
 
   const undo = (index: number) => {
+    stopAnimation.current();
     useDesign.getState().undo();
     setLines((current) => current.map((line, i) => (i === index ? { ...line, changed: false, notes: [...(line.notes ?? []), t('Undone.')] } : line)));
   };
+
+  const last = lines[lines.length - 1];
+  if (peek && last?.who === 'ai') {
+    return (
+      <div className="ai-chat-peek" role="status" aria-live="polite" style={{
+        position: 'fixed', left: '50%', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)',
+        zIndex: 60, width: 'min(560px, calc(100vw - 24px))', padding: '10px 12px', borderRadius: 14,
+        background: 'var(--panel, #1c2230)', color: 'var(--text, #fff)', boxShadow: '0 8px 28px rgba(0,0,0,.35)',
+        display: 'flex', flexDirection: 'column', gap: 8,
+      }}>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
+          <MessageSquareText className="icon" style={{ flex: 'none', marginTop: 2 }} />
+          <span style={{ fontSize: 14, lineHeight: 1.35 }}>{last.text}</span>
+        </div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+          {last.changed && (
+            <button className="btn" onClick={() => undo(lines.length - 1)}><Undo2 className="icon" /> {t('Undo this change')}</button>
+          )}
+          <button className="btn primary" onClick={() => { stopAnimation.current(); setPeek(false); }}>{t('Back to chat')}</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <Modal open onClose={onClose} className="ai-design-dialog ai-chat-dialog" labelledBy="ai-chat-title">
@@ -133,7 +171,7 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
             {points && !available && <p role="status">{t('The assistant is not available yet. Please check back soon.')}</p>}
             <section className="ai-tool-card ai-premium-card">
               {lines.length === 0 && (
-                <p className="ai-fineprint">{t('For example: "Make the kitchen one metre wider", "Add a window on the north wall of the bedroom", "Put a sofa and a coffee table in the living room".')}</p>
+                <p className="ai-fineprint">{t('For example: "Furnish the bedroom", "Arrange the living room around the TV", "Make the kitchen one metre wider".')}</p>
               )}
               <div role="log" aria-live="polite" style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: '42vh', overflowY: 'auto' }}>
                 {lines.map((line, index) => (

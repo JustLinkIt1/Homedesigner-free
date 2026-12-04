@@ -97,13 +97,14 @@ export const FEATURES: Record<FeatureId, FeaturePrice> = {
   plan_design: { points: 300, maxCostUsd: 0.1, label: 'AI plan' },
   /**
    * One chat edit of one storey, at the same Claude rates as above. Input is
-   * capped in ai-chat.ts: instructions (~900 tokens), the app's capability
-   * list (5,600 characters), the storey in words (5,200) and the request
-   * (300), about 4,100 tokens = $0.0164. Output is CHAT_MAX_TOKENS = $0.020.
-   * 100 points is the smallest price G1 allows for that worst case, and it is
-   * what is left of the free grant after one AI plan.
+   * capped in ai-chat.ts: instructions (~4,700 characters), the app's
+   * capability list (4,000), the storey in words (7,000), the last chat turns
+   * (800) and the request (300), about 4,800 tokens = $0.0193. Output is
+   * CHAT_MAX_TOKENS (880, one short line per edit) = $0.0176. 100 points is
+   * the smallest price G1 allows for that worst case, and it is what is left of
+   * the free grant after one AI plan. tests/plan-chat.mjs recomputes this.
    */
-  plan_chat: { points: 100, maxCostUsd: 0.0365, label: 'AI plan edit' },
+  plan_chat: { points: 100, maxCostUsd: 0.0372, label: 'AI plan edit' },
 };
 
 /**

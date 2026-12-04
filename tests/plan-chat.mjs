@@ -16,6 +16,7 @@ writeFileSync(entry, `
 export * from '${sourceRoot}/src/lib/planChat.ts';
 export { checkPlan } from '${sourceRoot}/src/lib/planCheck.ts';
 export { SAMPLES } from '${sourceRoot}/src/data/samples.ts';
+export * from '${sourceRoot}/src/lib/planChangeAnimation.ts';
 `);
 const bundle = join(dir, 'app.mjs');
 try {
@@ -26,7 +27,7 @@ try {
 } finally {
   rmSync(entry, { force: true });
 }
-const { describePlan, applyPlanOps, capabilityBrief, openingRefs, checkPlan, SAMPLES } = await import(pathToFileURL(bundle).href);
+const { describePlan, applyPlanOps, capabilityBrief, openingRefs, checkPlan, SAMPLES, changeTracks, frameAt, totalMs } = await import(pathToFileURL(bundle).href);
 rmSync(dir, { recursive: true, force: true });
 
 let failed = 0;
@@ -59,8 +60,58 @@ check('describes each room with its size', /Kitchen: 4 x 3 m, 12\.0 m2/.test(tex
 check('names the neighbours by side', text.includes('Kitchen') && /Kitchen.*Beside it: east: Lounge/.test(text) && /Lounge.*Beside it: west: Kitchen/.test(text));
 check('gives every opening a reference', text.includes('door 1') && text.includes('door 2') && text.includes('window 1'));
 check('says where a door leads', /door 1 \(0\.9 m, to Lounge\)/.test(text) && /door 2 \(0\.9 m, to outside\)/.test(text), text);
-check('lists furniture by room', /Lounge.*Furniture: sofa\./.test(text));
+check('lists furniture by room, with a reference, size, centre and facing', /Lounge.*Furniture: sofa 1 \[\d+x\d+@\d+,\d+ [NSEW]\]/.test(text), text);
+check('a big storey can be described without positions', !/\[/.test(describePlan(house(), 'Ground floor', { positions: false })) && describePlan(house(), 'Ground floor', { positions: false }).includes('sofa 1'));
 check('an empty plan says so', describePlan({ walls: [], rooms: [], openings: [], furniture: [] }).includes('empty'));
+
+// --- layout: exact placement, references, whole-room furnishing (1.22.66)
+{
+  let q = run([{ op: 'place_furniture', item: 'sofa 1', x: 650, y: 230, rotation: 180 }]);
+  const sofa = q.plan.furniture.find((f) => f.id === 'f1');
+  check('place_furniture moves a piece by its reference to an exact spot and turn', okAll(q) && Math.abs(sofa.position.y - 230) <= 20 && sofa.rotation === 180, why(q));
+  q = run([{ op: 'place_furniture', item: 'side_table', x: 500, y: 150, rotation: 0 }]);
+  const added = q.plan.furniture.find((f) => f.type === 'side_table');
+  check('place_furniture adds a catalogue piece at a position', okAll(q) && added && Math.abs(added.position.x - 500) <= 1 && Math.abs(added.position.y - 150) <= 1, why(q));
+  q = run([{ op: 'place_furniture', item: 'side_table', x: 650, y: 60, rotation: 0 }]);
+  const nudged = q.plan.furniture.find((f) => f.type === 'side_table');
+  check('a piece asked onto another is nudged to the nearest free spot', okAll(q) && nudged && Math.hypot(nudged.position.x - 650, nudged.position.y - 60) > 40, why(q));
+  q = run([{ op: 'place_furniture', item: 'side_table', x: 2000, y: 2000 }]);
+  check('a position outside every room is refused', !q.results[0].ok && /not inside a room/.test(q.results[0].message));
+  q = run([{ op: 'place_furniture', item: 'armchair', x: 500, y: 150 }]);
+  check('place_furniture keeps Pro pieces for Pro', !q.results[0].ok && /Pro/.test(q.results[0].message));
+  q = run([{ op: 'remove_furniture', item: 'sofa 1' }]);
+  check('remove_furniture takes a reference', okAll(q) && q.plan.furniture.length === 0, why(q));
+  q = run([{ op: 'move_furniture', item: 'sofa 1', place: 'south' }]);
+  check('move_furniture by reference needs no room', okAll(q) && q.plan.furniture[0].position.y > 150, why(q));
+  q = run([{ op: 'furnish_room', room: 'Lounge', style: 'living' }]);
+  const inLounge = q.plan.furniture.filter((f) => f.position.x > 400);
+  check('furnish_room replaces a room\'s furniture with the app\'s own furnishing', okAll(q) && inLounge.length >= 3 && !q.plan.furniture.some((f) => f.id === 'f1'), why(q));
+  q = run([{ op: 'furnish_room', room: 'Kitchen' }]);
+  check('furnish_room guesses the type from the room name', okAll(q) && q.plan.furniture.some((f) => f.type === 'stove' || f.type === 'fridge'), why(q));
+  const refsText = describePlan(applyPlanOps(house(), [{ op: 'add_furniture', item: 'sofa', room: 'Kitchen' }]).plan);
+  check('references number each type in plan order', refsText.includes('sofa 1') && refsText.includes('sofa 2'));
+}
+
+// --- the change animation
+{
+  const before = house().furniture;
+  const moved = { ...before[0], position: { x: 650, y: 230 }, rotation: 180 };
+  const fresh = { id: 'n1', type: 'side_table', name: 'Side table', position: { x: 500, y: 150 }, rotation: 0, width: 50, depth: 50, height: 55, color: '#888' };
+  const after = [moved, fresh];
+  const tracks = changeTracks(before, after);
+  check('animation: one track per changed piece, moves before additions', tracks.length === 2 && tracks[0].id === 'f1' && tracks[1].id === 'n1' && tracks[1].start > tracks[0].start);
+  const first = frameAt(after, tracks, 0);
+  check('animation: starts from the old layout, new pieces not yet shown', first.length === 1 && first[0].position.y === 60);
+  const mid = frameAt(after, tracks, 250);
+  const sofaMid = mid.find((f) => f.id === 'f1');
+  check('animation: a moved piece slides between its old and new place', sofaMid.position.y > 60 && sofaMid.position.y < 230);
+  check('animation: ends exactly on the committed plan', frameAt(after, tracks, totalMs(tracks)) === after);
+  const removed = changeTracks(before, []);
+  check('animation: a removed piece shrinks away then goes', frameAt([], removed, 100).length === 1 && frameAt([], removed, 100)[0].width < 200 && frameAt([], removed, totalMs(removed)).length === 0);
+  const many = changeTracks([], Array.from({ length: 60 }, (_, i) => ({ ...fresh, id: `m${i}` })));
+  check('animation: never longer than its cap however much changed', totalMs(many) <= 3200 + 1);
+  check('animation: unchanged pieces keep their identity (no re-render)', changeTracks(before, before).length === 0);
+}
 
 // --- furniture
 let r = run([{ op: 'add_furniture', item: 'bed_double', room: 'Kitchen', place: 'north' }], house(), { allowPro: false });
@@ -161,7 +212,7 @@ for (const s of SAMPLES) {
   const built = s.build();
   const floors = built.floorGeom ? Object.values(built.floorGeom) : [built];
   const sizes = floors.map((g) => describePlan(g).length);
-  check(`${s.id}: describes in under 5200 characters a storey`, sizes.every((n) => n > 40 && n < 5200), sizes.join(','));
+  check(`${s.id}: describes in under 7000 characters a storey`, sizes.every((n) => n > 40 && n < 7000), sizes.join(','));
   const g = floors[0];
   const indoor = g.rooms.find((x) => !x.outdoor);
   if (!indoor) continue;
@@ -191,6 +242,20 @@ for (const s of SAMPLES) {
       { kind: 'made_up', wanted: 'x' },
     ],
   });
+  const lineOp = chat.parseOpLine('place_furniture item="dining chair 2" x=310 y=240.5 rotation=90 colour=red');
+  check('an operation line is read into fields', lineOp.op === 'place_furniture' && lineOp.item === 'dining chair 2' && lineOp.x === 310 && lineOp.y === 240.5 && lineOp.rotation === 90 && !('colour' in lineOp));
+  const lines = chat.sanitizeChat({ reply: 'Done.', ops: ['place_furniture item=sofa x=310 y=240 rotation=180', 'furnish_room room="Main bedroom" style=bedroom', 'blow_up room=Kitchen'], unmet: [] });
+  check('the server takes operation lines and drops unknown ones', lines.ops.length === 2 && lines.ops[0].x === 310 && lines.ops[0].rotation === 180 && lines.ops[1].room === 'Main bedroom');
+  const legacy = chat.sanitizeChat({ reply: 'Done.', ops: ['place_furniture item=sofa x=1 y=1', 'set_floor room=Kitchen material=oak'], unmet: [] }, false);
+  check('an app older than 1.22.66 never gets operations it does not know', legacy.ops.length === 1 && legacy.ops[0].op === 'set_floor');
+  check('which app versions know the layout operations', chat.knowsNewChatOps('1.22.66') && chat.knowsNewChatOps('1.23.0') && !chat.knowsNewChatOps('1.22.65') && !chat.knowsNewChatOps(null));
+  const hist = chat.chatHistory([...Array.from({ length: 9 }, (_, i) => ({ who: i % 2 ? 'ai' : 'you', text: `turn ${i}` })), { who: 'system', text: 'x' }, 'junk']);
+  check('chat history keeps the last turns, in order, and drops anything malformed', hist.length === 6 && hist[0].text === 'turn 3' && hist[5].text === 'turn 8', JSON.stringify(hist));
+  check('chat history is capped in characters', chat.chatHistory(Array.from({ length: 6 }, () => ({ who: 'you', text: 'x'.repeat(240) }))).reduce((n, t) => n + t.text.length, 0) <= chat.MAX_CHAT_HISTORY_CHARS);
+  const withHistory = chat.chatPrompt('plan', 'caps', 'do it', 'en', [{ who: 'you', text: 'make the terrace realistic' }, { who: 'ai', text: 'Done.' }]);
+  check('the prompt carries earlier turns before the request', /EARLIER IN THIS CHAT\nCustomer: make the terrace realistic\nYou: Done\.\n\nTHE REQUEST\ndo it$/.test(withHistory.user));
+  check('the prompt tells the assistant to act rather than ask', /Act, do not ask/.test(withHistory.system) && /Never answer with only a question/.test(withHistory.system));
+  check('an old app is not told about operations it lacks', !chat.chatPrompt('p', 'c', 'r', 'en', [], false).system.includes('place_furniture'));
   check('server keeps known operations and drops unknown ones', answer.ops.length === 2 && answer.ops[0].op === 'add_furniture' && answer.ops[1].op === 'move_wall');
   check('server clamps numbers and rejects unknown sides', answer.ops[0].width === 2000 && answer.ops[1].side === null && answer.ops[1].by === 1000);
   check('unmet requests are scrubbed of contact details', answer.unmet.length === 1 && !/@|7700|https/.test(answer.unmet[0].wanted) && /paint walls blue/.test(answer.unmet[0].wanted), answer.unmet[0]?.wanted);
@@ -210,7 +275,12 @@ for (const s of SAMPLES) {
   const points = readFileSync(join(root, 'workers/design-sync/src/points.ts'), 'utf-8');
   const price = /plan_chat:\s*\{\s*points:\s*(\d+),\s*maxCostUsd:\s*([0-9.]+)/.exec(points);
   const usdPerPoint = Number(/USD_PER_POINT = ([0-9.]+)/.exec(points)[1]);
-  const inputTokens = 900 + (chat.MAX_CHAT_CAPABILITY_CHARS + chat.MAX_CHAT_PLAN_CHARS + chat.MAX_CHAT_REQUEST_CHARS) / 3.5;
+  check('the capability list the app sends fits the server cap with room to grow', capabilityBrief().length <= chat.MAX_CHAT_CAPABILITY_CHARS - 300, `${capabilityBrief().length}`);
+  const dialog = readFileSync(join(root, 'src/components/AiChatDialog.tsx'), 'utf-8');
+  check('app and server agree on the plan text cap', dialog.includes(`const MAX_PLAN_CHARS = ${chat.MAX_CHAT_PLAN_CHARS};`));
+  // The instructions as sent, plus every capped input at its cap, plus labels and the Pro line.
+  const system = chat.chatPrompt('', '', '', 'en', [], true).system.length;
+  const inputTokens = (system + 200 + chat.MAX_CHAT_CAPABILITY_CHARS + chat.MAX_CHAT_PLAN_CHARS + chat.MAX_CHAT_REQUEST_CHARS + chat.MAX_CHAT_HISTORY_CHARS + 6 * 12) / 3.5;
   const worst = (inputTokens * 4 + chat.CHAT_MAX_TOKENS * 20) / 1e6;
   check('the chat price covers its worst case', price && Number(price[1]) * usdPerPoint >= Number(price[2]) && Number(price[2]) >= worst - 1e-9, `${price?.[1]} points, max ${price?.[2]}, worst ${worst.toFixed(4)}`);
   const worker = readFileSync(join(root, 'workers/design-sync/src/index.ts'), 'utf-8');

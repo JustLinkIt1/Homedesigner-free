@@ -25,8 +25,8 @@ import {
   sanitizePlan, type PlanSource,
 } from './ai-plan';
 import {
-  CHAT_MAX_TOKENS, CHAT_SCHEMA, chatCapabilityText, chatLanguage, chatPlanText, chatPrompt, chatRequest, logUnmet,
-  sanitizeChat,
+  CHAT_MAX_TOKENS, CHAT_SCHEMA, chatCapabilityText, chatHistory, chatLanguage, chatPlanText, chatPrompt, chatRequest,
+  knowsNewChatOps, logUnmet, sanitizeChat,
 } from './ai-chat';
 import { stripeSignatureValid } from './stripe';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
@@ -1719,7 +1719,11 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
   const appVersion = typeof body.appVersion === 'string' && /^\d+\.\d+\.\d+$/.test(body.appVersion) ? body.appVersion : null;
   const pro = identity.emailVerified && await isProSubject(env, identity.subject);
 
-  const prompt = chatPrompt(`${plan}\nThe customer ${pro ? 'has' : 'does not have'} Pro.`, capabilities, wanted, language);
+  // Apps from 1.22.66 send the last few turns and know the two layout operations.
+  const newOps = knowsNewChatOps(appVersion);
+  const prompt = chatPrompt(
+    `${plan}\nThe customer ${pro ? 'has' : 'does not have'} Pro.`, capabilities, wanted, language, chatHistory(body.history), newOps,
+  );
   // Real token use per call (cycle 544): checked against plan_chat.maxCostUsd and
   // the $0.049 a Pro buyer's 100 points net. One Claude call per edit; there is
   // no repair pass, so `repair` is always false and kept only to make that explicit.
@@ -1731,7 +1735,7 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
       const answer = sanitizeChat(await claudeJson(apiKey, {
         ...prompt, schema: CHAT_SCHEMA, maxTokens: CHAT_MAX_TOKENS, effort: 'low',
         onUsage: (u) => { usage = u; },
-      }));
+      }), newOps);
       await logUnmet(env.COMMUNITY, answer.unmet, language, appVersion);
       // Nothing changed and something was refused: refund, and let the reply be the message.
       if (answer.ops.length === 0 && answer.unmet.length > 0) {
