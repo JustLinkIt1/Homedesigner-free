@@ -96,6 +96,7 @@ const SHEEN_GAIN = 2.0;
 const PANE_GAIN = 1.5;
 let sheen: THREE.MeshPhysicalMaterial | null = null;
 let pane: THREE.MeshStandardMaterial | null = null;
+let nightPane: THREE.MeshStandardMaterial | null = null;
 let daylight = 1;
 
 /** The reflective layer over a sheet of glass: black, so it only ever adds light. */
@@ -122,12 +123,29 @@ export function outsideGlassMaterial(): THREE.MeshStandardMaterial {
   return pane;
 }
 
+/** The same pane for an opening that stands open by day (a casement with its
+ *  sash swung out has no backing pane): not drawn at all in daylight, and from
+ *  dusk it fades in to match the other windows, so the opening glows with them. */
+export function nightGlassMaterial(): THREE.MeshStandardMaterial {
+  if (!nightPane) {
+    nightPane = outsideGlassMaterial().clone();
+    nightPane.opacity = 0;
+    nightPane.visible = false;
+  }
+  return nightPane;
+}
+
 /** Lit rooms behind the glass: from dusk, with the Lights switch on, every
  *  outside window pane glows warm. `glow` is 0 by day, 1 at night. */
 export function setWindowGlow(glow: number) {
   const m = outsideGlassMaterial();
   m.emissive.set('#ffbf7a');
   m.emissiveIntensity = 1.5 * glow;
+  const n = nightGlassMaterial();
+  n.emissive.copy(m.emissive);
+  n.emissiveIntensity = m.emissiveIntensity;
+  n.opacity = m.opacity * Math.min(1, glow * 3);
+  n.visible = glow > 0;
 }
 
 /** Follow the clock: glass mirrors a bright sky by day and next to nothing at night. */
@@ -135,6 +153,7 @@ export function setReflectionDaylight(day: number) {
   daylight = 0.06 + 0.94 * Math.max(0, Math.min(1, day));
   if (sheen) sheen.envMapIntensity = SHEEN_GAIN * daylight;
   if (pane) pane.envMapIntensity = PANE_GAIN * daylight;
+  if (nightPane) nightPane.envMapIntensity = PANE_GAIN * daylight;
 }
 
 /** Sky reflection on the outside face of a pane. `outSide` is the wall's outdoor side. */
