@@ -7,7 +7,7 @@
 // few triangles, runs on a phone, and can be shaped to look the way an
 // architectural photograph does. They come up as the daylight goes, with the
 // Lights switch.
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { sunModel } from '../../lib/sun';
@@ -188,10 +188,38 @@ export function ExtBollard({ w, h }: { w: number; h: number }) {
   );
 }
 
+/**
+ * Real lights for in-ground uplights, capped. Every point light in the scene is
+ * a cost in every lit material, and changing how many there are makes three.js
+ * rebuild every shader — which is what stuttered when the Time of day slider
+ * crossed dusk and the uplights' lights mounted and unmounted together.
+ * So the first UPLIGHT_LIGHTS uplights to mount each keep one light for as long
+ * as they are mounted (dark by day, intensity follows the glow), and the rest
+ * light their tree with the painted shaft only. The light count then never
+ * changes with the time of day.
+ */
+export const UPLIGHT_LIGHTS = 4;
+const uplightSlots = new Set<symbol>();
+function useUplightSlot(): boolean {
+  const [has, setHas] = useState(false);
+  useEffect(() => {
+    if (uplightSlots.size >= UPLIGHT_LIGHTS) return undefined;
+    const id = Symbol('uplight');
+    uplightSlots.add(id);
+    setHas(true);
+    return () => {
+      uplightSlots.delete(id);
+      setHas(false);
+    };
+  }, []);
+  return has;
+}
+
 /** In-ground uplight: lights what stands over it (a tree, a wall, a column). */
 export function ExtUplight({ w, h }: { w: number; h: number }) {
   const glow = useNightGlow();
   const beam = useGlowMaterial(beamTexture(), WARM, glow * 0.28);
+  const lit = useUplightSlot();
   const r = w * 0.45;
   return (
     <group>
@@ -208,10 +236,12 @@ export function ExtUplight({ w, h }: { w: number; h: number }) {
               <planeGeometry args={[1.3, 2.6]} />
             </mesh>
           ))}
-          {/* One real light, so the leaves and the wall above it are actually lit. */}
-          <pointLight position={[0, h + 0.5, 0]} intensity={7 * glow} distance={6} decay={1.6} color={WARM} />
         </>
       )}
+      {/* One real light, so the leaves and the wall above it are actually lit.
+          Mounted for the uplight's whole life (dark by day) so dusk never
+          changes the scene's light count; see UPLIGHT_LIGHTS. */}
+      {lit && <pointLight position={[0, h + 0.5, 0]} intensity={7 * glow} distance={6} decay={1.6} color={WARM} />}
       <GroundPool y={0.02} radius={0.7} color={WARM} glow={glow * 0.5} />
     </group>
   );
