@@ -312,11 +312,11 @@ function PlanCard() {
             {pick ? t('Cancel move') : t('Move floor by two points')}
           </button>
         </div>
-        <div className="prop-row">
+        <div className="prop-row move-by-row">
           <label>{t('Move by')}</label>
-          <div style={{ display: 'flex', gap: 6, alignItems: 'center', minWidth: 0, flex: 1 }}>
-            <input type="number" inputMode="decimal" aria-label={`X (${unitLabel})`} placeholder={`X ${unitLabel}`} value={mx} onChange={(e) => setMx(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
-            <input type="number" inputMode="decimal" aria-label={`Y (${unitLabel})`} placeholder={`Y ${unitLabel}`} value={my} onChange={(e) => setMy(e.target.value)} style={{ flex: 1, minWidth: 0 }} />
+          <div className="move-by-fields">
+            <input type="number" inputMode="decimal" aria-label={`X (${unitLabel})`} placeholder={`X ${unitLabel}`} value={mx} onChange={(e) => setMx(e.target.value)} />
+            <input type="number" inputMode="decimal" aria-label={`Y (${unitLabel})`} placeholder={`Y ${unitLabel}`} value={my} onChange={(e) => setMy(e.target.value)} />
             <button
               className="btn"
               disabled={!(Number(mx) || Number(my))}

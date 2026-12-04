@@ -517,6 +517,60 @@ button.brand:hover .brand-name {
   color: var(--brand);
 }
 
+/* Desktop header fit (1.22.63). The full header needs up to ~1430 px in the
+   longest languages (nl, de, fr), so at 1280 the 2D/3D switch ran off the right
+   edge ("3D Vie..."). Secondary labels fold to their icons step by step, the
+   switch keeps its words longest; every folded control keeps its tooltip and
+   accessible name. Phones (<= 880px) have their own layout further down. */
+@media (min-width: 881px) and (max-width: 1480px) {
+  .toolbar .import-btn,
+  .toolbar .export-btn-wrap > .tbtn {
+    width: 38px;
+    padding: 0;
+    justify-content: center;
+  }
+  .toolbar .import-btn > span,
+  .toolbar .export-btn-wrap > .tbtn > span {
+    display: none;
+  }
+  .brand-name {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 881px) and (max-width: 1300px) {
+  .saved-badge-text {
+    display: none;
+  }
+  .project-name {
+    width: 120px;
+  }
+  .view-toggle button {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+}
+@media (min-width: 881px) and (max-width: 1200px) {
+  .brand-name {
+    display: none;
+  }
+  .brand {
+    padding-right: 6px;
+  }
+}
+@media (min-width: 881px) and (max-width: 1060px) {
+  .view-toggle button span {
+    display: none;
+  }
+  .toolbar-account {
+    margin-right: 4px;
+  }
+}
+@media (min-width: 881px) and (max-width: 960px) {
+  .project {
+    display: none;
+  }
+}
+
 /* ---------- Layout ---------- */
 .body {
   flex: 1;
@@ -1052,6 +1106,31 @@ button.brand:hover .brand-name {
 }
 .prop-row:last-child {
   margin-bottom: 0;
+}
+/* "Move by [X] [Y] [Move]": in German the label and button are both
+   "Verschieben..." and pushed the button off the card. The fields and button
+   drop to their own line when they do not fit beside the label, and the
+   button drops under the fields rather than squeezing them ("X cm"). */
+.prop-row.move-by-row {
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.prop-row.move-by-row .move-by-fields {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  flex: 1 1 190px;
+  min-width: 0;
+}
+.prop-row.move-by-row .move-by-fields input {
+  flex: 1 1 68px;
+  width: 68px;
+  min-width: 68px;
+}
+.prop-row.move-by-row .move-by-fields .btn {
+  flex: 1 0 auto;
+  white-space: nowrap;
 }
 .prop-row label {
   font-size: 12.5px;
@@ -5338,9 +5417,11 @@ button.brand:hover .brand-name {
     opacity: 1;
     pointer-events: auto;
   }
+  /* A flex row, not three equal grid tracks: each tab starts from its own
+     label width and shares the spare room, so a long label ("Bearbeiten")
+     borrows from a short neighbour ("Bauen") instead of being cut. */
   .mobile-tabs {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
     position: fixed;
     bottom: calc(10px + env(safe-area-inset-bottom));
     right: 12px;
@@ -5358,8 +5439,9 @@ button.brand:hover .brand-name {
     align-items: center;
     justify-content: center;
     gap: 6px;
+    flex: 1 1 auto;
     height: 46px;
-    padding: 0 8px;
+    padding: 0 6px;
     border-radius: 13px;
     background: transparent;
     border: 0;
@@ -5393,9 +5475,6 @@ button.brand:hover .brand-name {
   }
   .mobile-tabs button:active {
     transform: scale(0.96);
-  }
-  .mobile-tabs.two {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .mobile-selection-dock {
     position: fixed;
