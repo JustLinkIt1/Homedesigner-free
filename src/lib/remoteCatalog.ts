@@ -5,6 +5,7 @@ import {
   type CatalogEntry,
   type Shape3D,
 } from '../data/furnitureCatalog';
+import { stallTolerantTimeout } from './stallTimeout';
 
 const DEFAULT_MANIFEST_URL =
   'https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/catalog/v1/catalog.json';
@@ -369,9 +370,11 @@ export async function loadRemoteCatalog(force = false): Promise<void> {
   emit({ ...snapshot, status: 'loading', error: undefined });
   inflight = (async () => {
     // Abort a hanging network after 6 s so the sidebar falls back to bundled
-    // items ("Offline catalog") instead of spinning "Loading…" forever.
+    // items ("Offline catalog") instead of spinning "Loading…" forever. Time the
+    // page spends frozen (3D shaders compiling on a slow phone) does not count
+    // against the 6 s; see stallTimeout.ts.
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 6000);
+    const cancelTimer = stallTolerantTimeout(6000, () => controller.abort());
     try {
       const response = await fetch(MANIFEST_URL, { cache: 'no-cache', signal: controller.signal });
       if (!response.ok) throw new Error(`Catalog request failed (${response.status})`);
@@ -389,7 +392,7 @@ export async function loadRemoteCatalog(force = false): Promise<void> {
         error: error instanceof Error ? error.message : 'Cloud catalog unavailable',
       });
     } finally {
-      clearTimeout(timer);
+      cancelTimer();
       inflight = null;
     }
   })();
