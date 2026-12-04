@@ -204,7 +204,7 @@ const uplightSlots = new Set<symbol>();
  * Whether uplights in this canvas may claim a real light. The catalog preview
  * sets it false: previewing an uplight there must not take a slot that a placed
  * uplight in the main 3D view should have (build-manager review, finding b).
- * Provide it inside the <Canvas>; R3F does not carry React context across it.
+ * Provided inside the preview's <Canvas>, next to the content it applies to.
  */
 export const UplightSlotsContext = createContext(true);
 function useUplightSlot(): boolean {
