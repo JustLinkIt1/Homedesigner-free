@@ -1,5 +1,6 @@
-import { useContext, useMemo } from 'react';
+import { useContext, useEffect, useMemo } from 'react';
 import { useFrame } from '@react-three/fiber';
+import { useRetainedTexture } from './sharedTexture';
 import * as THREE from 'three';
 import { GroundPool, useNightGlow } from './ExteriorLights';
 import { ReflectionsContext } from './reflections';
@@ -143,6 +144,10 @@ export default function Flames({ spec, scale }: { spec: FireSpec; scale: number 
     blending: THREE.AdditiveBlending,
     toneMapped: false,
   }), [width, height]);
+  // Both are handed to the mesh as props, which R3F leaves alone on unmount.
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  useEffect(() => () => material.dispose(), [material]);
+  useRetainedTexture(shader ? null : stillFlame());
   useFrame(() => { TIME.value = (performance.now() / 1000) % 3600; });
 
   if (!shader) {

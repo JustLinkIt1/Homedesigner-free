@@ -7,10 +7,11 @@
 // few triangles, runs on a phone, and can be shaped to look the way an
 // architectural photograph does. They come up as the daylight goes, with the
 // Lights switch.
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { sunModel } from '../../lib/sun';
+import { useRetainedTexture } from './sharedTexture';
 
 /** 0 in daylight, 1 from dusk on, 0 whenever the Lights switch is off. */
 export function useNightGlow(): number {
@@ -80,6 +81,10 @@ function useGlowMaterial(map: THREE.Texture, color: string, strength: number): T
     }),
     [map, color],
   );
+  // Passed to meshes as a prop, so R3F does not dispose it: free it here, and
+  // hold the shared painted map for as long as this light is on screen.
+  useEffect(() => () => material.dispose(), [material]);
+  useRetainedTexture(map);
   material.opacity = strength;
   return material;
 }

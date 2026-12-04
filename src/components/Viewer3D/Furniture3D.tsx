@@ -9,6 +9,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { useDesign } from '../../store/designStore';
 import { ExtBollard, ExtUplight, ExtWallLight } from './ExteriorLights';
 import { tvScreenTexture } from './tvScreen';
+import { useRetainedTexture } from './sharedTexture';
 import Radiator from './Radiator3D';
 import Flames, { FIRES } from './Flames';
 import { getFoliageTexture, getBarkTexture } from '../../lib/textures';
@@ -270,6 +271,7 @@ function Box({
  */
 function Television({ w, d, h, color }: { w: number; d: number; h: number; color: string }) {
   const screen = tvScreenTexture();
+  useRetainedTexture(screen);
   const unit = d >= 0.25;
   const unitH = unit ? Math.min(0.46, h * 0.37) : 0;
   const gap = unit ? 0.05 : Math.max(0.06, h * 0.1);    // feet, or the stand's neck
