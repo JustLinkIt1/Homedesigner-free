@@ -7,6 +7,7 @@ import { ResilientGltfFurniture } from './Viewer3D/GltfFurniture';
 import { ShapeMesh } from './Viewer3D/Furniture3D';
 import KitchenUnit3D from './Viewer3D/KitchenUnit3D';
 import { isKitchenUnit } from '../lib/kitchenUnits';
+import { UplightSlotsContext } from './Viewer3D/ExteriorLights';
 
 function PreviewObject({ entry }: { entry: CatalogEntry }) {
   const item = useMemo<FurnitureItem>(() => ({
@@ -50,13 +51,16 @@ export default function CatalogPreview({ entry }: { entry: CatalogEntry }) {
         <ambientLight intensity={1.7} />
         <directionalLight position={[3, 5, 4]} intensity={2.2} />
         <directionalLight position={[-3, 2, -2]} intensity={0.8} />
-        <Suspense fallback={null}>
-          <Bounds fit clip observe margin={1.25}>
-            <Center bottom>
-              <PreviewObject entry={entry} />
-            </Center>
-          </Bounds>
-        </Suspense>
+        {/* A previewed uplight never takes one of the scene's real uplight lights. */}
+        <UplightSlotsContext.Provider value={false}>
+          <Suspense fallback={null}>
+            <Bounds fit clip observe margin={1.25}>
+              <Center bottom>
+                <PreviewObject entry={entry} />
+              </Center>
+            </Bounds>
+          </Suspense>
+        </UplightSlotsContext.Provider>
         <OrbitControls
           makeDefault
           enablePan={false}

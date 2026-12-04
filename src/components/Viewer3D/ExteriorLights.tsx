@@ -7,7 +7,7 @@
 // few triangles, runs on a phone, and can be shaped to look the way an
 // architectural photograph does. They come up as the daylight goes, with the
 // Lights switch.
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { sunModel } from '../../lib/sun';
@@ -200,10 +200,18 @@ export function ExtBollard({ w, h }: { w: number; h: number }) {
  */
 export const UPLIGHT_LIGHTS = 4;
 const uplightSlots = new Set<symbol>();
+/**
+ * Whether uplights in this canvas may claim a real light. The catalog preview
+ * sets it false: previewing an uplight there must not take a slot that a placed
+ * uplight in the main 3D view should have (build-manager review, finding b).
+ * Provide it inside the <Canvas>; R3F does not carry React context across it.
+ */
+export const UplightSlotsContext = createContext(true);
 function useUplightSlot(): boolean {
+  const allowed = useContext(UplightSlotsContext);
   const [has, setHas] = useState(false);
   useEffect(() => {
-    if (uplightSlots.size >= UPLIGHT_LIGHTS) return undefined;
+    if (!allowed || uplightSlots.size >= UPLIGHT_LIGHTS) return undefined;
     const id = Symbol('uplight');
     uplightSlots.add(id);
     setHas(true);
@@ -211,7 +219,7 @@ function useUplightSlot(): boolean {
       uplightSlots.delete(id);
       setHas(false);
     };
-  }, []);
+  }, [allowed]);
   return has;
 }
 
