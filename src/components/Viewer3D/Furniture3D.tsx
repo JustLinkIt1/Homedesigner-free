@@ -7,6 +7,10 @@ import KitchenUnit3D from './KitchenUnit3D';
 import { isKitchenUnit, unitHeightCm } from '../../lib/kitchenUnits';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useDesign } from '../../store/designStore';
+import { ExtBollard, ExtUplight, ExtWallLight } from './ExteriorLights';
+import { tvScreenTexture } from './tvScreen';
+import Radiator from './Radiator3D';
+import Flames, { FIRES } from './Flames';
 import { getFoliageTexture, getBarkTexture } from '../../lib/textures';
 import { activeTier, tierCaps } from '../../lib/perfTier';
 import { sunModel } from '../../lib/sun';
@@ -235,8 +239,12 @@ export default function Furniture3D({
         <ResilientGltfFurniture
           item={item}
           preferRender={preferRenderModel}
-          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
+          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
+      )}
+      {/* The model is fitted to the footprint with one scale; the fire goes with it. */}
+      {FIRES[item.type] && entry && (
+        <Flames spec={FIRES[item.type]} scale={Math.min(item.width / entry.width, item.depth / entry.depth)} />
       )}
     </group>
   );
@@ -251,6 +259,63 @@ function Box({
       <boxGeometry args={[w, h, d]} />
       <meshStandardMaterial color={color} roughness={roughness} metalness={metalness} />
     </mesh>
+  );
+}
+
+/**
+ * A television. With room for one (a footprint 25 cm deep or more) it stands on
+ * a low media unit with a soundbar; a slimmer footprint, as older designs have,
+ * gets the set on a floor stand. Either way the panel is 16:9, thin-bezelled,
+ * and showing an advert for the app that drew the room.
+ */
+function Television({ w, d, h, color }: { w: number; d: number; h: number; color: string }) {
+  const screen = tvScreenTexture();
+  const unit = d >= 0.25;
+  const unitH = unit ? Math.min(0.46, h * 0.37) : 0;
+  const gap = unit ? 0.05 : Math.max(0.06, h * 0.1);    // feet, or the stand's neck
+  // The biggest 16:9 panel that fits the width and the height left over.
+  const panelH = Math.min((unit ? w * 0.8 : w * 0.98) * 0.5625, h - unitH - gap - 0.01);
+  const panelW = panelH / 0.5625;
+  const panelD = 0.035;
+  const z = unit ? -d * 0.18 : 0;
+  const cy = unitH + gap + panelH / 2;
+  const wood = color && color !== '#1c1c22' ? color : '#6a4a34';
+  return (
+    <group>
+      {unit ? (
+        <>
+          {/* media unit: a wooden carcass on a recessed plinth, three dark push fronts */}
+          <Box w={w * 0.96} d={d * 0.86} h={0.06} y={0.03} color="#1d1d21" roughness={0.6} />
+          <Box w={w} d={d} h={unitH - 0.06} y={0.06 + (unitH - 0.06) / 2} color={wood} roughness={0.55} />
+          {[-1, 0, 1].map((k) => (
+            <mesh key={k} position={[k * (w / 3 - 0.004), 0.06 + (unitH - 0.06) / 2, d / 2 + 0.002]}>
+              <boxGeometry args={[w / 3 - 0.03, unitH - 0.11, 0.012]} />
+              <meshStandardMaterial color="#2a2c31" roughness={0.45} metalness={0.1} />
+            </mesh>
+          ))}
+          {/* soundbar */}
+          <Box w={Math.min(0.95, w * 0.6)} d={0.09} h={0.06} y={unitH + 0.03} dz={d * 0.2} color="#18181b" roughness={0.7} />
+          {/* two blade feet */}
+          {[-1, 1].map((k) => (
+            <Box key={k} w={0.03} d={0.24} h={gap + 0.02} y={unitH + (gap + 0.02) / 2} dx={k * panelW * 0.34} dz={z} color="#1b1b1f" roughness={0.4} metalness={0.5} />
+          ))}
+        </>
+      ) : (
+        <>
+          <Box w={w * 0.34} d={Math.max(d * 0.9, 0.2)} h={0.015} y={0.008} color="#26262b" roughness={0.4} metalness={0.4} />
+          <Box w={0.07} d={0.04} h={gap + panelH * 0.3} y={(gap + panelH * 0.3) / 2} dz={-0.02} color="#2a2a30" roughness={0.5} metalness={0.35} />
+        </>
+      )}
+      {/* the set: a thin dark body, the picture nearly to its edge */}
+      <mesh position={[0, cy, z]} castShadow>
+        <boxGeometry args={[panelW, panelH, panelD]} />
+        <meshStandardMaterial color="#0d0d10" roughness={0.35} metalness={0.3} />
+      </mesh>
+      <mesh position={[0, cy + panelH * 0.008, z + panelD / 2 + 0.002]}>
+        <planeGeometry args={[panelW * 0.975, panelH * 0.95]} />
+        <meshStandardMaterial map={screen} emissive="#ffffff" emissiveMap={screen} emissiveIntensity={0.85} roughness={0.25} />
+      </mesh>
+    </group>
   );
 }
 
@@ -307,9 +372,11 @@ function FourLegs({
 }
 
 export function ShapeMesh({
-  shape, w, d, h, color, seed = 0, mirrored = false, railing, clipY, cutY,
+  shape, w, d, h, color, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0,
 }: {
   shape: Shape3D; w: number; d: number; h: number; color: string;
+  /** Wall-mounted items: how far below the item's base the floor is (m). */
+  floorDrop?: number;
   /** Turns otherwise identical garden shapes so two trees never match. */
   seed?: number;
   /** Turning stairs: the other hand. */
@@ -556,28 +623,8 @@ export function ShapeMesh({
         </group>
       );
     }
-    case 'tv': {
-      // Flat panel on a slim central stand (reads as a modern TV rather than a
-      // floating slab). Panel occupies the upper ~60% of the height.
-      const panelH = h * 0.62;
-      const panelD = Math.max(d * 0.16, 0.03);
-      const cy = h * 0.64; // panel centre height
-      const neckH = cy - panelH * 0.5;
-      return (
-        <group>
-          {/* stand foot + neck */}
-          <Box w={w * 0.34} d={d * 0.9} h={h * 0.02} y={h * 0.012} color={'#26262b'} roughness={0.4} metalness={0.4} />
-          <Box w={w * 0.1} d={d * 0.5} h={neckH} y={neckH * 0.5} color={'#2a2a30'} roughness={0.5} metalness={0.35} />
-          {/* bezel / panel body */}
-          <Box w={w * 0.98} d={panelD} h={panelH} y={cy} color={'#111114'} roughness={0.4} metalness={0.2} />
-          {/* emissive screen */}
-          <mesh position={[0, cy, panelD * 0.5 + 0.006]}>
-            <planeGeometry args={[w * 0.92, panelH * 0.9]} />
-            <meshStandardMaterial color="#2b3c60" emissive="#26406e" emissiveIntensity={0.55} roughness={0.18} />
-          </mesh>
-        </group>
-      );
-    }
+    case 'tv':
+      return <Television w={w} d={d} h={h} color={color} />;
     case 'fridge': {
       // Modern two-door: tall fridge over a shorter freezer, brushed-metal body
       // with a slim seam and two vertical bar handles.
@@ -830,6 +877,14 @@ export function ShapeMesh({
         </group>
       );
     }
+    case 'radiator':
+      return <Radiator w={w} d={d} h={h} color={color} floorDrop={floorDrop} />;
+    case 'ext_wall_light':
+      return <ExtWallLight w={w} d={d} h={h} floorDrop={floorDrop} />;
+    case 'ext_bollard':
+      return <ExtBollard w={w} h={h} />;
+    case 'ext_uplight':
+      return <ExtUplight w={w} h={h} />;
     case 'sconce': {
       // Wall sconce: a small shade throwing light up and down.
       const glow = color || '#ffe9c0';

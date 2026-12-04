@@ -11,6 +11,10 @@ export type Shape3D =
   | 'led_strip'
   | 'cove_light'
   | 'sconce'
+  | 'radiator'
+  | 'ext_wall_light'
+  | 'ext_bollard'
+  | 'ext_uplight'
   | 'spotlight'
   | 'elec_socket'
   | 'elec_socket_double'
@@ -185,7 +189,7 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'sofa', name: 'Sofa', category: 'Living', width: 200, depth: 90, height: 80, color: '#6b7a8f', shape: 'sofa', icon: '🛋️' },
   { type: 'armchair', pro: true, name: 'Armchair', category: 'Living', width: 80, depth: 80, height: 80, color: '#8a9bb0', shape: 'chair', icon: '🪑' },
   { type: 'coffee_table', name: 'Coffee Table', category: 'Living', width: 110, depth: 60, height: 40, color: '#9c6b3f', shape: 'table', icon: '🪵' },
-  { type: 'tv_stand', name: 'TV', category: 'Living', width: 130, depth: 12, height: 75, color: '#1c1c22', shape: 'tv', icon: '📺' },
+  { type: 'tv_stand', name: 'TV', category: 'Living', width: 160, depth: 40, height: 125, color: '#6a4a34', shape: 'tv', icon: '📺', searchTerms: ['television', 'media unit', 'tv stand'] },
   { type: 'rug', name: 'Rug', category: 'Living', width: 200, depth: 140, height: 1, color: '#c98f6a', shape: 'rug', icon: '🟫' },
   { type: 'plant', name: 'Plant', category: 'Living', width: 40, depth: 40, height: 120, color: '#3f7d4f', shape: 'plant', icon: '🪴' },
   { type: 'floor_lamp', name: 'Floor Lamp', category: 'Living', width: 35, depth: 35, height: 160, color: '#d9c27a', shape: 'lamp', icon: '💡' },
@@ -279,9 +283,15 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'elec_panel', name: 'Fuse Box', category: 'Electrical', width: 40, depth: 12, height: 55, color: '#d9dbde', shape: 'elec_panel', icon: '⚡', mountY: 140, placement: 'wall', searchTerms: ['consumer unit', 'breaker panel', 'distribution board'] },
   { type: 'cove_light', pro: true, name: 'Cove / Niche Light', category: 'Lighting', width: 90, depth: 14, height: 10, color: '#ffe6c0', shape: 'cove_light', icon: '🔅' },
   { type: 'wall_sconce', pro: true, name: 'Wall Sconce', category: 'Lighting', width: 18, depth: 14, height: 30, color: '#ffe9c0', shape: 'sconce', icon: '💡' },
+  // Exterior lighting: comes up at dusk with the Lights switch (see Viewer3D/ExteriorLights.tsx).
+  { type: 'ext_wall_light', name: 'Outdoor Wall Light', category: 'Lighting', width: 12, depth: 14, height: 24, color: '#2b2e33', shape: 'ext_wall_light', icon: '💡', mountY: 190, placement: 'wall', searchTerms: ['exterior light', 'up down light', 'facade light', 'porch light'] },
+  { type: 'ext_bollard', name: 'Bollard Light', category: 'Lighting', width: 14, depth: 14, height: 65, color: '#2b2e33', shape: 'ext_bollard', icon: '💡', searchTerms: ['path light', 'driveway light', 'garden light'] },
+  { type: 'ext_uplight', name: 'Garden Uplight', category: 'Lighting', width: 16, depth: 16, height: 9, color: '#2b2e33', shape: 'ext_uplight', icon: '💡', searchTerms: ['spike light', 'tree light', 'ground light', 'spotlight outdoor'] },
 
   // Decor
-  { type: 'wall_art', pro: true, name: 'Wall Art', category: 'Decor', width: 80, depth: 4, height: 60, color: '#b0795a', shape: 'wall_art', icon: '🖼️' },
+  // Hung at eye level. It used to have no mounting height, so every picture stood on the floor.
+  { type: 'wall_art', pro: true, name: 'Wall Art', category: 'Decor', width: 80, depth: 4, height: 60, color: '#b0795a', shape: 'wall_art', icon: '🖼️', mountY: 120, placement: 'wall' },
+  { type: 'radiator', name: 'Radiator', category: 'Living', width: 100, depth: 10, height: 55, color: '#f1f1ee', shape: 'radiator', icon: '♨️', mountY: 12, placement: 'wall', searchTerms: ['heater', 'heating', 'panel radiator', 'central heating'] },
   { type: 'floor_mirror', pro: true, name: 'Floor Mirror', category: 'Decor', width: 60, depth: 5, height: 170, color: '#cfe6ef', shape: 'mirror', icon: '🪞' },
   { type: 'large_plant', name: 'Large Plant', category: 'Decor', width: 55, depth: 55, height: 170, color: '#346b41', shape: 'plant', icon: '🪴' },
   { type: 'round_rug', pro: true, name: 'Round Rug', category: 'Decor', width: 160, depth: 160, height: 1, color: '#c0738f', shape: 'rug', icon: '🟣' },
@@ -330,6 +340,18 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'sofa_bed', name: 'Sofa Bed', category: 'Living', width: 200, depth: 100, height: 89, color: '#55585c', shape: 'sofa', icon: '🛋️', searchTerms: ['couch bed', 'sleeper sofa', 'futon', 'daybed'] },
   { type: 'display_cabinet', pro: true, name: 'Display Cabinet', category: 'Living', width: 100, depth: 45, height: 120, color: '#7a5a3a', shape: 'box', icon: '🗄️' },
   { type: 'sideboard', pro: true, name: 'Sideboard', category: 'Living', width: 120, depth: 45, height: 88, color: '#b7b0a0', shape: 'box', icon: '🗄️' },
+  // Luxury pack (3 Dec 2026): modelled in forma (tools/forma), finished in Blender with
+  // our own textures (tools/blender/forma_finish.py). Pro, by the Boss's order.
+  { type: 'wood_stove', pro: true, name: 'Wood Stove', category: 'Living', width: 60, depth: 50, height: 110, color: '#2a2a2d', shape: 'box', icon: '🔥', searchTerms: ['wood burner', 'log burner', 'fire', 'heater'] },
+  { type: 'fireplace_modern', pro: true, name: 'Linear Fireplace', category: 'Living', width: 160, depth: 39, height: 120, color: '#3a3c40', shape: 'box', icon: '🔥', searchTerms: ['fire', 'chimney', 'hearth'] },
+  { type: 'piano_upright', pro: true, name: 'Upright Piano', category: 'Living', width: 150, depth: 61, height: 125, color: '#151517', shape: 'box', icon: '🎹', searchTerms: ['music', 'keyboard'] },
+  { type: 'wine_cabinet', pro: true, name: 'Wine Cabinet', category: 'Dining', width: 80, depth: 42, height: 180, color: '#5c3a22', shape: 'box', icon: '🍷', searchTerms: ['wine rack', 'bar', 'drinks cabinet'] },
+  { type: 'dressing_table', pro: true, name: 'Dressing Table', category: 'Bedroom', width: 110, depth: 45, height: 140, color: '#5c3a22', shape: 'box', icon: '🪞', searchTerms: ['vanity table', 'make-up table', 'mirror'] },
+  { type: 'bathtub_freestanding', pro: true, name: 'Freestanding Bath', category: 'Bathroom', width: 170, depth: 88, height: 95, color: '#f2f2f0', shape: 'bathtub', icon: '🛁', searchTerms: ['oval bath', 'soaking tub', 'luxury bath'] },
+  { type: 'vanity_double', pro: true, name: 'Double Vanity', category: 'Bathroom', width: 142, depth: 52, height: 97, color: '#b8905e', shape: 'vanity', icon: '🚰', searchTerms: ['his and hers', 'twin basin', 'double sink'] },
+  { type: 'hot_tub', pro: true, name: 'Hot Tub', category: 'Outdoor', width: 210, depth: 245, height: 90, color: '#9a6a42', shape: 'box', icon: '♨️', searchTerms: ['jacuzzi', 'spa', 'whirlpool'] },
+  { type: 'pergola', pro: true, name: 'Pergola', category: 'Outdoor', width: 300, depth: 300, height: 250, color: '#9e7347', shape: 'box', icon: '⛩️', searchTerms: ['arbour', 'gazebo', 'shade'] },
+  { type: 'outdoor_sofa', pro: true, name: 'Outdoor Sofa', category: 'Outdoor', width: 200, depth: 85, height: 74, color: '#9e7347', shape: 'sofa', icon: '🛋️', searchTerms: ['garden sofa', 'patio sofa', 'lounge'] },
   { type: 'worn_bookshelf', pro: true, name: 'Rustic Bookshelf', category: 'Living', width: 90, depth: 30, height: 180, color: '#8a5a30', shape: 'bookshelf', icon: '📚' },
   { type: 'tea_table', pro: true, name: 'Tea Table', category: 'Living', width: 100, depth: 60, height: 38, color: '#6f4b2e', shape: 'table', icon: '🪵' },
   { type: 'wooden_dining_chair', pro: true, name: 'Wooden Chair', category: 'Dining', width: 45, depth: 50, height: 95, color: '#8a5a30', shape: 'chair', icon: '🪑' },

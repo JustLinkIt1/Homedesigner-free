@@ -7,6 +7,7 @@ export interface AiCapabilities {
   design_review?: boolean;
   voice_tour?: boolean;
   plan_design?: boolean;
+  plan_chat?: boolean;
 }
 
 /**
@@ -32,6 +33,7 @@ export function loadAiCapabilities(): void {
         design_review: caps.design_review === true,
         voice_tour: caps.voice_tour === true,
         plan_design: caps.plan_design === true,
+        plan_chat: caps.plan_chat === true,
       });
     })
     .catch(() => { started = false; })

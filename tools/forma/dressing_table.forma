@@ -1,0 +1,10 @@
+# Dressing table with a round mirror. 1.10 wide x 0.45 deep x 1.40 tall. Front faces -Y.
+def brass(m) = m | mat("brass", color=(0.78,0.62,0.3), metallic=1.0, roughness=0.25)
+top = box(1.10, 0.45, 0.03, z0=0.74) | bevel(vertical, 0.02, segs=3) | mat("walnut", color=(0.36,0.22,0.13), metallic=0.0, roughness=0.5)
+apron = box(1.02, 0.39, 0.12, z0=0.62) | mat("walnut", color=(0.36,0.22,0.13), metallic=0.0, roughness=0.5)
+fronts = box(0.48, 0.016, 0.095, at=[(-0.255,-0.199,0.68),(0.255,-0.199,0.68)]) | mat("walnut_light", color=(0.46,0.3,0.18), metallic=0.0, roughness=0.5)
+knobs = brass(sphere(0.014, at=[(-0.255,-0.215,0.68),(0.255,-0.215,0.68)]))
+legs = brass(cone(0.011, 0.017, 0.62, at=[(-0.50,-0.18,0.31),(0.50,-0.18,0.31),(-0.50,0.18,0.31),(0.50,0.18,0.31)]))
+post = brass(cyl(0.012, 0.16, at=(0,0.17,0.85)))
+ring = brass(cyl(0.305, 0.022, axis=y, segs=48, at=(0,0.17,1.09)))
+mirror = cyl(0.285, 0.008, axis=y, segs=48, at=(0,0.156,1.09)) | mat("mirror", color=(0.85,0.88,0.9), metallic=1.0, roughness=0.04)

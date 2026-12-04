@@ -25,10 +25,15 @@ import { t as translate } from '../../lib/i18n';
 import { useRemoteCatalog } from '../../lib/remoteCatalog';
 import Furniture3D from './Furniture3D';
 import GrassTufts from './GrassTufts';
-import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial } from './reflections';
+import { outdoorGroundTint } from './daylightRig';
+import { sunModel } from '../../lib/sun';
+import Flues from './Flues';
+import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, setWindowGlow } from './reflections';
+import { useNightGlow } from './ExteriorLights';
 import type { CustomTexture, FloorGeom, FurnitureItem, Opening, Point, Roof, Room, Wall, WallFaceFinish, WallFaceRange } from '../../types';
 
 export const M = 0.01; // cm -> m
+const WHITE = new THREE.Color('#ffffff');
 /** Real-world size one outdoor surface tile covers, in metres. Bigger than an
  *  indoor pattern so paving and decking read at garden scale, not doll scale. */
 const OUTDOOR_PATCH_M = 2;
@@ -728,6 +733,7 @@ const STONE = '#d8d4cb';
  *  from the garden every window read as a pale blank board. One-sided, so the
  *  view out from indoors is unchanged. */
 function OutsideGlass({ x, y, z, w, h, outSide }: { x: number; y: number; z: number; w: number; h: number; outSide: 1 | -1 }) {
+  setWindowGlow(useNightGlow()); // one shared pane material: every window follows the clock together
   return (
     <>
       <mesh position={[x, y, z]} rotation={[0, outSide === 1 ? 0 : Math.PI, 0]} material={outsideGlassMaterial()}>
@@ -1518,7 +1524,7 @@ function polishedFloors(rooms: Room[], stairsBelow: FurnitureItem[]) {
     .map((r) => ({ shape: roomShape(r, stairsBelow), gloss: glossOf(floorRoughness(r)) }));
 }
 
-function FloorMesh({ room, stairsBelow, onTap }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void }) {
+function FloorMesh({ room, stairsBelow, onTap, tint }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void; /** Outdoor ground: sinks back at night. */ tint?: THREE.Color }) {
   const geometry = useMemo(() => {
     return new THREE.ShapeGeometry(roomShape(room, stairsBelow));
   }, [room.points, stairsBelow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1614,6 +1620,7 @@ function FloorMesh({ room, stairsBelow, onTap }: { room: Room; stairsBelow: Furn
         normalScale={NORMAL_SCALE}
         roughness={groundDef?.roughness ?? roughness}
         metalness={groundTex ? 0 : metalness}
+        color={tint ?? WHITE}
         side={THREE.DoubleSide}
       />
     </mesh>
@@ -1712,6 +1719,8 @@ function FloorContent({
   const selection = useDesign((s) => s.selection);
   const select = useDesign((s) => s.select);
   const polished = useMemo(() => polishedFloors(geom.rooms, stairsBelow), [geom.rooms, stairsBelow]);
+  const sunTime = useDesign((s) => s.sunTime);
+  const groundTint = useMemo(() => outdoorGroundTint(sunModel(sunTime)), [sunTime]);
   const lawns = useMemo(
     () => geom.rooms.filter((r) => r.outdoor && r.points.length >= 3 && FLOOR_BY_ID[r.floorMaterial]?.ground === 'grass').map((r) => r.points),
     [geom.rooms],
@@ -1835,13 +1844,13 @@ function FloorContent({
       </group>
       <group name="floors">
       {geom.rooms.map((r) => (
-        <FloorMesh key={r.id} room={r} stairsBelow={stairsBelow} onTap={onTap} />
+        <FloorMesh key={r.id} room={r} stairsBelow={stairsBelow} onTap={onTap} tint={r.outdoor ? groundTint : undefined} />
       ))}
       {bayFloors.map((r) => (
         <FloorMesh key={r.id} room={r} stairsBelow={NO_STAIRS} />
       ))}
       <FloorGloss rooms={polished} />
-      <GrassTufts lawns={lawns} color={GROUND_DEFAULTS.grass.color} />
+      <GrassTufts lawns={lawns} texture={getGroundTexture('grass', GROUND_DEFAULTS.grass.color, OUTDOOR_PATCH_M)} patchM={OUTDOOR_PATCH_M} tint={groundTint} />
       </group>
       <group name="walls">
       {geom.walls.map((w) => (
@@ -2073,6 +2082,7 @@ export default function DesignScene({
           />
         );
       })}
+      <Flues floors={floors} floorGeom={floorGeom} activeFloorId={activeFloorId} cutOpen={cutaway} />
     </ReflectionsContext.Provider>
   );
 }

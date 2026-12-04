@@ -30,6 +30,22 @@ MATS = {
     'foliage': ('foliage.jpg', 1.20, 0.85, 0.0, None),   # tree canopies
     'leaf': ('foliage.jpg', 0.45, 0.6, 0.0, None),       # house plants
     'leafcard': ('leafcard.png', 1.0, 0.7, 0.0, None),   # cut-out leaf sprays (make_leafcard.py)
+    # --- for the pieces modelled in forma (tools/forma, finished by forma_finish.py)
+    'marble': ('marble.jpg', 1.20, 0.2, 0.0, None),
+    'slate': ('slate.jpg', 0.90, 0.8, 0.0, None),
+    'cast_iron': (None, 1.0, 0.55, 0.6, (0.035, 0.035, 0.04, 1)),
+    'gloss_black': (None, 1.0, 0.12, 0.1, (0.012, 0.012, 0.014, 1)),
+    'gloss_white': (None, 1.0, 0.16, 0.0, (0.9, 0.9, 0.88, 1)),
+    'chrome': (None, 1.0, 0.12, 1.0, (0.78, 0.8, 0.82, 1)),
+    'brass': (None, 1.0, 0.25, 1.0, (0.72, 0.53, 0.2, 1)),
+    'mirror': (None, 1.0, 0.04, 1.0, (0.85, 0.88, 0.9, 1)),
+    'ivory': (None, 1.0, 0.3, 0.0, (0.9, 0.88, 0.8, 1)),
+    'soot': (None, 1.0, 0.95, 0.0, (0.012, 0.012, 0.012, 1)),
+    'bottle': (None, 1.0, 0.15, 0.2, (0.02, 0.06, 0.03, 1)),
+    'foil': (None, 1.0, 0.3, 0.6, (0.3, 0.03, 0.04, 1)),
+    'water': (None, 1.0, 0.05, 0.0, (0.16, 0.45, 0.55, 1)),
+    'fire': (None, 1.0, 0.4, 0.0, (1.0, 0.36, 0.06, 1)),      # glows (see material())
+    'ember': ('ember.jpg', 0.2, 0.9, 0.0, (0.5, 0.15, 0.04, 1)),   # the texture is also what glows
     'shade': ('linen.jpg', 0.40, 0.9, 0.0, None),        # lampshade, lit from inside
     'ceramic': (None, 1.0, 0.55, 0.0, (0.80, 0.78, 0.74, 1)),
     'soil': (None, 1.0, 1.0, 0.0, (0.05, 0.035, 0.025, 1)),
@@ -63,6 +79,12 @@ def material(name):
             mat.node_tree.links.new(node.outputs['Alpha'], bsdf.inputs['Alpha'])
     else:
         bsdf.inputs['Base Color'].default_value = colour
+    if name == 'ember':
+        mat.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Emission Color'])
+        bsdf.inputs['Emission Strength'].default_value = 3.0
+    if name == 'fire':
+        bsdf.inputs['Emission Color'].default_value = (1.0, 0.42, 0.08, 1)
+        bsdf.inputs['Emission Strength'].default_value = 2.5
     if name == 'shade':
         bsdf.inputs['Emission Color'].default_value = (1.0, 0.86, 0.62, 1)
         bsdf.inputs['Emission Strength'].default_value = 0.6
@@ -134,6 +156,10 @@ def legs(w, d, h, mat, inset=0.09, r=0.025, square=False):
 def join(name, parts):
     bpy.ops.object.select_all(action='DESELECT')
     for p in parts:
+        # One UV layer name for every part. Blender keeps layers apart by name when
+        # it joins, and a part left on a second layer exports with no texture at all.
+        if p.data.uv_layers:
+            p.data.uv_layers[0].name = 'UVMap'
         p.select_set(True)
     bpy.context.view_layer.objects.active = parts[0]
     bpy.ops.object.join()
@@ -358,24 +384,69 @@ def fit(o, width, height):
     return o
 
 
+def trunk(r, h, mat, seed, lean=0.08, rings=10, verts=10):
+    """A trunk that grows the way trunks do: it flares into the ground, leans and
+    bends a little on the way up, and thins toward the crown. Returns the object
+    and its spine, a function from 0..1 up the trunk to a point."""
+    rnd = random.Random(seed * 7 + 3)
+    ax, ay = rnd.uniform(-1, 1) * lean * h, rnd.uniform(-1, 1) * lean * h
+    px, py = rnd.uniform(0, math.tau), rnd.uniform(0, math.tau)
+    wob = 0.55 * lean * h
+
+    def spine(t):
+        ease = t * t * (3 - 2 * t)          # upright where it leaves the ground
+        sway = t * (1 - t) * 2              # the bend is in the middle, not at the ends
+        return Vector((ax * ease + wob * math.sin(t * 4.6 + px) * sway,
+                       ay * ease + wob * math.sin(t * 3.7 + py) * sway, t * h))
+
+    me = bpy.data.meshes.new('trunk')
+    bm = bmesh.new()
+    loops = []
+    for i in range(rings + 1):
+        t = i / rings
+        c = spine(t)
+        rad = r * (1 - 0.5 * t) + r * 0.6 * math.exp(-t * 14)   # taper, plus the root flare
+        ring = []
+        for k in range(verts):
+            a = k / verts * math.tau
+            lump = 1 + 0.08 * math.sin(k * 2.3 + i * 1.7 + px)   # not a perfect tube
+            ring.append(bm.verts.new(c + Vector((math.cos(a) * rad * lump, math.sin(a) * rad * lump, 0))))
+        loops.append(ring)
+    for i in range(rings):
+        for k in range(verts):
+            bm.faces.new([loops[i][k], loops[i][(k + 1) % verts], loops[i + 1][(k + 1) % verts], loops[i + 1][k]])
+    bm.faces.new(loops[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('trunk', me)
+    bpy.context.collection.objects.link(o)
+    return finish(o, mat, 0.0), spine
+
+
 def tree(name, radius, height, trunk_r, subdiv=2, seed=1):
     """A broadleaf tree: bark trunk and limbs, a leafy canopy, and cut-out leaf sprays
     over it that break up the outline and give it depth."""
     random.seed(seed)
     centre = height - radius * 0.95
-    c0 = Vector((0, 0, centre))
-    parts = [frustum(trunk_r, trunk_r * 0.5, centre + radius * 0.2, (0, 0), 0, 'bark', verts=12)]
+    trunk_h = centre + radius * 0.2
+    stem, spine = trunk(trunk_r, trunk_h, 'bark', seed)
+    parts = [stem]
+    # The crown sits on the trunk wherever its bend has carried it.
+    top = spine(centre / trunk_h)
+    lead = Vector((top.x, top.y, 0))
+    c0 = Vector((top.x, top.y, centre))
     lumps = [(c0, radius * 0.56)]
     for i in range(6):
         az = math.radians(i * 60 + random.uniform(-14, 14))
         dist = radius * random.uniform(0.36, 0.44)
         z = centre + radius * random.uniform(-0.2, 0.2)
-        lumps.append((Vector((math.cos(az) * dist, math.sin(az) * dist, z)), radius * random.uniform(0.34, 0.42)))
-    lumps.append((Vector((radius * 0.05, -radius * 0.04, centre + radius * 0.42)), radius * 0.4))
+        lumps.append((lead + Vector((math.cos(az) * dist, math.sin(az) * dist, z)), radius * random.uniform(0.34, 0.42)))
+    lumps.append((lead + Vector((radius * 0.05, -radius * 0.04, centre + radius * 0.42)), radius * 0.4))
     for i, (c, r) in enumerate(lumps):
         parts.append(blob(r, tuple(c), 'foliage', subdiv, seed=seed + i))
     # Limbs from the trunk out to the side lumps, where they show through the leaves.
-    fork = Vector((0, 0, centre - radius * 0.55))
+    fork = spine((centre - radius * 0.55) / trunk_h)
     for c, r in lumps[1:7:2]:
         v = c - fork
         bpy.ops.mesh.primitive_cone_add(vertices=8, radius1=trunk_r * 0.42, radius2=trunk_r * 0.16, depth=v.length, location=tuple(fork + v / 2))
@@ -676,4 +747,6 @@ def build_all(export=True):
     print('\n'.join(report))
 
 
-build_all(export=globals().get('HD_EXPORT', True))
+# HD_LIB: load the helpers only (forma_finish.py does), build nothing.
+if not globals().get('HD_LIB'):
+    build_all(export=globals().get('HD_EXPORT', True))

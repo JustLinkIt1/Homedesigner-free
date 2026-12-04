@@ -263,6 +263,8 @@ interface DesignState extends DesignSnapshot {
   newProject: () => void;
   loadSample: (sampleId?: string) => void;
   loadSnapshot: (s: MaybeFloored) => void;
+  /** Replace the active storey's walls, rooms, openings and furniture in one undo step (the AI chat's edits). */
+  applyPlanEdit: (geom: Pick<GeomSnapshot, 'walls' | 'rooms' | 'openings' | 'furniture'>) => void;
 
   undo: () => void;
   redo: () => void;
@@ -1650,6 +1652,14 @@ export const useDesign = create<DesignState>((set, get) => {
         fitRequest: st.fitRequest + 1,
       }));
     },
+
+    applyPlanEdit: (geom) =>
+      commit((d) => {
+        d.walls = geom.walls;
+        d.rooms = geom.rooms;
+        d.openings = geom.openings;
+        d.furniture = geom.furniture;
+      }),
 
     loadSnapshot: (snap) => {
       // Tolerate older saves that predate some fields, and lift to multi-floor.

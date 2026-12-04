@@ -202,6 +202,11 @@ export const SYMBOLS: Partial<Record<Shape3D, SymbolPath[]>> = {
   led_strip: [{ d: 'M6,50 H94', sw: 6 }, { d: 'M14,42 V58 M34,42 V58 M54,42 V58 M74,42 V58 M90,42 V58', sw: 1.5 }],
   cove_light: [{ d: rect(8, 40, 84, 20, 4) }, { d: 'M18,50 H82', sw: 3 }],
   sconce: [{ d: 'M28,20 H72 L82,80 H18 Z', sw: 2 }, { d: 'M40,20 A10,10 0 0 1 60,20', sw: 2 }],
+  radiator: [{ d: rect(4, 14, 92, 72, 3), sw: 4 }, { d: 'M20,14 V86 M36,14 V86 M52,14 V86 M68,14 V86 M84,14 V86', sw: 3 }],
+  // Exterior lights. The wall light backs onto the top edge and throws rays out.
+  ext_wall_light: [{ d: 'M30,0 H70 V28 H30 Z', fill: true }, { d: 'M50,40 V78 M30,38 L12,66 M70,38 L88,66', sw: 4 }],
+  ext_bollard: [{ d: circle(50, 50, 30), sw: 4 }, { d: circle(50, 50, 11), fill: true }],
+  ext_uplight: [{ d: circle(50, 50, 34), sw: 4 }, { d: 'M50,26 L71,64 L29,64 Z', fill: true }],
   // Electrical drawing symbols. The wall is at the top edge.
   elec_socket: [{ d: 'M50,0 V32', sw: 3 }, { d: 'M18,32 H82', sw: 3 }, { d: 'M18,32 A32,32 0 0 0 82,32', sw: 3 }],
   elec_socket_double: [{ d: 'M38,0 V32 M62,0 V32', sw: 3 }, { d: 'M18,32 H82', sw: 3 }, { d: 'M18,32 A32,32 0 0 0 82,32', sw: 3 }],

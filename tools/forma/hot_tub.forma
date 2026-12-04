@@ -1,0 +1,6 @@
+# Hot tub: cedar-clad square tub with rounded corners, a moulded shell, water and a step. 2.10 x 2.10 x 0.90.
+skirt = box(2.10, 2.10, 0.84, z0=0) | bevel(vertical, 0.22, segs=6) | cut(box(1.80, 1.80, 0.80) | bevel(vertical, 0.30, segs=6), at=(0,0,0.50)) | mat("oak", color=(0.6,0.4,0.25), metallic=0.0, roughness=0.6)
+shell = box(2.10, 2.10, 0.06, z0=0.84) | bevel(vertical, 0.22, segs=6) | cut(box(1.70, 1.70, 0.2) | bevel(vertical, 0.30, segs=6), at=(0,0,0.87)) | mat("ceramic_white", color=(0.93,0.93,0.92), metallic=0.0, roughness=0.25)
+liner = box(1.80, 1.80, 0.70, z0=0.14) | bevel(vertical, 0.30, segs=6) | shell(0.03, open_top=true) | mat("ceramic_white", color=(0.93,0.93,0.92), metallic=0.0, roughness=0.25)
+water = box(1.72, 1.72, 0.02, z0=0.76) | bevel(vertical, 0.28, segs=6) | mat("water", color=(0.45,0.75,0.85), metallic=0.0, roughness=0.05)
+step = box(0.9, 0.35, 0.40, at=(0,-1.225,0.20)) | mat("oak", color=(0.6,0.4,0.25), metallic=0.0, roughness=0.6)

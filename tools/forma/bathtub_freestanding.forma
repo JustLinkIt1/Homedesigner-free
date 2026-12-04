@@ -1,0 +1,6 @@
+# Freestanding oval bath with a floor-standing filler. 1.70 long x 0.80 wide x 0.60 tall (filler 0.95).
+tub = revolve([(0,0.05),(0.30,0.05),(0.365,0.11),(0.40,0.57),(0.392,0.60),(0.372,0.585),(0.335,0.17),(0.28,0.125),(0,0.125)], segs=48) | scale(2.125,1,1) | mat("ceramic_white", color=(0.95,0.95,0.94), metallic=0.0, roughness=0.18)
+foot = revolve([(0,0),(0.27,0),(0.30,0.05),(0,0.05)], segs=48) | scale(2.125,1,1) | mat("ceramic_white", color=(0.95,0.95,0.94), metallic=0.0, roughness=0.18)
+water = revolve([(0,0.45),(0.36,0.45),(0.36,0.46),(0,0.46)], segs=48) | scale(2.125,1,1) | mat("water", color=(0.55,0.78,0.86), metallic=0.0, roughness=0.05)
+filler = tube([(0.62,0.46,0),(0.62,0.46,0.86),(0.62,0.40,0.93),(0.62,0.24,0.93),(0.62,0.20,0.88)], r=0.016) | mat("chrome", color=(0.8,0.82,0.84), metallic=1.0, roughness=0.12)
+lever = cyl(0.008, 0.09, axis=x, at=(0.66,0.46,0.78)) | mat("chrome", color=(0.8,0.82,0.84), metallic=1.0, roughness=0.12)

@@ -166,7 +166,7 @@ function openPlan(): MaybeFloored {
     fur('modern_sofa', 350, 785, 180),
     fur('throw_pillows', 350, 748, 180),
     fur('round_coffee_table', 340, 685),
-    fur('tv_stand', 340, 560, 0),
+    fur('tv_stand', 340, 574, 0),
     fur('accent_chair', 150, 720, 260),
     fur('tall_side_table', 65, 720),
     fur('floor_lamp', 90, 610),
@@ -256,7 +256,7 @@ function familyHouse(): MaybeFloored {
       fur('modern_sofa', 430, 250, 90), // back to the kitchen wall, faces west
       fur('throw_pillows', 405, 250, 90),
       fur('tea_table', 300, 250),
-      fur('tv_stand', 40, 250, 90), // on the west wall, faces east
+      fur('tv_stand', 32, 250, 90), // on the west wall, faces east
       fur('lounge_chair', 300, 80, 25),
       fur('display_cabinet', 450, 25, 0),
       fur('floor_lamp', 545, 80),
@@ -429,9 +429,10 @@ function cityStudio(): MaybeFloored {
     fur('modern_sofa', 280, 300, 0),
     fur('throw_pillows', 280, 325, 0),
     fur('accent_table', 280, 400),
-    fur('tv_stand', 210, 495, 180),
+    // Only 1.4 m of wall between the two doors: a narrower media unit.
+    { ...fur('tv_stand', 210, 481, 180), width: 130 },
     fur('floor_lamp', 420, 300),
-    fur('large_plant', 170, 470),
+    fur('large_plant', 60, 395),
     // Dining nook (east of sofa)
     fur('dining_table', 530, 330),
     fur('wooden_dining_chair', 480, 280, 45),
@@ -523,7 +524,7 @@ function terraceHouse(): MaybeFloored {
     fur('modern_sofa', 415, 1400, 90),
     fur('throw_pillows', 390, 1400, 90),
     fur('round_coffee_table', 300, 1400),
-    fur('tv_stand', 65, 1400, 270),
+    fur('tv_stand', 79, 1400, 270),
     fur('accent_chair', 250, 1250, 150),
     fur('lounge_chair', 250, 1540, 30),
     fur('large_plant', 95, 1200),
@@ -695,7 +696,7 @@ function suburbanClassic(): MaybeFloored {
       fur('ceiling_light', 1420, 240),
       // --- Living room: couch facing the TV across the rug.
       fur('sofa', 250, 1090, 180),
-      fur('tv_stand', 250, 492),
+      fur('tv_stand', 275, 506),
       fur('rug', 250, 900),
       fur('coffee_table', 250, 960),
       fur('armchair', 80, 950, 270),
@@ -879,7 +880,7 @@ function suburbanClassic(): MaybeFloored {
       // --- Bonus room over the garage: the rumpus room this house type
       //     always ends up with.
       fur('sofa', 1400, 1090, 180),
-      fur('tv_stand', 1400, 632),
+      fur('tv_stand', 1400, 646),
       fur('rug', 1400, 900),
       fur('coffee_table', 1400, 950),
       fur('armchair', 1200, 950, 270),
@@ -1035,22 +1036,23 @@ function modernVilla(): MaybeFloored {
       fur('large_plant', 1010, 560),
       fur('large_plant', 600, 40),
       // --- Living room: lounge at the front by the glass wall.
-      fur('rug', 280, 1150, 90),
-      fur('tv_stand', 12, 1150, 270),
-      fur('sofa_sectional_l', 470, 1150, 90),
-      fur('coffee_table', 280, 1150, 90),
-      fur('accent_chair', 280, 990),
-      fur('accent_chair', 280, 1310, 180),
-      fur('floor_lamp', 585, 950),
-      fur('side_table', 585, 1345),
+      fur('rug', 280, 1015, 90),
+      fur('tv_stand', 31, 1015, 270), // on the wall between the two windows
+      fur('sofa_sectional_l', 470, 1015, 90),
+      fur('coffee_table', 280, 1015, 90),
+      fur('accent_chair', 280, 855),
+      fur('accent_chair', 280, 1175, 180),
+      fur('floor_lamp', 585, 1495), // in the corner by the glass wall
+      fur('side_table', 585, 1210),
       fur('large_plant', 40, 1500),
-      fur('large_plant', 580, 1500),
-      fur('wall_art', 8, 780, 270),
-      fur('ceiling_light', 300, 1150),
+      fur('wood_stove', 585, 1345, 90), // under Bedroom 3, not the balcony: its flue runs up indoors to the roof
+      fur('wall_art', 612, 900, 90), // over the sofa
+      fur('radiator', 16, 1250, 270), // under the front window
+      fur('ceiling_light', 300, 1015),
       // Reading corner by the kitchen opening.
-      fur('bookshelf', 21, 720, 270),
-      fur('lounge_chair', 140, 800, 90),
-      fur('floor_lamp', 60, 880),
+      fur('bookshelf', 21, 652, 270), // on the wall beside the window, not across it
+      fur('lounge_chair', 65, 880, 285), // by the wall, turned to the room
+      fur('floor_lamp', 150, 790),
       fur('ceiling_light', 300, 760),
       // --- Hall
       fur('stairs_u', 934, 751),
@@ -1066,7 +1068,7 @@ function modernVilla(): MaybeFloored {
       // --- Electrical points: enough to show the plan symbols.
       fur('elec_socket_double', 22, 1000, 270),
       fur('elec_socket_double', 22, 1320, 270),
-      fur('elec_data', 22, 1235, 270),
+      fur('elec_data', 22, 1120, 270),
       fur('elec_socket', 598, 1300, 90),
       fur('elec_switch', 500, 622),
       fur('elec_switch', 500, 578, 180),
@@ -1079,6 +1081,9 @@ function modernVilla(): MaybeFloored {
       fur('patio_chair', 650, -220, 270),
       fur('patio_chair', 850, -100, 90),
       fur('patio_chair', 850, -220, 90),
+      fur('hot_tub', 110, -160),
+      fur('pergola', 1250, -160),
+      fur('outdoor_sofa', 1250, -70, 180),
       fur('sun_lounger', 100, -480, 90),
       fur('sun_lounger', 300, -480, 90),
       fur('tree', -200, -450),
@@ -1090,6 +1095,21 @@ function modernVilla(): MaybeFloored {
       fur('planter_box_long', 310, 1730),
       fur('garden_lamp', 600, 1770),
       fur('garden_lamp', 1230, 1700),
+      // --- Exterior lighting for dusk: washes on the front and rear walls, the
+      //     side door lit, bollards down the drive and the side path, uplights under the trees.
+      fur('ext_wall_light', 30, 1567),
+      fur('ext_wall_light', 600, 1567),
+      fur('ext_wall_light', 1030, 1567),
+      fur('ext_wall_light', 480, -17, 180),
+      fur('ext_wall_light', 1020, -17, 180),
+      fur('ext_wall_light', 1067, 1180, 270),
+      fur('ext_bollard', 600, 1900),
+      fur('ext_bollard', 600, 2060),
+      fur('ext_bollard', 1235, 900),
+      fur('ext_bollard', 1235, 1250),
+      fur('ext_uplight', -150, -390),
+      fur('ext_uplight', 1200, -420),
+      fur('ext_uplight', 190, 1905),
       fur('hedge', 1350, 1300, 90),
       fur('hedge', 1350, 1900, 90),
       fur('tree_small', 1350, 400),

@@ -1,0 +1,9 @@
+# Linear fireplace: a stone chimney breast with a wide glazed firebox and a floating hearth.
+# 1.60 wide x 0.35 deep x 1.20 tall. Front faces -Y.
+breast = box(1.60, 0.35, 1.20, z0=0) | cut(box(1.16, 0.26, 0.40), at=(0,-0.07,0.62)) | mat("slate", color=(0.23,0.24,0.26), metallic=0.0, roughness=0.8)
+firebox = box(1.16, 0.02, 0.40, at=(0,0.05,0.62)) | mat("soot", color=(0.02,0.02,0.02), metallic=0.0, roughness=0.95)
+# A bed of embers under the logs; the flames themselves are drawn by the app.
+embers = box(1.12, 0.22, 0.016, at=(0,-0.06,0.428)) | mat("ember", color=(0.6,0.18,0.05), metallic=0.0, roughness=0.9)
+logs = cyl(0.04, 0.5, axis=x, at=[(-0.25,-0.04,0.46),(0.25,-0.04,0.46),(0,-0.02,0.52)]) | mat("log", color=(0.16,0.10,0.06), metallic=0.0, roughness=0.9)
+trim = box(1.20, 0.015, 0.44, at=(0,-0.178,0.62)) | cut(box(1.14, 0.03, 0.38), at=(0,-0.178,0.62)) | mat("steel_dark", color=(0.09,0.09,0.1), metallic=0.8, roughness=0.35)
+hearth = box(1.60, 0.04, 0.05, at=(0,-0.195,0.36)) | mat("steel_dark", color=(0.09,0.09,0.1), metallic=0.8, roughness=0.35)

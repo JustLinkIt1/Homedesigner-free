@@ -1,15 +1,15 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { canCompileAsync, compileAsync, setComposited } from './compileAsync';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { AdaptiveDpr, OrbitControls, Grid, Environment, Lightformer, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
+import { AdaptiveDpr, OrbitControls, Grid, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
+import { daylightRig, StudioEnvironment, useSiteLawn, GROUND_SIZE } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
 import { Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
 import { activeTier, tierCaps } from '../../lib/perfTier';
-import { getGroundTexture, getGroundMacroTexture, GROUND_DEFAULTS, type GroundKind } from '../../lib/textures';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
 import { formatLength } from '../../lib/units';
 import { drawBridge, useDraw } from '../../lib/ui';
@@ -29,7 +29,7 @@ import { useProStore } from '../../store/proStore';
 import { applyWatermark } from '../../lib/watermark';
 import { slugify } from '../../lib/appInfo';
 import { sunModel } from '../../lib/sun';
-import { GradientSky, skyPalette } from './GradientSky';
+import { GradientSky, horizonHaze, skyPalette } from './GradientSky';
 import { SunShade, shadeStrength } from './FakeShadows';
 import StreetScene from './StreetScene';
 import OpeningPopover from './OpeningPopover';
@@ -209,16 +209,6 @@ const IS_TOUCH =
   window.matchMedia &&
   window.matchMedia('(pointer: coarse)').matches;
 
-/** Soft, fully-offline image-based lighting (no CDN HDR fetch). `day` (0..1)
- *  scales the sky-dome contribution so night actually reads dark and interior
- *  fixtures take over. Re-keyed on the day bucket so the env map rebakes. */
-/** Site lawn albedo. Separate from GROUND_DEFAULTS.grass (a drawn lawn area),
- *  so a garden the user lays out still reads against the surrounding ground. */
-const SITE_GRASS = '#526b3c';
-/** Metres. Runs past the camera's far plane, so the lawn always reaches full
- *  fog (the sky's horizon colour) and never ends in a visible edge. */
-const GROUND_SIZE = 2400;
-
 /** On a portrait phone the bottom fifth of the canvas sits under the tab bar
  *  and the render/view chips, so a model framed on the canvas centre looks low
  *  and half covered. Shift the projection up a little instead of moving the
@@ -241,20 +231,6 @@ function PortraitLift({ enabled }: { enabled: boolean }) {
     };
   }, [camera, size.width, size.height, enabled, invalidate]);
   return null;
-}
-
-function StudioEnvironment({ day, envResolution, gain }: { day: number; envResolution: number; gain: number }) {
-  const k = 0.24 + day * 0.96; // keep a dim floor so nothing goes pure black
-  return (
-    // `gain` scales the baked map at use (scene.environmentIntensity), so it
-    // can follow the clock continuously without re-baking the environment.
-    <Environment resolution={envResolution} frames={1} environmentIntensity={gain}>
-      <Lightformer intensity={1.35 * k} position={[0, 6, 0]} scale={[12, 12, 1]} rotation={[Math.PI / 2, 0, 0]} color="#ffffff" />
-      <Lightformer intensity={0.95 * k} position={[7, 3, 3]} scale={[4, 8, 1]} color="#fff3e0" />
-      <Lightformer intensity={0.7 * k} position={[-7, 3, -3]} scale={[4, 8, 1]} color="#cfe0ff" />
-      <Lightformer intensity={0.3 * k} position={[0, -4, 0]} scale={[12, 12, 1]} rotation={[-Math.PI / 2, 0, 0]} color="#202225" />
-    </Environment>
-  );
 }
 
 /** Draws the anchor-puck icon (white directional triangles around a disc with
@@ -1019,66 +995,15 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // Grid is a drawing aid, not scenery: show it only when a build tool is armed.
   const gridVisible = !walkMode && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen');
 
-  const groundKind: GroundKind = 'grass';
-  const groundDef = GROUND_DEFAULTS[groundKind];
-  const groundTex = useMemo(() => {
-    const patchM = 4;
-    const t = getGroundTexture(groundKind, SITE_GRASS, patchM);
-    // The plane's UVs are 0..1, so repeat = size / patch.
-    t.repeat.set(GROUND_SIZE / patchM, GROUND_SIZE / patchM);
-    return t;
-  }, [groundKind]);
-  // Broad light/dark drift over the lawn (see getGroundMacroTexture). 37 m is
-  // deliberately not a multiple of the 4 m grass tile.
-  const groundMacro = useMemo(() => {
-    const t = getGroundMacroTexture();
-    t.repeat.set(GROUND_SIZE / 37, GROUND_SIZE / 37);
-    return t;
-  }, []);
+  const lawn = useSiteLawn();
   // One palette drives the sky dome, the fog and the sky fill light, so the
   // lawn fades into the horizon and the light always matches the sky.
   const sky = skyPalette(sun.day, sun.moon);
   setReflectionDaylight(sun.day); // glass mirrors a bright sky by day, almost nothing at night
-  // After dark the white fill turns moonlit blue and the lawn sinks back, so
-  // the lit rooms carry the picture. Under white fill the grass stayed a
-  // bright olive at midnight and sat lighter than the sky above it.
-  const nightMix = (to: string) =>
-    `#${new THREE.Color('#ffffff').lerp(new THREE.Color(to), sun.moon).getHexString()}`;
-  const ambientColor = nightMix('#a9bcee');
-  const groundTintBase = nightMix('#6f84ad');
-  // Daylight contrast. The rig used to be mostly fill: ambient + hemisphere +
-  // sky fill + environment together out-shone the sun, so lit and unlit faces
-  // sat a few percent apart and the view read flat and washed out. By day the
-  // fill now steps back and the key steps up; `keyed` fades the change out
-  // toward dusk, so the evening and night balance stay as they were tuned.
-  const keyed = Math.min(1, sun.day * 1.6);
-  // With less fill, a wall the sun does not reach went grey. Outdoors it never
-  // would: the sunlit floor and lawn throw light back up at it. So by day the
-  // hemisphere light's ground side carries that bounce. It reaches walls,
-  // ceilings and the sides of furniture but not upward-facing floors, which is
-  // what keeps walls bright while cast shadows on the floor stay dark. It
-  // follows the sun on the ground (squared, so dusk and night keep the old
-  // dark ground colour). Colour values above 1 are intentional.
-  const hemiIntensity = (0.3 + sun.light * 0.46) * (1 - 0.45 * keyed);
-  // That bounce is tuned for looking INTO rooms, where it stands in for all the
-  // light a real interior gets second-hand. Looking AT the house with its roof
-  // on it is far too much: it lit the shaded walls as brightly as the sunlit
-  // ones, so the house threw a shadow across the lawn while showing no shaded
-  // side itself, and the soffits glowed. Outdoors the bounce is what a lawn
-  // really returns, and the sun does the modelling.
+  // Looking AT the house with its roof on, or INTO its rooms: the light balance
+  // differs (see daylightRig).
   const outdoors = !dollhouse && !walkMode;
-  const bounceGain = outdoors ? 0.6 : 2;
-  const hemiGround = useMemo(() => {
-    const bounce = new THREE.Color('#fff1dc').multiplyScalar(bounceGain / hemiIntensity);
-    return new THREE.Color('#4d4840').lerp(bounce, keyed * keyed);
-  }, [hemiIntensity, keyed, bounceGain]);
-  // The lawn's albedo is now a deeper green, chosen for full daylight. Under
-  // the dimmer dusk and night rigs that would sink it well below where those
-  // were tuned, so the tint lifts it back as the daylight contrast fades.
-  const groundTint = useMemo(
-    () => new THREE.Color(groundTintBase).multiplyScalar(1 + 0.7 * (1 - keyed)),
-    [groundTintBase, keyed],
-  );
+  const rig = useMemo(() => daylightRig(sun, outdoors), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Touch input state shared between the HTML overlay and the in-Canvas controller.
   const moveRef = useRef({ x: 0, y: 0 });
@@ -1352,7 +1277,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
           (radius*8+20) so it only fades the far ground/grid, never the building
           itself. The old radius*5..14 range sat inside the zoom range, so zooming
           out washed the whole model to the fog colour ("fades to white"). */}
-      <fog attach="fog" args={[sky.horizon, radius * 8 + 15, radius * 18 + 80]} />
+      <fog attach="fog" args={[horizonHaze(sky, sun.day, sun.moon), radius * 8 + 15, radius * 18 + 80]} />
       {sun.moon > 0.3 && <Stars radius={260} depth={50} count={caps.post ? 1600 : 700} factor={7} saturation={0} fade speed={0} />}
       {/* drei <SoftShadows> (PCSS) is gone (1.22.49): it patched the shadow code of every material and
           forced a full gl.compile, ~21 s of frozen first 3D on an Intel HD 530. Soft shadows now come from
@@ -1360,8 +1285,8 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Airier interiors: lifted ambient/hemisphere + softened shadows so
           rooms behind walls read bright and clean instead of murky. */}
-      <ambientLight intensity={(sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed)} color={ambientColor} />
-      <hemisphereLight intensity={hemiIntensity} groundColor={hemiGround} color={sky.hemi} />
+      <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
+      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
       {/* Sun key light — position, colour and intensity track time of day, so
           shadows and the light spilling through windows match the sky. */}
       <directionalLight
@@ -1375,10 +1300,10 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
           light.target.updateMatrixWorld();
         }}
         position={sunPos}
-        intensity={sun.sunIntensity * (1 + (outdoors ? 0.6 : 0.38) * keyed)}
+        intensity={rig.sun}
         color={sun.sunColor}
         castShadow={caps.shadows}
-        shadow-intensity={0.8 + 0.12 * keyed}
+        shadow-intensity={rig.shadow}
         // 2048 over a frustum tightened to the design (was 1024 over ±radius*2,
         // i.e. ~4x fewer texels per metre) — shadow edges now read as edges.
         shadow-mapSize={[caps.shadowMapSize, caps.shadowMapSize]}
@@ -1398,10 +1323,10 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       {/* Cool sky fill from the opposite side (fades at night). */}
       <directionalLight
         position={[center[0] - sun.dir[0] * 14, 12, center[2] - sun.dir[2] * 10]}
-        intensity={(0.1 + sun.light * 0.24) * (1 - 0.6 * keyed)}
+        intensity={rig.skyFill}
         color="#cdd8ff"
       />
-      <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={caps.envResolution} gain={1 - 0.6 * keyed} />
+      <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={caps.envResolution} gain={rig.envGain} />
 
       {/* Soft contact shadows ground the furniture & walls realistically
           (desktop only — they re-render the scene each frame). */}
@@ -1455,7 +1380,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
         {/* White, not the grass colour: the texture already carries it, and
             multiplying the two squared the green into a dark, garish lawn. */}
-        <meshStandardMaterial map={groundTex} aoMap={groundMacro} aoMapIntensity={0.8} color={groundTint} roughness={groundDef.roughness} />
+        <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
       </mesh>
       {/* CAD grid only while actually drawing. It used to render unconditionally,
           which put survey lines across the lawn in every exterior view (and every
@@ -1480,7 +1405,11 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         interactive
         dollhouse={walkMode ? false : dollhouse}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
-        reflections={noPost ? 'glass' : 'full'}
+        // The floor mirror needs a ceiling over it. In the cut-away view there is
+        // none, so polished floors mirrored the open sky: seen from low down they
+        // washed out to white and came back as the camera rose (a tester saw the
+        // floor flicker and vanish while orbiting).
+        reflections={noPost || (dollhouse && !walkMode) ? 'glass' : 'full'}
       />
       {buildOn && !walkMode && (
         <BuildAnimation
