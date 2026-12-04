@@ -13,11 +13,11 @@ const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
   for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'email-consent']) {
     let source = readFileSync(`workers/design-sync/src/${name}.ts`, 'utf8');
-    if (name === 'index') source += '\nexport { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan };\nexport function primeTestToken() { playAccessToken = { value: "test-only", expiresAt: Date.now() + 3600000 }; }';
+    if (name === 'index') source += '\nexport { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, chatAboutPlan };\nexport function primeTestToken() { playAccessToken = { value: "test-only", expiresAt: Date.now() + 3600000 }; }';
     const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
     writeFileSync(join(dir, `${name}.mjs`), compiled.replace(/from '(\.\/[a-z-]+)'/g, "from '$1.mjs'"));
   }
-  const { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, primeTestToken } = await import(pathToFileURL(join(dir, 'index.mjs')).href);
+  const { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, chatAboutPlan, primeTestToken } = await import(pathToFileURL(join(dir, 'index.mjs')).href);
   const { creditPurchase } = await import(pathToFileURL(join(dir, 'points.mjs')).href);
   primeTestToken();
   const sql = new DatabaseSync(':memory:');
@@ -223,6 +223,30 @@ try {
   claudeReply = () => claudeMessage({ ...modelPlan, floors: [] });
   const unusable = await designPlan(planRequest(), aiEnv, planUser);
   check(unusable.status === 502 && (await unusable.json()).refunded === true && balance(planUser.subject) === 1400, 'A plan that cannot be built is refunded, not sold');
+
+  // Plan chat: every call leaves exactly one anonymous ai_usage row (migration 0016),
+  // refunded calls included, because their tokens are still paid for (EXEC cycle 548/549).
+  for (const file of ['0015_chat_unmet.sql', '0016_ai_usage.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+  const chatUser = { subject: 'chat-user', email: null, emailVerified: false };
+  await creditPurchase(db, chatUser.subject, 'points_2000', 'stripe', 'test-chat-topup', 199);
+  const chatRequest = (request) => post('/v1/ai/plan-chat', JSON.stringify({
+    plan: 'Ground floor. Lounge, 5 x 4 m, north side.', capabilities: 'add_furniture: place one catalogue item in a room.',
+    request, language: 'en', appVersion: '1.22.64', idempotencyKey: crypto.randomUUID(),
+  }));
+  const usageRows = () => sql.prepare("SELECT * FROM ai_usage WHERE feature = 'plan_chat' ORDER BY id").all();
+  claudeReply = () => claudeMessage({ reply: 'I added a sofa to the lounge.', ops: [{ op: 'add_furniture', room: 'Lounge', item: 'sofa' }], unmet: [] });
+  const chatted = await chatAboutPlan(chatRequest('add a sofa to the lounge'), aiEnv, chatUser);
+  let rows = usageRows();
+  check(chatted.status === 200 && rows.length === 1 && rows[0].input_tokens === 10 && rows[0].output_tokens === 10
+    && Math.abs(rows[0].cost_usd - 0.00024) < 1e-9 && rows[0].charged === 100 && rows[0].refunded === 0 && rows[0].outcome === 'ok'
+    && rows[0].ops === 1 && rows[0].repair === 0 && rows[0].app_version === '1.22.64' && typeof rows[0].created_at === 'number'
+    && !Object.keys(rows[0]).some((column) => /subject|email|request|text/.test(column)),
+    'One plan-chat edit writes exactly one anonymous ai_usage row with its tokens, cost and charge');
+  claudeReply = () => claudeMessage({ reply: 'I cannot add a pool yet.', ops: [], unmet: [{ kind: 'missing_item', wanted: 'a swimming pool' }] });
+  const declined = await chatAboutPlan(chatRequest('add a swimming pool'), aiEnv, chatUser);
+  rows = usageRows();
+  check(declined.status !== 200 && rows.length === 2 && rows[1].refunded === 1 && rows[1].charged === 0 && rows[1].cost_usd > 0
+    && rows[1].outcome === 'failed', 'A refunded chat call still records what it cost');
 
   const openRequest = new Request('https://test.local/v1/ai/capabilities');
   const worker = (await import(pathToFileURL(join(dir, 'index.mjs')).href)).default;
