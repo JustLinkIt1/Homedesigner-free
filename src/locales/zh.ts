@@ -1116,7 +1116,7 @@ export const ZH: Record<string, string> = {
   'Some outer walls run at an angle, so a flat roof is drawn instead. A pitched roof needs walls that are square to each other.': "部分外墙是斜的，因此改画平屋顶。坡屋顶需要外墙相互垂直。",
   'Slab thickness': "屋面板厚度",
   'Parapet wall': "女儿墙",
-  'Parapet on these walls': "设女儿墙的墙",
+  'Parapet on these walls': "在这些墙上设女儿墙",
   'North': "北",
   'East': "东",
   'South': "南",
