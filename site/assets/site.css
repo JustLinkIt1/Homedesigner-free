@@ -220,4 +220,7 @@ h2.title small { font-size: 0.5em; font-weight: 600; letter-spacing: 0; color: v
   .price-table th:first-child { width: 112px; }
   .price-table :is(th, td):nth-child(2) { width: 150px; }
   .price-table tbody th { white-space: normal; }
+  /* Two columns fit a phone: no sideways scroll, the text column takes the rest. */
+  .price-table.two { min-width: 0; }
+  .price-table.two :is(th, td):nth-child(2) { width: auto; }
 }

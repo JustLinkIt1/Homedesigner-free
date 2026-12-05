@@ -1553,6 +1553,15 @@ function getTheApp(code) {
     </section>`;
 }
 
+// The two English-only pages with their own layout, in the footer of every generated
+// English page (EXEC cycle 616). Like the house-plans hub, the other languages have no
+// such pages and get no link. The paths are written out because UPLOAD_FREE and
+// EXPORT_FREE are defined further down; the generator checks they still match.
+const SOLO_FOOTER_LINKS = [
+  ['/upload-floor-plan-free/', 'Upload a plan'],
+  ['/floor-plan-export-free/', 'Export as image'],
+];
+
 /** Footer, ending with the same page in the other languages. `home`: a landing page, which also links the kitchen-layout hub. */
 function footer(code, paths, home = false) {
   const { ui } = LANGS[code];
@@ -1561,7 +1570,7 @@ function footer(code, paths, home = false) {
       <span>© ${UPDATED.slice(0, 4)} HomeDesigner</span>
       <span class="spacer"></span>
       ${topicsIn(code).map((t) => `<a href="${topicPath(t, code)}">${esc(t[code].nav)}</a>`).join('\n      ')}
-${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n` : ''}${home ? kitchenHubLink(code) : ''}      <a href="/buy/">Pro</a>
+${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n${SOLO_FOOTER_LINKS.map(([path, nav]) => `      <a href="${path}">${esc(nav)}</a>\n`).join('')}` : ''}${home ? kitchenHubLink(code) : ''}      <a href="/buy/">Pro</a>
       <a href="/privacy">${esc(ui.privacy)}</a>
       <a href="/terms/">${esc(ui.terms)}</a>
     </div>
@@ -1946,6 +1955,169 @@ ${footer(code, paths)}
 `;
 }
 
+// /floor-plan-export-free/ (EXEC cycles 590/592, 5 Dec 2026): English only, built like
+// /upload-floor-plan-free/ (its own layout, no TOPICS entry). Copy is final:
+// drafts/hd-free-import-copy-2026-12-05.md §6. Wording rules: "free, with a small
+// watermark", never the export called free on its own; no HomeDesigner price and no
+// Floor Plan Creator price, only what its developer's replies on Google Play say.
+// `sourceNote` holds {{FPC_SOURCE_NOTE}} until the dated developer quote is filled in:
+// the generator warns while it is still there, and the page must not go live with it.
+// The picture is the floor-plan page's hero (the plan in the editor): no new images.
+const FPC_SOURCE_PLACEHOLDER = '{{FPC_SOURCE_NOTE}}';
+const EXPORT_FREE = {
+  path: '/floor-plan-export-free/',
+  updated: '2026-12-05',
+  crumb: 'Export a floor plan',
+  title: 'Export a floor plan as an image, free | HomeDesigner',
+  description:
+    'Draw or import a floor plan and save it as a PNG image for free, with a small watermark. No ads, no account needed, in your browser or on Android.',
+  h1: ['Export your floor plan', 'as an image, free'],
+  intro:
+    'Drew a floor plan and want to send it to a builder, a partner or yourself? In HomeDesigner, saving your plan as a PNG image is free. Free images carry a small "Made with HomeDesigner" label in the corner. There are no ads, and you don\'t need an account to start.',
+  cta: ['Make a plan', '/app/?utm_source=seo&utm_campaign=export-free'],
+  howTitle: 'How it works',
+  steps: [
+    ['Draw or import your plan', 'Draw walls yourself, or import a PDF, photo or DXF and let the walls be traced for you.'],
+    ['Add rooms, doors and furniture', 'Lengths and room areas show as you go.'],
+    ['Export', 'Choose image export and save the PNG (download on the web, share on Android).'],
+  ],
+  freeTitle: "What's free and what's Pro",
+  free: [
+    ['Free:', 'PNG image export of your plan, with a small corner watermark. Drawing, plan import and the 3D walk-through in your first project.'],
+    ['Pro:', 'watermark-free images, a PDF plan pack (one scaled page per floor plus a room-area schedule), DXF for CAD and IFC for BIM, more projects and floors. Pro is sold monthly, yearly or as a one-time purchase.'],
+  ],
+  elsewhere: {
+    title: 'How export works elsewhere',
+    checked: '(checked 5 Dec 2026)',
+    cols: ['App', 'Plan export'],
+    rows: [
+      ['HomeDesigner', null, 'PNG image free (small watermark). PDF, DXF and IFC with Pro.'],
+      ['Floor Plan Creator', 'https://play.google.com/store/apps/details?id=pl.planmieszkania.android', "Exporting plans needs a one-time purchase, according to the developer's own replies to reviews on Google Play."],
+    ],
+    sourceNote: FPC_SOURCE_PLACEHOLDER,
+    note: 'Read on the Google Play listing on 5 December 2026. Terms may have changed since; check the listing for current details.',
+  },
+  faqTitle: 'Questions',
+  faq: [
+    ['Is the image really free?', 'Yes. Free images have a small "Made with HomeDesigner · homedesignerapp.com" label in the bottom corner. Pro removes it.'],
+    ['Can I export a PDF or a CAD file?', 'PDF, DXF and IFC are part of Pro.'],
+    ['Are there ads?', 'No.'],
+    ['Do I need an account?', 'No. Your plan is saved on your device; sign in with Google only to sync across devices.'],
+  ],
+};
+
+function renderExportFree() {
+  const code = 'en';
+  const { ui } = LANGS[code];
+  const page = EXPORT_FREE;
+  const paths = { en: page.path };
+  const plansTopic = TOPICS.find((t) => t.en.slug === 'floor-plan-maker');
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'HomeDesigner', item: ORIGIN + homePath(code) },
+        { '@type': 'ListItem', position: 2, name: page.crumb, item: ORIGIN + page.path },
+      ],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      inLanguage: code,
+      mainEntity: page.faq.map(([q, a]) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    },
+  ];
+  const t = page.elsewhere;
+  return `<!doctype html>
+<html lang="${code}">
+${head(code, { title: page.title, description: page.description, paths, jsonLd })}
+<body>
+${header(code, null)}
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="crumbs"><a href="${homePath(code)}">HomeDesigner</a> › ${esc(page.crumb)}</p>
+        <h1>${esc(page.h1[0])}<br /><span class="accent">${esc(page.h1[1])}</span></h1>
+        <p class="sub">${esc(page.intro)}</p>
+        <div class="ctas">
+          ${playBadge(code, false)}
+          <a class="btn primary" href="${esc(page.cta[1])}">${esc(page.cta[0])}</a>
+        </div>
+        <div class="hero-shot">${img(plansTopic.hero, plansTopic.en.heroAlt, false)}</div>
+      </div>
+    </section>
+
+    <section class="block band">
+      <div class="wrap">
+        <h2 class="title">${esc(page.howTitle)}</h2>
+        <ol class="steps">
+          ${page.steps.map(([h, p]) => `<li class="step"><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join('\n          ')}
+        </ol>
+        <div class="ctas start">
+          <a class="btn primary" href="${esc(page.cta[1])}">${esc(page.cta[0])}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <h2 class="title">${esc(page.freeTitle)}</h2>
+        <ul class="points">
+          ${page.free.map(([b, text]) => `<li><b>${esc(b)}</b> ${esc(text)}</li>`).join('\n          ')}
+        </ul>
+      </div>
+    </section>
+
+    <section class="block band" id="elsewhere">
+      <div class="wrap">
+        <h2 class="title" id="elsewhere-title">${esc(t.title)} <small>${esc(t.checked)}</small></h2>
+        <div class="table-scroll" role="region" aria-labelledby="elsewhere-title" tabindex="0">
+          <table class="price-table two">
+            <thead>
+              <tr>${t.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${t.rows.map(([app, url, text]) => `<tr${url ? '' : ' class="own"'}><th scope="row">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(app)}</a>` : esc(app)}</th><td>${esc(text)}</td></tr>`).join('\n              ')}
+            </tbody>
+          </table>
+        </div>
+        <p class="compare-note"><em>${esc(t.sourceNote)} ${esc(t.note)}</em></p>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <h2 class="title">${esc(page.faqTitle)}</h2>
+        <div class="faq">
+          ${page.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n          ')}
+        </div>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <span class="kicker">${esc(ui.more)}</span>
+        <div class="more">
+          ${topicsIn(code).map((topic) => `<a href="${topicPath(topic, code)}"><b>${esc(moreCard(topic, code)[0])}</b><span>${esc(moreCard(topic, code)[1])}</span></a>`).join('\n          ')}
+        </div>
+      </div>
+    </section>
+
+${getTheApp(code)}
+  </main>
+
+${footer(code, paths)}
+</body>
+</html>
+`;
+}
+
 // The /floor-plans/ pages (TASKS T10b): English only, data in scripts/floor-plans-data.mjs.
 const fpText = (s) => (FLOOR_PLANS_DRAFT && s.trim() === 'TODO' ? DRAFT_PLACEHOLDER : s);
 const fpDraft = (html) => (FLOOR_PLANS_DRAFT ? html.replace('<head>', '<head>\n  <meta name="robots" content="noindex" />') : html);
@@ -2266,7 +2438,10 @@ for (const code of CODES) {
     written.push(topicPath(topic, code));
   }
 }
+if (SOLO_FOOTER_LINKS.map(([path]) => path).join() !== [UPLOAD_FREE.path, EXPORT_FREE.path].join()) throw new Error('SOLO_FOOTER_LINKS no longer matches UPLOAD_FREE / EXPORT_FREE');
 await write(UPLOAD_FREE.path, renderUploadFree());
+await write(EXPORT_FREE.path, renderExportFree());
+if (EXPORT_FREE.elsewhere.sourceNote.includes(FPC_SOURCE_PLACEHOLDER)) console.log(`NOT READY: ${EXPORT_FREE.path} still shows ${FPC_SOURCE_PLACEHOLDER} under its table. Fill in EXPORT_FREE.elsewhere.sourceNote before deploying.`);
 await write(FLOOR_PLANS_PATH, fpDraft(renderFloorPlansHub()));
 if (!FLOOR_PLANS_DRAFT) written.push(FLOOR_PLANS_PATH);
 for (const plan of FLOOR_PLANS) {
@@ -2326,6 +2501,7 @@ const entries = [
   ['/', '1.0', UPDATED],
   ...written.map((path) => [path, '0.9', UPDATED]),
   [UPLOAD_FREE.path, '0.9', UPLOAD_FREE.updated],
+  [EXPORT_FREE.path, '0.9', EXPORT_FREE.updated],
   ...(KITCHEN_LAYOUTS_DRAFT ? [] : kitchenWritten.map((path) => [path, '0.9', KITCHEN_UPDATED])),
   ['/app/', '0.8', UPDATED_OTHER],
   ['/buy/', '0.6', UPDATED_OTHER],
@@ -2344,5 +2520,5 @@ ${entries.map(([path, pri, date]) => `  <url><loc>${ORIGIN}${path}</loc><lastmod
 );
 
 console.log(
-  `Wrote ${written.length + 1} pages (1 upload page, ${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
+  `Wrote ${written.length + 2} pages (1 upload page, 1 export page, ${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
 );
