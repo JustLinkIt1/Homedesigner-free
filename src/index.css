@@ -1207,6 +1207,37 @@ button.brand:hover .brand-name {
   color: #fff;
 }
 
+/* Flat roof: the parapet, on or off wall by wall (customer C). A lit chip is a
+   wall that carries its stretch of parapet. */
+.parapet-walls {
+  margin: -2px 0 12px;
+}
+.parapet-walls-label {
+  font-size: 12.5px;
+  color: var(--text-2);
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.parapet-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.parapet-chip-len {
+  font-weight: 500;
+  opacity: 0.75;
+  font-variant-numeric: tabular-nums;
+}
+.parapet-chip:not(.on) {
+  color: var(--text-3);
+}
+@media (pointer: coarse), (max-width: 760px) {
+  .parapet-chip {
+    min-height: 40px;
+  }
+}
+
 /* Material family sub-header (Planner-5D-style grouping in the pickers). */
 .mat-group-title {
   font-size: 11px;

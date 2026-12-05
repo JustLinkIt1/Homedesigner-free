@@ -18,7 +18,8 @@ import { dist, polygonArea } from '../lib/geometry';
 import { formatLength, formatArea } from '../lib/units';
 import { finishForFace, withFaceFinish } from '../lib/wallFaces';
 import { useI18n } from '../lib/i18n';
-import { facadeOf, roofOf } from '../lib/roof';
+import { facadeOf, roofFloorId, roofOf } from '../lib/roof';
+import { parapetWalls, toggleParapetWall } from '../lib/parapetWalls';
 import { looseWallEnds } from '../lib/roomDetection';
 import { effectiveRoofType, roofFootprint } from '../lib/roofGeometry';
 import {
@@ -455,6 +456,11 @@ function RoofCard() {
   const units = useDesign((st) => st.units);
   const ceilingsShown = useDesign((st) => st.view === '3d' && !st.dollhouse);
   const roof = roofOf(floors);
+  // The roof sits on the top storey, which need not be the one being edited.
+  const roofWalls = useDesign((st) => {
+    const top = roofFloorId(st.floors);
+    return top && top !== st.activeFloorId ? st.floorGeom[top]?.walls ?? st.walls : st.walls;
+  });
 
   // Warn before the render silently disagrees with the picker: a markedly
   // non-rectangular plan can only take a flat roof in this version.
@@ -463,6 +469,11 @@ function RoofCard() {
     return !!outline && !!roof && effectiveRoofType(roof, outline) !== roof.type;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walls, roof?.overhang, roof?.type]);
+
+  // The walls the parapet stands on, one switch each (customer C).
+  const edgeWalls = useMemo(() => parapetWalls(roofWalls, roof), [roofWalls, roof]);
+
+  const sideName = { North: t('North'), East: t('East'), South: t('South'), West: t('West') };
 
   if (!walls.length) return null;
 
@@ -570,6 +581,27 @@ function RoofCard() {
               />
               <span className="field-val">{roof.parapet ? formatLength(roof.parapet, units) : t('None')}</span>
             </div>
+            {(roof.parapet ?? 0) > 0 && edgeWalls.length > 0 && (
+              <div className="parapet-walls" role="group" aria-label={t('Parapet on these walls')}>
+                <div className="parapet-walls-label">{t('Parapet on these walls')}</div>
+                <div className="swap-chips">
+                  {edgeWalls.map((w) => {
+                    const on = !roof.parapetOff?.includes(w.id);
+                    return (
+                      <button
+                        key={w.id}
+                        type="button"
+                        className={`swap-chip parapet-chip${on ? ' on' : ''}`}
+                        aria-pressed={on}
+                        onClick={() => setRoof({ parapetOff: toggleParapetWall(roof.parapetOff, w.id, roofWalls) })}
+                      >
+                        {sideName[w.side]} <span className="parapet-chip-len">{formatLength(w.length, units)}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </>
         )}
         <div className="prop-label">{t('Covering')}</div>
