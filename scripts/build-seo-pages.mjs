@@ -851,13 +851,14 @@ const TOPICS = [
     de: {
       slug: 'raumplaner',
       nav: 'Raumplaner',
-      title: 'Raumplaner kostenlos — Zimmer in 3D einrichten | HomeDesigner',
+      title: 'Raumplaner kostenlos — Zimmerplaner in 3D | HomeDesigner',
       description:
         'Wohnzimmer, Schlafzimmer, Bad oder Büro maßstabsgetreu planen: Raum zeichnen, Möbel stellen, Böden und Wandfarben wählen und alles in 3D ansehen. Kostenlos.',
-      h1: ['Kostenloser Raumplaner', 'zum maßstabsgetreuen Einrichten'],
+      h1: ['Kostenloser 3D-Raumplaner', 'und Zimmerplaner'],
+      more: ['Kostenloser Raumplaner', 'Zeichne das Zimmer mit seinen echten Maßen, schiebe die Möbel, bis die Aufteilung passt, und sieh dir das Ergebnis in 3D an.'],
       sub: 'Zeichne das Zimmer mit seinen echten Maßen, schiebe die Möbel, bis die Aufteilung passt, und sieh dir das Ergebnis in 3D an. Für Wohnzimmer, Schlafzimmer, Bad oder Büro.',
       heroAlt: 'Ein Haus in 3D von oben ohne Dach, mit eingerichtetem Wohnzimmer, Essbereich und Küche',
-      kicker: 'Zimmerplaner',
+      kicker: 'Für jedes Zimmer',
       heading: 'Teste die Aufteilung, bevor du ein Möbelstück rückst',
       lead: 'HomeDesigner ist Raumplaner und Grundriss-Planer zugleich. Plane ein einzelnes Zimmer oder das ganze Zuhause, teste die Möbelaufstellung vor dem Kauf und öffne dasselbe Projekt auf dem Handy und im Browser.',
       rows: [
@@ -1008,11 +1009,12 @@ const TOPICS = [
     en: {
       slug: 'ai-home-design',
       nav: 'AI design',
-      title: 'AI Home Design — Floor Plan Generator & Render | HomeDesigner',
+      title: 'AI House Plan Generator — Free First Plan | HomeDesigner',
       description:
-        'Describe your home and get an editable floor plan, turn your 3D view into a photo-like AI render, and ask an AI designer to review your layout. In HomeDesigner.',
-      h1: ['AI home design', 'floor plans and renders'],
-      sub: 'Describe the home you want in plain words and get a floor plan you can edit. Then turn the 3D view into a picture that looks like a photo.',
+        'Describe your home and get a house plan you can edit, then turn the 3D view into a photo-like AI render. Your first AI plan is on free points.',
+      h1: ['AI house plan generator', 'editable plans and renders'],
+      more: ['AI home design', 'Describe the home you want in plain words and get a floor plan you can edit.'],
+      sub: 'Describe the home you want in plain words and get a house plan you can edit. Sign in with Google for a free account: your free points cover one AI plan and one AI edit.',
       heroAlt: 'An AI render of a furnished house cut open to show the living room, kitchen and bathroom',
       kicker: 'AI tools in the app',
       heading: 'AI that makes real projects',
@@ -1030,8 +1032,8 @@ const TOPICS = [
         },
         {
           alt: 'An editable floor plan with rooms and furniture',
-          h: 'AI floor plan generator',
-          p: 'Answer a few questions (storeys, bedrooms, bathrooms, size, garage) and add anything else in your own words. You get a furnished floor plan to edit like any other project, and you can ask for changes.',
+          h: 'AI house plan generator',
+          p: 'House map design with AI, without drawing it yourself: answer a few questions (storeys, bedrooms, bathrooms, size, garage) and add anything else in your own words. You get a furnished floor plan to edit like any other project, and you can ask for changes.',
           list: [
             ['Editable result', 'real walls, doors, windows and furniture'],
             ['Revise it', 'describe what to change and generate again'],
@@ -1058,10 +1060,10 @@ const TOPICS = [
       },
       faq: [
         ['Is there an AI floor plan generator in HomeDesigner?', 'Yes. Open AI plan, choose the storeys, bedrooms, bathrooms and total size, say whether you want a garage and furniture, and describe the home in your own words. You get a floor plan with walls, doors and windows that opens as a normal project. Drawing it can take up to a minute.'],
-        ['Is the AI house plan generator free?', 'The app is free to download, and drawing, furnishing and importing a plan need no points. An AI house plan costs AI points. A new account with a verified Google sign-in gets free points to try it; after that, points are sold in packs in the app. Plans with two or three storeys need HomeDesigner Pro.'],
+        ['Is the AI house plan generator free?', 'The app is free to download, and drawing, furnishing and importing a plan need no points. An AI house plan costs AI points. A new account with a verified Google sign-in gets free points that cover one AI plan and one AI edit; after that, points are sold in one-time packs in the app, with no subscription. Plans with two or three storeys need HomeDesigner Pro.'],
         ['Can AI turn my own house map, PDF or photo into a design?', 'That is a different tool. The AI planner starts from your description, not from a file. To use a plan you already have, import a PDF, a photo or a scan: HomeDesigner detects the walls automatically, you set the scale with the real width of the plan, and it becomes 3D rooms. Clean black-and-white drawings work best, and you add doors, windows and furniture yourself.'],
         ['Can I build from an AI-generated house plan?', 'Treat it as a first draft. The AI lays out rectangular rooms from your answers; you can ask it for changes or edit every wall yourself. It is not a construction drawing, so have an architect or engineer check anything you plan to build.'],
-        ['What do the AI tools cost?', 'They use points, which can be bought in the app. Everything else in HomeDesigner works without points.'],
+        ['What do the AI tools cost?', 'They use points. A free account starts with free points that cover one AI plan and one AI edit, and you can buy one-time point packs in the app, with no subscription. Everything else in HomeDesigner works without points.'],
         ['Can I edit a plan the AI made?', 'Yes. The result is a normal HomeDesigner project. You can move walls, change rooms, swap furniture and view it in 3D.'],
         ['How close is the AI render to my design?', 'It keeps the layout, walls and main furniture of your 3D view and adds realistic materials and lighting. It can add small decorative details, so treat it as an impression, not a technical drawing.'],
         ['Where do my images go?', 'A render sends only the preview image to the rendering service. An AI plan sends your answers, and a designer review sends a picture of the plan. The privacy policy lists the services used.'],
@@ -1426,6 +1428,14 @@ const playUrl = (code) => esc(PLAY + (LANGS[code].hl ? `&hl=${LANGS[code].hl}` :
 /** The first sentence of a paragraph, with its full stop. */
 const firstSentence = (s) => s.split(/(?<=[.!?])\s/)[0];
 
+/**
+ * A topic's card in the "More in HomeDesigner" list of the other pages: its H1's first line and the
+ * first sentence of its sub, unless the topic pins the card with `more`. Two topics pin it since the
+ * 5 Dec 2026 retitles (EXEC cycle 600), which were to change those two pages and no other; delete a
+ * `more` line and the card follows the page again.
+ */
+const moreCard = (t, code) => t[code].more ?? [t[code].h1[0], firstSentence(t[code].sub)];
+
 const ld = (objects) => objects.map((o) => `<script type="application/ld+json">${JSON.stringify(o)}</script>`).join('\n  ');
 
 const img = (i, alt, lazy = true) =>
@@ -1666,7 +1676,7 @@ ${topic.compare && page.compare ? `
       <div class="wrap">
         <span class="kicker">${esc(ui.more)}</span>
         <div class="more">
-          ${others.map((t) => `<a href="${topicPath(t, code)}"><b>${esc(t[code].h1[0])}</b><span>${esc(firstSentence(t[code].sub))}</span></a>`).join('\n          ')}
+          ${others.map((t) => `<a href="${topicPath(t, code)}"><b>${esc(moreCard(t, code)[0])}</b><span>${esc(moreCard(t, code)[1])}</span></a>`).join('\n          ')}
         </div>
       </div>
     </section>
@@ -1740,6 +1750,197 @@ ${getTheApp(code)}
   </main>
 
 ${footer(code, paths, true)}
+</body>
+</html>
+`;
+}
+
+// /upload-floor-plan-free/ (EXEC cycles 584-600, 5 Dec 2026): English only, its own
+// layout (ordered steps, a free/Pro list, the AI section, a price table), so it is not
+// a TOPICS entry and is in no nav, footer or "More" list. Copy is final:
+// drafts/hd-free-import-copy-2026-12-05.md §2 and §7a, plus FAQ version A from
+// drafts/hd-seo-titles-2026-12-05.md §3 (swap in version B when feet reach the import
+// slider). The competitor prices were read on the linked pages on the date shown; re-read
+// them before changing `checked`. No HomeDesigner price is quoted here.
+const UPLOAD_FREE = {
+  path: '/upload-floor-plan-free/',
+  updated: '2026-12-05',
+  crumb: 'Upload a floor plan',
+  title: 'Upload a floor plan free: PDF or photo to 3D | HomeDesigner',
+  description:
+    'Upload a floor plan as a PDF, photo or DXF. HomeDesigner traces the walls and shows your home in 3D. Free in your browser, no account needed.',
+  h1: ['Upload your floor plan free', 'and see it in 3D'],
+  intro:
+    "Have a floor plan as a PDF, a scan or a photo from your phone? Upload it to HomeDesigner and the walls are traced for you. Set the scale from one length you know, fix any wall with a tap, then walk through your home in 3D. It runs in your browser and on Android, and you don't need an account to start.",
+  cta: ['Upload a plan', '/app/?utm_source=seo&utm_campaign=upload-free'],
+  howTitle: 'How it works',
+  steps: [
+    ['Upload your plan', 'PDF, image (JPG, PNG, phone photo) or DXF.'],
+    ['Set the scale', "Enter one real length, such as a wall or the plan's width, and every measurement follows."],
+    ['Check the walls', "Auto-trace draws them. Move, delete or redraw any wall that's off."],
+    ['Furnish and view in 3D', 'Add doors, windows and furniture, then switch to 3D and walk through.'],
+  ],
+  freeTitle: "What's free and what's Pro",
+  free: [
+    ['Free:', 'importing and tracing your plan, drawing and editing walls, the core furniture catalog, 3D walk-through, PNG export (with a small HomeDesigner watermark). No points are used for import.'],
+    ['Pro:', 'more than one project (including a second imported plan), several floors, the full catalog, PDF/DXF export and watermark-free images.'],
+  ],
+  ai: {
+    title: 'AI floor plans, with no subscription',
+    lead: 'Describe your home and HomeDesigner\'s AI draws a floor plan you can edit wall by wall. Then ask the AI for changes in plain words, like "move the sofa to the window" or "add a second bathroom".',
+    list: [
+      ['Free points cover one AI plan and one AI edit.', "You get them when you sign in with Google (a free account; importing and drawing don't need one)."],
+      ['No subscription for AI.', "If you want more, point packs are one-time purchases. They don't renew."],
+      ['', "AI is separate from Pro: you don't need Pro to use AI, and points are bought separately."],
+    ],
+    cta: ['Try an AI plan', '/app/?utm_source=seo&utm_campaign=upload-free-ai'],
+  },
+  prices: {
+    title: 'How plan import is priced elsewhere',
+    checked: '(checked 5 Dec 2026)',
+    cols: ['App', 'Plan upload / conversion', 'Paid plan'],
+    rows: [
+      ['HomeDesigner', null, 'Free in your project, no points', 'Pro for more projects and floors'],
+      ['Planner 5D', 'https://planner5d.com/pricing', '"Upload a plan" is part of Premium', 'Premium $59.99 billed yearly'],
+      ['RoomSketcher', 'https://roomsketcher.com/pricing', '1 free AI floor plan conversion', 'Pro $12/month, billed $144 yearly'],
+      ['Coohom', 'https://www.coohom.com/pricing', 'Free plan: 1 floor-plan import a month', 'Pro €300 billed yearly (€25/month), unlimited import'],
+    ],
+    note: "Prices as shown on each company's pricing page on 5 December 2026, in the currency the page showed (USD for Planner 5D and RoomSketcher, EUR for Coohom). They may have changed since. Check the linked pages for current terms.",
+  },
+  faqTitle: 'Questions',
+  faq: [
+    ['Which files work?', 'PDF, common image files (including phone photos) and DXF.'],
+    ['Do I need an account?', 'No. Your design is saved on your device. Sign in with Google only if you want to sync across devices.'],
+    ["What if the trace isn't perfect?", 'Traced walls are normal walls: select one to move, shorten or delete it, or draw the missing piece.'],
+    ['Can I import more than one house?', 'Your first project is free and you can re-import into it. A second project needs Pro.'],
+    ['Do I need an account for AI?', 'Yes, a free Google sign-in, because points are kept on your account. Import, drawing, 3D and PNG export work without one.'],
+    ['My plan is a scaled PDF or JPG (for example 1 inch = 6 feet). Can I import it?', 'Yes. When you import, set the plan\'s real width in metres; a rough value is fine. After the walls are traced, use the Measure tool on one wall whose real length you know, tap "Set scale", type that length and tap "Scale drawing". The whole plan is rescaled to match. If your units are set to imperial, you type that length in feet.'],
+  ],
+};
+
+function renderUploadFree() {
+  const code = 'en';
+  const { ui, colon } = LANGS[code];
+  const page = UPLOAD_FREE;
+  const paths = { en: page.path };
+  // The picture pair and its words are the AI page's "From a floor plan to 3D" block: no new images.
+  const pair = AI_TOPIC.compare;
+  const cap = AI_TOPIC.en.compare;
+  const jsonLd = [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'BreadcrumbList',
+      itemListElement: [
+        { '@type': 'ListItem', position: 1, name: 'HomeDesigner', item: ORIGIN + homePath(code) },
+        { '@type': 'ListItem', position: 2, name: page.crumb, item: ORIGIN + page.path },
+      ],
+    },
+    {
+      '@context': 'https://schema.org',
+      '@type': 'FAQPage',
+      inLanguage: code,
+      mainEntity: page.faq.map(([q, a]) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
+    },
+  ];
+  const points = (items) => `<ul class="points">
+          ${items.map(([b, t]) => `<li>${b ? `<b>${esc(b)}</b> ` : ''}${esc(t)}</li>`).join('\n          ')}
+        </ul>`;
+  return `<!doctype html>
+<html lang="${code}">
+${head(code, { title: page.title, description: page.description, paths, jsonLd })}
+<body>
+${header(code, null)}
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="crumbs"><a href="${homePath(code)}">HomeDesigner</a> › ${esc(page.crumb)}</p>
+        <h1>${esc(page.h1[0])}<br /><span class="accent">${esc(page.h1[1])}</span></h1>
+        <p class="sub">${esc(page.intro)}</p>
+        <div class="ctas">
+          ${playBadge(code, false)}
+          <a class="btn primary" href="${esc(page.cta[1])}">${esc(page.cta[0])}</a>
+        </div>
+        <div class="compare">
+          <figure>${img(pair.before, cap.beforeAlt, false)}<figcaption><b>${esc(cap.beforeCap[0] + colon)}</b> ${esc(cap.beforeCap[1])}</figcaption></figure>
+          <figure>${img(pair.after, cap.afterAlt, false)}<figcaption><b>${esc(cap.afterCap[0] + colon)}</b> ${esc(cap.afterCap[1])}</figcaption></figure>
+        </div>
+      </div>
+    </section>
+
+    <section class="block band">
+      <div class="wrap">
+        <h2 class="title">${esc(page.howTitle)}</h2>
+        <ol class="steps">
+          ${page.steps.map(([h, p]) => `<li class="step"><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join('\n          ')}
+        </ol>
+        <div class="ctas start">
+          <a class="btn primary" href="${esc(page.cta[1])}">${esc(page.cta[0])}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <h2 class="title">${esc(page.freeTitle)}</h2>
+        ${points(page.free)}
+      </div>
+    </section>
+
+    <section class="block band" id="ai">
+      <div class="wrap">
+        <h2 class="title">${esc(page.ai.title)}</h2>
+        <p class="lead">${esc(page.ai.lead)}</p>
+        ${points(page.ai.list)}
+        <div class="ctas start">
+          <a class="btn primary" href="${esc(page.ai.cta[1])}">${esc(page.ai.cta[0])}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="prices">
+      <div class="wrap">
+        <h2 class="title" id="prices-title">${esc(page.prices.title)} <small>${esc(page.prices.checked)}</small></h2>
+        <div class="table-scroll" role="region" aria-labelledby="prices-title" tabindex="0">
+          <table class="price-table">
+            <thead>
+              <tr>${page.prices.cols.map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr>
+            </thead>
+            <tbody>
+              ${page.prices.rows.map(([app, url, upload, paid]) => `<tr${url ? '' : ' class="own"'}><th scope="row">${url ? `<a href="${esc(url)}" target="_blank" rel="noopener">${esc(app)}</a>` : esc(app)}</th><td>${esc(upload)}</td><td>${esc(paid)}</td></tr>`).join('\n              ')}
+            </tbody>
+          </table>
+        </div>
+        <p class="compare-note"><em>${esc(page.prices.note)}</em></p>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <h2 class="title">${esc(page.faqTitle)}</h2>
+        <div class="faq">
+          ${page.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n          ')}
+        </div>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <span class="kicker">${esc(ui.more)}</span>
+        <div class="more">
+          ${topicsIn(code).map((t) => `<a href="${topicPath(t, code)}"><b>${esc(moreCard(t, code)[0])}</b><span>${esc(moreCard(t, code)[1])}</span></a>`).join('\n          ')}
+        </div>
+      </div>
+    </section>
+
+${getTheApp(code)}
+  </main>
+
+${footer(code, paths)}
 </body>
 </html>
 `;
@@ -2065,6 +2266,7 @@ for (const code of CODES) {
     written.push(topicPath(topic, code));
   }
 }
+await write(UPLOAD_FREE.path, renderUploadFree());
 await write(FLOOR_PLANS_PATH, fpDraft(renderFloorPlansHub()));
 if (!FLOOR_PLANS_DRAFT) written.push(FLOOR_PLANS_PATH);
 for (const plan of FLOOR_PLANS) {
@@ -2123,6 +2325,7 @@ export const tagPlayLinks = (html, path) =>
 const entries = [
   ['/', '1.0', UPDATED],
   ...written.map((path) => [path, '0.9', UPDATED]),
+  [UPLOAD_FREE.path, '0.9', UPLOAD_FREE.updated],
   ...(KITCHEN_LAYOUTS_DRAFT ? [] : kitchenWritten.map((path) => [path, '0.9', KITCHEN_UPDATED])),
   ['/app/', '0.8', UPDATED_OTHER],
   ['/buy/', '0.6', UPDATED_OTHER],
@@ -2141,5 +2344,5 @@ ${entries.map(([path, pri, date]) => `  <url><loc>${ORIGIN}${path}</loc><lastmod
 );
 
 console.log(
-  `Wrote ${written.length} pages (${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
+  `Wrote ${written.length + 1} pages (1 upload page, ${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
 );
