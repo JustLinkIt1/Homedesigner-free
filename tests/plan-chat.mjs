@@ -248,9 +248,35 @@ for (const s of SAMPLES) {
       const a = fp(moved[i]); const b = fp(moved[j]);
       if (a[0] < b[2] - 10 && b[0] < a[2] - 10 && a[1] < b[3] - 10 && b[1] < a[3] - 10) clash += `${moved[i].type}/${moved[j].type} `;
     }
+    check('re-arrange: all five pieces of the set are found', moved.length === 5, String(moved.length));
     check('re-arrange: the set ends with no two pieces overlapping', clash === '', clash);
     const lone = applyPlanOps(g, [{ op: 'place_furniture', item: 'patio_table 1', x: t.x, y: t.y - 40, rotation: 90 }]);
-    check('re-arrange: a lone move still respects pieces that stay put', !lone.results[0].ok || moved.length === 0, lone.results[0].message);
+    check('re-arrange: a lone move still respects pieces that stay put', !lone.results[0].ok, lone.results[0].message);
+
+    // If a lifted piece's own move is refused, it never left its spot: nothing may have been put on it.
+    const table = g.furniture.find((f) => f.type === 'patio_table');
+    // Only pieces this answer moved or added: the sample's own chairs already tuck under the table.
+    const changedBy = (plan) => plan.furniture.filter((f) => {
+      const before = g.furniture.find((x) => x.id === f.id);
+      return !before || before.position.x !== f.position.x || before.position.y !== f.position.y;
+    });
+    const onTable = (plan) => changedBy(plan).filter((f) => f.id !== table.id).some((f) => {
+      const a = fp(f); const b = fp(plan.furniture.find((x) => x.id === table.id));
+      return a[0] < b[2] - 10 && b[0] < a[2] - 10 && a[1] < b[3] - 10 && b[1] < a[3] - 10;
+    });
+    const refusedLater = [
+      ['off the plan', { op: 'place_furniture', item: 'patio_table 1', x: -5000, y: -5000 }],
+      ['no position', { op: 'place_furniture', item: 'patio_table 1', x: null, y: null }],
+    ];
+    for (const [why, tableOp] of refusedLater) {
+      for (const [what, first] of [
+        ['a chair', { op: 'place_furniture', item: 'patio_chair 1', x: t.x, y: t.y, rotation: 0 }],
+        ['a new piece', { op: 'place_furniture', item: 'planter_box', x: t.x, y: t.y, rotation: 0 }],
+      ]) {
+        const r = applyPlanOps(g, [first, tableOp]);
+        check(`re-arrange: ${what} is never put on the table when the table's own move is refused (${why})`, !onTable(r.plan) && !r.results[1].ok, r.results.map((x) => `${x.ok}:${x.message}`).join(' | '));
+      }
+    }
   }
 }
 
