@@ -388,9 +388,9 @@ const a = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`
  * The free spot nearest to `want` for a piece in `room`, within 80 cm. Pieces
  * may touch or tuck in by up to 10 cm (a chair under a table edge), not more.
  */
-function nearestFree(plan: FloorPlan, room: Room, piece: { type: string; width: number; depth: number }, want: Point, rotation: number, skipId?: string): Point | null {
+function nearestFree(plan: FloorPlan, room: Room, piece: { type: string; width: number; depth: number }, want: Point, rotation: number, skipId?: string, lifted?: ReadonlySet<string>): Point | null {
   const others = passThrough(piece.type) ? []
-    : plan.furniture.filter((f) => f.id !== skipId && !passThrough(f.type)).map(footprint);
+    : plan.furniture.filter((f) => f.id !== skipId && !lifted?.has(f.id) && !passThrough(f.type)).map(footprint);
   const fits = (position: Point) => {
     const fp = footprint({ position, rotation, width: piece.width, depth: piece.depth });
     const corners: Point[] = [{ x: fp[0] + 2, y: fp[1] + 2 }, { x: fp[2] - 2, y: fp[1] + 2 }, { x: fp[2] - 2, y: fp[3] - 2 }, { x: fp[0] + 2, y: fp[3] - 2 }];
@@ -492,6 +492,18 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
   const results: OpResult[] = [];
   const done = (op: PlanOp, message: string) => results.push({ op, ok: true, message });
   const refuse = (op: PlanOp, message: string) => results.push({ op, ok: false, message });
+
+  // A re-arrangement moves several existing pieces one after another. Until its
+  // own place_furniture runs, a piece that is about to move must not block the
+  // others: otherwise the table cannot go where the chairs stand now, the chairs
+  // move anyway, and the room ends up half re-arranged (replay of a real ask,
+  // part 52). Each piece is "lifted" until its own operation has run.
+  const lifted = new Set<string>();
+  for (const op of ops.slice(0, 40)) {
+    if (op.op !== 'place_furniture' || !/\d$/.test((op.item ?? '').trim())) continue;
+    const moving = findPiece(plan, pieces, op.item, null);
+    if (moving) lifted.add(moving.id);
+  }
 
   for (const op of ops.slice(0, 40)) {
     switch (op.op) {
@@ -738,7 +750,8 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
         if (!room) { refuse(op, `${op.x},${op.y} is not inside a room.`); break; }
         const rotation = op.rotation != null ? ((Math.round(op.rotation) % 360) + 360) % 360 : existing?.rotation ?? 0;
         const piece = existing ?? { type, width: entry.width, depth: entry.depth };
-        const spot = nearestFree(plan, room, piece, want, rotation, existing?.id);
+        if (existing) lifted.delete(existing.id);
+        const spot = nearestFree(plan, room, piece, want, rotation, existing?.id, lifted);
         if (!spot) { refuse(op, `There is no free space for ${a(entry?.name ?? type)} near ${op.x},${op.y} in ${room.name}.`); break; }
         if (existing) {
           existing.position = spot;

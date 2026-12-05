@@ -220,6 +220,40 @@ for (const s of SAMPLES) {
   check(`${s.id}: a floor change and a rename apply cleanly`, out.results.every((x) => x.ok) && checkPlan(out.plan).length === 0, out.results.map((x) => x.message).join(' | '));
 }
 
+// --- a re-arrangement: a piece that moves later in the same answer must not block an earlier one
+// (part 52 replay: "rearrange terrace furniture more realistically" on the villa turned the
+// patio table across the terrace, but the chairs it would land on only moved afterwards).
+{
+  const villa = SAMPLES.find((s) => s.id === 'modern-villa').build();
+  const g = Object.values(villa.floorGeom ?? { a: villa }).find((f) => f.rooms.some((r) => r.name === 'Terrace'));
+  const text = describePlan(g, 'Ground floor');
+  const at = (ref) => { const i = text.indexOf(`${ref} [`); const m = i < 0 ? null : /@(-?[0-9]+),(-?[0-9]+)/.exec(text.slice(i)); return m ? { x: +m[1], y: +m[2] } : null; };
+  const t = at('patio_table 1');
+  check('re-arrange: the villa terrace table is in the description', !!t, text.slice(0, 80));
+  if (t) {
+    const ops = [
+      { op: 'place_furniture', item: 'patio_table 1', x: t.x, y: t.y - 40, rotation: 90 },
+      { op: 'place_furniture', item: 'patio_chair 1', x: t.x - 130, y: t.y - 40, rotation: 90 },
+      { op: 'place_furniture', item: 'patio_chair 2', x: t.x + 130, y: t.y - 40, rotation: 270 },
+      { op: 'place_furniture', item: 'patio_chair 3', x: t.x - 50, y: t.y + 80, rotation: 0 },
+      { op: 'place_furniture', item: 'patio_chair 4', x: t.x + 50, y: t.y + 80, rotation: 0 },
+    ];
+    const out = applyPlanOps(g, ops);
+    check('re-arrange: the table moves even though chairs stand there until their own step', out.results[0].ok, out.results[0].message);
+    check('re-arrange: every piece of the set moves', out.results.every((r) => r.ok), out.results.map((r) => r.message).join(' | '));
+    const fp = (f) => { const turned = ((f.rotation % 180) + 180) % 180 === 90; const w = turned ? f.depth : f.width; const d = turned ? f.width : f.depth; return [f.position.x - w / 2, f.position.y - d / 2, f.position.x + w / 2, f.position.y + d / 2]; };
+    const moved = out.plan.furniture.filter((f) => /^patio_(table|chair)$/.test(f.type) && f.position.y < 760);
+    let clash = '';
+    for (let i = 0; i < moved.length; i++) for (let j = i + 1; j < moved.length; j++) {
+      const a = fp(moved[i]); const b = fp(moved[j]);
+      if (a[0] < b[2] - 10 && b[0] < a[2] - 10 && a[1] < b[3] - 10 && b[1] < a[3] - 10) clash += `${moved[i].type}/${moved[j].type} `;
+    }
+    check('re-arrange: the set ends with no two pieces overlapping', clash === '', clash);
+    const lone = applyPlanOps(g, [{ op: 'place_furniture', item: 'patio_table 1', x: t.x, y: t.y - 40, rotation: 90 }]);
+    check('re-arrange: a lone move still respects pieces that stay put', !lone.results[0].ok || moved.length === 0, lone.results[0].message);
+  }
+}
+
 // --- the server half (workers/design-sync/src/ai-chat.ts): what goes to the model and what is accepted back
 {
   const { readFileSync } = await import('node:fs');
