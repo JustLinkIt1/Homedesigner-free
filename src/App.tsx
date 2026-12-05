@@ -569,7 +569,7 @@ export default function App() {
           onSettings={() => setShowSettings(true)}
           onAiPlan={() => setAiPlanOpen(true)}
         />
-        {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => setAiChatOpen(true)} /></Suspense>}
+        {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
         {showImport && (
           <Suspense fallback={null}>
             <ImportDialog onClose={() => setShowImport(false)} />
@@ -1279,9 +1279,9 @@ export default function App() {
         </Suspense>
       )}
       {aiRenderOpen && <Suspense fallback={null}><AiRenderDialog onClose={() => setAiRenderOpen(false)} /></Suspense>}
-      {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} onAiChat={() => { setAiDesignOpen(false); setAiChatOpen(true); }} /></Suspense>}
+      {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} onAiChat={() => { setAiDesignOpen(false); trackEvent('ai_chat_opened', 'card'); setAiChatOpen(true); }} /></Suspense>}
       {aiChatOpen && <Suspense fallback={null}><AiChatDialog onClose={() => setAiChatOpen(false)} /></Suspense>}
-      {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => setAiChatOpen(true)} /></Suspense>}
+      {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
 
       <ProUpsellModal />
       <UpdateBanner />

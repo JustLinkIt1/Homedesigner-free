@@ -84,7 +84,13 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 11 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export'), 'eleven event names (pro_wall_action since 1.22.58), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 12 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export'), 'twelve event names (ai_chat_opened since 1.22.69), pro_checkout among them');
+  for (const where of ['toast', 'card']) {
+    const n = count();
+    check((await post({ ...good, install: '3e8b1f0a-6c24-4d79-a5b1-8f2c0d9e4a37', events: [{ event: 'ai_chat_opened', detail: where }] }, T)).status === 202 && count() === n + 1, `ai_chat_opened from ${where} is stored`);
+  }
+  check((await post({ ...good, install: '3e8b1f0a-6c24-4d79-a5b1-8f2c0d9e4a37', events: [{ event: 'ai_chat_opened', detail: 'hello' }] }, T)).status !== 202, 'ai_chat_opened with any other detail is refused');
+  check((await post({ ...good, install: '3e8b1f0a-6c24-4d79-a5b1-8f2c0d9e4a37', events: [{ event: 'ai_chat_opened' }] }, T)).status !== 202, 'ai_chat_opened without a detail is refused');
   for (const stage of ['signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel']) {
     const n = count();
     check((await post({ ...good, install: '9a1d4c7e-2b63-4e08-9f5a-6c3b8d0e7f12', events: [{ event: 'pro_checkout', detail: stage }] }, T)).status === 202 && count() === n + 1, `pro_checkout stage ${stage} is stored`);
