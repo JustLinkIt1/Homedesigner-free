@@ -479,6 +479,15 @@ export interface ApplyOptions {
  * reports what it did or why it was refused; a refusal does not stop the rest.
  */
 export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions = {}): { plan: FloorPlan; results: OpResult[] } {
+  // First with re-arranged pieces lifted (see applyOps). If any lifted piece's own
+  // move was refused, another piece may now stand on its old spot: throw that
+  // attempt away and apply the answer the plain way, which can stop halfway but
+  // never puts one piece inside another (build-manager review of part 52).
+  const lifted = applyOps(input, ops, options, true);
+  return lifted.allLanded ? lifted.out : applyOps(input, ops, options, false).out;
+}
+
+function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: boolean): { out: { plan: FloorPlan; results: OpResult[] }; allLanded: boolean } {
   const plan: FloorPlan = {
     walls: input.walls.map((w) => ({ ...w, start: { ...w.start }, end: { ...w.end } })),
     rooms: input.rooms.map((r) => ({ ...r, points: r.points.map((p) => ({ ...p })) })),
@@ -499,11 +508,13 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
   // move anyway, and the room ends up half re-arranged (replay of a real ask,
   // part 52). Each piece is "lifted" until its own operation has run.
   const lifted = new Set<string>();
-  for (const op of ops.slice(0, 40)) {
+  for (const op of lift ? ops.slice(0, 40) : []) {
     if (op.op !== 'place_furniture' || !/\d$/.test((op.item ?? '').trim())) continue;
     const moving = findPiece(plan, pieces, op.item, null);
     if (moving) lifted.add(moving.id);
   }
+  const liftedAtStart = [...lifted];
+  const landed = new Set<string>();
 
   for (const op of ops.slice(0, 40)) {
     switch (op.op) {
@@ -756,6 +767,7 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
         if (existing) {
           existing.position = spot;
           existing.rotation = rotation;
+          landed.add(existing.id);
           done(op, `Moved the ${existing.name} in ${room.name}.`);
         } else {
           plan.furniture.push({
@@ -783,7 +795,10 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
         refuse(op, `"${String((op as { op?: unknown }).op)}" is not something I can do to a plan.`);
     }
   }
-  return { plan, results };
+  // Every lifted piece must have landed by its own operation (or been cleared away
+  // by furnish_room); otherwise the lifting may have let another piece onto it.
+  const allLanded = liftedAtStart.every((id) => landed.has(id) || !plan.furniture.some((f) => f.id === id));
+  return { out: { plan, results }, allLanded };
 }
 
 // ---- what the app can do ----------------------------------------------------------------
