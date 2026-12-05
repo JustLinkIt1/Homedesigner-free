@@ -1041,6 +1041,7 @@ export const RU: Record<string, string> = {
   'Replace the current design?': 'Заменить текущий проект?',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'ИИ-план заменит ваш текущий план. С Pro он откроется как новый проект, и у вас останутся оба.',
   'Your plan is ready to edit': 'Ваш план готов к редактированию',
+  'Change it with AI': 'Изменить с ИИ',
   'This plan link has expired or was removed.': 'Срок действия этой ссылки на план истёк, или она была удалена.',
   'Could not load the shared plan. Check your connection and open the link again.': 'Не удалось загрузить общий план. Проверьте соединение и откройте ссылку ещё раз.',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Общий план заменит ваш текущий план. С Pro он откроется как новый проект, и у вас останутся оба.',

@@ -1106,6 +1106,7 @@ export const ES: Record<string, string> = {
   'Replace the current design?': '¿Reemplazar el diseño actual?',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'El plano con IA sustituirá al que tienes ahora. Con Pro se abre como un proyecto nuevo y conservas ambos.',
   'Your plan is ready to edit': 'Tu plano está listo para editar',
+  'Change it with AI': 'Cambiar con IA',
   'This plan link has expired or was removed.': 'Este enlace al plano ha caducado o se ha eliminado.',
   'Could not load the shared plan. Check your connection and open the link again.': 'No se pudo cargar el plano compartido. Comprueba tu conexión y vuelve a abrir el enlace.',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'El plano compartido sustituirá al que tienes ahora. Con Pro se abre como un proyecto nuevo y conservas ambos.',

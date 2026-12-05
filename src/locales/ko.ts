@@ -1041,6 +1041,7 @@ export const KO: Record<string, string> = {
   'Replace the current design?': '현재 디자인을 교체할까요?',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'AI 도면이 현재 도면을 대체합니다. Pro에서는 새 프로젝트로 열려 둘 다 보관할 수 있습니다.',
   'Your plan is ready to edit': '도면을 편집할 수 있습니다',
+  'Change it with AI': 'AI로 변경',
   'This plan link has expired or was removed.': '이 도면 링크는 만료되었거나 삭제되었습니다.',
   'Could not load the shared plan. Check your connection and open the link again.': '공유된 도면을 불러올 수 없습니다. 연결을 확인하고 링크를 다시 열어 주세요.',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '공유된 도면이 현재 도면을 대체합니다. Pro에서는 새 프로젝트로 열려 둘 다 보관할 수 있습니다.',

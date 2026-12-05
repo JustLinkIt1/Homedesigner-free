@@ -103,12 +103,20 @@ function PlanPreview({ plan, floor, imperial }: { plan: Blueprint; floor: Bluepr
   );
 }
 
-export default function AiPlanDialog({ onClose, onApplied }: { onClose: () => void; onApplied: () => void }) {
-  const account = useAuthStore((state) => state.account);
-  return <AiPlanSession key={account?.subject ?? 'signed-out'} onClose={onClose} onApplied={onApplied} />;
+interface AiPlanProps {
+  onClose: () => void;
+  onApplied: () => void;
+  /** Opens "Ask AI to change the plan". When set, the "ready" toast offers it
+   *  to anyone who can still pay for one edit. */
+  onAiChat?: () => void;
 }
 
-function AiPlanSession({ onClose, onApplied }: { onClose: () => void; onApplied: () => void }) {
+export default function AiPlanDialog({ onClose, onApplied, onAiChat }: AiPlanProps) {
+  const account = useAuthStore((state) => state.account);
+  return <AiPlanSession key={account?.subject ?? 'signed-out'} onClose={onClose} onApplied={onApplied} onAiChat={onAiChat} />;
+}
+
+function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
   const t = useI18n();
   const account = useAuthStore((state) => state.account);
   const signIn = useAuthStore((state) => state.signIn);
@@ -226,7 +234,12 @@ function AiPlanSession({ onClose, onApplied }: { onClose: () => void; onApplied:
     }
     useDesign.getState().loadSnapshot(snapshot);
     useDesign.getState().setView('2d');
-    toast.success(t('Your plan is ready to edit'));
+    // The plan has just landed: offer the follow-up edit while it is one tap
+    // away, but only to someone who can run it with the points they have left.
+    const chatCost = points?.features.plan_chat?.points;
+    const canChat = points?.available?.plan_chat === true && chatCost !== undefined && points.balance >= chatCost;
+    if (onAiChat && canChat) toast.action(t('Your plan is ready to edit'), { label: t('Change it with AI'), onClick: onAiChat }, 'success');
+    else toast.success(t('Your plan is ready to edit'));
     onApplied();
     onClose();
   });
