@@ -1185,5 +1185,5 @@ export const JA: Record<string, string> = {
   'Undo straighten': '歪み補正を元に戻す',
   'Could not straighten the photo': '写真の歪みを補正できませんでした',
   'Replace my current project': '現在のプロジェクトを置き換える',
-  'The new project will replace the project you have now. With Pro you keep both.': '新しいプロジェクトが現在のプロジェクトに置き換わります。Proなら両方を残せます。',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '新しいプランが現在のプランに置き換わります。Proなら新しいプロジェクトとして開かれ、両方を残せます。',
 };

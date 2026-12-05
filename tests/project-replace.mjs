@@ -93,6 +93,15 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
+// EXEC cycle 606: the exit is on the projects:new wall only. On import it would empty
+// the old plan before a file is chosen, so a cancelled import would lose it.
+{
+  const { readFileSync } = await import('node:fs');
+  const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
+  check('the import wall offers no replace exit (a cancelled import must not lose the plan)',
+    screen.includes("requirePro('projects', 'projects:import'))") && !screen.includes("replaceExit('projects:import'"));
+  check('the new-project wall still offers the replace exit', screen.includes("replaceExit('projects:new'"));
+}
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
 console.log('\nall project-replace checks passed');
 process.exit(0);

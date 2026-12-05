@@ -1184,6 +1184,6 @@ export const IT: Record<string, string> = {
   'Width': 'Larghezza',
   'Undo straighten': 'Annulla raddrizzamento',
   'Could not straighten the photo': 'Impossibile raddrizzare la foto',
-  'Replace my current project': 'Sostituisci il mio progetto attuale',
-  'The new project will replace the project you have now. With Pro you keep both.': 'Il nuovo progetto sostituirà quello attuale. Con Pro li conservi entrambi.',
+  'Replace my current project': 'Sostituisci il progetto attuale',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Il nuovo progetto sostituirà quello attuale. Con Pro si apre come nuovo progetto e li conservi entrambi.',
 };

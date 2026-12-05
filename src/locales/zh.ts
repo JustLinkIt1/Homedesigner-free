@@ -1185,5 +1185,5 @@ export const ZH: Record<string, string> = {
   'Undo straighten': '撤销校正',
   'Could not straighten the photo': '无法校正照片',
   'Replace my current project': '替换我当前的项目',
-  'The new project will replace the project you have now. With Pro you keep both.': '新项目将替换您当前的项目。使用 Pro 可以两者都保留。',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '新平面图将替换您当前的平面图。使用 Pro 时，它会作为新项目打开，两者都可保留。',
 };

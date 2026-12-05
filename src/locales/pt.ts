@@ -1249,6 +1249,6 @@ export const PT: Record<string, string> = {
   'Width': 'Largura',
   'Undo straighten': 'Desfazer endireitamento',
   'Could not straighten the photo': 'Não foi possível endireitar a foto',
-  'Replace my current project': 'Substituir o meu projeto atual',
-  'The new project will replace the project you have now. With Pro you keep both.': 'O novo projeto vai substituir o que tem agora. Com o Pro, fica com os dois.',
+  'Replace my current project': 'Substituir meu projeto atual',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'A nova planta vai substituir a que tem agora. Com o Pro, abre como um novo projeto e fica com as duas.',
 };

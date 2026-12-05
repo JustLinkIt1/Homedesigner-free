@@ -1184,5 +1184,5 @@ export const DE: Record<string, string> = {
   'Undo straighten': 'Entzerren rückgängig machen',
   'Could not straighten the photo': 'Das Foto konnte nicht entzerrt werden',
   'Replace my current project': 'Mein aktuelles Projekt ersetzen',
-  'The new project will replace the project you have now. With Pro you keep both.': 'Das neue Projekt ersetzt dein aktuelles Projekt. Mit Pro behältst du beide.',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Der neue Plan ersetzt deinen aktuellen Plan. Mit Pro öffnet er sich als neues Projekt und du behältst beide.',
 };

@@ -1184,6 +1184,6 @@ export const RU: Record<string, string> = {
   'Width': 'Ширина',
   'Undo straighten': 'Отменить выравнивание',
   'Could not straighten the photo': 'Не удалось выровнять фото',
-  'Replace my current project': 'Заменить мой текущий проект',
-  'The new project will replace the project you have now. With Pro you keep both.': 'Новый проект заменит ваш текущий проект. С Pro у вас останутся оба.',
+  'Replace my current project': 'Заменить текущий проект',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Новый план заменит ваш текущий план. С Pro он откроется как новый проект, и у вас останутся оба.',
 };

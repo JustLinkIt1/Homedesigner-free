@@ -1249,6 +1249,6 @@ export const PL: Record<string, string> = {
   'Width': 'Szerokość',
   'Undo straighten': 'Cofnij prostowanie',
   'Could not straighten the photo': 'Nie udało się wyprostować zdjęcia',
-  'Replace my current project': 'Zastąp mój bieżący projekt',
-  'The new project will replace the project you have now. With Pro you keep both.': 'Nowy projekt zastąpi twój obecny projekt. Z Pro zachowasz oba.',
+  'Replace my current project': 'Zastąp mój obecny projekt',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Nowy plan zastąpi twój obecny plan. Z Pro otworzy się jako nowy projekt i zachowasz oba.',
 };

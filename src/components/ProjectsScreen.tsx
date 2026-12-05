@@ -94,8 +94,9 @@ export default function ProjectsScreen({
     onOpenEditor();
   };
 
-  /** The free "Replace my current project" exit on the projects:new and
-   *  projects:import walls (part 59), or undefined when it isn't offered: only
+  /** The free "Replace my current project" exit on the projects:new
+   *  wall (part 59; not on import: replacing before a file is chosen would lose
+   *  the old plan on a cancelled import, EXEC cycle 606), or undefined when it isn't offered: only
    *  a free user with exactly one own project gets it (a lapsed Pro with 2+ is
    *  not asked to pick one to wipe). The sheet calls it after its confirm step.
    *  replaceSoleProject empties that project in place (see there). */
@@ -157,7 +158,7 @@ export default function ProjectsScreen({
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
-        if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', onImport))) return;
+        if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
         projects.createProject('Imported plan');
         newProjectAction();
         onOpenEditor();

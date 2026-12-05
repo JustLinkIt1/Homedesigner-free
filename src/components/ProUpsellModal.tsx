@@ -144,7 +144,7 @@ export default function ProUpsellModal() {
     try {
       ok = await confirmDialog(
         t('Replace the current design?'),
-        t('The new project will replace the project you have now. With Pro you keep both.'),
+        t('The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.'),
         { confirmLabel: t('Replace'), danger: true },
       );
     } finally {

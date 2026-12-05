@@ -1185,5 +1185,5 @@ export const NL: Record<string, string> = {
   'Undo straighten': 'Rechtzetten ongedaan maken',
   'Could not straighten the photo': 'De foto kon niet worden rechtgezet',
   'Replace my current project': 'Mijn huidige project vervangen',
-  'The new project will replace the project you have now. With Pro you keep both.': 'Het nieuwe project vervangt je huidige project. Met Pro houd je beide.',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Het nieuwe ontwerp vervangt je huidige ontwerp. Met Pro opent het als nieuw project en houd je beide.',
 };

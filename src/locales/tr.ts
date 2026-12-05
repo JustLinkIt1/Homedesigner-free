@@ -1251,5 +1251,5 @@ export const TR: Record<string, string> = {
   'Undo straighten': 'Düzeltmeyi geri al',
   'Could not straighten the photo': 'Fotoğraf düzeltilemedi',
   'Replace my current project': 'Mevcut projemi değiştir',
-  'The new project will replace the project you have now. With Pro you keep both.': 'Yeni proje şu anki projenizin yerini alacak. Pro ile ikisi de sizde kalır.',
+  'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Yeni plan şu anki planınızın yerini alacak. Pro ile yeni bir proje olarak açılır ve ikisi de sizde kalır.',
 };
