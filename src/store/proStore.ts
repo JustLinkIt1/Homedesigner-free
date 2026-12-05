@@ -77,6 +77,10 @@ interface ProState {
    *  the sheet can also be opened directly — from the /buy landing page — with
    *  no feature to frame it, in which case it shows the plain Pro pitch. */
   upsellOpen: boolean;
+  /** Part 59 (EXEC cycle 603): when set, the wall also offers a free "Replace my
+   *  current project" exit that runs this after the user confirms. Only the
+   *  projects:new and projects:import walls set it. */
+  upsellReplace: (() => void) | null;
   refresh: () => Promise<void>;
   /** Web only. Loads (once per page, retried after a failure) the signed-out
    *  price ladder. Never throws; leaves `signedOutPlans` empty on failure. */
@@ -96,7 +100,7 @@ interface ProState {
   unlinkAccount: () => Promise<void>;
   redeemCode: (code: string) => boolean;
   /** Omit the feature for a direct "buy Pro" entry with no feature framing. */
-  openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null) => void;
+  openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: (() => void) | null) => void;
   closeUpsell: () => void;
 }
 
@@ -113,6 +117,7 @@ export const useProStore = create<ProState>((set, get) => ({
   upsellFeature: null,
   upsellTrigger: null,
   upsellOpen: false,
+  upsellReplace: null,
 
   refresh: async () => {
     const provider = getProProvider();
@@ -314,14 +319,14 @@ export const useProStore = create<ProState>((set, get) => ({
     let entitled = isReferralRedeemed();
     // Clear account-derived state before touching the network so sign-out is
     // immediate and cannot leave another person's Pro badge or prices visible.
-    set({ isPro: entitled, plans: [], priceLabel: null, upsellFeature: null, upsellTrigger: null, upsellOpen: false });
+    set({ isPro: entitled, plans: [], priceLabel: null, upsellFeature: null, upsellTrigger: null, upsellOpen: false, upsellReplace: null });
     writeCache(entitled);
     try {
       await provider.init();
       entitled = (await provider.disconnect()) || entitled;
     } finally {
       // A device-owned Play purchase remains valid after account sign-out.
-      set({ isPro: entitled, plans: [], priceLabel: null, upsellFeature: null, upsellTrigger: null, upsellOpen: false });
+      set({ isPro: entitled, plans: [], priceLabel: null, upsellFeature: null, upsellTrigger: null, upsellOpen: false, upsellReplace: null });
       writeCache(entitled);
     }
   },
@@ -335,6 +340,6 @@ export const useProStore = create<ProState>((set, get) => ({
     return true;
   },
 
-  openUpsell: (f = null, trigger = null) => set({ upsellFeature: f, upsellTrigger: trigger, upsellOpen: true }),
-  closeUpsell: () => set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null }),
+  openUpsell: (f = null, trigger = null, onReplace = null) => set({ upsellFeature: f, upsellTrigger: trigger, upsellOpen: true, upsellReplace: onReplace }),
+  closeUpsell: () => set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null }),
 }));
