@@ -276,6 +276,12 @@ export interface Roof {
   windows?: number;
   /** Height of the parapet wall round a flat roof, cm above the slab. 0 = none. */
   parapet?: number;
+  /**
+   * Walls (by id) whose stretch of parapet is switched off (customer C).
+   * Absent or empty = parapet on every edge, as before. Keyed by wall id so
+   * adding or splitting a wall never moves the switch to another edge.
+   */
+  parapetOff?: string[];
   /** A user-supplied image, which wins over `covering` when present. */
   texture?: CustomTexture;
 }

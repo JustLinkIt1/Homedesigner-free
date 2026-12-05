@@ -146,7 +146,7 @@ function planarUVs(geo: THREE.BufferGeometry) {
 const PARAPET_THICK = 15;
 
 /** A wall that holds the roof up: where one outline edge really sits. */
-export interface ParapetCarrier { start: Point; end: Point; thickness: number }
+export interface ParapetCarrier { start: Point; end: Point; thickness: number; id?: string }
 
 /**
  * A wall that already stands where a parapet would go and rises past the
@@ -165,8 +165,47 @@ export interface ParapetContext {
   half?: number;
   /** Taller walls the parapet must not run into. */
   blockers?: ParapetBlocker[];
-  /** Outline edges that get no parapet (reserved for a per-edge on/off option). */
+  /** Outline edges that get no parapet. */
   skipEdges?: ReadonlySet<number>;
+  /** Carrier walls (by id) whose edge gets no parapet: the roof panel's per-edge switch. */
+  skipWalls?: ReadonlySet<string>;
+}
+
+/**
+ * The carrier wall each outline edge stands on (its id), or undefined: the
+ * parallel carrier within 6 cm of the edge's centreline that overlaps it most.
+ * Same test the parapet uses to stand each edge on its own wall.
+ */
+export function parapetEdgeWalls(wall: Point[], ctx: ParapetContext = {}): (string | undefined)[] {
+  const n = wall.length;
+  if (n < 3) return [];
+  const area = wall.reduce((s, p, i) => {
+    const q = wall[(i + 1) % n];
+    return s + p.x * q.y - q.x * p.y;
+  }, 0);
+  const turn = area >= 0 ? 1 : -1;
+  const half = ctx.half ?? 0;
+  return wall.map((p, i) => {
+    const q = wall[(i + 1) % n];
+    const len = Math.hypot(q.x - p.x, q.y - p.y) || 1;
+    const u = { x: (q.x - p.x) / len, y: (q.y - p.y) / len };
+    const nIn = { x: -u.y * turn, y: u.x * turn };
+    let bestLap = 0;
+    let bestId: string | undefined;
+    for (const w of ctx.carriers ?? []) {
+      if (!w.id) continue;
+      const wl = Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
+      if (wl < 1) continue;
+      if (Math.abs(((w.end.x - w.start.x) / wl) * u.x + ((w.end.y - w.start.y) / wl) * u.y) < 0.999) continue;
+      const off = (w.start.x - p.x) * nIn.x + (w.start.y - p.y) * nIn.y - half;
+      if (Math.abs(off) > 6) continue;
+      const a = (w.start.x - p.x) * u.x + (w.start.y - p.y) * u.y;
+      const b = (w.end.x - p.x) * u.x + (w.end.y - p.y) * u.y;
+      const lap = Math.min(Math.max(a, b), len) - Math.max(Math.min(a, b), 0);
+      if (lap > bestLap) { bestLap = lap; bestId = w.id; }
+    }
+    return bestLap > 0 ? bestId : undefined;
+  });
 }
 
 /**
@@ -290,8 +329,17 @@ export function parapetSegments(wall: Point[], y0: number, ctx: ParapetContext =
 
   const blockers = (ctx.blockers ?? []).filter((b) => b.top > y0 + 0.02);
   const out: ParapetSegment[] = [];
+  const edgeWall = ctx.skipWalls?.size ? parapetEdgeWalls(wall, ctx) : [];
+  const isOff = (k: number): boolean => {
+    if (ctx.skipEdges?.has(k)) return true;
+    const owner = edgeWall[k];
+    return owner !== undefined && !!ctx.skipWalls?.has(owner);
+  };
   for (let i = 0; i < n; i++) {
-    if (ctx.skipEdges?.has(i)) continue;
+    if (isOff(i)) continue;
+    // Next to a switched-off edge there is no run to mitre into: end square, with a cap.
+    const openStart = isOff((i - 1 + n) % n);
+    const openEnd = isOff((i + 1) % n);
     const j = (i + 1) % n;
     const o0 = outerAt[i];
     const o1 = outerAt[j];
@@ -338,8 +386,8 @@ export function parapetSegments(wall: Point[], y0: number, ctx: ParapetContext =
     if (from < len) runs.push([from, len]);
     for (const [s0, s1] of runs) {
       if (s1 - s0 < 2) continue;
-      const cut0 = s0 > 1e-6;
-      const cut1 = s1 < len - 1e-6;
+      const cut0 = s0 > 1e-6 || openStart;
+      const cut1 = s1 < len - 1e-6 || openEnd;
       const at = (s: number): Point => ({ x: o0.x + u.x * s, y: o0.y + u.y * s });
       const pa = cut0 ? at(s0) : o0;
       const pb = cut1 ? at(s1) : o1;
@@ -817,7 +865,7 @@ export function buildRoofGeometry(
  * wall's face), and any wall on its line that rises past the parapet's foot
  * stops it, whether on this storey or the one above (`riseTo` cm up).
  */
-export function roofParapetContext(walls: Wall[], aboveWalls?: Wall[], riseTo?: number): ParapetContext {
+export function roofParapetContext(walls: Wall[], aboveWalls?: Wall[], riseTo?: number, off?: readonly string[]): ParapetContext {
   const structural = structuralWalls(walls);
   const asBlocker = (w: Wall, base: number): ParapetBlocker => ({ start: w.start, end: w.end, thickness: w.thickness, top: base + w.height * M });
   return {
@@ -827,6 +875,7 @@ export function roofParapetContext(walls: Wall[], aboveWalls?: Wall[], riseTo?: 
       ...structural.map((w) => asBlocker(w, 0)),
       ...structuralWalls(aboveWalls ?? []).map((w) => asBlocker(w, (riseTo ?? 0) * M)),
     ],
+    ...(off?.length ? { skipWalls: new Set(off) } : {}),
   };
 }
 
@@ -841,7 +890,7 @@ export function roofParapetContext(walls: Wall[], aboveWalls?: Wall[], riseTo?: 
 export function buildStoreyRoof(walls: Wall[], roof: Roof, eaveY: number, aboveWalls?: Wall[], riseTo?: number) {
   const outlines = roofOutlines(structuralWalls(walls), roof.overhang, roof.type === 'gable' || roof.type === 'hip');
   if (!outlines) return null;
-  const parapet = roofParapetContext(walls, aboveWalls, riseTo);
+  const parapet = roofParapetContext(walls, aboveWalls, riseTo, roof.parapetOff);
   const built = buildRoofGeometry(outlines.eave, outlines.wall, roof, eaveY, parapet);
   if (!built) return null;
   return { outlines, parapet, type: effectiveRoofType(roof, outlines.eave), built };

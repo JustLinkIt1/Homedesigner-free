@@ -26,7 +26,7 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-const { buildRoofGeometry, parapetSegments, roofOutlines, roofParapetContext } = roofs;
+const { buildRoofGeometry, buildStoreyRoof, parapetEdgeWalls, parapetSegments, roofOutlines, roofParapetContext } = roofs;
 const { roofEaveHeight, storeyTop } = ceil;
 
 let failures = 0;
@@ -283,6 +283,40 @@ const roofWalls = [...house(25), ...porch(10)];
   // Before: the roof sat on the tallest wall, so nothing on the storey blocked it.
   const before = parapetSegments(o.wall, storeyTop(walls) / 100, roofParapetContext(walls));
   check('clamp: at the old eave (400) the parapet did not stop there', before.length === 4 && before.every((s) => !s.cut0 && !s.cut1));
+}
+
+// ---- (e) customer C: the parapet switched off on chosen walls, keyed by wall id
+{
+  const o = roofOutlines(boxWalls, 15, false);
+  const owners = parapetEdgeWalls(o.wall, roofParapetContext(boxWalls));
+  check('off: every box edge finds the wall it stands on', owners.length === 4 && owners.every((id) => typeof id === 'string'), JSON.stringify(owners));
+  const all = parapetSegments(o.wall, EAVE, roofParapetContext(boxWalls));
+  const none = parapetSegments(o.wall, EAVE, roofParapetContext(boxWalls, undefined, undefined, []));
+  const unknown = parapetSegments(o.wall, EAVE, roofParapetContext(boxWalls, undefined, undefined, ['no-such-wall']));
+  const sig = (segs) => JSON.stringify(segs.map((s) => [s.edge, s.outer0, s.outer1, s.inner0, s.inner1]));
+  check('off: absent, empty or unknown ids give the same parapet as before', sig(all) === sig(none) && sig(all) === sig(unknown));
+  const offId = owners[1];
+  const cut = parapetSegments(o.wall, EAVE, roofParapetContext(boxWalls, undefined, undefined, [offId]));
+  check('off: the switched-off wall edge has no parapet, the other three keep theirs', cut.length === 3 && !cut.some((s) => s.edge === 1), JSON.stringify(cut.map((s) => s.edge)));
+  check('off: the edges away from the gap are unchanged', sig(cut.filter((s) => s.edge === 3)) === sig(all.filter((s) => s.edge === 3)));
+  const n0 = cut.find((s) => s.edge === 0);
+  const n2 = cut.find((s) => s.edge === 2);
+  check('off: the runs either side of the gap end square with a cap', n0 && n2 && n0.cut1 && !n0.cut0 && n2.cut0 && !n2.cut1, JSON.stringify(cut.map((s) => [s.edge, s.cut0, s.cut1])));
+  const capped = buildStoreyRoof(boxWalls, { ...ROOF, parapetOff: [offId] }, EAVE).built.infill;
+  check('off: two end caps on top of the three runs (3 runs x 3 quads + 2 caps = 11 quads)', capped.getAttribute('position').count / 6 === 11, String(capped.getAttribute('position').count / 6));
+  // Through the storey builder, as the 3D view, flues and IFC export all call it.
+  const on = buildStoreyRoof(boxWalls, ROOF, EAVE);
+  const off = buildStoreyRoof(boxWalls, { ...ROOF, parapetOff: [offId] }, EAVE);
+  const missing = buildStoreyRoof(boxWalls, { ...ROOF }, EAVE);
+  check('off: roof.parapetOff reaches the built parapet', meshArea(off.built.infill) < meshArea(on.built.infill) && meshArea(off.built.infill) > 0);
+  check('off: a roof without the field builds exactly as before', meshArea(missing.built.infill) === meshArea(on.built.infill));
+  // Splitting another wall in two does not move the switch: ids, not positions.
+  const split = [boxWalls[0], wall('b2a', 800, 600, 400, 600), wall('b2b', 400, 600, 0, 600), boxWalls[1], boxWalls[3]].sort((a, b) => a.id.localeCompare(b.id));
+  const o2 = roofOutlines(split, 15, false);
+  const owners2 = parapetEdgeWalls(o2.wall, roofParapetContext(split));
+  const cut2 = parapetSegments(o2.wall, EAVE, roofParapetContext(split, undefined, undefined, [offId]));
+  const offEdge2 = owners2.indexOf(offId);
+  check('off: after another wall is split, the same wall is still the one switched off', offEdge2 >= 0 && !cut2.some((s) => s.edge === offEdge2) && cut2.length === o2.wall.length - 1, JSON.stringify({ owners2, edges: cut2.map((s) => s.edge) }));
 }
 
 if (failures) {
