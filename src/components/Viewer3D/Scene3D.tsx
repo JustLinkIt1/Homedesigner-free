@@ -1,4 +1,5 @@
 import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { canCompileAsync, compileAsync, setComposited } from './compileAsync';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
 import { AdaptiveDpr, OrbitControls, Grid, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
@@ -6,7 +7,7 @@ import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three
 import { setReflectionDaylight } from './reflections';
 import { daylightRig, StudioEnvironment, useSiteLawn, GROUND_SIZE } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
-import { Paintbrush, X } from 'lucide-react';
+import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
 import { activeTier, tierCaps } from '../../lib/perfTier';
@@ -39,11 +40,17 @@ import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUr
 import { useI18n } from '../../lib/i18n';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import SelectionRing from '../SelectionRing';
+import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 
 /** cm -> m, matching DesignScene's M. */
 const M3 = 0.01;
+/** A phone: touch, and narrow enough that index.css shows the material strip
+ *  (.mobile-material-strip lives in the max-width: 880px block). Read when
+ *  needed, so turning the phone is picked up. */
+const phoneStrip = () =>
+  typeof window !== 'undefined' && window.matchMedia('(pointer: coarse) and (max-width: 880px)').matches;
 
 export { sunModel };
 
@@ -715,6 +722,122 @@ function SelectionRing3D({ onEdit }: { onEdit: () => void }) {
           { id: 'delete', run: () => st.deleteSelected() },
         ]}
       />
+    </Html>
+  );
+}
+
+/**
+ * Height handle under the selected object: drag it up or down and the object
+ * rises or sinks with the finger, with its height above the floor shown live.
+ *
+ * Dragging an object in 3D slides it across the floor and nothing else, so a
+ * mirror or a picture could only be raised by typing a number in the Edit
+ * sheet. The handle is for objects that belong at a height (see `liftable`).
+ * It sits below the object because the action ring fans out above it.
+ *
+ * While the finger is down the furniture is only previewed (no undo entries);
+ * letting go restores it and commits once, so a whole drag is one undo step.
+ */
+function HeightHandle3D() {
+  const t = useI18n();
+  const item = useDesign((s) =>
+    s.selection.kind === 'furniture' && s.selectedIds.length <= 1
+      ? s.furniture.find((f) => f.id === s.selection.id)
+      : undefined);
+  const units = useDesign((s) => s.units);
+  const storeyCm = useDesign((s) => s.floors.find((f) => f.id === s.activeFloorId)?.elevation ?? 0);
+  const ceilingCm = useDesign((s) => s.walls.reduce((m, w) => Math.max(m, w.height), 0) || s.defaultWallHeight);
+  const getThree = useThree((s) => s.get);
+  const drag = useRef<{ y0: number; start: number; cmPerPx: number; original: ReturnType<typeof useDesign.getState>['furniture']; last: number } | null>(null);
+  const [dragging, setDragging] = useState(false);
+  if (!item || !liftable(item)) return null;
+
+  const base = baseElevation(item);
+  const setHeight = (cm: number) => {
+    const next = clampElevation(cm, item, ceilingCm);
+    if (next !== base) useDesign.getState().updateFurniture(item.id, { elevation: next });
+  };
+  const end = () => {
+    const d = drag.current;
+    drag.current = null;
+    setDragging(false);
+    const three = getThree();
+    const controls = three.controls as { enabled: boolean } | null;
+    if (controls) controls.enabled = true;
+    if (!d) return;
+    const st = useDesign.getState();
+    st.previewFurniture(d.original);
+    if (d.last !== d.start) st.updateFurniture(item.id, { elevation: d.last });
+  };
+
+  return (
+    <Html
+      position={[item.position.x * M3, (storeyCm + base) * M3, item.position.y * M3]}
+      center
+      zIndexRange={[40, 0]}
+      style={{ pointerEvents: 'none' }}
+    >
+      <div
+        className={`height-handle${dragging ? ' dragging' : ''}`}
+        style={{ transform: 'translateY(34px)' }}
+        role="slider"
+        tabIndex={0}
+        aria-label={t('Height above floor (cm)')}
+        aria-orientation="vertical"
+        aria-valuemin={0}
+        aria-valuemax={maxElevation(item, ceilingCm)}
+        aria-valuenow={Math.round(base)}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          const three = getThree();
+          const camera = three.camera;
+          const at = new THREE.Vector3(item.position.x * M3, (storeyCm + base + item.height / 2) * M3, item.position.y * M3);
+          const ortho = camera as THREE.OrthographicCamera;
+          const persp = camera as THREE.PerspectiveCamera;
+          const metresPerPx = ortho.isOrthographicCamera
+            ? (ortho.top - ortho.bottom) / ortho.zoom / three.size.height
+            : (2 * camera.position.distanceTo(at) * Math.tan((persp.fov * Math.PI) / 360)) / three.size.height;
+          const dir = camera.getWorldDirection(new THREE.Vector3());
+          const controls = three.controls as { enabled: boolean } | null;
+          if (controls) controls.enabled = false;
+          drag.current = {
+            y0: e.clientY,
+            start: base,
+            last: base,
+            cmPerPx: cmPerPixel(metresPerPx, Math.sqrt(Math.max(0, 1 - dir.y * dir.y))),
+            original: useDesign.getState().furniture,
+          };
+          setDragging(true);
+        }}
+        onPointerMove={(e) => {
+          const d = drag.current;
+          if (!d) return;
+          e.stopPropagation();
+          const next = dragElevation(d.start, d.y0 - e.clientY, d.cmPerPx, item, ceilingCm);
+          if (next === d.last) return;
+          d.last = next;
+          useDesign.getState().previewFurniture(
+            d.original.map((f) => (f.id === item.id ? { ...f, elevation: next } : f)));
+        }}
+        onPointerUp={end}
+        onPointerCancel={end}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp') { e.preventDefault(); setHeight(base + HEIGHT_STEP_CM); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHeight(base - HEIGHT_STEP_CM); }
+        }}
+      >
+        <MoveVertical className="icon" />
+        {formatLength(base, units)}
+      </div>
+      {/* The finger covers the pill, so the height is repeated at the top of the view. */}
+      {dragging && createPortal(
+        <div className="height-readout" aria-hidden="true">
+          <MoveVertical className="icon" />
+          {formatLength(base, units)}
+        </div>,
+        document.body,
+      )}
     </Html>
   );
 }
@@ -1425,6 +1548,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
           Not touch-gated: this replaces the old ±45° rotate pill, which desktop
           had too, so gating it would have removed rotate from 3D on desktop. */}
       {!walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
+      {!walkMode && !armedTool() && <HeightHandle3D />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
@@ -1477,7 +1601,11 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
     )}
 
     {/* Decorate popover, anchored at the tapped surface. */}
-    {paintTap && !walkMode && <PaintPopover tap={paintTap} onClose={() => setPaintTap(null)} />}
+    {/* On a phone the wall and floor palette is the strip above the selection dock
+        (MobileMaterialStrip): a popover here would cover the surface being painted. */}
+    {paintTap && !walkMode && (paintTap.kind === 'opening' || !phoneStrip()) && (
+      <PaintPopover tap={paintTap} onClose={() => setPaintTap(null)} />
+    )}
     {/* A dropped context used to leave a silent black rectangle with no way
         back. Say so, and offer the rebuild — the driver often does not restore
         on its own, and remounting the Canvas gets a fresh context. */}

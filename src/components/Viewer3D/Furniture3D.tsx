@@ -83,6 +83,8 @@ export default function Furniture3D({
   const entry = CATALOG_BY_TYPE[item.type];
   const shape: Shape3D = entry?.shape ?? 'box';
   const color = item.color;
+  // Smallest footprint side of the invisible grab box, in metres.
+  const grabMin = Math.min(w, d) <= 0.15 && h > 0.15 ? 0.24 : 0.05;
 
   // Ceiling fixtures hang/mount from the top of the storey. A pendant reaches
   // up ~1.9× its height (shade + cord), so its origin drops that far below the
@@ -212,7 +214,10 @@ export default function Furniture3D({
             if (draggable && !drag.current) document.body.style.cursor = '';
           }}
         >
-          <boxGeometry args={[Math.max(w, 0.05), Math.max(h, 0.05), Math.max(d, 0.05)]} />
+          {/* A mirror or a picture is 4 cm deep: seen from above, as the orbit
+              view mostly is, that is a sliver no finger can pick up. Thin
+              upright objects get a grab box as deep as a hand. */}
+          <boxGeometry args={[Math.max(w, grabMin), Math.max(h, 0.05), Math.max(d, grabMin)]} />
           <meshBasicMaterial visible={false} />
         </mesh>
       )}

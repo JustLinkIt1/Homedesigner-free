@@ -23,6 +23,7 @@ import ProjectsScreen from './components/ProjectsScreen';
 import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
+import MobileMaterialStrip from './components/MobileMaterialStrip';
 import { useProStore } from './store/proStore';
 import { usePointsStore } from './store/pointsStore';
 import { useAuthStore } from './store/authStore';
@@ -128,6 +129,7 @@ export default function App() {
     }, 1200);
     return () => window.clearTimeout(timer);
   }, []);
+  const selectedCount = useDesign((s) => s.selectedIds.length);
   const selectedFurnitureType = useDesign((s) =>
     s.selection.kind === 'furniture'
       ? s.furniture.find((item) => item.id === s.selection.id)?.type ?? null
@@ -1220,6 +1222,12 @@ export default function App() {
               setDrawer('props');
             }}
           />
+        )}
+        {/* Paint and materials for the selected wall or floor, right above the
+            dock: one sideways row instead of the Edit sheet (2D and 3D). */}
+        {coarsePointer && !walkMode && !drawing && drawer === null && selection.id && selectedCount <= 1 &&
+          (selection.kind === 'wall' || selection.kind === 'room') && (
+          <MobileMaterialStrip />
         )}
       </div>
 

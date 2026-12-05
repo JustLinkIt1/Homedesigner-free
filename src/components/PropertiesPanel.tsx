@@ -955,8 +955,19 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
               {/* How high its base sits: an AC unit, a wall cabinet, a shelf.
                   Ceiling lights hang from the ceiling until a height is set. */}
               {(item.elevation != null || !['pendant', 'ceiling_light', 'spotlight'].includes(CATALOG_BY_TYPE[item.type]?.shape ?? '')) && (
-                <NumberRow label={t('Height above floor (cm)')} value={Math.round(item.elevation ?? CATALOG_BY_TYPE[item.type]?.mountY ?? 0)} min={0} max={400}
-                  onChange={(v) => s.updateFurniture(item.id, { elevation: v })} />
+                <>
+                  <NumberRow label={t('Height above floor (cm)')} value={Math.round(item.elevation ?? CATALOG_BY_TYPE[item.type]?.mountY ?? 0)} min={0} max={400}
+                    onChange={(v) => s.updateFurniture(item.id, { elevation: v })} />
+                  {/* The same height as a slider: typing a number on a phone is
+                      slow, and this is the only height control in the 2D view. */}
+                  <div className="prop-row">
+                    <span aria-hidden="true" />
+                    <input type="range" min={0} max={Math.max(50, (s.walls.reduce((m, w) => Math.max(m, w.height), 0) || 270) - item.height)} step={5}
+                      aria-label={t('Height above floor (cm)')}
+                      value={Math.round(item.elevation ?? CATALOG_BY_TYPE[item.type]?.mountY ?? 0)}
+                      onChange={(e) => s.updateFurniture(item.id, { elevation: Number(e.target.value) })} />
+                  </div>
+                </>
               )}
             </div>
             <div className="prop-card">
