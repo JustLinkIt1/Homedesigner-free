@@ -140,7 +140,7 @@ export default function ProUpsellModal() {
     const replace = upsellReplace;
     if (!replace || confirmingReplace.current) return;
     confirmingReplace.current = true;
-    let ok = false;
+    let ok: boolean;
     try {
       ok = await confirmDialog(
         t('Replace the current design?'),
