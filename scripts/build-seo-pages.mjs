@@ -1791,7 +1791,7 @@ const UPLOAD_FREE = {
   ],
   freeTitle: "What's free and what's Pro",
   free: [
-    ['Free:', 'importing and tracing your plan, drawing and editing walls, the core furniture catalog, 3D walk-through, PNG export (with a small HomeDesigner watermark). No points are used for import.'],
+    ['Free:', 'importing and tracing your plan, drawing and editing walls, the core furniture catalog, 3D walk-through, PNG export (with a HomeDesigner watermark). No points are used for import.'],
     ['Pro:', 'more than one project (including a second imported plan), several floors, the full catalog, PDF/DXF export and watermark-free images.'],
   ],
   ai: {
@@ -1970,10 +1970,10 @@ const EXPORT_FREE = {
   crumb: 'Export a floor plan',
   title: 'Export a floor plan as an image, free | HomeDesigner',
   description:
-    'Draw or import a floor plan and save it as a PNG image for free, with a small watermark. No ads, no account needed, in your browser or on Android.',
+    'Draw or import a floor plan and save it as a PNG image for free, with a watermark. No ads, no account needed, in your browser or on Android.',
   h1: ['Export your floor plan', 'as an image, free'],
   intro:
-    'Drew a floor plan and want to send it to a builder, a partner or yourself? In HomeDesigner, saving your plan as a PNG image is free. Free images carry a small "Made with HomeDesigner" label in the corner. There are no ads, and you don\'t need an account to start.',
+    'Drew a floor plan and want to send it to a builder, a partner or yourself? In HomeDesigner, saving your plan as a PNG image is free. Free images carry a "Made with HomeDesigner" label along the bottom corner. There are no ads, and you don\'t need an account to start.',
   cta: ['Make a plan', '/app/?utm_source=seo&utm_campaign=export-free'],
   howTitle: 'How it works',
   steps: [
@@ -1983,23 +1983,23 @@ const EXPORT_FREE = {
   ],
   freeTitle: "What's free and what's Pro",
   free: [
-    ['Free:', 'PNG image export of your plan, with a small corner watermark. Drawing, plan import and the 3D walk-through in your first project.'],
-    ['Pro:', 'watermark-free images, a PDF plan pack (one scaled page per floor plus a room-area schedule), DXF for CAD and IFC for BIM, more projects and floors. Pro is sold monthly, yearly or as a one-time purchase.'],
+    ['Free:', 'PNG image export of your plan, with a corner watermark. Drawing, plan import and the 3D walk-through in your first project.'],
+    ['Pro:', 'watermark-free images, a PDF plan pack (one scaled page per floor plus a room-area schedule), DXF for CAD and IFC for BIM, more projects and floors. Pro is a one-time purchase on the web; monthly, yearly or one-time on Android.'],
   ],
   elsewhere: {
     title: 'How export works elsewhere',
     checked: '(checked 5 Dec 2026)',
     cols: ['App', 'Plan export'],
     rows: [
-      ['HomeDesigner', null, 'PNG image free (small watermark). PDF, DXF and IFC with Pro.'],
+      ['HomeDesigner', null, 'PNG image free (with watermark). PDF, DXF and IFC with Pro.'],
       ['Floor Plan Creator', 'https://play.google.com/store/apps/details?id=pl.planmieszkania.android', "Exporting plans needs a one-time purchase, according to the developer's own replies to reviews on Google Play."],
     ],
-    sourceNote: FPC_SOURCE_PLACEHOLDER,
+    sourceNote: 'Developer reply of 4 December 2026 to a review: "You need to buy the app to export floor plans."',
     note: 'Read on the Google Play listing on 5 December 2026. Terms may have changed since; check the listing for current details.',
   },
   faqTitle: 'Questions',
   faq: [
-    ['Is the image really free?', 'Yes. Free images have a small "Made with HomeDesigner · homedesignerapp.com" label in the bottom corner. Pro removes it.'],
+    ['Is the image really free?', 'Yes. Free images have a "Made with HomeDesigner · homedesignerapp.com" label in the bottom corner. Pro removes it.'],
     ['Can I export a PDF or a CAD file?', 'PDF, DXF and IFC are part of Pro.'],
     ['Are there ads?', 'No.'],
     ['Do I need an account?', 'No. Your plan is saved on your device; sign in with Google only to sync across devices.'],
