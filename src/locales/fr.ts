@@ -1183,4 +1183,6 @@ export const FR: Record<string, string> = {
   'Width': 'Largeur',
   'Undo straighten': 'Annuler le redressement',
   'Could not straighten the photo': 'Impossible de redresser la photo',
+  'Replace my current project': 'Remplacer mon projet actuel',
+  'The new project will replace the project you have now. With Pro you keep both.': 'Le nouveau projet remplacera votre projet actuel. Avec Pro, vous gardez les deux.',
 };

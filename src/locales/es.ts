@@ -1248,4 +1248,6 @@ export const ES: Record<string, string> = {
   'Width': 'Ancho',
   'Undo straighten': 'Deshacer enderezado',
   'Could not straighten the photo': 'No se pudo enderezar la foto',
+  'Replace my current project': 'Reemplazar mi proyecto actual',
+  'The new project will replace the project you have now. With Pro you keep both.': 'El proyecto nuevo sustituirá al que tienes ahora. Con Pro conservas ambos.',
 };

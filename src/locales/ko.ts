@@ -1184,4 +1184,6 @@ export const KO: Record<string, string> = {
   'Width': '너비',
   'Undo straighten': '바로잡기 취소',
   'Could not straighten the photo': '사진을 바로잡지 못했습니다',
+  'Replace my current project': '현재 프로젝트 교체',
+  'The new project will replace the project you have now. With Pro you keep both.': '새 프로젝트가 현재 프로젝트를 대체합니다. Pro에서는 둘 다 보관할 수 있습니다.',
 };

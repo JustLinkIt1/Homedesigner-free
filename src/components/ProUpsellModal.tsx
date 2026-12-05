@@ -9,7 +9,7 @@ import { isWebBillingConfigured, type ProFeature, type ProTrigger } from '../lib
 import { useAuthStore } from '../store/authStore';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
-import { toast } from '../lib/ui';
+import { confirmDialog, toast } from '../lib/ui';
 import { trackEvent, trackProWallLater } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import Modal from './Modal';
@@ -125,6 +125,37 @@ export default function ProUpsellModal() {
   const authBusy = useAuthStore((s) => s.busy);
   const signIn = useAuthStore((s) => s.signIn);
   const t = useI18n();
+  // The free way out of the "new project" and "import" walls. Their opener sets
+  // it; on every other wall it is null and the exit is not rendered.
+  const upsellReplace = useProStore((s) => s.upsellReplace);
+  // True while the replace confirm is up. The confirm sits on top of this sheet,
+  // and Escape reaches both dialogs: it must answer the confirm only, so that
+  // "Cancel" always lands back on the wall.
+  const confirmingReplace = useRef(false);
+  const closeWall = () => {
+    if (!confirmingReplace.current) closeUpsell();
+  };
+  const replaceCurrent = async () => {
+    // Capture first: closing the wall clears the store field.
+    const replace = upsellReplace;
+    if (!replace || confirmingReplace.current) return;
+    confirmingReplace.current = true;
+    let ok = false;
+    try {
+      ok = await confirmDialog(
+        t('Replace the current design?'),
+        t('The new project will replace the project you have now. With Pro you keep both.'),
+        { confirmLabel: t('Replace'), danger: true },
+      );
+    } finally {
+      confirmingReplace.current = false;
+    }
+    if (!ok) return;
+    // No event from here, and not the "Maybe later" path: the replace function
+    // reports `replace:<wall>` itself.
+    closeUpsell();
+    replace();
+  };
 
   // Not `!!upsellFeature`: the sheet also opens straight from the /buy page
   // with no feature, and then shows the plain Pro pitch — the feature hero
@@ -285,7 +316,7 @@ export default function ProUpsellModal() {
   };
 
   return (
-    <Modal open={open} onClose={closeUpsell} className="pro-upsell" labelledBy="pro-title">
+    <Modal open={open} onClose={closeWall} className="pro-upsell" labelledBy="pro-title">
       <>
         <div className="pro-hero">
           <span className="pro-badge" id="pro-title">
@@ -425,6 +456,11 @@ export default function ProUpsellModal() {
           >
             {t('Maybe later')}
           </button>
+          {upsellReplace && (
+            <button className="pro-replace" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
+              {t('Replace my current project')}
+            </button>
+          )}
         </div>
       </>
     </Modal>

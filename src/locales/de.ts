@@ -1183,4 +1183,6 @@ export const DE: Record<string, string> = {
   'Width': 'Breite',
   'Undo straighten': 'Entzerren rückgängig machen',
   'Could not straighten the photo': 'Das Foto konnte nicht entzerrt werden',
+  'Replace my current project': 'Mein aktuelles Projekt ersetzen',
+  'The new project will replace the project you have now. With Pro you keep both.': 'Das neue Projekt ersetzt dein aktuelles Projekt. Mit Pro behältst du beide.',
 };

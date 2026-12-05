@@ -1184,4 +1184,6 @@ export const ZH: Record<string, string> = {
   'Width': '宽度',
   'Undo straighten': '撤销校正',
   'Could not straighten the photo': '无法校正照片',
+  'Replace my current project': '替换我当前的项目',
+  'The new project will replace the project you have now. With Pro you keep both.': '新项目将替换您当前的项目。使用 Pro 可以两者都保留。',
 };

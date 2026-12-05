@@ -1250,4 +1250,6 @@ export const TR: Record<string, string> = {
   'Width': 'Genişlik',
   'Undo straighten': 'Düzeltmeyi geri al',
   'Could not straighten the photo': 'Fotoğraf düzeltilemedi',
+  'Replace my current project': 'Mevcut projemi değiştir',
+  'The new project will replace the project you have now. With Pro you keep both.': 'Yeni proje şu anki projenizin yerini alacak. Pro ile ikisi de sizde kalır.',
 };

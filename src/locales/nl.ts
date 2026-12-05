@@ -1184,4 +1184,6 @@ export const NL: Record<string, string> = {
   'Width': 'Breedte',
   'Undo straighten': 'Rechtzetten ongedaan maken',
   'Could not straighten the photo': 'De foto kon niet worden rechtgezet',
+  'Replace my current project': 'Mijn huidige project vervangen',
+  'The new project will replace the project you have now. With Pro you keep both.': 'Het nieuwe project vervangt je huidige project. Met Pro houd je beide.',
 };
