@@ -8,6 +8,7 @@ import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
 import { requirePro } from '../lib/pro';
+import { replaceSoleProject } from '../lib/projectReplace';
 import { APP_NAME, APP_TAGLINE } from '../lib/appInfo';
 import { SAMPLES, samplePreviewUrl } from '../data/samples';
 import { useI18n } from '../lib/i18n';
@@ -17,7 +18,7 @@ import AccountButton from './AccountButton';
 import * as projects from '../lib/projects';
 import ProTag from './ProTag';
 import { useProStore } from '../store/proStore';
-import { trackEvent } from '../lib/events';
+import { trackEvent, trackProWallReplace, type ProWallReplaceFrom } from '../lib/events';
 import { noteNotAnImport } from '../lib/appReview';
 import { openCommunityForum } from '../lib/communityAccess';
 
@@ -93,9 +94,26 @@ export default function ProjectsScreen({
     onOpenEditor();
   };
 
+  /** The free "Replace my current project" exit on the projects:new and
+   *  projects:import walls (part 59), or undefined when it isn't offered: only
+   *  a free user with exactly one own project gets it (a lapsed Pro with 2+ is
+   *  not asked to pick one to wipe). The sheet calls it after its confirm step.
+   *  replaceSoleProject empties that project in place (see there). */
+  const replaceExit = (from: ProWallReplaceFrom, name: string, after: () => void) => {
+    const id = projects.soleOwnProjectId();
+    if (!id) return undefined;
+    return () => {
+      if (!replaceSoleProject(id, name)) return;
+      // Android only. Sent here, not by the sheet's button: one event per confirm.
+      trackProWallReplace(from);
+      onOpenEditor();
+      after();
+    };
+  };
+
   const newProject = (then?: () => void) => {
     // Second-and-later projects are the Pro 'projects' feature.
-    if (projects.countOwnProjects() >= 1 && !requirePro('projects', 'projects:new')) return;
+    if (projects.countOwnProjects() >= 1 && !requirePro('projects', 'projects:new', replaceExit('projects:new', 'Untitled home', () => then?.()))) return;
     projects.createProject();
     newProjectAction();
     onOpenEditor();
@@ -139,7 +157,7 @@ export default function ProjectsScreen({
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
-        if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
+        if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', onImport))) return;
         projects.createProject('Imported plan');
         newProjectAction();
         onOpenEditor();

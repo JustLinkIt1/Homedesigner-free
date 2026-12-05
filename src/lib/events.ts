@@ -69,13 +69,20 @@ export const PRO_WALL_FROM = [
   'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
   'direct',
 ] as const;
+/** The walls that offer the free "Replace my current project" exit (part 59). */
+export const PRO_WALL_REPLACE_FROM = ['projects:new', 'projects:import'] as const;
+export type ProWallReplaceFrom = (typeof PRO_WALL_REPLACE_FROM)[number];
 /** The only details `pro_wall_action` may carry. */
 export const PRO_WALL_ACTIONS: readonly string[] = [
-  'buy_tap',
+  'buy_tap', // old apps (before part 58) send the buy tap without its wall
+  ...PRO_WALL_FROM.map((from) => `buy_tap:${from}`),
+  'buy_tap:other',
   ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
   'later:other',
+  // The wall's free "Replace my current project" exit, confirmed (part 59).
+  ...PRO_WALL_REPLACE_FROM.map((from) => `replace:${from}`),
 ];
 
 /**
@@ -277,7 +284,7 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'photo' && !(PHOTO_STAGES as readonly string[]).includes(detail ?? '')) return;
     // And for email_optin: only one of its six fixed details.
     if (event === 'email_optin' && !(EMAIL_OPTIN_DETAILS as readonly string[]).includes(detail ?? '')) return;
-    // And for pro_wall_action: buy_tap, later:<wall> or a billing_error code, never purchase data.
+    // And for pro_wall_action: buy_tap[:<wall>], later:<wall>, replace:<wall> or a billing_error code, never purchase data.
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
     // And for ai_chat_opened: only where the plan chat was opened from.
     if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
@@ -309,11 +316,29 @@ export function trackProWallAction(detail: string): void {
   trackEvent('pro_wall_action', detail);
 }
 
+/** The Pro wall `from` as a pro_wall_action suffix: a wall not in
+ * PRO_WALL_FROM becomes `other`. */
+function proWallSlug(from: string): string {
+  return (PRO_WALL_FROM as readonly string[]).includes(from) ? from : 'other';
+}
+
+/** The buy tap on the Pro wall `from` (trigger ?? feature ?? 'direct', as
+ * pro_wall_shown sends it). Android only; one event per tap (part 58). */
+export function trackProWallBuyTap(from: string): void {
+  trackProWallAction(`buy_tap:${proWallSlug(from)}`);
+}
+
+/** The user confirmed the free "Replace my current project" exit on the Pro
+ * wall `from`. Android only. Sent by the onReplace wrappers in ProjectsScreen,
+ * so the sheet's button must not send it too (part 59). */
+export function trackProWallReplace(from: ProWallReplaceFrom): void {
+  trackProWallAction(`replace:${from}`);
+}
+
 /** "Maybe later" tapped on the Pro wall `from` (the value pro_wall_shown sent).
  * Android only. A wall not in PRO_WALL_FROM is sent as `later:other`. */
 export function trackProWallLater(from: string): void {
-  const known = (PRO_WALL_FROM as readonly string[]).includes(from);
-  trackProWallAction(`later:${known ? from : 'other'}`);
+  trackProWallAction(`later:${proWallSlug(from)}`);
 }
 
 /** One step of Photo mode (path-traced vs raster), on web and Android. */

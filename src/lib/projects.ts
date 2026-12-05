@@ -254,6 +254,31 @@ export function countOwnProjects(): number {
   return listProjects().filter((p) => !samples.has(p.id)).length;
 }
 
+/** The id of the user's one own (non-sample) project, or null when there are
+ *  zero or 2+ of them. Feeds the free "Replace my current project" exit on the
+ *  projects:new / projects:import walls (part 59): a lapsed Pro with several
+ *  projects is offered no replace, since which one to wipe would be a guess. */
+export function soleOwnProjectId(): string | null {
+  const samples = new Set(sampleIds());
+  const own = listProjects().filter((p) => !samples.has(p.id));
+  return own.length === 1 ? own[0].id : null;
+}
+
+/** Re-stamp a project's card for a replace: new name, now as updatedAt, and no
+ *  thumbnail (the old plan's picture must not outlive it; an empty plan has
+ *  none to capture). Leaves the snapshot alone: the store's queued autosave
+ *  writes the new content to this id, so the old plan is never written back. */
+export function resetProjectCard(id: string, name: string): void {
+  const index = listProjects();
+  const i = index.findIndex((p) => p.id === id);
+  if (i < 0) return;
+  const { thumbnail: _old, ...rest } = index[i];
+  void _old;
+  index[i] = { ...rest, name, updatedAt: Date.now() };
+  writeIndex(index);
+  notifyLocalChange();
+}
+
 /** Whether starting another project of your own (New, or Import a 2D plan) asks
  *  for Pro: the first own project is free from any card, samples don't count. */
 export function nextProjectNeedsPro(): boolean {

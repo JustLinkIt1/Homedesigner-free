@@ -1075,12 +1075,14 @@ export function setProProvider(p: ProProvider): void {
 /**
  * One-line feature gate. Returns true when the user may proceed; otherwise
  * opens the upsell for `feature` and returns false. `trigger` (optional) names
- * the exact wall for its copy and analytics. Reads the store
+ * the exact wall for its copy and analytics. `onReplace` (optional) is the
+ * wall's free "Replace my current project" exit (projects:new / projects:import
+ * only); the sheet calls it after its own confirm step. Reads the store
  * synchronously so call sites need no async plumbing.
  */
-export function requirePro(feature: ProFeature, trigger?: ProTrigger): boolean {
+export function requirePro(feature: ProFeature, trigger?: ProTrigger, onReplace?: () => void): boolean {
   const st = useProStore.getState();
   if (st.isPro) return true;
-  st.openUpsell(feature, trigger);
+  st.openUpsell(feature, trigger, onReplace);
   return false;
 }

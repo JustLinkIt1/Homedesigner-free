@@ -66,6 +66,12 @@ answers are in the Data safety notes for 1.22.43):
    the Play billing response code of a failed purchase
    (`billing_error:<code>` or a fixed slug); no order, product or amount, and a
    cancel is never sent. It stays app-interaction data: no new Data safety type.
+   Since parts 58/59 (EXEC cycle 603) the buy tap names its wall (`buy_tap:<wall
+   trigger>`; plain `buy_tap` is still accepted from older apps) and a confirmed
+   free "Replace my current project" exit sends `replace:projects:new` or
+   `replace:projects:import`. Still app-interaction data, never purchase data:
+   no purchase-success event is sent on Android (Play's undeclared Purchase
+   history type, EXEC cycle 130).
    The 12th, `ai_chat_opened` (1.22.69), carries only where the plan-chat panel
    was opened from (`toast` or `card`); never the request text or the plan.
 6. **Cloud model catalog** (Cloudflare R2): plain GET downloads, no user data.

@@ -10,7 +10,7 @@ import {
 } from '../lib/referral';
 import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
-import { billingErrorDetail, trackProWallAction } from '../lib/events';
+import { billingErrorDetail, trackProWallAction, trackProWallBuyTap } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -234,8 +234,10 @@ export const useProStore = create<ProState>((set, get) => ({
   purchase: async (planID) => {
     if (get().busy) return;
     set({ busy: true });
-    // Android only (a no-op on web): one buy tap, no plan, product or price.
-    trackProWallAction('buy_tap');
+    // Android only (a no-op on web): one buy tap and the wall it came from
+    // (as pro_wall_shown names it), no plan, product or price (part 58).
+    const { upsellTrigger, upsellFeature } = get();
+    trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');
     // The Play sheet normally appears in well under a second. When Play Billing
     // cannot reach its service it appears never — and the provider's bound is
     // deliberately minutes long, because cutting a real purchase short is the

@@ -121,8 +121,14 @@ try {
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'email_optin', detail: 'maybe' }] }, 'one bad email_optin detail rejects the whole batch');
   // Android Pro wall (1.22.58): buy_tap or a Play billing response code / fixed slug, never purchase data.
   check(HD_EVENT_NAMES.has('pro_wall_action'), 'pro_wall_action is an accepted event name');
+  const wallFrom = ['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
+    'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
+    'cleanExport:saved', 'cleanExport:render', '3d_exit', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
+    'direct'];
   const wallDetails = [
-    'buy_tap',
+    'buy_tap', // old apps (before part 58)
+    ...wallFrom.map((f) => `buy_tap:${f.toLowerCase()}`), 'buy_tap:other',
+    'replace:projects:new', 'replace:projects:import',
     ...[-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12].map((n) => `billing_error:${n}`),
     ...['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].map((s) => `billing_error:${s}`),
     ...['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
@@ -131,12 +137,13 @@ try {
       'direct'].map((f) => `later:${f.toLowerCase()}`),
     'later:other',
   ];
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 47 details');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 76 details');
   {
-    const wallInstall = '5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73';
+    // 76 details are more than one install may send in a day (60): use two.
+    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {
-      check((await post({ ...good, install: wallInstall, events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);
+      check((await post({ ...good, install: wallInstalls[i < 40 ? 0 : 1], events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);
     }
     check(count() === n + wallDetails.length, 'every pro_wall_action detail is stored');
     check(sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE event = 'pro_wall_action' AND detail = 'billing_error:-1'").get().n === 1, 'a negative Play code passes the DETAIL check');
@@ -148,6 +155,11 @@ try {
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'later:lifetime' }] }, 'pro_wall_action later with an unknown wall is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'GPA.3345-1234-5678-90123' }] }, 'pro_wall_action carrying an order id is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'buy_tap:yearly' }] }, 'pro_wall_action carrying a plan is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'buy_tap:projects:new:pro_lifetime' }] }, 'pro_wall_action buy_tap with a product tacked on is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'buy_tap:' }] }, 'pro_wall_action buy_tap with an empty wall is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'replace:catalog:item' }] }, 'pro_wall_action replace from a wall that offers no replace is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'replace:other' }] }, 'pro_wall_action replace:other is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'purchase_success' }] }, 'pro_wall_action never accepts a purchase success');
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'pro_wall_action', detail: 'billing_error:4.99' }] }, 'one bad pro_wall_action detail rejects the whole batch');
   // Refused-batch counter (0014, EXEC cycle 446): one row per UTC day and reason, only a count.
   {

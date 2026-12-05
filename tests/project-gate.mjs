@@ -35,7 +35,7 @@ try {
 } finally {
   rmSync(entry, { force: true });
 }
-const { nextProjectNeedsPro, createProject, countOwnProjects, listProjects, deleteProject, noteSampleSave, isSample, sampleContentKey } = mod;
+const { soleOwnProjectId, nextProjectNeedsPro, createProject, countOwnProjects, listProjects, deleteProject, noteSampleSave, isSample, sampleContentKey } = mod;
 
 let fails = 0;
 const check = (name, ok, detail = '') => {
@@ -44,6 +44,7 @@ const check = (name, ok, detail = '') => {
 };
 
 check('fresh install has no own projects', countOwnProjects() === 0);
+check('zero own projects: no sole own project', soleOwnProjectId() === null);
 createProject('Studio flat', { sample: true });
 createProject('Family house', { sample: true });
 check('opened samples are listed but not counted', listProjects().length === 2 && countOwnProjects() === 0);
@@ -52,6 +53,11 @@ check('a sample never trips the wall (first own project is free)', !(countOwnPro
 check('import with 0 own projects opens straight away (no Pro wall)', nextProjectNeedsPro() === false);
 const own = createProject('My home');
 check('first own project is counted', countOwnProjects() === 1);
+check('one own project beside samples: soleOwnProjectId is its id', soleOwnProjectId() === own);
+const second = createProject('Lapsed Pro second');
+check('two own projects: no sole own project (no replace offered)', soleOwnProjectId() === null);
+deleteProject(second);
+check('back to one own project: its id again', soleOwnProjectId() === own);
 check('import with 1 own project opens the Pro wall', nextProjectNeedsPro() === true);
 check('the user\'s 2nd own project hits the wall', countOwnProjects() >= 1);
 check('samples still do not count beside an own project', listProjects().length === 3 && countOwnProjects() === 1);
@@ -89,10 +95,16 @@ check('deleting an unclaimed sample drops its recorded key', !(gone in JSON.pars
 const src = readFileSync(join(root, 'src/components/ProjectsScreen.tsx'), 'utf8');
 check('openSample no longer calls requirePro', !/projects:sample'\)/.test(src) && !/openSample[\s\S]{0,300}requirePro/.test(src));
 const importCard = src.slice(src.indexOf("key: '__import'"), src.indexOf("key: '__import'") + 700);
-const importGate = importCard.indexOf("if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;");
+const importGate = importCard.indexOf("if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', onImport))) return;");
 check('an import is gated like New, before its project is made',
   importGate > 0 && importGate < importCard.indexOf("projects.createProject('Imported plan')"));
-check('new project is gated on the own-project count', /countOwnProjects\(\) >= 1 && !requirePro\('projects', 'projects:new'\)/.test(src));
+check('new project is gated on the own-project count', /countOwnProjects\(\) >= 1 && !requirePro\('projects', 'projects:new', replaceExit\('projects:new', 'Untitled home', \(\) => then\?\.\(\)\)\)\)/.test(src));
+// Part 59: the replace exit is offered only for one own project and never creates one.
+const exit = src.slice(src.indexOf('const replaceExit = '), src.indexOf('const newProject = '));
+check('the replace exit is offered only when soleOwnProjectId() is non-null', /const id = projects\.soleOwnProjectId\(\);\s*if \(!id\) return undefined;/.test(exit));
+check('the replace exit never creates a project', !exit.includes('createProject'));
+check('the replace exit sends replace:<wall> once, after the replace', exit.split('trackProWallReplace(').length === 2
+  && exit.indexOf('trackProWallReplace(') > exit.indexOf('replaceSoleProject(id, name)'));
 
 rmSync(dir, { recursive: true, force: true });
 if (fails) { console.error(`\n${fails} check(s) failed`); process.exit(1); }

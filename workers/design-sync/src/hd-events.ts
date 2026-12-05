@@ -46,6 +46,17 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:cleanexport:saved', 'later:cleanexport:render', 'later:3d_exit',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
     'later:voicetour', 'later:direct', 'later:other',
+    // The buy tap, by the wall it came from (part 58); plain 'buy_tap' above
+    // stays for apps from before it.
+    'buy_tap:projects:new', 'buy_tap:projects:import', 'buy_tap:projects:sample', 'buy_tap:projects:duplicate',
+    'buy_tap:multifloor:add', 'buy_tap:multifloor:clone', 'buy_tap:multifloor:aiplan',
+    'buy_tap:pdfexport:pdf', 'buy_tap:pdfexport:dxf', 'buy_tap:pdfexport:ifc',
+    'buy_tap:catalog:item', 'buy_tap:catalog:opening', 'buy_tap:catalog:appliance', 'buy_tap:catalog:uppers', 'buy_tap:catalog:corner',
+    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:3d_exit',
+    'buy_tap:multifloor', 'buy_tap:pdfexport', 'buy_tap:catalog', 'buy_tap:projects', 'buy_tap:airender', 'buy_tap:cleanexport',
+    'buy_tap:voicetour', 'buy_tap:direct', 'buy_tap:other',
+    // The wall's free "Replace my current project" exit, confirmed (part 59).
+    'replace:projects:new', 'replace:projects:import',
   ]),
 };
 export const HD_EVENTS_PER_REQUEST = 20;
