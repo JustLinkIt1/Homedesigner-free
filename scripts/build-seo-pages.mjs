@@ -1032,7 +1032,7 @@ const TOPICS = [
         },
         {
           alt: 'An editable floor plan with rooms and furniture',
-          h: 'AI house plan generator',
+          h: 'AI floor plan generator',
           p: 'House map design with AI, without drawing it yourself: answer a few questions (storeys, bedrooms, bathrooms, size, garage) and add anything else in your own words. You get a furnished floor plan to edit like any other project, and you can ask for changes.',
           list: [
             ['Editable result', 'real walls, doors, windows and furniture'],
@@ -1775,7 +1775,7 @@ const UPLOAD_FREE = {
   path: '/upload-floor-plan-free/',
   updated: '2026-12-05',
   crumb: 'Upload a floor plan',
-  title: 'Upload a floor plan free: PDF or photo to 3D | HomeDesigner',
+  title: 'Floor Plan to 3D Model: Upload a PDF Free | HomeDesigner',
   description:
     'Upload a floor plan as a PDF, photo or DXF. HomeDesigner traces the walls and shows your home in 3D. Free in your browser, no account needed.',
   h1: ['Upload your floor plan free', 'and see it in 3D'],
