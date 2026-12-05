@@ -150,7 +150,9 @@ export default function ProUpsellModal() {
     } finally {
       confirmingReplace.current = false;
     }
-    if (!ok) return;
+    // The wall may have closed another way while the confirm was up (Pro arrived,
+    // web checkout): then the exit no longer applies, and nothing is emptied.
+    if (!ok || useProStore.getState().upsellReplace !== replace) return;
     // No event from here, and not the "Maybe later" path: the replace function
     // reports `replace:<wall>` itself.
     closeUpsell();
