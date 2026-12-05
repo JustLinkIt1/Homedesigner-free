@@ -1041,6 +1041,7 @@ export const JA: Record<string, string> = {
   'Replace the current design?': '現在のデザインを置き換えますか？',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'AIプランが現在のプランに置き換わります。Proなら新しいプロジェクトとして開かれ、両方を残せます。',
   'Your plan is ready to edit': 'プランを編集できます',
+  'Change it with AI': 'AIで変更',
   'This plan link has expired or was removed.': 'このプランのリンクは期限切れか、削除されています。',
   'Could not load the shared plan. Check your connection and open the link again.': '共有プランを読み込めませんでした。接続を確認して、もう一度リンクを開いてください。',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '共有プランが現在のプランに置き換わります。Proなら新しいプロジェクトとして開かれ、両方を残せます。',

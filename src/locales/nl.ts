@@ -1041,6 +1041,7 @@ export const NL: Record<string, string> = {
   'Replace the current design?': 'Huidig ontwerp vervangen?',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Het AI-ontwerp vervangt je huidige ontwerp. Met Pro opent het als nieuw project en houd je beide.',
   'Your plan is ready to edit': 'Je ontwerp is klaar om te bewerken',
+  'Change it with AI': 'Aanpassen met AI',
   'This plan link has expired or was removed.': 'Deze ontwerplink is verlopen of verwijderd.',
   'Could not load the shared plan. Check your connection and open the link again.': 'Het gedeelde ontwerp kon niet worden geladen. Controleer je verbinding en open de link opnieuw.',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Het gedeelde ontwerp vervangt je huidige ontwerp. Met Pro opent het als nieuw project en houd je beide.',

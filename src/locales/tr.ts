@@ -1107,6 +1107,7 @@ export const TR: Record<string, string> = {
   'Replace the current design?': 'Mevcut tasarım değiştirilsin mi?',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Yapay zekâ planı şu anki planınızın yerini alacak. Pro ile yeni bir proje olarak açılır ve ikisi de sizde kalır.',
   'Your plan is ready to edit': 'Planınız düzenlemeye hazır',
+  'Change it with AI': 'Yapay zekâyla değiştir',
   'This plan link has expired or was removed.': 'Bu plan bağlantısının süresi dolmuş veya kaldırılmış.',
   'Could not load the shared plan. Check your connection and open the link again.': 'Paylaşılan plan yüklenemedi. Bağlantınızı kontrol edip bağlantıyı yeniden açın.',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Paylaşılan plan şu anki planınızın yerini alacak. Pro ile yeni bir proje olarak açılır ve ikisi de sizde kalır.',

@@ -1041,6 +1041,7 @@ export const ZH: Record<string, string> = {
   'Replace the current design?': '要替换当前设计吗？',
   'The AI plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'AI 平面图将替换您当前的平面图。使用 Pro 时，它会作为新项目打开，两者都可保留。',
   'Your plan is ready to edit': '平面图已可编辑',
+  'Change it with AI': '用 AI 修改',
   'This plan link has expired or was removed.': '此平面图链接已过期或已被删除。',
   'Could not load the shared plan. Check your connection and open the link again.': '无法加载共享的平面图。请检查网络连接后重新打开链接。',
   'The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '共享的平面图将替换您当前的平面图。使用 Pro 时，它会作为新项目打开，两者都可保留。',
