@@ -14,6 +14,9 @@ export const HD_EVENT_NAMES = new Set([
   'photo',
   'email_optin',
   'pro_wall_action',
+  // 1.22.69 (EXEC cycle 591): the plan-chat panel was opened, from the AI-plan
+  // "ready" toast or from the AI assistant card. Nothing else rides on it.
+  'ai_chat_opened',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
@@ -24,6 +27,7 @@ export const HD_EVENT_NAMES = new Set([
  * plan or amount. 1 (USER_CANCELED) is absent: a cancel is never sent.
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
+  ai_chat_opened: new Set(['toast', 'card']),
   email_optin: new Set(['shown:signin', 'shown:settings', 'yes:signin', 'no:signin', 'yes:settings', 'no:settings']),
   pro_wall_action: new Set([
     'buy_tap',

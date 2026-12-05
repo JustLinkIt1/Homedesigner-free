@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of eleven fixed event names with a short slug. What is NEVER used: the
+// and one of twelve fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -15,7 +15,7 @@ import { initFirst3D } from './first3d';
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin' | 'pro_wall_action';
+  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened';
 
 /** The only details `pro_checkout` may carry: the step reached on the web Pro
  * checkout, never a price, plan, id, email or account. */
@@ -279,6 +279,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'email_optin' && !(EMAIL_OPTIN_DETAILS as readonly string[]).includes(detail ?? '')) return;
     // And for pro_wall_action: buy_tap, later:<wall> or a billing_error code, never purchase data.
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
+    // And for ai_chat_opened: only where the plan chat was opened from.
+    if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
     if (opts.once) {
       if (firedThisSession.has(event)) return;
       firedThisSession.add(event);

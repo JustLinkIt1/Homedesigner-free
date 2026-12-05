@@ -66,6 +66,8 @@ answers are in the Data safety notes for 1.22.43):
    the Play billing response code of a failed purchase
    (`billing_error:<code>` or a fixed slug); no order, product or amount, and a
    cancel is never sent. It stays app-interaction data: no new Data safety type.
+   The 12th, `ai_chat_opened` (1.22.69), carries only where the plan-chat panel
+   was opened from (`toast` or `card`); never the request text or the plan.
 6. **Cloud model catalog** (Cloudflare R2): plain GET downloads, no user data.
 7. **Crash/feedback**: `mailto:` links the user sends themselves.
 
