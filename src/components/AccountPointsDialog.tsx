@@ -45,7 +45,7 @@ export default function AccountPointsDialog({ onClose }: { onClose: () => void }
         [t('Project description'), points?.features.listing_description?.points],
       ].map(([name, cost]) => <div key={name}><span>{name}</span><strong>{cost ?? '—'} {t('points')}</strong></div>)}</div>
       <p className="muted">{t('Open a project to use AI tools.')}</p>
-      <AiPointPacks points={points} busy={busy || !points} run={run} onRefresh={refresh} expanded />
+      <AiPointPacks points={points} busy={busy || !points} run={run} onRefresh={refresh} expanded source="account" />
       {error && <p role="alert" className="ai-render-error">{error}</p>}
     </div>
     <div className="modal-foot"><button className="btn" disabled={busy} onClick={() => run(refresh)}>{t('Refresh')}</button><button className="btn" onClick={onClose}>{t('Close')}</button></div>

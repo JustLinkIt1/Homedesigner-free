@@ -17,6 +17,7 @@ import { confirmDialog, toast } from '../lib/ui';
 import { useAuthStore } from '../store/authStore';
 import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
+import { trackAiPoints } from '../lib/events';
 
 /** Planning a home is the slowest call the app makes. */
 const PLAN_TIMEOUT_MS = 120_000;
@@ -179,6 +180,13 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
   const cost = points?.features.plan_design?.points;
   const enough = cost !== undefined && (points?.balance ?? 0) >= cost;
   const available = points?.available?.plan_design === true;
+  // ai_points short:plan: decided once per opening, when the points first load.
+  const shortChecked = useRef(false);
+  useEffect(() => {
+    if (shortChecked.current || !points) return;
+    shortChecked.current = true;
+    if (available && cost !== undefined && !enough) trackAiPoints('short', 'plan');
+  }, [points, available, cost, enough]);
   const needed = minimumArea(brief);
   const tooSmall = brief.areaSqm < needed;
 
@@ -338,7 +346,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
               </section>
             )}
             {busy && plan && <p role="status">{t('Drawing your plan…')}</p>}
-            <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} />
+            <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" />
           </>
         )}
         {error && <p className="ai-render-error" role="alert">{error}</p>}

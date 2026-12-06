@@ -15,7 +15,7 @@ import { initFirst3D } from './first3d';
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened';
+  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points';
 
 /** The only details `pro_checkout` may carry: the step reached on the web Pro
  * checkout, never a price, plan, id, email or account. */
@@ -29,6 +29,20 @@ export const PHOTO_STAGES = [
   'raster_start', 'trace_saved', 'raster_saved',
 ] as const;
 export type PhotoStage = typeof PHOTO_STAGES[number];
+
+/** The dialogs that show AI point packs (1.22.73): AiPlanDialog, AiChatDialog,
+ * AiDesignDialog, AiRenderDialog, AccountPointsDialog. */
+export const AI_POINTS_SOURCES = ['plan', 'chat', 'design', 'render', 'account'] as const;
+export type AiPointsSource = typeof AI_POINTS_SOURCES[number];
+/** What `ai_points` says happened: the balance was below the tool's cost when
+ * the dialog opened, the pack list became visible, or a pack buy was tapped. */
+export const AI_POINTS_KINDS = ['short', 'packs_open', 'pack_tap'] as const;
+export type AiPointsKind = typeof AI_POINTS_KINDS[number];
+/** The only details `ai_points` may carry: `<kind>:<dialog>`. Never a pack id,
+ * price, balance, cost or purchase result. */
+export const AI_POINTS_DETAILS: readonly string[] = AI_POINTS_KINDS.flatMap(
+  (kind) => AI_POINTS_SOURCES.map((source) => `${kind}:${source}`),
+);
 
 /** The only details `email_optin` may carry: where the opt-in was shown or
  * answered. Never the email address or the account id. */
@@ -128,7 +142,7 @@ let queue: QueuedEvent[] = [];
 let flushTimer: number | null = null;
 let sending = false;
 let sourcePromise: Promise<string> | null = null;
-const firedThisSession = new Set<HdEventName>();
+const firedThisSession = new Set<string>();
 
 const slug = (value: string, max: number): string =>
   value.toLowerCase().replace(/[^a-z0-9:_.-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, max);
@@ -274,8 +288,9 @@ export async function flush(keepalive = false): Promise<void> {
   }
 }
 
-/** Queue one event. `once` limits it to the first call per app session. */
-export function trackEvent(event: HdEventName, detail?: string, opts: { once?: boolean } = {}): void {
+/** Queue one event. `once: true` limits it to the first call per app session;
+ * `once: 'detail'` to the first call per app session for that event and detail. */
+export function trackEvent(event: HdEventName, detail?: string, opts: { once?: boolean | 'detail' } = {}): void {
   try {
     if (!/^https:\/\//.test(BASE)) return;
     // Belt and braces for the privacy promise: nothing but a stage name may ride on pro_checkout.
@@ -288,9 +303,12 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
     // And for ai_chat_opened: only where the plan chat was opened from.
     if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
+    // And for ai_points: only <short|packs_open|pack_tap>:<dialog>.
+    if (event === 'ai_points' && !AI_POINTS_DETAILS.includes(detail ?? '')) return;
     if (opts.once) {
-      if (firedThisSession.has(event)) return;
-      firedThisSession.add(event);
+      const key = opts.once === 'detail' ? `${event}|${detail ?? ''}` : event;
+      if (firedThisSession.has(key)) return;
+      firedThisSession.add(key);
     }
     const clean = detail ? slug(detail, 64) : '';
     queue.push(clean ? { event, detail: clean } : { event });
@@ -344,6 +362,13 @@ export function trackProWallLater(from: string): void {
 /** One step of Photo mode (path-traced vs raster), on web and Android. */
 export function trackPhoto(stage: PhotoStage): void {
   trackEvent('photo', stage);
+}
+
+/** AI point packs (1.22.73): `short` and `packs_open` go once per app session
+ * per dialog, so reopening a dialog does not spend the install's daily event
+ * cap; every `pack_tap` is sent (each is a separate buy intent). */
+export function trackAiPoints(kind: AiPointsKind, source: AiPointsSource): void {
+  trackEvent('ai_points', `${kind}:${source}`, kind === 'pack_tap' ? {} : { once: 'detail' });
 }
 
 /** The email opt-in was shown or answered (src/store/emailConsentStore.ts). */

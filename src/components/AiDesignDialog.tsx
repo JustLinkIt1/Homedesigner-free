@@ -228,7 +228,7 @@ function AiDesignSession({ onClose, onAiPlan, onAiChat }: { onClose: () => void;
           </div>
         </section>
 
-        <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} />
+        <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="design" />
       </>}
       {error && <p className="ai-render-error" role="alert">{error}</p>}
     </div>

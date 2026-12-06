@@ -10,6 +10,7 @@ import { useI18n, useLang } from '../lib/i18n';
 import { useAuthStore } from '../store/authStore';
 import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
+import { trackAiPoints } from '../lib/events';
 
 interface ChatResult { reply: string; ops: PlanOp[]; unmet: number; charged: number; balance: number }
 interface Line {
@@ -81,6 +82,13 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
   const cost = points?.features.plan_chat?.points;
   const enough = cost !== undefined && (points?.balance ?? 0) >= cost;
   const available = points?.available?.plan_chat === true;
+  // ai_points short:chat: decided once per opening, when the points first load.
+  const shortChecked = useRef(false);
+  useEffect(() => {
+    if (shortChecked.current || !points) return;
+    shortChecked.current = true;
+    if (available && cost !== undefined && !enough) trackAiPoints('short', 'chat');
+  }, [points, available, cost, enough]);
   const wanted = text.trim();
 
   const ask = () => run(async () => {
@@ -211,7 +219,7 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
               </div>
               <p className="ai-fineprint">{t('This floor, as a list of rooms and furniture, and your message are sent to our AI provider. If it cannot do what you ask, you are not charged and the request is passed to our team without your name.')}</p>
             </section>
-            <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} />
+            <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="chat" />
           </>
         )}
         {error && <p className="ai-render-error" role="alert">{error}</p>}

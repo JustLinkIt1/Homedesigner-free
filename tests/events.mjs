@@ -178,6 +178,46 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
   check(EMAIL_OPTIN_DETAILS.every((d) => server.includes(`'${d}'`)) && server.includes("'email_optin'"), 'the worker accepts the same email_optin details');
 }
+// AI point packs (1.22.73): ai_points carries only <short|packs_open|pack_tap>:<dialog>.
+{
+  sent.length = 0;
+  const { trackAiPoints, AI_POINTS_DETAILS, AI_POINTS_SOURCES } = mod;
+  check(AI_POINTS_SOURCES.join() === 'plan,chat,design,render,account', 'ai_points has the five dialogs');
+  check(AI_POINTS_DETAILS.length === 15 && AI_POINTS_DETAILS.every((d) => /^(short|packs_open|pack_tap):(plan|chat|design|render|account)$/.test(d)), 'ai_points has the fifteen details');
+  for (const source of AI_POINTS_SOURCES) {
+    trackAiPoints('short', source); trackAiPoints('short', source);
+    trackAiPoints('packs_open', source); trackAiPoints('packs_open', source);
+    trackAiPoints('pack_tap', source); trackAiPoints('pack_tap', source);
+  }
+  trackEvent('ai_points', 'pack_tap:plan:p500');
+  trackEvent('ai_points', 'short:shop');
+  trackEvent('ai_points', 'PACK_TAP:PLAN:4.99');
+  trackEvent('ai_points', 'balance:120');
+  trackEvent('ai_points');
+  for (let i = 0; i < 4; i++) await flush();
+  const ai = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'ai_points');
+  const counted = (d) => ai.filter((e) => e.detail === d).length;
+  check(ai.every((e) => AI_POINTS_DETAILS.includes(e.detail) && Object.keys(e).sort().join() === 'detail,event'), 'ai_points sends only its fixed details and drops anything else');
+  check(AI_POINTS_SOURCES.every((s) => counted(`short:${s}`) === 1 && counted(`packs_open:${s}`) === 1),
+    'short and packs_open go once per session per dialog (a reopened dialog does not spam)');
+  check(AI_POINTS_SOURCES.every((s) => counted(`pack_tap:${s}`) === 2), 'every pack_tap is sent');
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  check(AI_POINTS_DETAILS.every((d) => server.includes(`'${d}'`)) && server.includes("'ai_points'"), 'the worker accepts the same ai_points details');
+  // Wiring (source scan): AiPointPacks sends pack_tap with its source before the purchase, and packs_open when shown.
+  const packs = readFileSync('src/components/AiPointPacks.tsx', 'utf8');
+  check(/source: AiPointsSource;/.test(packs), 'AiPointPacks takes a required source');
+  check(/trackAiPoints\('pack_tap', source\);\s*run\(\(\) => buy\(pack\)\);/.test(packs), 'a pack tap sends pack_tap:<source> before the purchase flow');
+  check(/onToggle=\{\(event\) => \{\s*if \(event\.currentTarget\.open\) trackAiPoints\('packs_open', source\);/.test(packs)
+    && /if \(expanded\) trackAiPoints\('packs_open', source\);/.test(packs), 'packs_open fires when the list is opened or rendered open');
+  check(!/trackAiPoints\([^)]*(pack\.|price|points\.)/.test(packs), 'no pack id, price or balance rides on ai_points');
+  const callers = { plan: 'AiPlanDialog', chat: 'AiChatDialog', design: 'AiDesignDialog', render: 'AiRenderDialog', account: 'AccountPointsDialog' };
+  for (const [source, file] of Object.entries(callers)) {
+    const tsx = readFileSync(`src/components/${file}.tsx`, 'utf8');
+    check(tsx.includes(`source="${source}"`), `${file} passes source="${source}"`);
+    const shorts = tsx.split(`trackAiPoints('short', '${source}')`).length - 1;
+    check(shorts === (['plan', 'chat', 'render'].includes(source) ? 1 : 0), `${file} ${shorts ? 'sends' : 'has no single cost, so no'} short:${source}`);
+  }
+}
 // Android Pro wall (1.22.58, EXEC cycle 417): buy_tap or the Play response code, never purchase data.
 {
   const { billingErrorDetail, trackProWallAction, PRO_WALL_ACTIONS, PRO_WALL_FROM } = mod;

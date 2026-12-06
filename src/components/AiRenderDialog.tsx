@@ -5,6 +5,7 @@ import AiPointPacks from './AiPointPacks';
 import { useAuthStore } from '../store/authStore';
 import { aiJson, imageDataUrl, RENDER_POST_TIMEOUT_MS, restorePlayPoints, type AiJob, type AiState, type PointsState } from '../lib/aiRender';
 import { sceneSnapshot, sceneView } from '../lib/renderBridge';
+import { trackAiPoints } from '../lib/events';
 import { isNative, saveImage } from '../lib/native';
 import { notePositiveMoment } from '../lib/appReview';
 import { useI18n } from '../lib/i18n';
@@ -120,6 +121,13 @@ function AiRenderSession({ onClose }: { onClose: () => void }) {
   const wantsMark = !isPro && marked;
   const cost = isPro ? (state?.freeAvailable ? 0 : points?.features.ai_render?.points)
     : wantsMark ? points?.features.ai_render?.points : points?.features.ai_render_clean?.points;
+  // ai_points short:render: decided once per opening, when the points and render state first load.
+  const shortChecked = useRef(false);
+  useEffect(() => {
+    if (shortChecked.current || !points || !state) return;
+    shortChecked.current = true;
+    if (allowed && state?.enabled && cost !== undefined && points.balance < cost) trackAiPoints('short', 'render');
+  }, [points, state, allowed, cost]);
   const generate = () => run(async () => {
     if (!source || !consent || cost === undefined) return;
     // Track this request while the server persists it; reload resumes the latest job after a timeout.
@@ -169,7 +177,7 @@ function AiRenderSession({ onClose }: { onClose: () => void }) {
         <button className="btn primary" disabled={busy || pending || !consent || !source || !allowed || !state?.enabled || cost === undefined || (points?.balance ?? 0) < cost}
           onClick={() => void generate()}>{cost === 0 ? t('Generate my free render') : `${t('Generate')} · ${cost ?? '—'} ${t('AI points')}`}</button>
         {result && <button className="btn" disabled={busy} onClick={() => void run(async () => { if (await saveImage(result, `homedesigner-ai-${job?.id}.${result.startsWith('data:image/png') ? 'png' : 'jpg'}`)) notePositiveMoment(); })}>{t('Save AI image')}</button>}
-        <AiPointPacks points={points} busy={busy} run={action => void run(action)} onRefresh={reload} />
+        <AiPointPacks points={points} busy={busy} run={action => void run(action)} onRefresh={reload} source="render" />
         <button className="btn" disabled={busy} onClick={() => void run(async () => { await reload(); setImageRetry(n => n + 1); })}>{t('Refresh')}</button>
       </>}
       {error && <p className="ai-render-error" role="alert">{error}</p>}

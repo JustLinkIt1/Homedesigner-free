@@ -9,6 +9,7 @@ import {
 import { useI18n } from '../lib/i18n';
 import { withPointBalanceRefresh } from '../lib/pointPurchases';
 import { packWork, packWorkLine } from '../lib/pointPackCounts';
+import { trackAiPoints, type AiPointsSource } from '../lib/events';
 
 export default function AiPointPacks({
   points,
@@ -16,12 +17,15 @@ export default function AiPointPacks({
   run,
   onRefresh,
   expanded = false,
+  source,
 }: {
   points: PointsState | null;
   busy: boolean;
   run: (action: () => Promise<void>) => void;
   onRefresh: () => Promise<void>;
   expanded?: boolean;
+  /** Which dialog shows the packs: the `<src>` of the ai_points event. */
+  source: AiPointsSource;
 }) {
   const t = useI18n();
   const native = isNative();
@@ -45,6 +49,11 @@ export default function AiPointPacks({
     return () => { cancelled = true; };
   }, [native, packs]);
 
+  // Rendered open (`expanded`): the pack list is visible from the start.
+  useEffect(() => {
+    if (expanded) trackAiPoints('packs_open', source);
+  }, [expanded, source]);
+
   const buy = async (pack: PointPack) => {
     if (native) {
       await withPointBalanceRefresh(() => buyPlayPoints(pack), onRefresh);
@@ -58,7 +67,9 @@ export default function AiPointPacks({
     window.location.assign(url.href);
   };
 
-  return <details open={expanded || undefined}>
+  return <details open={expanded || undefined} onToggle={(event) => {
+    if (event.currentTarget.open) trackAiPoints('packs_open', source);
+  }}>
     <summary>{t('Get AI points')}</summary>
     <p>{t('Point packs are separate from Pro. Prices below include your account discount when available.')}</p>
     <div className="ai-point-packs">{points?.packs.map(pack => {
@@ -69,7 +80,11 @@ export default function AiPointPacks({
         className={work ? 'btn ai-pack' : 'btn'}
         key={pack.id}
         disabled={busy || (native ? !prices[pack.playProductId] : !points.cardCheckout)}
-        onClick={() => run(() => buy(pack))}
+        onClick={() => {
+          // Before the purchase flow, and never the pack, its price or the result.
+          trackAiPoints('pack_tap', source);
+          run(() => buy(pack));
+        }}
       ><span>{pack.points.toLocaleString()} {t('points')} · {native
           ? prices[pack.playProductId] || t('Unavailable')
           : points.cardCheckout ? `$${(pack.priceCents / 100).toFixed(2)} USD` : t('Unavailable')}</span>

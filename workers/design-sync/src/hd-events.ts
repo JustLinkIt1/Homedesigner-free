@@ -17,6 +17,9 @@ export const HD_EVENT_NAMES = new Set([
   // 1.22.69 (EXEC cycle 591): the plan-chat panel was opened, from the AI-plan
   // "ready" toast or from the AI assistant card. Nothing else rides on it.
   'ai_chat_opened',
+  // 1.22.73: AI point packs. Only <short|packs_open|pack_tap>:<dialog>; never
+  // a pack id, price, balance or purchase result.
+  'ai_points',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
@@ -28,6 +31,11 @@ export const HD_EVENT_NAMES = new Set([
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
+  ai_points: new Set([
+    'short:plan', 'short:chat', 'short:design', 'short:render', 'short:account',
+    'packs_open:plan', 'packs_open:chat', 'packs_open:design', 'packs_open:render', 'packs_open:account',
+    'pack_tap:plan', 'pack_tap:chat', 'pack_tap:design', 'pack_tap:render', 'pack_tap:account',
+  ]),
   email_optin: new Set(['shown:signin', 'shown:settings', 'yes:signin', 'no:signin', 'yes:settings', 'no:settings']),
   pro_wall_action: new Set([
     'buy_tap',
