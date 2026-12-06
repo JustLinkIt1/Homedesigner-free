@@ -34,6 +34,7 @@ export type Shape3D =
   | 'bookshelf'
   | 'pendant'
   | 'ceiling_light'
+  | 'hung' // a model built with its top at the ceiling: a beam, a pendant on its own cord
   | 'mirror'
   | 'curtains'
   | 'stove'
@@ -364,6 +365,18 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'wall_lantern', pro: true, name: 'Wall Lantern', category: 'Lighting', width: 24, depth: 27, height: 56, color: '#1c1c1e', shape: 'ext_wall_light', icon: '🏮', mountY: 165, placement: 'wall', searchTerms: ['porch light', 'exterior light', 'coach lamp', 'sconce outdoor'] },
   { type: 'path_light', pro: true, name: 'Path Light', category: 'Lighting', width: 13, depth: 13, height: 56, color: '#1c1c1e', shape: 'ext_bollard', icon: '💡', searchTerms: ['bollard', 'garden light', 'driveway light'] },
   { type: 'rush_chair', pro: true, name: 'Rush Seat Chair', category: 'Dining', width: 44, depth: 51, height: 104, color: '#4a3020', shape: 'chair', icon: '🪑', searchTerms: ['ladder back chair', 'farmhouse chair', 'woven seat'] },
+  // Spanish interior pack (6 Dec 2026): the pieces of the AI render's living room, dining
+  // room and kitchen, modelled to match (tools/blender/interior_pack.py).
+  { type: 'slipcover_sofa', pro: true, name: 'Linen Slipcover Sofa', category: 'Living', width: 180, depth: 95, height: 86, color: '#55585c', shape: 'sofa', icon: '🛋️', searchTerms: ['couch', 'loose cover sofa', 'two seater', 'loveseat', 'grey sofa'] },
+  { type: 'woven_pendant', pro: true, name: 'Woven Pendant', category: 'Lighting', width: 54, depth: 54, height: 110, color: '#c8964f', shape: 'hung', icon: '💡', searchTerms: ['rattan lamp', 'wicker pendant', 'hanging lamp', 'lantern'] },
+  { type: 'brass_pendant', pro: true, name: 'Brass Dome Pendant', category: 'Lighting', width: 47, depth: 47, height: 100, color: '#b8873a', shape: 'hung', icon: '💡', searchTerms: ['hanging lamp', 'island light', 'gold pendant'] },
+  { type: 'ceiling_beam', pro: true, name: 'Ceiling Beam', category: 'Decor', width: 400, depth: 20, height: 22, color: '#3c2a1c', shape: 'hung', icon: '🪵', searchTerms: ['timber beam', 'exposed beam', 'rafter', 'joist', 'viga'] },
+  { type: 'oak_table', pro: true, name: 'Oak Dining Table', category: 'Dining', width: 220, depth: 95, height: 76, color: '#c9a878', shape: 'table', icon: '🪑', searchTerms: ['table for eight', 'farmhouse table', 'wooden table'] },
+  { type: 'rush_bar_stool', pro: true, name: 'Rush Bar Stool', category: 'Kitchen', width: 40, depth: 40, height: 66, color: '#4a3020', shape: 'stool', icon: '🪑', searchTerms: ['counter stool', 'island stool', 'woven stool'] },
+  { type: 'shaker_island', pro: true, name: 'Shaker Island', category: 'Kitchen', width: 180, depth: 90, height: 92, color: '#bdbdb5', shape: 'counter', icon: '🍳', searchTerms: ['kitchen island', 'marble island', 'breakfast bar'] },
+  { type: 'walnut_console', pro: true, name: 'Walnut Media Console', category: 'Living', width: 180, depth: 45, height: 50, color: '#5a3b26', shape: 'box', icon: '🗄️', searchTerms: ['tv unit', 'sideboard', 'lowboard', 'tv stand'] },
+  { type: 'walnut_coffee_table', pro: true, name: 'Walnut Coffee Table', category: 'Living', width: 110, depth: 70, height: 34, color: '#5a3b26', shape: 'table', icon: '🪵', searchTerms: ['low table', 'centre table'] },
+  { type: 'retro_fridge', pro: true, name: 'Retro Fridge', category: 'Kitchen', width: 60, depth: 68, height: 172, color: '#e4dcc6', shape: 'fridge', icon: '🧊', searchTerms: ['refrigerator', 'fridge freezer', 'fifties fridge', 'cream fridge'] },
   { type: 'worn_bookshelf', pro: true, name: 'Rustic Bookshelf', category: 'Living', width: 90, depth: 30, height: 180, color: '#8a5a30', shape: 'bookshelf', icon: '📚' },
   { type: 'tea_table', pro: true, name: 'Tea Table', category: 'Living', width: 100, depth: 60, height: 38, color: '#6f4b2e', shape: 'table', icon: '🪵' },
   { type: 'wooden_dining_chair', pro: true, name: 'Wooden Chair', category: 'Dining', width: 45, depth: 50, height: 95, color: '#8a5a30', shape: 'chair', icon: '🪑' },

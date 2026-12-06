@@ -21,6 +21,7 @@ import { isSurfacePlaceable, supportElevationAt } from '../../lib/furniturePlace
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { stairPlan, stairRailsFor, type StairPlan, type StairRail, type StairRailing, type StairShape } from '../../lib/stairs';
 import { pointInPolygon } from '../../lib/geometry';
+import { useCameraInside } from './daylightRig';
 import { METAL_RAILING_COLOR } from '../../lib/fence';
 import { clipGeometryBelowY, stairPostHeight } from '../../lib/stairCut';
 
@@ -44,7 +45,12 @@ function shade(hex: string, amt: number): string {
 // Shapes that belong on the ceiling rather than the floor. Their procedural
 // geometry is modelled pointing up toward the ceiling, so the whole group is
 // raised to the storey's ceiling height (see mountY below).
-const CEILING_SHAPES = new Set<Shape3D>(['pendant', 'ceiling_light', 'spotlight', 'elec_light']);
+const CEILING_SHAPES = new Set<Shape3D>(['pendant', 'ceiling_light', 'spotlight', 'elec_light', 'hung']);
+/** Pendants whose fitting is a model: where its bulb is (as a share of the height) and how bright. */
+const MODEL_LAMP: Record<string, { y: number; intensity: number; distance: number }> = {
+  woven_pendant: { y: 0.04, intensity: 2.2, distance: 4 },
+  brass_pendant: { y: -0.04, intensity: 3, distance: 4 },
+};
 
 export default function Furniture3D({
   item,
@@ -248,6 +254,9 @@ export default function Furniture3D({
           fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
       )}
+      {MODEL_LAMP[item.type] && (
+        <LampLight position={[0, h * MODEL_LAMP[item.type].y, 0]} intensity={MODEL_LAMP[item.type].intensity} distance={MODEL_LAMP[item.type].distance} />
+      )}
       {MODEL_GLOW[item.type] && <ModelGlow kind={MODEL_GLOW[item.type]} d={d} h={h} floorDrop={mountY} />}
       {/* The model is fitted to the footprint with one scale; the fire goes with it. */}
       {FIRES[item.type] && entry && (
@@ -334,7 +343,8 @@ function LampLight({
 }: { position: [number, number, number]; intensity: number; distance: number; color?: string; castShadow?: boolean }) {
   const on = useDesign((s) => s.lightsOn);
   const sunTime = useDesign((s) => s.sunTime);
-  const outdoors = useDesign((s) => !s.dollhouse && !s.walkMode);
+  const inside = useCameraInside();
+  const outdoors = useDesign((s) => !s.dollhouse && !s.walkMode) && !inside;
   if (!on) return null;
   // Lamps left on in full daylight barely register next to the sun. At full
   // strength they filled every sun shadow in the room back in and flattened

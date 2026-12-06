@@ -69,6 +69,16 @@ export const MODEL_FILE: Record<string, string> = {
   wall_lantern: 'wall_lantern',
   path_light: 'path_light',
   rush_chair: 'rush_chair',
+  slipcover_sofa: 'slipcover_sofa',
+  woven_pendant: 'woven_pendant',
+  brass_pendant: 'brass_pendant',
+  ceiling_beam: 'ceiling_beam',
+  oak_table: 'oak_table',
+  rush_bar_stool: 'rush_bar_stool',
+  shaker_island: 'shaker_island',
+  walnut_console: 'walnut_console',
+  walnut_coffee_table: 'walnut_coffee_table',
+  retro_fridge: 'retro_fridge',
   worn_bookshelf: 'worn_bookshelf',
   tea_table: 'tea_table',
   wooden_dining_chair: 'wooden_dining_chair',
@@ -124,6 +134,9 @@ export const MODEL_FIT: Record<string, ModelFit> = {
   cabinets: 'stretch',
   // A porch is posts and beams: it has to span the terrace it covers, whatever its size.
   porch: 'stretch',
+  // A beam spans the room it is in, and an island is cabinetry: both keep their section.
+  ceiling_beam: 'stretch',
+  shaker_island: 'stretch',
   // Foliage and lamps: the catalogue box is the POT or the BASE, but the mesh
   // spans the whole leaf spread / lamp arm, so the footprint fit shrinks the
   // object to fit its own overhang inside the pot — this plant draws 36cm

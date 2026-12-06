@@ -954,7 +954,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
               <NumberRow label={t('Height (cm)')} value={item.height} min={1} max={300} onChange={(v) => s.updateFurniture(item.id, { height: v })} />
               {/* How high its base sits: an AC unit, a wall cabinet, a shelf.
                   Ceiling lights hang from the ceiling until a height is set. */}
-              {(item.elevation != null || !['pendant', 'ceiling_light', 'spotlight'].includes(CATALOG_BY_TYPE[item.type]?.shape ?? '')) && (
+              {(item.elevation != null || !['pendant', 'ceiling_light', 'spotlight', 'hung'].includes(CATALOG_BY_TYPE[item.type]?.shape ?? '')) && (
                 <>
                   <NumberRow label={t('Height above floor (cm)')} value={Math.round(item.elevation ?? CATALOG_BY_TYPE[item.type]?.mountY ?? 0)} min={0} max={400}
                     onChange={(v) => s.updateFurniture(item.id, { elevation: v })} />
