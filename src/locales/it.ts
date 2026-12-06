@@ -1172,4 +1172,6 @@ export const IT: Record<string, string> = {
   'Wall Lantern': 'Lanterna da parete',
   'Path Light': 'Lampioncino da vialetto',
   'Rush Seat Chair': 'Sedia impagliata',
+  'Spanish Oak Front Door': 'Porta d’ingresso spagnola in rovere',
+  'Front door (Spanish oak)': 'Porta d’ingresso (rovere spagnolo)',
 };

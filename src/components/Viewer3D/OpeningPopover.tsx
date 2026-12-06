@@ -17,6 +17,7 @@ const DOOR_STYLES: [OpeningStyle, string][] = [
   ['front', 'Front door (panelled)'],
   ['front_glazed', 'Front door (glazed)'],
   ['front_modern', 'Front door (modern)'],
+  ['front_spanish', 'Front door (Spanish oak)'],
   ['double', 'Double'],
   ['sliding', 'Sliding'],
   ['pocket', 'Pocket'],

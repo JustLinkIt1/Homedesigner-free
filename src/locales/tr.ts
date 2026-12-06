@@ -1238,4 +1238,6 @@ export const TR: Record<string, string> = {
   'Wall Lantern': 'Duvar feneri',
   'Path Light': 'Yol aydınlatması',
   'Rush Seat Chair': 'Hasır oturaklı sandalye',
+  'Spanish Oak Front Door': 'İspanyol meşe giriş kapısı',
+  'Front door (Spanish oak)': 'Giriş kapısı (İspanyol meşe)',
 };

@@ -384,6 +384,8 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'front_door', name: 'Front Door', category: 'Openings', width: 95, depth: 12, height: 210, color: '#ececea', shape: 'door', icon: '🚪', opening: { kind: 'door', style: 'front', sill: 0 } },
   { type: 'front_door_glazed', name: 'Glazed Front Door', category: 'Openings', width: 95, depth: 12, height: 210, color: '#80502a', shape: 'door', icon: '🚪', opening: { kind: 'door', style: 'front_glazed', sill: 0 } },
   { type: 'front_door_modern', name: 'Modern Front Door', category: 'Openings', width: 100, depth: 12, height: 215, color: '#2a2c2f', shape: 'door', icon: '🚪', opening: { kind: 'door', style: 'front_modern', sill: 0 } },
+  // Six oak panels and a black iron lever (tools/blender/spanish_door.py). Pro, with the rest of the Spanish pack.
+  { type: 'front_door_spanish', pro: true, name: 'Spanish Oak Front Door', category: 'Openings', width: 95, depth: 12, height: 210, color: '#a8743c', shape: 'door', icon: '🚪', searchTerms: ['wooden', 'wood', 'rustic', 'farmhouse', 'mediterranean', 'entrance'], opening: { kind: 'door', style: 'front_spanish', sill: 0 } },
   { type: 'double_door', pro: true, name: 'Double Door', category: 'Openings', width: 160, depth: 12, height: 205, color: '#a9744f', shape: 'door_double', icon: '🚪', opening: { kind: 'door', style: 'double', sill: 0 } },
   { type: 'sliding_door', pro: true, name: 'Sliding Door', category: 'Openings', width: 180, depth: 12, height: 210, color: '#9db4c4', shape: 'door_sliding', icon: '🚪', opening: { kind: 'door', style: 'sliding', sill: 0 } },
   // The door onto a patio/deck. Free on purpose: the outdoor areas and the
@@ -454,7 +456,7 @@ export const FLOOR_MATERIALS: FloorMaterial[] = [
 export const OUTDOOR_MATERIALS: FloorMaterial[] = [
   { id: 'out_paving', name: 'Paving', color: '#c9c5bd', kind: 'tile', ground: 'paving' },
   { id: 'out_deck', name: 'Decking', color: '#9c7a52', kind: 'wood', ground: 'decking' },
-  { id: 'out_gravel', name: 'Gravel', color: '#b6b2a8', kind: 'concrete', ground: 'gravel' },
+  { id: 'out_gravel', name: 'Gravel', color: '#d3cab8', kind: 'concrete', ground: 'gravel' },
   { id: 'out_asphalt', name: 'Asphalt', color: '#4a4a4d', kind: 'concrete', ground: 'asphalt' },
   { id: 'out_lawn', name: 'Lawn', color: '#7c9455', kind: 'concrete', ground: 'grass' },
 ];

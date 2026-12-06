@@ -31,7 +31,7 @@ export interface StreetPlan {
   drive: { at: number; width: number; from: number } | null;
 }
 
-const FRONT_DOORS = new Set(['front', 'front_glazed', 'front_modern']);
+const FRONT_DOORS = new Set(['front', 'front_glazed', 'front_modern', 'front_spanish']);
 const GARDEN = 550; // depth of a front garden with nothing drawn in it
 const PAVEMENT = 180;
 const ROAD = 620;

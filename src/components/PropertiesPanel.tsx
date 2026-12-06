@@ -1117,6 +1117,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                     <option value="front">{t('Front door (panelled)')}</option>
                     <option value="front_glazed">{t('Front door (glazed)')}</option>
                     <option value="front_modern">{t('Front door (modern)')}</option>
+                    <option value="front_spanish">{t('Front door (Spanish oak)')}{proMark('door', 'front_spanish')}</option>
                     <option value="double">{t('Double')}{proMark('door', 'double')}</option>
                     <option value="sliding">{t('Sliding')}{proMark('door', 'sliding')}</option>
                     <option value="pocket">{t('Pocket')}{proMark('door', 'pocket')}</option>

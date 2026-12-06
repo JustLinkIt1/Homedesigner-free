@@ -663,8 +663,9 @@ const FRONT_DOOR_MODELS: Partial<Record<NonNullable<Opening['style']>, string>> 
   front: 'front_panel',
   front_glazed: 'front_glazed',
   front_modern: 'front_modern',
+  front_spanish: 'front_spanish',
 };
-/** The opening the door models were built for (m): tools/blender/front_doors.py. */
+/** The opening the door models were built for (m): tools/blender/front_doors.py, spanish_door.py. */
 const DOOR_MODEL_W = 0.9;
 const DOOR_MODEL_H = 2.1;
 
