@@ -1208,4 +1208,7 @@ export const NL: Record<string, string> = {
   'Rush Seat Chair': 'Stoel met biezen zitting',
   'Spanish Oak Front Door': 'Spaanse eiken voordeur',
   'Front door (Spanish oak)': 'Voordeur (Spaans eiken)',
+  'Frame': 'Kozijn',
+  'White': 'Wit',
+  'Black steel': 'Zwart staal',
 };

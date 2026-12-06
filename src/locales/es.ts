@@ -1272,4 +1272,7 @@ export const ES: Record<string, string> = {
   'Rush Seat Chair': 'Silla de enea',
   'Spanish Oak Front Door': 'Puerta de entrada de roble rústica',
   'Front door (Spanish oak)': 'Puerta de entrada (roble rústico)',
+  'Frame': 'Marco',
+  'White': 'Blanco',
+  'Black steel': 'Acero negro',
 };

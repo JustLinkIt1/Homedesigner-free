@@ -1273,4 +1273,7 @@ export const PL: Record<string, string> = {
   'Rush Seat Chair': 'Krzesło z plecionym siedziskiem',
   'Spanish Oak Front Door': 'Hiszpańskie dębowe drzwi wejściowe',
   'Front door (Spanish oak)': 'Drzwi wejściowe (dąb hiszpański)',
+  'Frame': 'Rama',
+  'White': 'Biały',
+  'Black steel': 'Czarna stal',
 };

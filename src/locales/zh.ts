@@ -1208,4 +1208,7 @@ export const ZH: Record<string, string> = {
   'Rush Seat Chair': '草编座椅',
   'Spanish Oak Front Door': '西班牙风橡木入户门',
   'Front door (Spanish oak)': '入户门（西班牙风橡木）',
+  'Frame': '窗框',
+  'White': '白色',
+  'Black steel': '黑色钢框',
 };

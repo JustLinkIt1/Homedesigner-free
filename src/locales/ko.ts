@@ -1208,4 +1208,7 @@ export const KO: Record<string, string> = {
   'Rush Seat Chair': '러시 시트 의자',
   'Spanish Oak Front Door': '스페인풍 오크 현관문',
   'Front door (Spanish oak)': '현관문 (스페인풍 오크)',
+  'Frame': '프레임',
+  'White': '화이트',
+  'Black steel': '블랙 스틸',
 };
