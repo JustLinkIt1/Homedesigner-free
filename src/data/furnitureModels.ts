@@ -59,6 +59,16 @@ export const MODEL_FILE: Record<string, string> = {
   hot_tub: 'hot_tub',
   pergola: 'pergola',
   outdoor_sofa: 'outdoor_sofa',
+  rope_chair: 'rope_chair',
+  teak_table: 'teak_table',
+  porch: 'porch',
+  terracotta_urn: 'terracotta_urn',
+  olive_tree_pot: 'olive_tree_pot',
+  lavender: 'lavender',
+  feather_grass: 'feather_grass',
+  wall_lantern: 'wall_lantern',
+  path_light: 'path_light',
+  rush_chair: 'rush_chair',
   worn_bookshelf: 'worn_bookshelf',
   tea_table: 'tea_table',
   wooden_dining_chair: 'wooden_dining_chair',
@@ -112,6 +122,8 @@ export const MODEL_YAW: Record<string, number> = {};
  *  counter/upper height instead (boxy cabinetry survives non-uniform scale). */
 export const MODEL_FIT: Record<string, ModelFit> = {
   cabinets: 'stretch',
+  // A porch is posts and beams: it has to span the terrace it covers, whatever its size.
+  porch: 'stretch',
   // Foliage and lamps: the catalogue box is the POT or the BASE, but the mesh
   // spans the whole leaf spread / lamp arm, so the footprint fit shrinks the
   // object to fit its own overhang inside the pot — this plant draws 36cm
