@@ -84,6 +84,13 @@ try {
   }
   check(RU['Free points: 1 AI plan + 1 AI edit'] === 'Бесплатные баллы: 1 ИИ-план + 1 изменение', 'ru free-grant line');
   check(PL['Free points: 1 AI plan + 1 AI edit'] === 'Darmowe punkty: 1 plan AI + 1 zmiana', 'pl free-grant line');
+  // 'points' follows pack sizes and every AI cost: one "many" form, so every
+  // pack size and worker price must take it (1.22.74).
+  check(RU.points === 'баллов' && PL.points === 'punktów', 'ru/pl points use the "many" form');
+  for (const n of [...worker.PACKS.map((p) => p.points), ...Object.values(worker.FEATURES).map((f) => f.points)]) {
+    check(new Intl.PluralRules('ru').select(n) === 'many', `ru: ${n} ${RU.points}`);
+    check(new Intl.PluralRules('pl').select(n) === 'many', `pl: ${n} ${PL.points}`);
+  }
 
   // --- the free-grant line: only on the untouched 400 ----------------------
   check(app.FREE_GRANT_POINTS === worker.FREE_GRANT_POINTS, 'app and worker agree on the grant');

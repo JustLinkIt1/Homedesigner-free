@@ -215,6 +215,9 @@ export const KO: Record<string, string> = {
   'Two storeys — living below, three rooms above': '2층 — 아래는 거실, 위는 방 세 개',
   'City studio': '시티 스튜디오',
   'A clever compact studio with every zone in place': '모든 공간을 알뜰하게 배치한 콤팩트 스튜디오',
+  'Terraced townhouse': '타운하우스',
+  'Suburban classic': '클래식 교외 주택',
+  'Modern villa': '모던 빌라',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': '선택 및 이동',
@@ -984,7 +987,7 @@ export const KO: Record<string, string> = {
   'Everything in Pro': 'Pro에 포함된 모든 것',
   'Cancel anytime.': '언제든지 해지할 수 있습니다.',
   'Sharper, higher-resolution photos': '더 선명한 고해상도 사진',
-  'PDF & DXF plan export': 'PDF 및 DXF 도면 내보내기',
+  'PDF, DXF & IFC plan export': 'PDF, DXF 및 IFC 도면 내보내기',
   'Community': '커뮤니티',
   'Saved with a watermark.': '워터마크가 포함된 상태로 저장되었습니다.',
   'Remove watermark': '워터마크 제거',

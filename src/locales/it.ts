@@ -215,6 +215,9 @@ export const IT: Record<string, string> = {
   'Two storeys — living below, three rooms above': 'Due piani — soggiorno sotto, tre stanze sopra',
   'City studio': 'Monolocale in città',
   'A clever compact studio with every zone in place': 'Un monolocale compatto e intelligente, con ogni zona al suo posto',
+  'Terraced townhouse': 'Villetta a schiera',
+  'Suburban classic': 'Classica di periferia',
+  'Modern villa': 'Villa moderna',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Seleziona e sposta',
@@ -984,7 +987,7 @@ export const IT: Record<string, string> = {
   'Everything in Pro': 'Tutto in Pro',
   'Cancel anytime.': 'Annulla quando vuoi.',
   'Sharper, higher-resolution photos': 'Foto più nitide e ad alta risoluzione',
-  'PDF & DXF plan export': 'Esportazione piante in PDF e DXF',
+  'PDF, DXF & IFC plan export': 'Esportazione piante in PDF, DXF e IFC',
   'Community': 'Community',
   'Saved with a watermark.': 'Salvato con filigrana.',
   'Remove watermark': 'Rimuovi la filigrana',

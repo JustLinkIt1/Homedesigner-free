@@ -46,7 +46,7 @@ export const PL: Record<string, string> = {
   'Save AI image': 'Zapisz obraz AI',
   'Get AI points': 'Kup punkty AI',
   'Point packs are separate from Pro. Prices below include your account discount when available.': 'Pakiety punktów są niezależne od Pro. Ceny uwzględniają zniżkę konta, jeśli jest dostępna.',
-  'points': 'punkty',
+  'points': 'punktów',
   'Unavailable': 'Niedostępne',
   'Restore point purchases': 'Przywróć zakupy punktów',
   'Refresh': 'Odśwież',
@@ -215,6 +215,9 @@ export const PL: Record<string, string> = {
   'Two storeys — living below, three rooms above': 'Dwie kondygnacje — na dole salon, na górze trzy pokoje',
   'City studio': 'Miejskie studio',
   'A clever compact studio with every zone in place': 'Sprytne, kompaktowe studio z każdą strefą na miejscu',
+  'Terraced townhouse': 'Dom szeregowy',
+  'Suburban classic': 'Klasyczny dom podmiejski',
+  'Modern villa': 'Nowoczesna willa',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Zaznacz i przesuń',
@@ -1049,7 +1052,7 @@ export const PL: Record<string, string> = {
   'Everything in Pro': 'Wszystko w Pro',
   'Cancel anytime.': 'Anuluj w dowolnym momencie.',
   'Sharper, higher-resolution photos': 'Ostrzejsze zdjęcia w wyższej rozdzielczości',
-  'PDF & DXF plan export': 'Eksport planów do PDF i DXF',
+  'PDF, DXF & IFC plan export': 'Eksport planów do PDF, DXF i IFC',
   'Community': 'Społeczność',
   'Saved with a watermark.': 'Zapisano ze znakiem wodnym.',
   'Remove watermark': 'Usuń znak wodny',

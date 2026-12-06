@@ -215,6 +215,9 @@ export const TR: Record<string, string> = {
   'Two storeys — living below, three rooms above': 'İki kat — altta oturma, üstte üç oda',
   'City studio': 'Şehir stüdyosu',
   'A clever compact studio with every zone in place': 'Her bölgesi yerli yerinde, akıllı kompakt stüdyo',
+  'Terraced townhouse': 'Sıra ev',
+  'Suburban classic': 'Klasik banliyö evi',
+  'Modern villa': 'Modern villa',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Seç ve taşı',
@@ -1050,7 +1053,7 @@ export const TR: Record<string, string> = {
   'Everything in Pro': 'Pro\'daki her şey',
   'Cancel anytime.': 'İstediğiniz zaman iptal edin.',
   'Sharper, higher-resolution photos': 'Daha net, yüksek çözünürlüklü fotoğraflar',
-  'PDF & DXF plan export': 'PDF ve DXF plan dışa aktarımı',
+  'PDF, DXF & IFC plan export': 'PDF, DXF ve IFC plan dışa aktarımı',
   'Community': 'Topluluk',
   'Saved with a watermark.': 'Filigranlı olarak kaydedildi.',
   'Remove watermark': 'Filigranı kaldır',

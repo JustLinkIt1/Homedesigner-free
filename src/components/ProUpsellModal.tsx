@@ -100,7 +100,7 @@ const CORE_BENEFITS: { icon: typeof Crown; label: string; legacy?: string; featu
   { icon: Sofa, label: 'Every furniture piece, door and window style', legacy: 'Full furniture catalog', feature: 'catalog' },
   { icon: ImageIcon, label: 'Watermark-free renders & photos', feature: 'cleanExport' },
   { icon: Camera, label: 'Sharper, higher-resolution photos' },
-  { icon: FileText, label: 'PDF & DXF plan export', feature: 'pdfExport' },
+  { icon: FileText, label: 'PDF, DXF & IFC plan export', feature: 'pdfExport' },
 ];
 
 /** Subline for the wall opened with no feature (/buy, header chip, account

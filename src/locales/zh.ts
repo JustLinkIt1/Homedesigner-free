@@ -215,6 +215,9 @@ export const ZH: Record<string, string> = {
   'Two storeys — living below, three rooms above': '两层 — 楼下客厅，楼上三间房',
   'City studio': '城市工作室',
   'A clever compact studio with every zone in place': '巧妙紧凑的单间，每个区域各得其所',
+  'Terraced townhouse': '联排别墅',
+  'Suburban classic': '经典郊区住宅',
+  'Modern villa': '现代别墅',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': '选择并移动',
@@ -984,7 +987,7 @@ export const ZH: Record<string, string> = {
   'Everything in Pro': 'Pro 包含的一切',
   'Cancel anytime.': '可随时取消。',
   'Sharper, higher-resolution photos': '更清晰的高分辨率照片',
-  'PDF & DXF plan export': '导出 PDF 和 DXF 平面图',
+  'PDF, DXF & IFC plan export': '导出 PDF、DXF 和 IFC 平面图',
   'Community': '社区',
   'Saved with a watermark.': '已保存，带有水印。',
   'Remove watermark': '去除水印',

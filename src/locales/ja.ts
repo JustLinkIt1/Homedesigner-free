@@ -215,6 +215,9 @@ export const JA: Record<string, string> = {
   'Two storeys — living below, three rooms above': '2階建て — 下にリビング、上に3部屋',
   'City studio': 'シティスタジオ',
   'A clever compact studio with every zone in place': '各ゾーンを賢く配置したコンパクトなスタジオ',
+  'Terraced townhouse': 'テラスハウス',
+  'Suburban classic': '郊外のクラシックハウス',
+  'Modern villa': 'モダンヴィラ',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': '選択・移動',
@@ -984,7 +987,7 @@ export const JA: Record<string, string> = {
   'Everything in Pro': 'Proに含まれるもの',
   'Cancel anytime.': 'いつでもキャンセルできます。',
   'Sharper, higher-resolution photos': 'より鮮明な高解像度の写真',
-  'PDF & DXF plan export': 'PDF・DXF形式で図面を書き出し',
+  'PDF, DXF & IFC plan export': 'PDF・DXF・IFC形式で図面を書き出し',
   'Community': 'コミュニティ',
   'Saved with a watermark.': '透かし入りで保存しました。',
   'Remove watermark': '透かしを削除',

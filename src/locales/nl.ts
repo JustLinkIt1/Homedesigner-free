@@ -215,6 +215,9 @@ export const NL: Record<string, string> = {
   'Two storeys — living below, three rooms above': 'Twee verdiepingen — wonen beneden, drie kamers boven',
   'City studio': 'Stadsstudio',
   'A clever compact studio with every zone in place': 'Een slimme compacte studio met elke zone op zijn plek',
+  'Terraced townhouse': 'Rijtjeshuis',
+  'Suburban classic': 'Klassieke voorstadwoning',
+  'Modern villa': 'Moderne villa',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Selecteren & verplaatsen',
@@ -984,7 +987,7 @@ export const NL: Record<string, string> = {
   'Everything in Pro': 'Alles in Pro',
   'Cancel anytime.': 'Altijd opzegbaar.',
   'Sharper, higher-resolution photos': 'Scherpere foto\'s in hogere resolutie',
-  'PDF & DXF plan export': 'Plattegronden exporteren als PDF en DXF',
+  'PDF, DXF & IFC plan export': 'Plattegronden exporteren als PDF, DXF en IFC',
   'Community': 'Community',
   'Saved with a watermark.': 'Opgeslagen met watermerk.',
   'Remove watermark': 'Watermerk verwijderen',
