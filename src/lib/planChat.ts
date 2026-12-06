@@ -818,6 +818,8 @@ const APP_FEATURES = [
 
 /** Everything the assistant may use or mention, generated from the app's own data. */
 export function capabilityBrief(): string {
+  // Lists are packed with a bare comma: the server caps this text (MAX_CHAT_CAPABILITY_CHARS)
+  // and the catalogue keeps growing.
   const groups = new Map<string, string[]>();
   for (const e of CATALOG) {
     if (e.opening) continue;
@@ -825,12 +827,12 @@ export function capabilityBrief(): string {
   }
   return [
     'FURNITURE (the "item" of add_furniture; * needs Pro):',
-    ...[...groups].map(([category, types]) => `${category}: ${types.join(', ')}`),
-    `FLOORS for rooms: ${FLOOR_MATERIALS.map((x) => x.id).join(', ')}`,
-    `FLOORS for outdoor areas: ${OUTDOOR_MATERIALS.map((x) => x.id).join(', ')}`,
-    `DOOR STYLES: ${DOOR_STYLES.join(', ')}`,
-    `WINDOW STYLES: ${WINDOW_STYLES.join(', ')}`,
-    `ROOM TYPES (the "style" of furnish_room): ${ROOM_TYPES.join(', ')}`,
+    ...[...groups].map(([category, types]) => `${category}: ${types.join(',')}`),
+    `FLOORS for rooms: ${FLOOR_MATERIALS.map((x) => x.id).join(',')}`,
+    `FLOORS for outdoor areas: ${OUTDOOR_MATERIALS.map((x) => x.id).join(',')}`,
+    `DOOR STYLES: ${DOOR_STYLES.join(',')}`,
+    `WINDOW STYLES: ${WINDOW_STYLES.join(',')}`,
+    `ROOM TYPES (the "style" of furnish_room): ${ROOM_TYPES.join(',')}`,
     'THE APP ALSO DOES (you cannot do these for the user, but you can say where they are):',
     ...APP_FEATURES.map((f) => `- ${f}`),
   ].join('\n');
