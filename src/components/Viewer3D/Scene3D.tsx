@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { AdaptiveDpr, OrbitControls, Grid, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
-import { daylightRig, StudioEnvironment, useSiteLawn, GROUND_SIZE } from './daylightRig';
+import { daylightRig, StudioEnvironment, useSiteLawn, GROUND_SIZE, useCameraInside, CameraInsideProbe } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
@@ -1125,8 +1125,10 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   setReflectionDaylight(sun.day); // glass mirrors a bright sky by day, almost nothing at night
   // Looking AT the house with its roof on, or INTO its rooms: the light balance
   // differs (see daylightRig).
-  const outdoors = !dollhouse && !walkMode;
-  const rig = useMemo(() => daylightRig(sun, outdoors), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cameraInside = useCameraInside();
+  const outdoors = !dollhouse && !walkMode && !cameraInside;
+  const enclosed = cameraInside && !dollhouse;
+  const rig = useMemo(() => daylightRig(sun, outdoors, enclosed), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors, enclosed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Touch input state shared between the HTML overlay and the in-Canvas controller.
   const moveRef = useRef({ x: 0, y: 0 });
@@ -1408,6 +1410,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Airier interiors: lifted ambient/hemisphere + softened shadows so
           rooms behind walls read bright and clean instead of murky. */}
+      <CameraInsideProbe />
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
       <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
       {/* Sun key light — position, colour and intensity track time of day, so

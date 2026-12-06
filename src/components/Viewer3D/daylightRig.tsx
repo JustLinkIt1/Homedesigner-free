@@ -2,9 +2,12 @@
 // lit the way the view it was framed in is. One place to tune: how hard the sun
 // keys, how far the fill steps back by day, and how much light the ground
 // bounces back up at walls and ceilings.
-import { useMemo } from 'react';
+import { useMemo, useRef, useSyncExternalStore } from 'react';
 import * as THREE from 'three';
 import { Environment, Lightformer } from '@react-three/drei';
+import { useFrame } from '@react-three/fiber';
+import { useDesign } from '../../store/designStore';
+import { pointInPolygon } from '../../lib/geometry';
 import { getGroundTexture, getGroundMacroTexture, GROUND_DEFAULTS } from '../../lib/textures';
 import type { sunModel } from '../../lib/sun';
 
@@ -33,8 +36,14 @@ export interface DaylightRig {
  * for second-hand light inside a room is far too much there (it lights the
  * shaded walls as brightly as the sunlit ones), so outdoors the fill steps
  * further back and the sun does the modelling.
+ *
+ * `enclosed`: the camera stands in a room with the roof and ceilings on. They
+ * shut out the sun and the sky that light an open dollhouse, so the room reads
+ * a stop darker than the same room seen from above; the fill comes up to make
+ * up for it, the way an eye (or a camera) opens up indoors. By day only: after
+ * dark the lamps light the room, as before.
  */
-export function daylightRig(sun: Sun, outdoors: boolean): DaylightRig {
+export function daylightRig(sun: Sun, outdoors: boolean, enclosed = false): DaylightRig {
   // After dark the white fill turns moonlit blue and the lawn sinks back, so
   // the lit rooms carry the picture.
   const nightMix = (to: string) => new THREE.Color('#ffffff').lerp(new THREE.Color(to), sun.moon);
@@ -46,10 +55,11 @@ export function daylightRig(sun: Sun, outdoors: boolean): DaylightRig {
   // lawn. It reaches walls, ceilings and the sides of furniture but not
   // upward-facing floors, which keeps walls bright while cast shadows on the
   // floor stay dark. Colour values above 1 are intentional.
-  const bounce = new THREE.Color('#fff1dc').multiplyScalar((outdoors ? 0.6 : 2) / hemi);
+  const lift = enclosed && !outdoors ? 1.55 : 1;
+  const bounce = new THREE.Color('#fff1dc').multiplyScalar((outdoors ? 0.6 : 2 * lift) / hemi);
   return {
     keyed,
-    ambient: (sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed),
+    ambient: (sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed) * (lift > 1 ? 1 + 1.4 * keyed : 1),
     ambientColor: `#${nightMix('#a9bcee').getHexString()}`,
     hemi,
     hemiGround: new THREE.Color('#4d4840').lerp(bounce, keyed * keyed),
@@ -61,6 +71,40 @@ export function daylightRig(sun: Sun, outdoors: boolean): DaylightRig {
     // the daylight contrast fades toward dusk.
     groundTint: nightMix('#6f84ad').multiplyScalar(1 + 0.7 * (1 - keyed)),
   };
+}
+
+// Whether the live view's camera stands in a room. Orbiting or zooming into the house
+// with its roof on is an interior view: it takes the interior balance, like walking in.
+let cameraInside = false;
+const insideSubs = new Set<() => void>();
+const subscribeInside = (f: () => void) => { insideSubs.add(f); return () => { insideSubs.delete(f); }; };
+
+/** True while the live 3D camera stands inside a room, on any storey. */
+export function useCameraInside(): boolean {
+  return useSyncExternalStore(subscribeInside, () => cameraInside);
+}
+
+/** Lives in the live 3D canvas and keeps useCameraInside() current. */
+export function CameraInsideProbe() {
+  const floors = useDesign((st) => st.floors);
+  const floorGeom = useDesign((st) => st.floorGeom);
+  const tick = useRef(0);
+  useFrame(({ camera }) => {
+    // A few times a second is plenty, and keeps the room test off every frame.
+    if (tick.current++ % 6) return;
+    const p = { x: camera.position.x * 100, y: camera.position.z * 100 };
+    const h = camera.position.y * 100;
+    const now = floors.some((f) => {
+      if (h < f.elevation || h > f.elevation + 300) return false;
+      const rooms = floorGeom[f.id]?.rooms ?? [];
+      return rooms.some((r) => !r.outdoor && r.points.length >= 3 && pointInPolygon(p, r.points));
+    });
+    if (now !== cameraInside) {
+      cameraInside = now;
+      insideSubs.forEach((f) => f());
+    }
+  });
+  return null;
 }
 
 /** The tint drawn outdoor ground (lawn, paving, drive) takes at this hour: none by
