@@ -8,7 +8,7 @@ import {
 } from './community';
 import {
   FEATURES, PACKS, PRO_DISCOUNT, TYPICAL_ROOM_POINTS, readAccount, grantFreePoints, runMetered,
-  creditPurchase, packById, packPriceCents, erasePoints,
+  creditPurchase, packById, packPriceCents, erasePoints, packWorkCounts,
 } from './points';
 import {
   MAX_ROOMS_PER_CALL, generateRoomNames, generateColourScheme,
@@ -1184,6 +1184,8 @@ async function pointsState(request: Request, env: Env, identity: AuthIdentity): 
       // figure someone can actually judge. Server-computed so an old install
       // cannot quote a stale one (G7).
       approxRooms: Math.floor(pack.points / TYPICAL_ROOM_POINTS),
+      // Part 56: "Up to N AI plans or M AI edits". Additive; older apps ignore it.
+      ...packWorkCounts(pack.points),
     })),
     typicalRoomPoints: TYPICAL_ROOM_POINTS,
     proDiscount: PRO_DISCOUNT,

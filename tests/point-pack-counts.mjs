@@ -1,0 +1,108 @@
+// Part 56 (EXEC cycles 594/595/597): point packs shown as "Up to {plans} AI
+// plans or {edits} AI edits", plus the free-grant line.
+//
+// Pins the counts the accepted copy was written for (6/20/50 plans, 20/60/150
+// edits), the worker and the app agreeing on them, and the rendered pl/ru
+// strings. The pl/ru catalog rows use the "many" plural form; if a pack size or
+// a points price changes so a count needs another form, this fails.
+//
+//   node tests/point-pack-counts.mjs
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import ts from 'typescript';
+
+const root = process.cwd();
+const dir = mkdtempSync(join(root, '.point-pack-counts-'));
+let checks = 0;
+const check = (ok, message) => { assert.ok(ok, message); checks++; };
+const load = async (src, name) => {
+  const out = join(dir, `${name}.mjs`);
+  writeFileSync(out, ts.transpileModule(readFileSync(join(root, src), 'utf8'), {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+  }).outputText);
+  return import(pathToFileURL(out).href);
+};
+
+try {
+  const worker = await load('workers/design-sync/src/points.ts', 'points');
+  const app = await load('src/lib/pointPackCounts.ts', 'pointPackCounts');
+  const { RU } = await load('src/locales/ru.ts', 'ru');
+  const { PL } = await load('src/locales/pl.ts', 'pl');
+
+  // --- the worker's figures ------------------------------------------------
+  const expected = [
+    { id: 'points_2000', plans: 6, edits: 20 },
+    { id: 'points_6000', plans: 20, edits: 60 },
+    { id: 'points_15000', plans: 50, edits: 150 },
+  ];
+  check(worker.PACKS.length === expected.length, 'three packs');
+  for (const [i, want] of expected.entries()) {
+    const pack = worker.PACKS[i];
+    const got = worker.packWorkCounts(pack.points);
+    check(pack.id === want.id, `pack ${i} is ${want.id}`);
+    check(got.approxPlans === want.plans, `${pack.id}: ${got.approxPlans} plans, want ${want.plans}`);
+    check(got.approxEdits === want.edits, `${pack.id}: ${got.approxEdits} edits, want ${want.edits}`);
+  }
+  // Plans round down (300 does not divide 2,000): never more than the pack buys.
+  check(worker.packWorkCounts(2_000).approxPlans * worker.FEATURES.plan_design.points <= 2_000, 'plans floor');
+
+  // /v1/points spreads the counts into every pack; nothing else about packs changed.
+  const index = readFileSync(join(root, 'workers/design-sync/src/index.ts'), 'utf8');
+  check(/approxRooms:[^\n]*\n[^\n]*\n\s*\.\.\.packWorkCounts\(pack\.points\),/.test(index), '/v1/points packs carry approxPlans/approxEdits');
+
+  // --- the app: worker fields first, same constants as fallback, else hidden
+  const features = { plan_design: { points: worker.FEATURES.plan_design.points }, plan_chat: { points: worker.FEATURES.plan_chat.points } };
+  for (const [i, want] of expected.entries()) {
+    const pack = { ...worker.PACKS[i], ...worker.packWorkCounts(worker.PACKS[i].points) };
+    check(JSON.stringify(app.packWork(pack, features)) === JSON.stringify({ plans: want.plans, edits: want.edits }), `app reads worker counts for ${pack.id}`);
+    const old = { ...worker.PACKS[i] }; // older worker: no approx fields
+    check(JSON.stringify(app.packWork(old, features)) === JSON.stringify({ plans: want.plans, edits: want.edits }), `old worker: app computes the same for ${pack.id}`);
+  }
+  check(app.packWork({ points: 2000, approxPlans: 9, approxEdits: 30 }, features).plans === 9, 'worker figure wins over the local sum');
+  check(app.packWork({ points: 2000 }, {}) === null, 'no counts and no prices: line hidden');
+  check(app.packWork({ points: 2000 }, undefined) === null, 'no features block: line hidden');
+  check(app.packWork({ points: 2000, approxPlans: '6', approxEdits: 20 }, {}) === null, 'malformed worker count is not shown');
+  check(app.packWork({ points: 200 }, features) === null, 'a pack too small for one plan shows no "Up to 0"');
+
+  // --- rendered strings ----------------------------------------------------
+  const en = 'Up to {plans} AI plans or {edits} AI edits';
+  const line = (dict, w) => app.packWorkLine(dict ? dict[en] : en, { plans: w.plans, edits: w.edits });
+  const wantRu = ['До 6 ИИ-планов или 20 изменений', 'До 20 ИИ-планов или 60 изменений', 'До 50 ИИ-планов или 150 изменений'];
+  const wantPl = ['Do 6 planów AI lub 20 zmian AI', 'Do 20 planów AI lub 60 zmian AI', 'Do 50 planów AI lub 150 zmian AI'];
+  const wantEn = ['Up to 6 AI plans or 20 AI edits', 'Up to 20 AI plans or 60 AI edits', 'Up to 50 AI plans or 150 AI edits'];
+  for (const [i, w] of expected.entries()) {
+    check(line(null, w) === wantEn[i], `en: ${line(null, w)}`);
+    check(line(RU, w) === wantRu[i], `ru: ${line(RU, w)}`);
+    check(line(PL, w) === wantPl[i], `pl: ${line(PL, w)}`);
+    // planów/zmian and планов/изменений are the "many" forms; 6, 20, 50, 60, 150 all take it.
+    for (const n of [w.plans, w.edits]) {
+      check(new Intl.PluralRules('ru').select(n) === 'many', `ru: ${n} takes the "many" form`);
+      check(new Intl.PluralRules('pl').select(n) === 'many', `pl: ${n} takes the "many" form`);
+    }
+  }
+  check(RU['Free points: 1 AI plan + 1 AI edit'] === 'Бесплатные баллы: 1 ИИ-план + 1 изменение', 'ru free-grant line');
+  check(PL['Free points: 1 AI plan + 1 AI edit'] === 'Darmowe punkty: 1 plan AI + 1 zmiana', 'pl free-grant line');
+
+  // --- the free-grant line: only on the untouched 400 ----------------------
+  check(app.FREE_GRANT_POINTS === worker.FREE_GRANT_POINTS, 'app and worker agree on the grant');
+  check(worker.FEATURES.plan_design.points + worker.FEATURES.plan_chat.points === worker.FREE_GRANT_POINTS, 'grant = 1 plan + 1 edit');
+  const fresh = { balance: 400, features, lifetime: { granted: 400, purchased: 0, spent: 0 } };
+  check(app.isUntouchedFreeGrant(fresh), 'fresh grant shows the line');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 400, purchased: 0, spent: 100 } }), 'after an edit: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 2400, lifetime: { granted: 400, purchased: 2000, spent: 0 } }), 'after a purchase: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 400, lifetime: { granted: 400, purchased: 2000, spent: 2000 } }), 'back at 400 after spending: hidden');
+  check(!app.isUntouchedFreeGrant({ balance: 400, features }), 'no lifetime block: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer 1+1: hidden');
+  check(!app.isUntouchedFreeGrant(null), 'no points state: hidden');
+  check(!app.isUntouchedFreeGrant({ balance: 0, features, lifetime: { granted: 0, purchased: 0, spent: 0 } }), 'no grant yet: hidden');
+
+  // --- wired into the UI with literal keys (so tests/i18n.mjs covers them) --
+  const packs = readFileSync(join(root, 'src/components/AiPointPacks.tsx'), 'utf8');
+  check(packs.includes("packWorkLine(t('Up to {plans} AI plans or {edits} AI edits'), work)"), 'pack button renders line 2');
+  const plan = readFileSync(join(root, 'src/components/AiPlanDialog.tsx'), 'utf8');
+  check(plan.includes("isUntouchedFreeGrant(points) && <p className=\"ai-fineprint\">{t('Free points: 1 AI plan + 1 AI edit')}</p>"), 'AI plan dialog shows the grant line');
+
+  console.log(`Point pack counts: ${checks} checks passed`);
+} finally { rmSync(dir, { recursive: true, force: true }); }

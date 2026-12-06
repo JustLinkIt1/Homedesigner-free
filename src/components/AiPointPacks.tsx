@@ -8,6 +8,7 @@ import {
 } from '../lib/aiRender';
 import { useI18n } from '../lib/i18n';
 import { withPointBalanceRefresh } from '../lib/pointPurchases';
+import { packWork, packWorkLine } from '../lib/pointPackCounts';
 
 export default function AiPointPacks({
   points,
@@ -60,14 +61,22 @@ export default function AiPointPacks({
   return <details open={expanded || undefined}>
     <summary>{t('Get AI points')}</summary>
     <p>{t('Point packs are separate from Pro. Prices below include your account discount when available.')}</p>
-    <div className="ai-point-packs">{points?.packs.map(pack => <button
-      className="btn"
-      key={pack.id}
-      disabled={busy || (native ? !prices[pack.playProductId] : !points.cardCheckout)}
-      onClick={() => run(() => buy(pack))}
-    >{pack.points.toLocaleString()} {t('points')} · {native
-        ? prices[pack.playProductId] || t('Unavailable')
-        : points.cardCheckout ? `$${(pack.priceCents / 100).toFixed(2)} USD` : t('Unavailable')}</button>)}</div>
+    <div className="ai-point-packs">{points?.packs.map(pack => {
+      const work = packWork(pack, points.features);
+      // Two lines: .btn is a fixed-height row, so the stacked layout is set
+      // here (index.css is left to the design pass).
+      return <button
+        className="btn"
+        key={pack.id}
+        style={work ? { flexDirection: 'column', height: 'auto', minHeight: 42, padding: '6px 14px', gap: 2 } : undefined}
+        disabled={busy || (native ? !prices[pack.playProductId] : !points.cardCheckout)}
+        onClick={() => run(() => buy(pack))}
+      ><span>{pack.points.toLocaleString()} {t('points')} · {native
+          ? prices[pack.playProductId] || t('Unavailable')
+          : points.cardCheckout ? `$${(pack.priceCents / 100).toFixed(2)} USD` : t('Unavailable')}</span>
+        {work && <span className="ai-pack-work" style={{ fontWeight: 500, fontSize: '0.85em' }}>{packWorkLine(t('Up to {plans} AI plans or {edits} AI edits'), work)}</span>}
+      </button>;
+    })}</div>
     {native && <button className="btn" disabled={busy} onClick={() => run(async () => {
       await withPointBalanceRefresh(restorePlayPoints, onRefresh);
     })}>{t('Restore point purchases')}</button>}

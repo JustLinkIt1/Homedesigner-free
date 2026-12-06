@@ -1186,4 +1186,6 @@ export const JA: Record<string, string> = {
   'Could not straighten the photo': '写真の歪みを補正できませんでした',
   'Replace my current project': '現在のプロジェクトを置き換える',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '新しいプランが現在のプランに置き換わります。Proなら新しいプロジェクトとして開かれ、両方を残せます。',
+  'Up to {plans} AI plans or {edits} AI edits': 'AIプラン最大{plans}件、またはAI変更{edits}回',
+  'Free points: 1 AI plan + 1 AI edit': '無料ポイント：AIプラン1件＋AI変更1回',
 };

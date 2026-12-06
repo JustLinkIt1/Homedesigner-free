@@ -1186,4 +1186,6 @@ export const ZH: Record<string, string> = {
   'Could not straighten the photo': '无法校正照片',
   'Replace my current project': '替换我当前的项目',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '新平面图将替换您当前的平面图。使用 Pro 时，它会作为新项目打开，两者都可保留。',
+  'Up to {plans} AI plans or {edits} AI edits': '最多 {plans} 个 AI 平面图或 {edits} 次 AI 修改',
+  'Free points: 1 AI plan + 1 AI edit': '免费积分：1 个 AI 平面图 + 1 次 AI 修改',
 };

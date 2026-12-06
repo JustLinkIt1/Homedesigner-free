@@ -1186,4 +1186,6 @@ export const NL: Record<string, string> = {
   'Could not straighten the photo': 'De foto kon niet worden rechtgezet',
   'Replace my current project': 'Mijn huidige project vervangen',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Het nieuwe ontwerp vervangt je huidige ontwerp. Met Pro opent het als nieuw project en houd je beide.',
+  'Up to {plans} AI plans or {edits} AI edits': 'Tot {plans} AI-ontwerpen of {edits} aanpassingen',
+  'Free points: 1 AI plan + 1 AI edit': 'Gratis punten: 1 AI-ontwerp + 1 aanpassing',
 };

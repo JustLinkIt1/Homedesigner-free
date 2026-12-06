@@ -1186,4 +1186,6 @@ export const RU: Record<string, string> = {
   'Could not straighten the photo': 'Не удалось выровнять фото',
   'Replace my current project': 'Заменить текущий проект',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Новый план заменит ваш текущий план. С Pro он откроется как новый проект, и у вас останутся оба.',
+  'Up to {plans} AI plans or {edits} AI edits': 'До {plans} ИИ-планов или {edits} изменений',
+  'Free points: 1 AI plan + 1 AI edit': 'Бесплатные баллы: 1 ИИ-план + 1 изменение',
 };

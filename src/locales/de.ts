@@ -1185,4 +1185,6 @@ export const DE: Record<string, string> = {
   'Could not straighten the photo': 'Das Foto konnte nicht entzerrt werden',
   'Replace my current project': 'Mein aktuelles Projekt ersetzen',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Der neue Plan ersetzt deinen aktuellen Plan. Mit Pro öffnet er sich als neues Projekt und du behältst beide.',
+  'Up to {plans} AI plans or {edits} AI edits': 'Bis zu {plans} KI-Pläne oder {edits} KI-Änderungen',
+  'Free points: 1 AI plan + 1 AI edit': 'Gratis-Punkte: 1 KI-Plan + 1 Änderung',
 };

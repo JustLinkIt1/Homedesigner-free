@@ -18,9 +18,15 @@ export interface AiJob { id: string; status: 'reserved' | 'queued' | 'complete' 
   watermark?: boolean }
 export interface AiRenderStyle { id: string; label: string }
 export interface AiState { enabled: boolean; isPro: boolean; freeAvailable: boolean; styles: AiRenderStyle[]; latest: AiJob | null }
-export interface PointPack { id: string; points: number; playProductId: string; priceCents: number }
+export interface PointPack {
+  id: string; points: number; playProductId: string; priceCents: number;
+  /** Part 56: AI plans / AI edits the pack buys. Absent on an older Worker. */
+  approxPlans?: number; approxEdits?: number;
+}
 export interface PointsState {
   balance: number; features: Record<string, { points: number }>; packs: PointPack[]; cardCheckout: boolean;
+  /** Account history; read only to tell an untouched free grant (part 56). */
+  lifetime?: { granted: number; purchased: number; spent: number };
   /** Provider-backed tools this server can run. Absent on an older Worker,
    *  which is read as "none" so the app never offers a tool that would 404. */
   available?: { design_review?: boolean; voice_tour?: boolean; plan_design?: boolean; plan_chat?: boolean };

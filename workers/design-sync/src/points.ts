@@ -120,6 +120,19 @@ export const FEATURES: Record<FeatureId, FeaturePrice> = {
 export const TYPICAL_ROOM_POINTS =
   100 /* text_to_layout */ + 50 /* auto_furnish */ + 25 /* colour_scheme */ + 10 /* room_naming */;
 
+/**
+ * Part 56 (EXEC cycles 594/595/597): a pack is also shown as "Up to {plans} AI
+ * plans or {edits} AI edits", i.e. if every point went on that one feature.
+ * Both floor, so the figure is never more than the pack buys. Computed here,
+ * from the live prices, for the same reason as approxRooms (G7).
+ */
+export function packWorkCounts(points: number): { approxPlans: number; approxEdits: number } {
+  return {
+    approxPlans: Math.floor(points / FEATURES.plan_design.points),
+    approxEdits: Math.floor(points / FEATURES.plan_chat.points),
+  };
+}
+
 /** Point packs, in the order they are offered. Prices are list, in USD. */
 export const PACKS = [
   { id: 'points_2000', points: 2_000, usd: 1.99, label: 'Starter' },
