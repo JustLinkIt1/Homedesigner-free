@@ -18,6 +18,7 @@ import { exteriorFaces, exteriorRanges, exteriorSideAt } from '../../lib/exterio
 import { bayParts, isBay } from '../../lib/bayWindow';
 import { isFence, isHalfWall, structuralWalls, fenceRunBoxes, METAL_FENCES } from '../../lib/fence';
 import { buildStoreyRoof, type RoofLight } from '../../lib/roofGeometry';
+import { buildBarrelTiles, BARREL_TILE_HEIGHT } from '../../lib/roofTiles';
 import { facadeOf, roofOf } from '../../lib/roof';
 import { canopyTop, ceilingHeightAt, roofEaveHeight, roomCeilingHeights, storeyTop } from '../../lib/ceilings';
 import { toast } from '../../lib/ui';
@@ -1368,7 +1369,7 @@ function splitRoof(source: THREE.BufferGeometry): { top: THREE.BufferGeometry; t
 }
 
 /** A roof window: a frame set into the covering with dark glass in it. */
-function RoofWindow({ light }: { light: RoofLight }) {
+function RoofWindow({ light, lift = 0 }: { light: RoofLight; lift?: number }) {
   const quaternion = useMemo(() => {
     const x = light.along.clone();
     const y = light.up.clone();
@@ -1382,6 +1383,15 @@ function RoofWindow({ light }: { light: RoofLight }) {
   }, [light]);
   return (
     <group position={light.position} quaternion={quaternion}>
+      {/* Among modelled tiles the window stands on an upstand that clears them,
+          as a roof window's flashing kit does; set flush it would be buried. */}
+      {lift > 0 && (
+        <mesh position={[0, 0, lift / 2]} castShadow receiveShadow>
+          <boxGeometry args={[0.94, 1.34, lift]} />
+          <meshStandardMaterial color="#5b6067" roughness={0.6} metalness={0.3} />
+        </mesh>
+      )}
+      <group position={[0, 0, lift]}>
       {/* flashing, frame, glass: each a little prouder of the tiles than the last */}
       <mesh position={[0, 0, 0.012]} receiveShadow>
         <boxGeometry args={[0.94, 1.34, 0.024]} />
@@ -1395,6 +1405,7 @@ function RoofWindow({ light }: { light: RoofLight }) {
         <planeGeometry args={[0.62, 1.02]} />
         <meshStandardMaterial color="#1f2a33" roughness={0.07} metalness={0.6} envMapIntensity={1.6} />
       </mesh>
+      </group>
     </group>
   );
 }
@@ -1472,13 +1483,34 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
     parts?.top.dispose();
     parts?.trim.dispose();
   }, [parts]);
+  // Tiles are modelled, not painted: half-round covers, pans, courses and ridge
+  // caps. Not on the lowest tier (a roof is tens of thousands of triangles) and
+  // not under a custom image, which is the covering the user asked for.
+  const tileScale = roof.coveringScaleCm / 100;
+  const tiles = useMemo(() => {
+    if (!parts || !RELIEF || customSrc || roof.covering !== 'tile') return null;
+    return buildBarrelTiles(parts.top, { scale: tileScale, overhang: Math.max(0, roof.overhang) * M });
+  }, [parts, customSrc, roof.covering, tileScale, roof.overhang]);
+  useEffect(() => () => tiles?.dispose(), [tiles]);
+  // Under the tiles the deck is only seen down the pans, in their shade.
+  const deckColor = useMemo(() => '#' + new THREE.Color(roof.color).multiplyScalar(0.55).getHexString(), [roof.color]);
   if (!built || !parts) return null;
   return (
     <>
       <mesh geometry={parts.trim} castShadow receiveShadow>
         <meshStandardMaterial color="#f1efea" roughness={0.6} side={THREE.DoubleSide} />
       </mesh>
-      {built.lights?.map((light, i) => <RoofWindow key={i} light={light} />)}
+      {built.lights?.map((light, i) => <RoofWindow key={i} light={light} lift={tiles ? BARREL_TILE_HEIGHT * Math.max(0.8, Math.min(2.5, tileScale)) + 0.005 : 0} />)}
+      {tiles ? (
+        <>
+          <mesh geometry={parts.top} castShadow receiveShadow>
+            <meshStandardMaterial color={deckColor} roughness={0.9} side={THREE.DoubleSide} />
+          </mesh>
+          <mesh geometry={tiles} receiveShadow>
+            <meshStandardMaterial color={roof.color} vertexColors roughness={0.82} />
+          </mesh>
+        </>
+      ) : (
       <mesh geometry={parts.top} castShadow receiveShadow>
         <meshStandardMaterial
           map={map}
@@ -1492,6 +1524,7 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
           side={THREE.DoubleSide}
         />
       </mesh>
+      )}
       {built.infill && (
         // Gable ends and the strip under the eaves are masonry, so they take the
         // wall finish rather than the roof covering.
