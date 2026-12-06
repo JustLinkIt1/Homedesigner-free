@@ -1188,4 +1188,6 @@ export const ZH: Record<string, string> = {
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '新平面图将替换您当前的平面图。使用 Pro 时，它会作为新项目打开，两者都可保留。',
   'Up to {plans} AI plans or {edits} AI edits': '最多 {plans} 个 AI 平面图或 {edits} 次 AI 修改',
   'Free points: 1 AI plan + 1 AI edit': '免费积分：1 个 AI 平面图 + 1 次 AI 修改',
+  'Export this plan as IFC': '将此平面图导出为 IFC',
+  'Open your plan in BIM software. PNG export stays free.': '在 BIM 软件中打开您的平面图。PNG 导出仍然免费。',
 };

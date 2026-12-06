@@ -1253,4 +1253,6 @@ export const PL: Record<string, string> = {
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Nowy plan zastąpi twój obecny plan. Z Pro otworzy się jako nowy projekt i zachowasz oba.',
   'Up to {plans} AI plans or {edits} AI edits': 'Do {plans} planów AI lub {edits} zmian AI',
   'Free points: 1 AI plan + 1 AI edit': 'Darmowe punkty: 1 plan AI + 1 zmiana',
+  'Export this plan as IFC': 'Eksportuj ten plan do IFC',
+  'Open your plan in BIM software. PNG export stays free.': 'Otwórz swój plan w programie BIM. Eksport do PNG pozostaje darmowy.',
 };

@@ -691,9 +691,13 @@ const reset = (isPro) => {
   useProStore.getState().closeUpsell();
   {
     const modalSrc = readFileSync(join(root, 'src/components/ProUpsellModal.tsx'), 'utf8');
-    const feat = modalSrc.match(/pdfExport: \{\s*icon: FileText,\s*title: '([^']*)',\s*blurb: '([^']*)'/);
+    // 1.22.72 (accepted EXEC cycle 611): the IFC wall has its own copy, no longer the PDF pitch.
     const trig = modalSrc.match(/'pdfExport:ifc': \{ title: '([^']*)', blurb: '([^']*)' \}/);
-    check('trigger: the IFC wall shows the same copy as the PDF wall', feat && trig && feat[1] === trig[1] && feat[2] === trig[2]);
+    check('trigger: the IFC wall says IFC, not PDF', trig && trig[1] === 'Export this plan as IFC' && trig[2] === 'Open your plan in BIM software. PNG export stays free.');
+    for (const lang of ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'tr', 'zh']) {
+      const cat = readFileSync(join(root, `src/locales/${lang}.ts`), 'utf8');
+      check(`trigger: IFC wall copy translated in ${lang}`, trig && cat.includes(`'${trig[1]}':`) && cat.includes(`'${trig[2]}':`));
+    }
     const toolbar = readFileSync(join(root, 'src/components/Toolbar.tsx'), 'utf8');
     check('trigger: the IFC export row is gated with the pdfExport:ifc trigger', toolbar.includes("'pdfExport:ifc'") && toolbar.includes("kind === 'ifc'"));
   }

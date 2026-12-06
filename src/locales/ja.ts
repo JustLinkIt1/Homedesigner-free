@@ -1188,4 +1188,6 @@ export const JA: Record<string, string> = {
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '新しいプランが現在のプランに置き換わります。Proなら新しいプロジェクトとして開かれ、両方を残せます。',
   'Up to {plans} AI plans or {edits} AI edits': 'AIプラン最大{plans}件、またはAI変更{edits}回',
   'Free points: 1 AI plan + 1 AI edit': '無料ポイント：AIプラン1件＋AI変更1回',
+  'Export this plan as IFC': 'この図面をIFCで書き出す',
+  'Open your plan in BIM software. PNG export stays free.': '図面をBIMソフトで開けます。PNGの書き出しは引き続き無料です。',
 };
