@@ -88,12 +88,13 @@ export interface Room {
 /** Visual/behavioural variant of an opening.
  *  Doors: single (default) / double / sliding / pocket / bifold.
  *  Doorless interior openings (kind 'door', no leaf): passage / arch.
- *  Front doors (shown closed, modelled): front / front_glazed / front_modern.
+ *  Front doors (shown closed, modelled): front / front_glazed / front_modern / front_spanish.
  *  Windows: standard (default) / french / casement / bay; 'sliding' is shared. */
 export type OpeningStyle =
   | 'front'
   | 'front_glazed'
   | 'front_modern'
+  | 'front_spanish'
   | 'bay'
   | 'single'
   | 'double'

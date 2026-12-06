@@ -241,6 +241,49 @@ function asphaltTexture(ctx: CanvasRenderingContext2D, color: string) {
 }
 
 /**
+ * Gravel: loose pale stones, each with a lit top and its own shadow. It was a
+ * concrete wash before, and a gravel court read as one grey slab.
+ *
+ * The stones are drawn larger than life (3 to 9 cm on the 2 m outdoor patch)
+ * for the same reason the deck's gaps are: true 2 cm gravel is under a pixel
+ * from anywhere you would stand, and averages away to a flat colour.
+ */
+function gravelTexture(ctx: CanvasRenderingContext2D, color: string) {
+  const rand = rng(53);
+  ctx.fillStyle = shade(color, -46); // the shade down between the stones
+  ctx.fillRect(0, 0, SIZE, SIZE);
+  const stone = (x: number, y: number, rx: number, ry: number, turn: number) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, turn, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (let i = 0; i < 12500; i++) {
+    const x = rand() * SIZE;
+    const y = rand() * SIZE;
+    const r = 3.2 + rand() * rand() * 8;
+    const ry = r * (0.58 + rand() * 0.36);
+    const turn = rand() * Math.PI;
+    const tone = (rand() - 0.5) * 44;
+    const warm = rand();
+    // Most stones are the gravel's own colour; a few run sandy, a few grey.
+    const base = warm > 0.86 ? shade(color, tone - 26) : shade(color, tone);
+    const m = r + 3;
+    for (const ox of x < m ? [0, SIZE] : x > SIZE - m ? [0, -SIZE] : [0]) {
+      for (const oy of y < m ? [0, SIZE] : y > SIZE - m ? [0, -SIZE] : [0]) {
+        const px = x + ox;
+        const py = y + oy;
+        ctx.fillStyle = 'rgba(38,32,24,0.42)';
+        stone(px + 1.3, py + 1.9, r, ry, turn);
+        ctx.fillStyle = base;
+        stone(px, py, r, ry, turn);
+        ctx.fillStyle = 'rgba(255,252,244,0.2)';
+        stone(px - r * 0.2, py - ry * 0.25, r * 0.55, ry * 0.5, turn);
+      }
+    }
+  }
+}
+
+/**
  * Outdoor ground surfaces — used both for the big 3D site plane and, since
  * Phase C, for outdoor Rooms (patios, decks, driveways, paths). Procedural for
  * the same reason the lawn is: noise-based surfaces read fine without spending
@@ -250,7 +293,7 @@ export type GroundKind = 'grass' | 'gravel' | 'paving' | 'decking' | 'asphalt' |
 
 const GROUND_GENERATORS: Record<GroundKind, (c: CanvasRenderingContext2D, col: string) => void> = {
   grass: grassTexture,
-  gravel: concreteTexture,
+  gravel: gravelTexture,
   paving: tileTexture,
   decking: deckingTexture,
   asphalt: asphaltTexture,
@@ -262,7 +305,7 @@ const GROUND_GENERATORS: Record<GroundKind, (c: CanvasRenderingContext2D, col: s
 
 export const GROUND_DEFAULTS: Record<GroundKind, { color: string; roughness: number }> = {
   grass: { color: '#5f7c3c', roughness: 0.95 },
-  gravel: { color: '#b6b2a8', roughness: 0.95 },
+  gravel: { color: '#d3cab8', roughness: 0.95 },
   paving: { color: '#c9c5bd', roughness: 0.7 },
   decking: { color: '#9c7a52', roughness: 0.75 },
   asphalt: { color: '#4a4a4d', roughness: 0.9 },

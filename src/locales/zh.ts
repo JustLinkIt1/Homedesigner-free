@@ -1206,4 +1206,6 @@ export const ZH: Record<string, string> = {
   'Wall Lantern': '壁挂灯笼',
   'Path Light': '庭院小径灯',
   'Rush Seat Chair': '草编座椅',
+  'Spanish Oak Front Door': '西班牙风橡木入户门',
+  'Front door (Spanish oak)': '入户门（西班牙风橡木）',
 };

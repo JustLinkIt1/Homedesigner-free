@@ -284,7 +284,7 @@ export function describePlan(plan: FloorPlan, title = 'This storey', options: { 
 
 // ---- apply ---------------------------------------------------------------------------
 
-const DOOR_STYLES: OpeningStyle[] = ['single', 'double', 'sliding', 'pocket', 'bifold', 'passage', 'arch', 'front', 'front_glazed', 'front_modern', 'garage'];
+const DOOR_STYLES: OpeningStyle[] = ['single', 'double', 'sliding', 'pocket', 'bifold', 'passage', 'arch', 'front', 'front_glazed', 'front_modern', 'front_spanish', 'garage'];
 const WINDOW_STYLES: OpeningStyle[] = ['standard', 'french', 'casement', 'sliding'];
 
 const footprint = (f: Pick<FurnitureItem, 'position' | 'rotation' | 'width' | 'depth'>): [number, number, number, number] => {

@@ -1206,4 +1206,6 @@ export const RU: Record<string, string> = {
   'Wall Lantern': 'Настенный фонарь',
   'Path Light': 'Садовый светильник',
   'Rush Seat Chair': 'Стул с плетёным сиденьем',
+  'Spanish Oak Front Door': 'Испанская дубовая входная дверь',
+  'Front door (Spanish oak)': 'Входная дверь (испанский дуб)',
 };

@@ -1206,4 +1206,6 @@ export const JA: Record<string, string> = {
   'Wall Lantern': '壁掛けランタン',
   'Path Light': 'パスライト',
   'Rush Seat Chair': 'ラッシュシートチェア',
+  'Spanish Oak Front Door': 'スペイン風オークの玄関ドア',
+  'Front door (Spanish oak)': '玄関ドア（スペイン風オーク）',
 };

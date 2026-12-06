@@ -1206,4 +1206,6 @@ export const KO: Record<string, string> = {
   'Wall Lantern': '벽걸이 랜턴',
   'Path Light': '보행로 조명',
   'Rush Seat Chair': '러시 시트 의자',
+  'Spanish Oak Front Door': '스페인풍 오크 현관문',
+  'Front door (Spanish oak)': '현관문 (스페인풍 오크)',
 };

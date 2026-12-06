@@ -43,7 +43,8 @@ export function openingLabel(o: Opening): string {
     switch (o.style) {
       case 'front':
       case 'front_glazed':
-      case 'front_modern': return 'Front door';
+      case 'front_modern':
+      case 'front_spanish': return 'Front door';
       case 'double': return 'Double door';
       case 'sliding': return 'Sliding door';
       case 'pocket': return 'Pocket door';
