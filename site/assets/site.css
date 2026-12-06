@@ -191,3 +191,36 @@ footer .langs a[aria-current] { color: var(--text); font-weight: 700; }
 .plan-rooms { width: 100%; border-collapse: collapse; margin: 8px 0 22px; font-size: 14.5px; }
 .plan-rooms th, .plan-rooms td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
 .plan-rooms th { color: var(--text-2); font-weight: 600; }
+
+/* /upload-floor-plan-free/: the before/after pair under the hero, numbered steps
+   as a real list, plain bullet lists, and the price table. The table keeps its
+   three columns on a phone and scrolls sideways inside its own box. */
+.hero .compare { max-width: 980px; margin: 44px auto 0; text-align: left; }
+ol.steps { list-style: none; }
+.ctas.start { justify-content: flex-start; }
+.points { margin-top: 20px; padding-left: 20px; color: var(--text-2); font-size: 16.5px; max-width: 760px; }
+.points li { margin: 10px 0; }
+.points li b { color: var(--text); }
+h2.title small { font-size: 0.5em; font-weight: 600; letter-spacing: 0; color: var(--text-2); white-space: nowrap; }
+.table-scroll { margin-top: 28px; overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.table-scroll:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 2px; }
+.price-table { width: 100%; min-width: 560px; border-collapse: collapse; font-size: 15px; }
+.price-table th, .price-table td { text-align: left; vertical-align: top; padding: 14px 18px; border-bottom: 1px solid var(--border); }
+.price-table thead th { color: var(--text-2); font-weight: 600; font-size: 13.5px; }
+.price-table tbody th { font-weight: 700; white-space: nowrap; }
+.price-table td { color: var(--text-2); }
+.price-table tbody tr:last-child > * { border-bottom: 0; }
+.price-table tr.own { background: rgba(13, 99, 248, 0.12); }
+.price-table tr.own td { color: var(--text); }
+.price-table a { color: var(--brand-2); text-decoration: underline; text-underline-offset: 3px; }
+/* On a phone the third column starts inside the box, cut off, so it is plain that the table scrolls. */
+@media (max-width: 560px) {
+  .price-table { min-width: 520px; font-size: 14px; table-layout: fixed; }
+  .price-table th, .price-table td { padding: 12px; }
+  .price-table th:first-child { width: 112px; }
+  .price-table :is(th, td):nth-child(2) { width: 150px; }
+  .price-table tbody th { white-space: normal; }
+  /* Two columns fit a phone: no sideways scroll, the text column takes the rest. */
+  .price-table.two { min-width: 0; }
+  .price-table.two :is(th, td):nth-child(2) { width: auto; }
+}
