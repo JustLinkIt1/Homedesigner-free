@@ -6780,6 +6780,35 @@ input[type='checkbox']:disabled {
   }
 }
 
+/* Phone editor (1.22.72): the zoom column keeps its own lane on the right
+   edge. The materials strip and the toasts are full-width rows that sit at the
+   same height, and at 360 px they lay over all three zoom buttons (the strip)
+   or over Fit to view (the "Change it with AI" toast). Both now stop 8 px
+   short of the column (16 px edge + 50 px column + 8 px gap = 74 px); the
+   strip scrolls sideways anyway and the toast already wraps. Past 600 px both
+   are centred well clear of the column, so nothing changes there. */
+@media (max-width: 600px) {
+  .app:has(.zoom-buttons) .mobile-material-strip {
+    right: 74px;
+  }
+  .app:has(.zoom-buttons) .toaster {
+    left: 12px;
+    right: 74px;
+    width: auto;
+    max-width: none;
+    transform: none;
+    align-items: center;
+  }
+}
+/* The 2D column also stood 5 px into the HUD row and 14 px into the selection
+   dock under it. 20 px higher it clears both (the 3D column is left alone:
+   its rows are laid out differently). */
+@media (max-width: 880px) {
+  .stage-wrap:has(.hud-2d) .zoom-buttons {
+    bottom: calc(140px + env(safe-area-inset-bottom));
+  }
+}
+
 /* ======================================================================
    Flow pass (1.22.31): a standing way into Pro from the editor, and a
    one-time pointer at 3D for phones.
