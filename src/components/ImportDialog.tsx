@@ -14,6 +14,7 @@ import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
 import { openFirst3DAfterImport } from '../lib/first3d';
 import { useImportScaleCheck } from '../lib/importScaleCheck';
+import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, metresFromFeet } from '../lib/units';
 import Modal from './Modal';
 
 type Stage = 'pick' | 'raster' | 'dxf' | 'busy';
@@ -31,7 +32,12 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     addFloor: st.addFloor,
     requestFit: st.requestFit,
     setView: st.setView,
+    units: st.units,
   })));
+  // Part 57: the width is shown and set in feet for imperial users; the scale
+  // is always worked out from metres.
+  const imperial = s.units === 'imperial';
+  const widthRange = imperial ? IMPORT_WIDTH_FT : IMPORT_WIDTH_M;
   const t = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>('pick');
@@ -40,8 +46,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
-  const [realWidthM, setRealWidthM] = useState(12);
-  // True once the user has set the width themselves (12 m is only a placeholder).
+  const [realWidthM, setRealWidthM] = useState(() => initialImportWidthM(useDesign.getState().units));
+  // True once the user has set the width themselves (12 m / 40 ft is only a placeholder).
   const [widthTyped, setWidthTyped] = useState(false);
   const [autoMode, setAutoMode] = useState(true); // Otsu auto-threshold (default)
   const [sensitivity, setSensitivity] = useState(150); // luminance threshold (manual)
@@ -404,17 +410,21 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
               </div>
 
               <div className="field">
-                <label>{t('Real-world width of the plan:')} <span className="field-val">{realWidthM} m</span></label>
+                <label>{t('Real-world width of the plan:')} <span className="field-val">{imperial ? `${feetFromMetres(realWidthM)} ft` : `${realWidthM} m`}</span></label>
                 <input
                   type="range"
-                  min={3}
-                  max={40}
-                  step={0.5}
-                  value={realWidthM}
-                  onChange={(e) => { setRealWidthM(Number(e.target.value)); setWidthTyped(true); }}
+                  min={widthRange.min}
+                  max={widthRange.max}
+                  step={widthRange.step}
+                  value={imperial ? feetFromMetres(realWidthM) : realWidthM}
+                  onChange={(e) => {
+                    const v = Number(e.target.value);
+                    setRealWidthM(imperial ? metresFromFeet(v) : v);
+                    setWidthTyped(true);
+                  }}
                   onMouseUp={recalibrate}
                 />
-                <p className="muted">{t('Sets the scale so dimensions come out correct')} (~{cmPerPx.toFixed(1)} cm/px).</p>
+                <p className="muted">{t('Sets the scale so dimensions come out correct')} (~{imperial ? `${(cmPerPx / 2.54).toFixed(2)} in/px` : `${cmPerPx.toFixed(1)} cm/px`}).</p>
               </div>
 
               <label className="auto-row">

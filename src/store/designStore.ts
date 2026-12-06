@@ -39,7 +39,7 @@ import { sampleContentKey } from '../lib/sampleContent';
 import * as projects from '../lib/projects';
 import { backgroundOriginals, originalKeyFor, type StoredOriginal } from '../lib/backgroundOriginals';
 import { warpImageDataUrl } from '../lib/homography';
-import type { Units } from '../lib/units';
+import { deviceDefaultUnits, type Units } from '../lib/units';
 
 /**
  * The serializable part of the design (what we save / load / undo).
@@ -302,10 +302,36 @@ const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; str
         showFloorBelow: typeof s.showFloorBelow === 'boolean' ? s.showFloorBelow : def.showFloorBelow,
       };
     }
+    // Part 57: a brand-new install starts in the device's units (imperial in
+    // the US) and saves that at once, so it is decided exactly once. Anything
+    // that already has data keeps today's metric default.
+    if (isFirstRun()) {
+      const first = { ...def, units: deviceDefaultUnits() };
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(first));
+      return first;
+    }
   } catch {
     /* ignore corrupt storage */
   }
   return def;
+};
+
+/** Keys any earlier session would have left behind (settings, projects, the
+ *  language choice, the one-time intro). None of them → first run. */
+const PRIOR_RUN_KEYS = [
+  'homedesigner.projects.index.v1',
+  'homedesigner.project.v1',
+  'homedesigner.activeProject.v1',
+  'homedesigner.projects.deleted.v1',
+  'homedesigner.lang.v1',
+  'hd-intro-first-played',
+];
+const isFirstRun = (): boolean => {
+  if (PRIOR_RUN_KEYS.some((k) => localStorage.getItem(k) !== null)) return false;
+  for (let i = 0; i < localStorage.length; i++) {
+    if (localStorage.key(i)?.startsWith('homedesigner.project.')) return false;
+  }
+  return true;
 };
 
 /** Merge-write a settings patch so each setter keeps the others' values. */
