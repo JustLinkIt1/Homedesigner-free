@@ -25,8 +25,8 @@ android {
         applicationId "com.homedesigner.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 12271
-        versionName "1.22.71"
+        versionCode 12272
+        versionName "1.22.72"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
