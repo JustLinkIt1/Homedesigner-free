@@ -729,6 +729,31 @@ function FrontDoor({ file, cx, w, h, outSide, flipHinge, flipSwing }: { file: st
 
 const TRIM = '#eef0f2';
 const STONE = '#d8d4cb';
+/** Black steel glazing (Opening.frame === 'black'): slimmer than painted timber. */
+const STEEL = '#1b1c1e';
+const STEEL_MAT = { color: STEEL, roughness: 0.45, metalness: 0.4 } as const;
+
+/** The grid a steel window is known by: thin glazing bars over a pane `w` x `h`
+ *  centred on (x, y), splitting it into `cols` x `rows` lights. */
+function GlazingBars({ x, y, w, h, cols, rows, depth }: { x: number; y: number; w: number; h: number; cols: number; rows: number; depth: number }) {
+  const t = 0.02;
+  return (
+    <>
+      {Array.from({ length: Math.max(0, cols - 1) }, (_, i) => (
+        <mesh key={`v${i}`} position={[x - w / 2 + ((i + 1) * w) / cols, y, 0]} castShadow>
+          <boxGeometry args={[t, h, depth]} />
+          <meshStandardMaterial {...STEEL_MAT} />
+        </mesh>
+      ))}
+      {Array.from({ length: Math.max(0, rows - 1) }, (_, i) => (
+        <mesh key={`h${i}`} position={[x, y - h / 2 + ((i + 1) * h) / rows, 0]} castShadow>
+          <boxGeometry args={[w, t, depth]} />
+          <meshStandardMaterial {...STEEL_MAT} />
+        </mesh>
+      ))}
+    </>
+  );
+}
 
 /** Glass as it reads from outdoors in daylight: darker than the room behind it
  *  and mirror-like. The plain pane alone lets the lit room show through, and
@@ -766,21 +791,22 @@ function WindowDressing({ cx, sill, w, h, thickness, outSide }: { cx: number; si
 }
 
 /** One closed, glazed door leaf (a French door or a back door), centred on `x`. */
-function GlazedLeaf({ x, w, h, outSide }: { x: number; w: number; h: number; outSide: 1 | -1 }) {
-  const stile = 0.075;
-  const top = 0.09;
-  const bottom = 0.2;
+function GlazedLeaf({ x, w, h, outSide, steel = false }: { x: number; w: number; h: number; outSide: 1 | -1; steel?: boolean }) {
+  const stile = steel ? 0.05 : 0.075;
+  const top = steel ? 0.05 : 0.09;
+  const bottom = steel ? 0.1 : 0.2;
   const d = 0.045;
   const glassH = h - top - bottom;
   const glassY = bottom + glassH / 2;
   const bar = (key: string, px: number, py: number, bw: number, bh: number) => (
     <mesh key={key} position={[px, py, 0]} castShadow>
       <boxGeometry args={[bw, bh, d]} />
-      <meshStandardMaterial color={TRIM} roughness={0.55} />
+      {steel ? <meshStandardMaterial {...STEEL_MAT} /> : <meshStandardMaterial color={TRIM} roughness={0.55} />}
     </mesh>
   );
   return (
     <group position={[x, 0, 0]}>
+      {steel && <GlazingBars x={0} y={glassY} w={w - stile * 2} h={glassH} cols={2} rows={Math.max(2, Math.round(glassH / 0.5))} depth={d * 0.8} />}
       {bar('l', -w / 2 + stile / 2, h / 2, stile, h * 0.995)}
       {bar('r', w / 2 - stile / 2, h / 2, stile, h * 0.995)}
       {bar('t', 0, h - top / 2, w - stile * 2, top)}
@@ -812,18 +838,22 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
     return <FrontDoor file="front_glazed" cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
   }
 
+  const steel = o.frame === 'black';
   if (o.type === 'door') {
     const leftX = (centreCm - o.width / 2) * M;
     const rightX = (centreCm + o.width / 2) * M;
+    // Steel frames belong to the glazed doors; a timber door keeps its casing.
+    const steelDoor = steel && (o.style === 'sliding' || (o.style === 'double' && exterior));
+    const casing = steelDoor ? STEEL_MAT : { color: '#e6e8ea', roughness: 0.8 };
     const jambs = (
       <>
         <mesh position={[leftX, h / 2, 0]} castShadow>
           <boxGeometry args={[0.04, h, thickness * 1.05]} />
-          <meshStandardMaterial color="#e6e8ea" roughness={0.8} />
+          <meshStandardMaterial {...casing} />
         </mesh>
         <mesh position={[rightX, h / 2, 0]} castShadow>
           <boxGeometry args={[0.04, h, thickness * 1.05]} />
-          <meshStandardMaterial color="#e6e8ea" roughness={0.8} />
+          <meshStandardMaterial {...casing} />
         </mesh>
       </>
     );
@@ -932,9 +962,10 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       const ph = h * 0.98;
       const bar = Math.min(0.05, pw * 0.07); // stile/rail thickness
       const dz = thickness * 0.16;           // track offset per leaf
-      const frameMat = (
-        <meshStandardMaterial color="#8d949b" roughness={0.35} metalness={0.75} />
-      );
+      const frameMat = steel
+        ? <meshStandardMaterial {...STEEL_MAT} />
+        : <meshStandardMaterial color="#8d949b" roughness={0.35} metalness={0.75} />;
+      const track = steel ? STEEL : '#7d848b';
       const leaf = (i: number) => {
         const lx = cx + (i === 0 ? -w * 0.22 : w * 0.1);
         const z = (i === 0 ? -1 : 1) * dz;
@@ -955,6 +986,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
               />
             </mesh>
             {exterior && <GlassSheenPlane x={0} y={ph / 2} z={outSide * 0.008} w={pw - bar * 2} h={ph - bar * 2} outSide={outSide} />}
+            {steel && <GlazingBars x={0} y={ph / 2} w={pw - bar * 2} h={ph - bar * 2} cols={2} rows={Math.max(2, Math.round(ph / 0.52))} depth={0.03} />}
             {/* stiles */}
             <mesh position={[-half + bar / 2, ph / 2, 0]} castShadow>
               <boxGeometry args={[bar, ph, 0.045]} />{frameMat}
@@ -984,11 +1016,11 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
           {/* head track + sill track, so the leaves read as running in something */}
           <mesh position={[cx, ph + bar * 0.4, 0]} castShadow>
             <boxGeometry args={[w, bar * 0.8, thickness * 0.6]} />
-            <meshStandardMaterial color="#7d848b" roughness={0.4} metalness={0.7} />
+            <meshStandardMaterial color={track} roughness={0.4} metalness={0.7} />
           </mesh>
           <mesh position={[cx, 0.012, 0]} receiveShadow>
             <boxGeometry args={[w, 0.024, thickness * 0.6]} />
-            <meshStandardMaterial color="#7d848b" roughness={0.5} metalness={0.6} />
+            <meshStandardMaterial color={track} roughness={0.5} metalness={0.6} />
           </mesh>
           {[0, 1].map(leaf)}
         </group>
@@ -1003,10 +1035,10 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
           {jambs}
           <mesh position={[cx, h + 0.02, 0]} castShadow>
             <boxGeometry args={[w + 0.04, 0.04, thickness * 1.05]} />
-            <meshStandardMaterial color="#e6e8ea" roughness={0.8} />
+            <meshStandardMaterial {...casing} />
           </mesh>
-          <GlazedLeaf x={cx - leaf / 2 - 0.003} w={leaf} h={h} outSide={outSide} />
-          <GlazedLeaf x={cx + leaf / 2 + 0.003} w={leaf} h={h} outSide={outSide} />
+          <GlazedLeaf x={cx - leaf / 2 - 0.003} w={leaf} h={h} outSide={outSide} steel={steel} />
+          <GlazedLeaf x={cx + leaf / 2 + 0.003} w={leaf} h={h} outSide={outSide} steel={steel} />
         </group>
       );
     }
@@ -1056,12 +1088,15 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
   }
 
   // window: frame ring + glazing (flat pane, sliding sashes, or open casement)
-  const fr = 0.05; // frame section (m)
+  const fr = steel ? 0.04 : 0.05; // frame section (m)
   const td = thickness * 0.6;
   const plain = o.style !== 'sliding' && o.style !== 'casement' && o.style !== 'french';
   // Lights no wider than a real casement, and a transom on a tall window.
-  const lights = exterior && plain ? Math.max(1, Math.round(w / 0.68)) : 1;
-  const transom = exterior && plain && h >= 1.15;
+  const lights = (exterior || steel) && plain ? Math.max(1, Math.round(w / 0.68)) : 1;
+  // A steel window is divided by its glazing bars instead of a transom.
+  const transom = !steel && exterior && plain && h >= 1.15;
+  const fm = steel ? STEEL_MAT : { color: TRIM, roughness: 0.7 };
+  const barRows = Math.max(2, Math.round(h / 0.42));
   return (
     <group>
       {exterior && o.style !== 'casement' && (
@@ -1071,13 +1106,17 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       {Array.from({ length: lights - 1 }, (_, i) => (
         <mesh key={`mullion-${i}`} position={[cx - w / 2 + ((i + 1) * w) / lights, sill + h / 2, 0]} castShadow>
           <boxGeometry args={[0.04, h, td * 0.9]} />
-          <meshStandardMaterial color={TRIM} roughness={0.7} />
+          <meshStandardMaterial {...fm} />
         </mesh>
       ))}
+      {steel && plain && Array.from({ length: lights }, (_, i) => (
+        <GlazingBars key={`bars-${i}`} x={cx - w / 2 + ((i + 0.5) * w) / lights} y={sill + h / 2} w={w / lights} h={h} cols={w / lights > 0.5 ? 2 : 1} rows={barRows} depth={td * 0.7} />
+      ))}
+      {steel && o.style === 'french' && <GlazingBars x={cx} y={sill + h / 2} w={w} h={h} cols={1} rows={Math.max(2, Math.round(h / 0.52))} depth={td * 0.7} />}
       {transom && (
         <mesh position={[cx, sill + h * 0.72, 0]} castShadow>
           <boxGeometry args={[w, 0.04, td * 0.9]} />
-          <meshStandardMaterial color={TRIM} roughness={0.7} />
+          <meshStandardMaterial {...fm} />
         </mesh>
       )}
       {o.style !== 'sliding' && o.style !== 'casement' && (
@@ -1091,7 +1130,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
           <group key={i}>
             <mesh position={[cx + (i === 0 ? -w * 0.24 : w * 0.24), sill + h / 2, (i === 0 ? -1 : 1) * thickness * 0.16]} castShadow>
               <boxGeometry args={[w * 0.55, h * 0.94, 0.03]} />
-              <meshStandardMaterial color="#dfe3e6" roughness={0.5} metalness={0.1} />
+              {steel ? <meshStandardMaterial {...STEEL_MAT} /> : <meshStandardMaterial color="#dfe3e6" roughness={0.5} metalness={0.1} />}
             </mesh>
             <mesh position={[cx + (i === 0 ? -w * 0.24 : w * 0.24), sill + h / 2, (i === 0 ? -1 : 1) * thickness * 0.16]}>
               <boxGeometry args={[w * 0.47, h * 0.82, 0.02]} />
@@ -1111,26 +1150,26 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       {/* frame: top, bottom, left, right */}
       <mesh position={[cx, sill + h, 0]} castShadow>
         <boxGeometry args={[w + fr, fr, td]} />
-        <meshStandardMaterial color="#eef0f2" roughness={0.7} />
+        <meshStandardMaterial {...fm} />
       </mesh>
       <mesh position={[cx, sill, 0]} castShadow>
         <boxGeometry args={[w + fr, fr, td]} />
-        <meshStandardMaterial color="#eef0f2" roughness={0.7} />
+        <meshStandardMaterial {...fm} />
       </mesh>
       <mesh position={[cx - w / 2, sill + h / 2, 0]} castShadow>
         <boxGeometry args={[fr, h, td]} />
-        <meshStandardMaterial color="#eef0f2" roughness={0.7} />
+        <meshStandardMaterial {...fm} />
       </mesh>
       <mesh position={[cx + w / 2, sill + h / 2, 0]} castShadow>
         <boxGeometry args={[fr, h, td]} />
-        <meshStandardMaterial color="#eef0f2" roughness={0.7} />
+        <meshStandardMaterial {...fm} />
       </mesh>
       {/* French window: vertical mullions splitting the glazing into panes */}
       {o.style === 'french' &&
         [-w / 6, w / 6].map((mx, i) => (
           <mesh key={i} position={[cx + mx, sill + h / 2, 0]} castShadow>
             <boxGeometry args={[fr * 0.7, h, td * 0.9]} />
-            <meshStandardMaterial color="#eef0f2" roughness={0.7} />
+            <meshStandardMaterial {...fm} />
           </mesh>
         ))}
     </group>

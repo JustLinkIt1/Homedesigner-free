@@ -1173,4 +1173,7 @@ export const DE: Record<string, string> = {
   'Rush Seat Chair': 'Stuhl mit Binsengeflecht',
   'Spanish Oak Front Door': 'Spanische Eichen-Haustür',
   'Front door (Spanish oak)': 'Haustür (spanische Eiche)',
+  'Frame': 'Rahmen',
+  'White': 'Weiß',
+  'Black steel': 'Schwarzer Stahl',
 };

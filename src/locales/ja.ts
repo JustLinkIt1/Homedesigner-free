@@ -1174,4 +1174,7 @@ export const JA: Record<string, string> = {
   'Rush Seat Chair': 'ラッシュシートチェア',
   'Spanish Oak Front Door': 'スペイン風オークの玄関ドア',
   'Front door (Spanish oak)': '玄関ドア（スペイン風オーク）',
+  'Frame': 'フレーム',
+  'White': 'ホワイト',
+  'Black steel': 'ブラックスチール',
 };

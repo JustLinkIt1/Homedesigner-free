@@ -1174,4 +1174,7 @@ export const RU: Record<string, string> = {
   'Rush Seat Chair': 'Стул с плетёным сиденьем',
   'Spanish Oak Front Door': 'Испанская дубовая входная дверь',
   'Front door (Spanish oak)': 'Входная дверь (испанский дуб)',
+  'Frame': 'Рама',
+  'White': 'Белый',
+  'Black steel': 'Чёрная сталь',
 };

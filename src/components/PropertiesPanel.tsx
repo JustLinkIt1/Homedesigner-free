@@ -1147,6 +1147,22 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                   </select>
                 )}
               </div>
+              {(opening.type === 'window' ? opening.style !== 'bay' : opening.style === 'sliding' || opening.style === 'double') && (
+                <div className="prop-row">
+                  <label>{t('Frame')}</label>
+                  <select
+                    value={opening.frame ?? 'white'}
+                    onChange={(e) => {
+                      const black = e.target.value === 'black';
+                      if (black && !requirePro('catalog', 'catalog:opening')) return;
+                      s.updateOpening(opening.id, { frame: black ? 'black' : undefined });
+                    }}
+                  >
+                    <option value="white">{t('White')}</option>
+                    <option value="black">{t('Black steel')}{isPro ? '' : ' 👑'}</option>
+                  </select>
+                </div>
+              )}
               {opening.type === 'door' && !['passage', 'arch', 'garage', 'shutter'].includes(opening.style ?? '') && (
                 <div className="quick-transform opening-flips" role="group" aria-label={t('Door direction controls')}>
                   <button

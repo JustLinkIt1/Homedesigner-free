@@ -1240,4 +1240,7 @@ export const TR: Record<string, string> = {
   'Rush Seat Chair': 'Hasır oturaklı sandalye',
   'Spanish Oak Front Door': 'İspanyol meşe giriş kapısı',
   'Front door (Spanish oak)': 'Giriş kapısı (İspanyol meşe)',
+  'Frame': 'Çerçeve',
+  'White': 'Beyaz',
+  'Black steel': 'Siyah çelik',
 };

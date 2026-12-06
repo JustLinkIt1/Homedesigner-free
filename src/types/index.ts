@@ -133,6 +133,9 @@ export interface Opening {
   flipHinge?: boolean;
   /** Swing the leaf toward the opposite side of the wall. */
   flipSwing?: boolean;
+  /** Frame of a window or glazed door. Absent is the painted white frame;
+   *  `black` is slim black steel with a grid of glazing bars. */
+  frame?: 'black';
 }
 
 export interface FurnitureItem {
