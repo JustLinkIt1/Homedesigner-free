@@ -60,7 +60,7 @@ function Stepper({ label, value, min, max, step = 1, unit, disabled, onChange }:
       <span>{label}</span>
       <div className="ai-stepper">
         <button type="button" className="btn" disabled={disabled || value <= min} aria-label={`${label}: ${t('less')}`} onClick={() => onChange(Math.max(min, value - step))}><Minus className="icon" /></button>
-        <output aria-live="polite">{value}{unit ? ` ${unit}` : ''}</output>
+        <output aria-live="polite" className={unit ? 'with-unit' : undefined}>{value}{unit ? ` ${unit}` : ''}</output>
         <button type="button" className="btn" disabled={disabled || value >= max} aria-label={`${label}: ${t('more')}`} onClick={() => onChange(Math.min(max, value + step))}><Plus className="icon" /></button>
       </div>
     </div>

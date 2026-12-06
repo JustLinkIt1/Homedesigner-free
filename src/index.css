@@ -7025,13 +7025,31 @@ input[type='checkbox']:disabled {
 .ai-plan-field { display: grid; gap: 6px; }
 .ai-plan-field > span { font-weight: 600; }
 .ai-plan-field textarea { resize: vertical; min-height: 64px; font: inherit; line-height: 1.4; }
-.ai-plan-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; }
+/* The card is a one-column grid: without a zero minimum the column grows to
+   the widest row (a long label plus its stepper) and every field runs past the
+   card's right edge on a 360 px phone. */
+.ai-plan-dialog .ai-tool-card { grid-template-columns: minmax(0, 1fr); }
+/* A label too long to share the line with its control drops the control to a
+   line of its own, still right-aligned and whole, rather than pushing it out. */
+.ai-plan-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; min-height: 44px; }
+.ai-plan-row > :last-child { margin-left: auto; }
 .ai-plan-row > span { font-weight: 600; }
 .ai-plan-row .seg button { min-width: 48px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
 .ai-stepper { display: inline-flex; align-items: center; gap: 4px; }
 .ai-stepper .btn { width: 44px; height: 44px; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
 .ai-stepper .btn .icon { width: 18px; height: 18px; }
-.ai-stepper output { min-width: 78px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.ai-stepper output { min-width: 78px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+@media (max-width: 400px) {
+  /* Narrow phones: the value only takes the room it needs, so "Schlafzimmer"
+     and its full-size 44 px buttons fit on one line. */
+  .ai-plan-row { column-gap: 8px; }
+  .ai-stepper { gap: 2px; }
+  .ai-stepper output { min-width: 28px; }
+  .ai-stepper output.with-unit { min-width: 60px; }
+  /* The narrower field wraps the example to a fourth line: let the box grow
+     to its text instead of cutting the last line (older browsers keep rows). */
+  .ai-plan-dialog .ai-plan-field textarea { field-sizing: content; }
+}
 .ai-plan-title h3, .ai-plan-title p { margin: 0; }
 .ai-plan-title p { margin-top: 4px; color: var(--text-muted); line-height: 1.45; }
 .ai-plan-floors { align-self: flex-start; }
