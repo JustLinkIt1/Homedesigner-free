@@ -6601,6 +6601,25 @@ button.account-points-card:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(
 .ai-render-style { display: grid; gap: 6px; font-weight: 600; }
 .ai-render-style select { width: 100%; min-height: 42px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); }
 .ai-point-packs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+/* A pack with its "Up to N AI plans or M AI edits" line: two stacked lines in
+   a button that grows to fit. Each pack takes the full row, a short price list
+   instead of three ragged widths, and the second line may wrap rather than
+   push the button past the dialog. */
+.ai-point-packs .btn.ai-pack {
+  flex: 1 1 100%;
+  flex-direction: column;
+  gap: 2px;
+  height: auto;
+  min-height: 48px;
+  padding: 6px 14px;
+}
+.ai-pack-work {
+  font-weight: 500;
+  font-size: 0.85em;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+}
 .ai-render-error { color: #ef7373; overflow-wrap: anywhere; }
 .ai-design-dialog { width: min(680px, calc(100vw - 24px)); }
 .ai-design-body { display: flex; flex-direction: column; gap: 14px; }
