@@ -187,6 +187,12 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
     shortChecked.current = true;
     if (available && cost !== undefined && !enough) trackAiPoints('short', 'plan');
   }, [points, available, cost, enough]);
+  // Short of one plan: the packs are shown open where the user is looking,
+  // not collapsed under the form. Same test as the `short` event above.
+  const short = !!points && available && cost !== undefined && !enough;
+  const packs = (
+    <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" expanded={short} />
+  );
   const needed = minimumArea(brief);
   const tooSmall = brief.areaSqm < needed;
 
@@ -272,6 +278,9 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
             {isUntouchedFreeGrant(points) && <p className="ai-fineprint">{t('Free points: 1 AI plan + 1 AI edit')}</p>}
             {points && !available && <p role="status">{t('The AI planner is not available yet. Please check back soon.')}</p>}
 
+            {/* Nothing to create with: the packs come first, under the balance. */}
+            {short && !(plan && floor) && packs}
+
             {plan && floor ? (
               <section className="ai-tool-card ai-premium-card">
                 <div className="ai-plan-title">
@@ -297,6 +306,8 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
                     placeholder={t('For example: make the kitchen bigger and add a home office')}
                   />
                 </label>
+                {/* The plan stays on top; the packs sit by the button they unlock. */}
+                {short && packs}
                 <div className="ai-tool-actions">
                   <button className="btn" disabled={busy || !available || !enough || change.trim().length < 3} onClick={() => request({ previous: plan.source, change: change.trim() })}>
                     {priced(t('Update plan'))}
@@ -346,7 +357,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
               </section>
             )}
             {busy && plan && <p role="status">{t('Drawing your plan…')}</p>}
-            <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" />
+            {!short && packs}
           </>
         )}
         {error && <p className="ai-render-error" role="alert">{error}</p>}
