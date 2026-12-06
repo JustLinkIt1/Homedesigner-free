@@ -143,6 +143,19 @@ for (const file of localeFiles) {
 }
 check(`'Set scale' present in all 12 catalogs`, localeFiles.filter((f) => keysOf(f).has('Set scale')).length === 12);
 
+// Sample names reach the projects screen through t(smp.name), a dynamic key the
+// call scan cannot see. Russian had three in English (TASKS cycle 601); pin
+// every sample name there. Other catalogs still miss the three newer names.
+{
+  const samplesSrc = readFileSync(join(root, 'src', 'data', 'samples.ts'), 'utf8');
+  const sampleBlock = samplesSrc.slice(samplesSrc.indexOf('export const SAMPLES'));
+  const names = [...sampleBlock.matchAll(/^\s{4}name:\s*'((?:[^'\\]|\\.)*)'/gm)].map((m) => m[1]);
+  const ru = keysOf('ru.ts');
+  check(`found ${names.length} sample names`, names.length >= 6);
+  const missing = names.filter((n) => !ru.has(n));
+  check('ru: every sample name is translated', missing.length === 0, missing.join(', '));
+}
+
 // A translation that is byte-identical to its English key across a whole locale
 // usually means a block was pasted without being translated. Proper nouns and
 // short shared words legitimately match, so this only trips on a large share.

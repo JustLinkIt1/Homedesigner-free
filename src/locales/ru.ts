@@ -1190,4 +1190,7 @@ export const RU: Record<string, string> = {
   'Free points: 1 AI plan + 1 AI edit': 'Бесплатные баллы: 1 ИИ-план + 1 изменение',
   'Export this plan as IFC': 'Экспортировать план в IFC',
   'Open your plan in BIM software. PNG export stays free.': 'Откройте план в BIM-программе. Экспорт в PNG остаётся бесплатным.',
+  'Terraced townhouse': 'Рядный таунхаус',
+  'Suburban classic': 'Классический пригородный дом',
+  'Modern villa': 'Современная вилла',
 };

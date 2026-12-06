@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { markIntroPlayed, shouldPlayIntro } from '../lib/introPref';
+import { useI18n } from '../lib/i18n';
 
 /**
  * Full-screen animated-logo intro shown automatically once per installation.
@@ -13,6 +14,7 @@ const SESSION_KEY = 'hd-intro-seen';
 let played = false;
 
 export default function IntroVideo() {
+  const t = useI18n();
   const prefersReduced =
     typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Pure read: show unless the user prefers reduced motion or it has already
@@ -106,7 +108,7 @@ export default function IntroVideo() {
           dismiss();
         }}
       >
-        Skip
+        {t('Skip')}
       </button>
     </div>
   );
