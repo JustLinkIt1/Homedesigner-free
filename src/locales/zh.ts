@@ -1162,4 +1162,14 @@ export const ZH: Record<string, string> = {
   'Details': "详情",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  'Rope Dining Chair': '编绳餐椅',
+  'Teak Dining Table': '柚木餐桌',
+  'Covered Porch': '带顶门廊',
+  'Terracotta Urn': '陶土瓮',
+  'Olive Tree in Pot': '盆栽橄榄树',
+  'Lavender': '薰衣草',
+  'Feather Grass': '羽毛草',
+  'Wall Lantern': '壁挂灯笼',
+  'Path Light': '庭院小径灯',
+  'Rush Seat Chair': '草编座椅',
 };

@@ -1162,4 +1162,14 @@ export const JA: Record<string, string> = {
   'Details': "詳細",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  'Rope Dining Chair': 'ロープダイニングチェア',
+  'Teak Dining Table': 'チークダイニングテーブル',
+  'Covered Porch': '屋根付きポーチ',
+  'Terracotta Urn': 'テラコッタの壺',
+  'Olive Tree in Pot': '鉢植えのオリーブ',
+  'Lavender': 'ラベンダー',
+  'Feather Grass': 'フェザーグラス',
+  'Wall Lantern': '壁掛けランタン',
+  'Path Light': 'パスライト',
+  'Rush Seat Chair': 'ラッシュシートチェア',
 };

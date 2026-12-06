@@ -352,6 +352,18 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'hot_tub', pro: true, name: 'Hot Tub', category: 'Outdoor', width: 210, depth: 245, height: 90, color: '#9a6a42', shape: 'box', icon: '♨️', searchTerms: ['jacuzzi', 'spa', 'whirlpool'] },
   { type: 'pergola', pro: true, name: 'Pergola', category: 'Outdoor', width: 300, depth: 300, height: 250, color: '#9e7347', shape: 'box', icon: '⛩️', searchTerms: ['arbour', 'gazebo', 'shade'] },
   { type: 'outdoor_sofa', pro: true, name: 'Outdoor Sofa', category: 'Outdoor', width: 200, depth: 85, height: 74, color: '#9e7347', shape: 'sofa', icon: '🛋️', searchTerms: ['garden sofa', 'patio sofa', 'lounge'] },
+  // Spanish pack (6 Dec 2026): each piece was first drawn alone by the AI render model
+  // from a finished render, then modelled to match (tools/blender/spanish_pack.py).
+  { type: 'rope_chair', pro: true, name: 'Rope Dining Chair', category: 'Outdoor', width: 62, depth: 61, height: 83, color: '#d9c9a8', shape: 'chair', icon: '🪑', searchTerms: ['outdoor chair', 'garden armchair', 'patio chair', 'teak chair', 'woven chair'] },
+  { type: 'teak_table', pro: true, name: 'Teak Dining Table', category: 'Outdoor', width: 220, depth: 100, height: 75, color: '#c9a878', shape: 'table', icon: '🪑', searchTerms: ['outdoor table', 'garden table', 'patio table', 'table for eight'] },
+  { type: 'porch', pro: true, name: 'Covered Porch', category: 'Outdoor', width: 400, depth: 289, height: 274, color: '#5a4030', shape: 'box', icon: '⛩️', searchTerms: ['porche', 'veranda', 'loggia', 'canopy', 'lean-to', 'pergola'] },
+  { type: 'terracotta_urn', pro: true, name: 'Terracotta Urn', category: 'Outdoor', width: 75, depth: 61, height: 66, color: '#c9825c', shape: 'box', icon: '🏺', searchTerms: ['pot', 'planter', 'amphora', 'clay pot'] },
+  { type: 'olive_tree_pot', pro: true, name: 'Olive Tree in Pot', category: 'Outdoor', width: 130, depth: 130, height: 190, color: '#8a9a78', shape: 'tree', icon: '🫒', searchTerms: ['olive', 'potted tree', 'mediterranean'] },
+  { type: 'lavender', pro: true, name: 'Lavender', category: 'Outdoor', width: 80, depth: 77, height: 60, color: '#8a70b8', shape: 'plant', icon: '🪻', searchTerms: ['bush', 'shrub', 'flowers', 'mediterranean'] },
+  { type: 'feather_grass', pro: true, name: 'Feather Grass', category: 'Outdoor', width: 92, depth: 95, height: 115, color: '#cdbf9a', shape: 'plant', icon: '🌾', searchTerms: ['ornamental grass', 'pampas', 'stipa'] },
+  { type: 'wall_lantern', pro: true, name: 'Wall Lantern', category: 'Lighting', width: 24, depth: 27, height: 56, color: '#1c1c1e', shape: 'ext_wall_light', icon: '🏮', mountY: 165, placement: 'wall', searchTerms: ['porch light', 'exterior light', 'coach lamp', 'sconce outdoor'] },
+  { type: 'path_light', pro: true, name: 'Path Light', category: 'Lighting', width: 13, depth: 13, height: 56, color: '#1c1c1e', shape: 'ext_bollard', icon: '💡', searchTerms: ['bollard', 'garden light', 'driveway light'] },
+  { type: 'rush_chair', pro: true, name: 'Rush Seat Chair', category: 'Dining', width: 44, depth: 51, height: 104, color: '#4a3020', shape: 'chair', icon: '🪑', searchTerms: ['ladder back chair', 'farmhouse chair', 'woven seat'] },
   { type: 'worn_bookshelf', pro: true, name: 'Rustic Bookshelf', category: 'Living', width: 90, depth: 30, height: 180, color: '#8a5a30', shape: 'bookshelf', icon: '📚' },
   { type: 'tea_table', pro: true, name: 'Tea Table', category: 'Living', width: 100, depth: 60, height: 38, color: '#6f4b2e', shape: 'table', icon: '🪵' },
   { type: 'wooden_dining_chair', pro: true, name: 'Wooden Chair', category: 'Dining', width: 45, depth: 50, height: 95, color: '#8a5a30', shape: 'chair', icon: '🪑' },

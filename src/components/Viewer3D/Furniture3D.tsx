@@ -7,7 +7,7 @@ import KitchenUnit3D from './KitchenUnit3D';
 import { isKitchenUnit, unitHeightCm } from '../../lib/kitchenUnits';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useDesign } from '../../store/designStore';
-import { ExtBollard, ExtUplight, ExtWallLight } from './ExteriorLights';
+import { ExtBollard, ExtUplight, ExtWallLight, MODEL_GLOW, ModelGlow } from './ExteriorLights';
 import { tvScreenTexture } from './tvScreen';
 import Radiator from './Radiator3D';
 import Flames, { FIRES } from './Flames';
@@ -242,6 +242,7 @@ export default function Furniture3D({
           fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
       )}
+      {MODEL_GLOW[item.type] && <ModelGlow kind={MODEL_GLOW[item.type]} d={d} h={h} floorDrop={mountY} />}
       {/* The model is fitted to the footprint with one scale; the fire goes with it. */}
       {FIRES[item.type] && entry && (
         <Flames spec={FIRES[item.type]} scale={Math.min(item.width / entry.width, item.depth / entry.depth)} />

@@ -1228,4 +1228,14 @@ export const TR: Record<string, string> = {
   'Details': "Ayrıntılar",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  'Rope Dining Chair': 'Halat örgü bahçe sandalyesi',
+  'Teak Dining Table': 'Tik bahçe yemek masası',
+  'Covered Porch': 'Kapalı sundurma',
+  'Terracotta Urn': 'Terakota küp',
+  'Olive Tree in Pot': 'Saksıda zeytin ağacı',
+  'Lavender': 'Lavanta',
+  'Feather Grass': 'Tüy otu',
+  'Wall Lantern': 'Duvar feneri',
+  'Path Light': 'Yol aydınlatması',
+  'Rush Seat Chair': 'Hasır oturaklı sandalye',
 };

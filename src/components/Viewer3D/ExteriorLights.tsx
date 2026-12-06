@@ -163,6 +163,23 @@ export function ExtWallLight({ w, d, h, floorDrop }: { w: number; d: number; h: 
   );
 }
 
+/** Exterior lights whose fitting is a model (public/models) rather than drawn here:
+ *  which painted light goes with each. */
+export const MODEL_GLOW: Record<string, 'wall' | 'post'> = { wall_lantern: 'wall', path_light: 'post' };
+
+/** The painted light of a model fitting. Same local space as the fittings above. */
+export function ModelGlow({ kind, d, h, floorDrop }: { kind: 'wall' | 'post'; d: number; h: number; floorDrop: number }) {
+  const glow = useNightGlow();
+  if (kind === 'post') return <GroundPool y={0.02} radius={1.5} color={WARM} glow={glow * 0.75} />;
+  const drop = floorDrop > 0.3 ? floorDrop : 1.9;
+  return (
+    <>
+      <WallWash wallZ={-d / 2} h={h} up={1.1} down={Math.min(2.1, drop)} width={1.35} color={WARM} glow={glow * 0.9} />
+      <GroundPool y={-drop + 0.02} z={-d / 2 + 0.55} radius={1.15} color={WARM} glow={glow * 0.55} />
+    </>
+  );
+}
+
 /** Bollard: a short post with a lit band under its cap, pooling light around its foot. */
 export function ExtBollard({ w, h }: { w: number; h: number }) {
   const glow = useNightGlow();

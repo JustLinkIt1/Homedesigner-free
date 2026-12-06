@@ -1227,4 +1227,14 @@ export const PL: Record<string, string> = {
   'Details': "Szczegóły",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  'Rope Dining Chair': 'Krzesło ogrodowe ze sznurka',
+  'Teak Dining Table': 'Stół ogrodowy z teku',
+  'Covered Porch': 'Zadaszony ganek',
+  'Terracotta Urn': 'Dzban z terakoty',
+  'Olive Tree in Pot': 'Drzewko oliwne w donicy',
+  'Lavender': 'Lawenda',
+  'Feather Grass': 'Ostnica',
+  'Wall Lantern': 'Latarnia ścienna',
+  'Path Light': 'Lampa ścieżkowa',
+  'Rush Seat Chair': 'Krzesło z plecionym siedziskiem',
 };

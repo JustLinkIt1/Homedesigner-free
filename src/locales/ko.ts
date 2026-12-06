@@ -1162,4 +1162,14 @@ export const KO: Record<string, string> = {
   'Details': "자세히",
   // English until a native check.
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.",
+  'Rope Dining Chair': '로프 다이닝 체어',
+  'Teak Dining Table': '티크 다이닝 테이블',
+  'Covered Porch': '지붕 있는 포치',
+  'Terracotta Urn': '테라코타 항아리',
+  'Olive Tree in Pot': '화분 올리브나무',
+  'Lavender': '라벤더',
+  'Feather Grass': '깃털풀',
+  'Wall Lantern': '벽걸이 랜턴',
+  'Path Light': '보행로 조명',
+  'Rush Seat Chair': '러시 시트 의자',
 };

@@ -1226,4 +1226,14 @@ export const ES: Record<string, string> = {
   // "Details" under the Settings email switch (short privacy text, hd-email-optin-text-2026-11-28 §3).
   'Details': "Detalles",
   'About once a month we email new features, AI point packs and offers, only if you switch this on. We send to your Google sign-in address. Switch it off here or use the link in any email (one click). We keep a record of your choice (yes/no, date, wording, language) as proof, and delete it with your account. We never share the list.': "Más o menos una vez al mes te enviamos novedades, paquetes de puntos de IA y ofertas, solo si activas esta opción. Los enviamos a la dirección de tu inicio de sesión con Google. Desactívala aquí o con el enlace de cualquier correo (un clic). Guardamos tu elección (sí/no, fecha, texto mostrado, idioma) como prueba y la borramos con tu cuenta. Nunca compartimos la lista.",
+  'Rope Dining Chair': 'Silla de exterior de cuerda',
+  'Teak Dining Table': 'Mesa de exterior de teca',
+  'Covered Porch': 'Porche cubierto',
+  'Terracotta Urn': 'Tinaja de terracota',
+  'Olive Tree in Pot': 'Olivo en maceta',
+  'Lavender': 'Lavanda',
+  'Feather Grass': 'Hierba pluma',
+  'Wall Lantern': 'Farol de pared',
+  'Path Light': 'Baliza de jardín',
+  'Rush Seat Chair': 'Silla de enea',
 };
