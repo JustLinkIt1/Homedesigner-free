@@ -218,6 +218,9 @@ export const ZH: Record<string, string> = {
   'Terraced townhouse': '联排别墅',
   'Suburban classic': '经典郊区住宅',
   'Modern villa': '现代别墅',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': '狭长联排 — 客厅、卫生间和楼梯、餐厅、后侧卧室',
+  'Two storeys, double garage and a big checkerboard kitchen': '两层，双车库，宽敞的棋盘格厨房',
+  'Two storeys, balcony, garage and a modular kitchen with island': '两层，阳台，车库，带岛台的模块化厨房',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': '选择并移动',

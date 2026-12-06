@@ -218,6 +218,9 @@ export const ES: Record<string, string> = {
   'Terraced townhouse': 'Casa adosada',
   'Suburban classic': 'Clásico de las afueras',
   'Modern villa': 'Villa moderna',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': 'Casa estrecha — salón, aseo y escalera, comedor, dormitorio al fondo',
+  'Two storeys, double garage and a big checkerboard kitchen': 'Dos plantas, garaje doble y una gran cocina ajedrezada',
+  'Two storeys, balcony, garage and a modular kitchen with island': 'Dos plantas, balcón, garaje y cocina modular con isla',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Seleccionar y mover',

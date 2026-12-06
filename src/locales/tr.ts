@@ -218,6 +218,9 @@ export const TR: Record<string, string> = {
   'Terraced townhouse': 'Sıra ev',
   'Suburban classic': 'Klasik banliyö evi',
   'Modern villa': 'Modern villa',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': 'Dar sıra ev — oturma, WC ve merdiven, yemek odası, arkada yatak odası',
+  'Two storeys, double garage and a big checkerboard kitchen': 'İki kat, çift araçlık garaj ve dama desenli büyük mutfak',
+  'Two storeys, balcony, garage and a modular kitchen with island': 'İki kat, balkon, garaj ve adalı modüler mutfak',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Seç ve taşı',

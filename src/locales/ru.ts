@@ -1193,4 +1193,7 @@ export const RU: Record<string, string> = {
   'Terraced townhouse': 'Рядный таунхаус',
   'Suburban classic': 'Классический пригородный дом',
   'Modern villa': 'Современная вилла',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': 'Узкий таунхаус — гостиная, санузел и лестница, столовая, спальня в глубине',
+  'Two storeys, double garage and a big checkerboard kitchen': 'Два этажа, гараж на две машины и большая кухня в шахматную клетку',
+  'Two storeys, balcony, garage and a modular kitchen with island': 'Два этажа, балкон, гараж и модульная кухня с островом',
 };

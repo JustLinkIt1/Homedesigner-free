@@ -218,6 +218,9 @@ export const KO: Record<string, string> = {
   'Terraced townhouse': '타운하우스',
   'Suburban classic': '클래식 교외 주택',
   'Modern villa': '모던 빌라',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': '좁은 타운하우스 — 거실, 화장실과 계단, 식당, 뒤쪽 침실',
+  'Two storeys, double garage and a big checkerboard kitchen': '2층, 2대용 차고, 체커보드 무늬의 넓은 주방',
+  'Two storeys, balcony, garage and a modular kitchen with island': '2층, 발코니, 차고, 아일랜드가 있는 모듈식 주방',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': '선택 및 이동',

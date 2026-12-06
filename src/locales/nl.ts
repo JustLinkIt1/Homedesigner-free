@@ -218,6 +218,9 @@ export const NL: Record<string, string> = {
   'Terraced townhouse': 'Rijtjeshuis',
   'Suburban classic': 'Klassieke voorstadwoning',
   'Modern villa': 'Moderne villa',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': 'Smal rijtjeshuis — wonen, wc & trap, eetkamer, slaapkamer achter',
+  'Two storeys, double garage and a big checkerboard kitchen': 'Twee verdiepingen, dubbele garage en een grote schaakbordkeuken',
+  'Two storeys, balcony, garage and a modular kitchen with island': 'Twee verdiepingen, balkon, garage en modulaire keuken met eiland',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': 'Selecteren & verplaatsen',

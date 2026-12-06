@@ -145,7 +145,7 @@ check(`'Set scale' present in all 12 catalogs`, localeFiles.filter((f) => keysOf
 
 // Sample names reach the projects screen through t(smp.name), a dynamic key the
 // call scan cannot see. Russian had three in English (TASKS cycle 601); pin
-// every sample name there. Other catalogs still miss the three newer names.
+// every sample name there.
 {
   const samplesSrc = readFileSync(join(root, 'src', 'data', 'samples.ts'), 'utf8');
   const sampleBlock = samplesSrc.slice(samplesSrc.indexOf('export const SAMPLES'));
@@ -154,6 +154,24 @@ check(`'Set scale' present in all 12 catalogs`, localeFiles.filter((f) => keysOf
   check(`found ${names.length} sample names`, names.length >= 6);
   const missing = names.filter((n) => !ru.has(n));
   check('ru: every sample name is translated', missing.length === 0, missing.join(', '));
+
+  // Blurbs reach the same card through t(smp.blurb). The three newer samples
+  // (terrace, suburban, villa) had no row anywhere until 1.22.75; pin their
+  // names and blurbs in all 12 catalogs.
+  const blurbs = [...sampleBlock.matchAll(/^\s{4}blurb:\s*'((?:[^'\\]|\\.)*)'/gm)].map((m) => m[1]);
+  check(`found ${blurbs.length} sample blurbs`, blurbs.length === names.length);
+  const newer = [
+    'Terraced townhouse', 'Suburban classic', 'Modern villa',
+    'Narrow terrace — living, WC & stairs, dining, rear bedroom',
+    'Two storeys, double garage and a big checkerboard kitchen',
+    'Two storeys, balcony, garage and a modular kitchen with island',
+  ];
+  for (const k of newer) check(`samples.ts still has '${k}'`, names.includes(k) || blurbs.includes(k));
+  for (const file of localeFiles) {
+    const keys = keysOf(file);
+    const miss = newer.filter((k) => !keys.has(k));
+    check(`${file.replace('.ts', '')}: newer sample names and blurbs translated`, miss.length === 0, miss.join(', '));
+  }
 }
 
 // A translation that is byte-identical to its English key across a whole locale

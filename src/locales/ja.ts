@@ -218,6 +218,9 @@ export const JA: Record<string, string> = {
   'Terraced townhouse': 'テラスハウス',
   'Suburban classic': '郊外のクラシックハウス',
   'Modern villa': 'モダンヴィラ',
+  'Narrow terrace — living, WC & stairs, dining, rear bedroom': '細長いテラスハウス — リビング、トイレと階段、ダイニング、奥に寝室',
+  'Two storeys, double garage and a big checkerboard kitchen': '2階建て、ダブルガレージ、市松模様の広いキッチン',
+  'Two storeys, balcony, garage and a modular kitchen with island': '2階建て、バルコニー、ガレージ、アイランド付きシステムキッチン',
 
   /* ---------- Editor tips / tools ---------- */
   'Select & move': '選択・移動',
