@@ -45,6 +45,7 @@ export const ZH: Record<string, string> = {
   'Generate': '生成',
   'Save AI image': '保存AI图像',
   'Get AI points': '购买AI积分',
+  'Not enough AI points for this plan': '此平面图所需的AI积分不足',
   'Point packs are separate from Pro. Prices below include your account discount when available.': '积分包与Pro分开购买。价格已包含可用的账户折扣。',
   'points': '积分',
   'Unavailable': '不可用',

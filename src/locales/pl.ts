@@ -45,6 +45,7 @@ export const PL: Record<string, string> = {
   'Generate': 'Generuj',
   'Save AI image': 'Zapisz obraz AI',
   'Get AI points': 'Kup punkty AI',
+  'Not enough AI points for this plan': 'Za mało punktów AI na ten plan',
   'Point packs are separate from Pro. Prices below include your account discount when available.': 'Pakiety punktów są niezależne od Pro. Ceny uwzględniają zniżkę konta, jeśli jest dostępna.',
   'points': 'punktów',
   'Unavailable': 'Niedostępne',

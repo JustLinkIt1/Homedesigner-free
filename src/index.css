@@ -6624,6 +6624,13 @@ button.account-points-card:hover { box-shadow: 0 0 0 2px color-mix(in srgb, var(
   white-space: normal;
   text-align: center;
 }
+/* AI plan dialog, short of one plan: a fixed card (heading, one reassurance
+   line, the packs). Each pack leads with what it buys in bold; points and
+   price sit underneath, smaller. The heading may wrap to two lines. */
+.ai-packs-short h3 { margin: 0; font-size: 1.05rem; line-height: 1.3; overflow-wrap: anywhere; text-wrap: balance; }
+.ai-packs-short > p { margin: 4px 0 0; color: var(--text-muted); font-size: 0.85rem; line-height: 1.4; }
+.ai-pack-lead { font-weight: 700; line-height: 1.25; white-space: normal; text-align: center; text-wrap: balance; }
+.ai-pack-price { font-weight: 500; font-size: 0.85em; line-height: 1.25; white-space: normal; text-align: center; }
 .ai-render-error { color: #ef7373; overflow-wrap: anywhere; }
 .ai-design-dialog { width: min(680px, calc(100vw - 24px)); }
 .ai-design-body { display: flex; flex-direction: column; gap: 14px; }

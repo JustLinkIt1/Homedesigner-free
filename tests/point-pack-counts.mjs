@@ -107,7 +107,14 @@ try {
 
   // --- wired into the UI with literal keys (so tests/i18n.mjs covers them) --
   const packs = readFileSync(join(root, 'src/components/AiPointPacks.tsx'), 'utf8');
-  check(packs.includes("packWorkLine(t('Up to {plans} AI plans or {edits} AI edits'), work)"), 'pack button renders line 2');
+  check(packs.includes("packWorkLine(t('Up to {plans} AI plans or {edits} AI edits'), work)"), 'pack button renders the work line');
+  // 1.22.82: the plan dialog's short card leads with the work line; everywhere else the price stays on top.
+  check(packs.includes('<span className="ai-pack-lead">{workLine}</span><span className="ai-pack-price">{price}</span>'), 'short card: work line first, points and price under it');
+  check(packs.includes('<span>{price}</span>{work && <span className="ai-pack-work">{workLine}</span>}'), 'folded list: price first, work line under it');
+  check(packs.includes('{short && work'), 'short card without counts keeps the single price line');
+  for (const file of ['AccountPointsDialog', 'AiChatDialog', 'AiDesignDialog', 'AiRenderDialog']) {
+    check(!/<AiPointPacks.*\sshort\b/.test(readFileSync(join(root, `src/components/${file}.tsx`), 'utf8')), `${file} keeps the folded pack list`);
+  }
   const plan = readFileSync(join(root, 'src/components/AiPlanDialog.tsx'), 'utf8');
   check(plan.includes("isUntouchedFreeGrant(points) && <p className=\"ai-fineprint\">{t('Free points: 1 AI plan + 1 AI edit')}</p>"), 'AI plan dialog shows the grant line');
 

@@ -17,6 +17,7 @@ export default function AiPointPacks({
   run,
   onRefresh,
   expanded = false,
+  short = false,
   source,
 }: {
   points: PointsState | null;
@@ -24,6 +25,9 @@ export default function AiPointPacks({
   run: (action: () => Promise<void>) => void;
   onRefresh: () => Promise<void>;
   expanded?: boolean;
+  /** AI plan dialog, balance below one plan: a fixed card (no fold) that says
+   *  so, with each pack leading on what it buys. */
+  short?: boolean;
   /** Which dialog shows the packs: the `<src>` of the ai_points event. */
   source: AiPointsSource;
 }) {
@@ -49,10 +53,11 @@ export default function AiPointPacks({
     return () => { cancelled = true; };
   }, [native, packs]);
 
-  // Rendered open (`expanded`): the pack list is visible from the start.
+  // Rendered open (`expanded`, or the fixed `short` card): the pack list is
+  // visible from the start.
   useEffect(() => {
-    if (expanded) trackAiPoints('packs_open', source);
-  }, [expanded, source]);
+    if (expanded || short) trackAiPoints('packs_open', source);
+  }, [expanded, short, source]);
 
   const buy = async (pack: PointPack) => {
     if (native) {
@@ -67,15 +72,17 @@ export default function AiPointPacks({
     window.location.assign(url.href);
   };
 
-  return <details open={expanded || undefined} onToggle={(event) => {
-    if (event.currentTarget.open) trackAiPoints('packs_open', source);
-  }}>
-    <summary>{t('Get AI points')}</summary>
-    <p>{t('Point packs are separate from Pro. Prices below include your account discount when available.')}</p>
+  const packList = <>
     <div className="ai-point-packs">{points?.packs.map(pack => {
       const work = packWork(pack, points.features);
+      const price = <>{pack.points.toLocaleString()} {t('points')} · {native
+        ? prices[pack.playProductId] || t('Unavailable')
+        : points.cardCheckout ? `$${(pack.priceCents / 100).toFixed(2)} USD` : t('Unavailable')}</>;
+      const workLine = work && packWorkLine(t('Up to {plans} AI plans or {edits} AI edits'), work);
       // Two lines: .btn is a fixed-height row, so the stacked layout is
-      // .ai-pack in index.css.
+      // .ai-pack in index.css. The short card leads with what the pack buys
+      // and puts points and price underneath; without counts from the worker
+      // the button stays the single points-and-price line.
       return <button
         className={work ? 'btn ai-pack' : 'btn'}
         key={pack.id}
@@ -85,14 +92,28 @@ export default function AiPointPacks({
           trackAiPoints('pack_tap', source);
           run(() => buy(pack));
         }}
-      ><span>{pack.points.toLocaleString()} {t('points')} · {native
-          ? prices[pack.playProductId] || t('Unavailable')
-          : points.cardCheckout ? `$${(pack.priceCents / 100).toFixed(2)} USD` : t('Unavailable')}</span>
-        {work && <span className="ai-pack-work">{packWorkLine(t('Up to {plans} AI plans or {edits} AI edits'), work)}</span>}
+      >{short && work
+          ? <><span className="ai-pack-lead">{workLine}</span><span className="ai-pack-price">{price}</span></>
+          : <><span>{price}</span>{work && <span className="ai-pack-work">{workLine}</span>}</>}
       </button>;
     })}</div>
     {native && <button className="btn" disabled={busy} onClick={() => run(async () => {
       await withPointBalanceRefresh(restorePlayPoints, onRefresh);
     })}>{t('Restore point purchases')}</button>}
+  </>;
+
+  // Short of a plan: a fixed section, so the offer cannot be folded away.
+  if (short) return <section className="ai-packs-short">
+    <h3>{t('Not enough AI points for this plan')}</h3>
+    <p>{t('One-time purchase — no subscription')}</p>
+    {packList}
+  </section>;
+
+  return <details open={expanded || undefined} onToggle={(event) => {
+    if (event.currentTarget.open) trackAiPoints('packs_open', source);
+  }}>
+    <summary>{t('Get AI points')}</summary>
+    <p>{t('Point packs are separate from Pro. Prices below include your account discount when available.')}</p>
+    {packList}
   </details>;
 }

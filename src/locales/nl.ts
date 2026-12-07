@@ -45,6 +45,7 @@ export const NL: Record<string, string> = {
   'Generate': 'Genereren',
   'Save AI image': 'AI-afbeelding opslaan',
   'Get AI points': 'AI-punten kopen',
+  'Not enough AI points for this plan': 'Niet genoeg AI-punten voor dit ontwerp',
   'Point packs are separate from Pro. Prices below include your account discount when available.': 'Puntenpakketten staan los van Pro. De prijzen bevatten je accountkorting indien beschikbaar.',
   'points': 'punten',
   'Unavailable': 'Niet beschikbaar',

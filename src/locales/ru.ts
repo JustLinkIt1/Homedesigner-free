@@ -45,6 +45,7 @@ export const RU: Record<string, string> = {
   'Generate': 'Создать',
   'Save AI image': 'Сохранить ИИ-изображение',
   'Get AI points': 'Купить ИИ-баллы',
+  'Not enough AI points for this plan': 'Не хватает ИИ-баллов для этого плана',
   'Point packs are separate from Pro. Prices below include your account discount when available.': 'Пакеты баллов приобретаются отдельно от Pro. Цены включают скидку аккаунта, если она доступна.',
   'points': 'баллов',
   'Unavailable': 'Недоступно',

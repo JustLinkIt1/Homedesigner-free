@@ -45,6 +45,7 @@ export const JA: Record<string, string> = {
   'Generate': '生成',
   'Save AI image': 'AI画像を保存',
   'Get AI points': 'AIポイントを購入',
+  'Not enough AI points for this plan': 'このプランにはAIポイントが足りません',
   'Point packs are separate from Pro. Prices below include your account discount when available.': 'ポイントパックはProとは別売りです。適用可能な場合、価格にはアカウント割引が含まれます。',
   'points': 'ポイント',
   'Unavailable': '利用不可',

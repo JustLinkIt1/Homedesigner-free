@@ -143,6 +143,31 @@ for (const file of localeFiles) {
 }
 check(`'Set scale' present in all 12 catalogs`, localeFiles.filter((f) => keysOf(f).has('Set scale')).length === 12);
 
+// 1.22.82: the AI plan dialog's short card has one new key (its heading) and
+// reuses the Pro wall's one-time-purchase line. Pin both in all 12 catalogs
+// with the accepted wording.
+{
+  const K1 = 'Not enough AI points for this plan';
+  const LINE = 'One-time purchase — no subscription';
+  const accepted = {
+    de: 'Nicht genug KI-Punkte für diesen Plan', es: 'Faltan puntos de IA para este plano',
+    fr: 'Pas assez de points IA pour ce plan', it: 'Punti IA insufficienti per questo progetto',
+    ja: 'このプランにはAIポイントが足りません', ko: '이 도면에 필요한 AI 포인트가 부족합니다',
+    nl: 'Niet genoeg AI-punten voor dit ontwerp', pl: 'Za mało punktów AI na ten plan',
+    pt: 'Pontos de IA insuficientes para esta planta', ru: 'Не хватает ИИ-баллов для этого плана',
+    tr: 'Bu plan için yeterli yapay zekâ puanınız yok', zh: '此平面图所需的AI积分不足',
+  };
+  check(`'${K1}' is asked for by the app`, used.has(K1) && used.get(K1).includes('AiPointPacks'));
+  check(`'${LINE}' is asked for by the app`, used.has(LINE));
+  check('the short-card heading has an accepted wording for each of the 12 catalogs', localeFiles.every((f) => accepted[f.replace('.ts', '')]) && Object.keys(accepted).length === 12);
+  for (const file of localeFiles) {
+    const lang = file.replace('.ts', '');
+    const src = readFileSync(join(root, 'src', 'locales', file), 'utf8');
+    check(`${lang}: short-card heading is the accepted wording`, src.split(`  '${K1}': '${accepted[lang]}',`).length === 2);
+    check(`${lang}: '${LINE}' translated`, keysOf(file).has(LINE));
+  }
+}
+
 // Sample names reach the projects screen through t(smp.name), a dynamic key the
 // call scan cannot see. Russian had three in English (TASKS cycle 601); pin
 // every sample name there.

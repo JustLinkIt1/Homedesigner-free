@@ -45,6 +45,7 @@ export const TR: Record<string, string> = {
   'Generate': 'Oluştur',
   'Save AI image': 'Yapay zekâ görselini kaydet',
   'Get AI points': 'Yapay zekâ puanı al',
+  'Not enough AI points for this plan': 'Bu plan için yeterli yapay zekâ puanınız yok',
   'Point packs are separate from Pro. Prices below include your account discount when available.': 'Puan paketleri Pro’dan ayrıdır. Fiyatlara varsa hesap indiriminiz dahildir.',
   'points': 'puan',
   'Unavailable': 'Kullanılamıyor',

@@ -45,6 +45,7 @@ export const KO: Record<string, string> = {
   'Generate': '생성',
   'Save AI image': 'AI 이미지 저장',
   'Get AI points': 'AI 포인트 구매',
+  'Not enough AI points for this plan': '이 도면에 필요한 AI 포인트가 부족합니다',
   'Point packs are separate from Pro. Prices below include your account discount when available.': '포인트 팩은 Pro와 별도입니다. 가능한 경우 가격에 계정 할인이 포함됩니다.',
   'points': '포인트',
   'Unavailable': '사용 불가',

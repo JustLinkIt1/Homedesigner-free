@@ -187,11 +187,11 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
     shortChecked.current = true;
     if (available && cost !== undefined && !enough) trackAiPoints('short', 'plan');
   }, [points, available, cost, enough]);
-  // Short of one plan: the packs are shown open where the user is looking,
+  // Short of one plan: the packs are a fixed card where the user is looking,
   // not collapsed under the form. Same test as the `short` event above.
   const short = !!points && available && cost !== undefined && !enough;
   const packs = (
-    <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" expanded={short} />
+    <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" short={short} />
   );
   const needed = minimumArea(brief);
   const tooSmall = brief.areaSqm < needed;
