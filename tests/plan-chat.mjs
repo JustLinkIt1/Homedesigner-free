@@ -336,6 +336,8 @@ for (const s of SAMPLES) {
   const price = /plan_chat:\s*\{\s*points:\s*(\d+),\s*maxCostUsd:\s*([0-9.]+)/.exec(points);
   const usdPerPoint = Number(/USD_PER_POINT = ([0-9.]+)/.exec(points)[1]);
   check('the capability list the app sends fits the server cap with room to grow', capabilityBrief().length <= chat.MAX_CHAT_CAPABILITY_CHARS - 300, `${capabilityBrief().length}`);
+  // 1.22.81 (EXEC cycle 639): room for about 40 more catalogue types (about 14 characters each) on top of the margin.
+  check('the capability cap has room for 40 more catalogue types', chat.MAX_CHAT_CAPABILITY_CHARS - capabilityBrief().length >= 300 + 40 * 14, `${capabilityBrief().length} of ${chat.MAX_CHAT_CAPABILITY_CHARS}`);
   const dialog = readFileSync(join(root, 'src/components/AiChatDialog.tsx'), 'utf-8');
   check('app and server agree on the plan text cap', dialog.includes(`const MAX_PLAN_CHARS = ${chat.MAX_CHAT_PLAN_CHARS};`));
   // The instructions as sent, plus every capped input at its cap, plus labels and the Pro line.

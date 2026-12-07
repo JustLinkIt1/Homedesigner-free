@@ -17,12 +17,18 @@
  */
 
 /** Output cap. Operations are one short line each (about 20 tokens), so this
- *  leaves room for a long list of edits plus a little thinking. */
-export const CHAT_MAX_TOKENS = 880;
+ *  leaves room for a long list of edits plus a little thinking. 880 until 1.22.81;
+ *  40 tokens went to the larger capability list below so the worst case stays
+ *  inside plan_chat.maxCostUsd (the 9 live calls to 7 Dec used at most 535). */
+export const CHAT_MAX_TOKENS = 840;
 /** Input caps, in characters. With the instructions below these bound a call;
  *  see the price in points.ts and the worst-case check in tests/plan-chat.mjs. */
 export const MAX_CHAT_PLAN_CHARS = 7000;
-export const MAX_CHAT_CAPABILITY_CHARS = 4000;
+/** The app's capability list (planChat.ts capabilityBrief). 4000 until 1.22.81, when the
+ *  list stood at 3690 and each new catalogue type adds about 13 characters; 4800 leaves
+ *  room for about 60 more before the test's 300-character margin. Over the cap the
+ *  route answers 400 "The request could not be read." before any points are taken. */
+export const MAX_CHAT_CAPABILITY_CHARS = 4800;
 export const MAX_CHAT_REQUEST_CHARS = 300;
 /** The last few turns of the conversation, so "do it your way" has a referent. */
 export const MAX_CHAT_HISTORY_CHARS = 800;
