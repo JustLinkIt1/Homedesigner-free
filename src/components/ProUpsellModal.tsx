@@ -5,13 +5,13 @@ import {
 } from 'lucide-react';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
-import { isWebBillingConfigured, type ProFeature, type ProTrigger } from '../lib/pro';
+import { isWebBillingConfigured, type ProFeature, type ProPlanID, type ProTrigger } from '../lib/pro';
 import { useAuthStore } from '../store/authStore';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
 import { confirmDialog, toast } from '../lib/ui';
 import { trackEvent, trackProWallLater } from '../lib/events';
-import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
+import { bestValuePlanID, continueWithPlan, defaultPlanID, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import Modal from './Modal';
 
 const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blurb: string }> = {
@@ -219,32 +219,30 @@ export default function ProUpsellModal() {
   // but the same Continue button with its price, so the price is seen before sign-in.
   const showSingleSignedOutPlan = !native && webBilling && shownPlans.length === 1 && (!signedIn || checkoutHandoff);
   const showContinue = showPlanChoices || showSingleSignedOutPlan;
-  const [selectedPlanID, setSelectedPlanID] = useState<'monthly' | 'yearly' | 'lifetime' | null>(null);
+  // "Best value" has to be true at the prices the store actually returns
+  // (bestValuePlanID: Lifetime once it costs no more than two years of Yearly).
+  const bestValueID = useMemo(() => bestValuePlanID(shownPlans), [shownPlans]);
+  const [selectedPlanID, setSelectedPlanID] = useState<ProPlanID | null>(null);
+  // Set by a tap on a plan; cleared when the wall closes. Until the user taps,
+  // the selection follows the default (defaultPlanID: the plan kept from
+  // before sign-in, else the badged plan), so prices that arrive late move it
+  // along with the badge. A tap is never overridden.
+  const userPickedPlan = useRef(false);
   useEffect(() => {
-    if (!showContinue) return;
-    setSelectedPlanID((current) => shownPlans.some((plan) => plan.id === current)
-      ? current
-      : shownPlans.find((plan) => plan.id === pendingPlanID)?.id ??
-        shownPlans.find((plan) => plan.id === 'yearly')?.id ??
-        shownPlans.find((plan) => plan.id === 'lifetime')?.id ??
-        shownPlans[0]?.id ?? null);
-  }, [shownPlans, showContinue, pendingPlanID]);
-  const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
-  // "Best value" has to be true at the prices the store actually returns.
-  // Lifetime wins once it costs no more than two years of Yearly — at the
-  // current Play prices (€7.99 a year, €14.99 lifetime, 28 Nov) it pays for itself in
-  // well under two years, and a badge on Yearly would mislead.
-  const bestValueID = useMemo(() => {
-    const yearly = shownPlans.find((plan) => plan.id === 'yearly');
-    const lifetime = shownPlans.find((plan) => plan.id === 'lifetime');
-    if (
-      yearly?.priceMicros && lifetime?.priceMicros && yearly.currency &&
-      yearly.currency === lifetime.currency && lifetime.priceMicros <= yearly.priceMicros * 2
-    ) {
-      return 'lifetime';
+    if (!open) {
+      userPickedPlan.current = false;
+      return;
     }
-    return yearly ? 'yearly' : null;
-  }, [shownPlans]);
+    if (!showContinue) return;
+    setSelectedPlanID((current) => userPickedPlan.current && shownPlans.some((plan) => plan.id === current)
+      ? current
+      : defaultPlanID(shownPlans, pendingPlanID, bestValueID));
+  }, [open, shownPlans, showContinue, pendingPlanID, bestValueID]);
+  const pickPlan = (planID: ProPlanID) => {
+    userPickedPlan.current = true;
+    setSelectedPlanID(planID);
+  };
+  const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
   const comparison = useMemo(() => {
     const monthly = shownPlans.find((plan) => plan.id === 'monthly');
     const yearly = shownPlans.find((plan) => plan.id === 'yearly');
@@ -373,7 +371,7 @@ export default function ProUpsellModal() {
                 <button
                   key={plan.id}
                   className={`pro-plan${plan.id === bestValueID ? ' recommended' : ''}${selectedPlanID === plan.id ? ' selected' : ''}`}
-                  onClick={() => setSelectedPlanID(plan.id)}
+                  onClick={() => pickPlan(plan.id)}
                   disabled={actionBusy}
                   aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
                   aria-pressed={selectedPlanID === plan.id}

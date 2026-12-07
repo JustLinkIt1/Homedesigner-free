@@ -26,7 +26,7 @@ writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
 export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans } from '${rootImport}/src/lib/pro.ts';
-export { wallPlans, isSignedOutPlanWall, continueWithPlan, signInFromWall } from '${rootImport}/src/lib/webCheckout.ts';
+export { wallPlans, isSignedOutPlanWall, continueWithPlan, signInFromWall, bestValuePlanID, defaultPlanID } from '${rootImport}/src/lib/webCheckout.ts';
 export { flush, trackEvent, PRO_CHECKOUT_STAGES } from '${rootImport}/src/lib/events.ts';
 `);
 
@@ -134,7 +134,7 @@ try {
 }
 const {
   useProStore, useAuthStore, setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue,
-  loadSignedOutWebPlans, wallPlans, isSignedOutPlanWall, continueWithPlan, signInFromWall, flush, trackEvent, PRO_CHECKOUT_STAGES,
+  loadSignedOutWebPlans, wallPlans, isSignedOutPlanWall, continueWithPlan, signInFromWall, bestValuePlanID, defaultPlanID, flush, trackEvent, PRO_CHECKOUT_STAGES,
 } = mod;
 
 let failures = 0;
@@ -361,6 +361,44 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
     rc.purchases.length === 1 && rc.purchases[0].user === 'google:sub-1p' && rc.purchases[0].pkg === 'l'
     && !rc.configs.includes('homedesignerapp-web-pricing'), JSON.stringify(rc));
   check('funnel stages are the same as for the grid', stagesOf(await drain()) === 'signin_click,signin_ok,checkout_open,paid');
+}
+
+// ---- The plan the wall opens with is the badged one (EXEC cycle 620/636) ----
+{
+  console.log('default plan');
+  const plan = (id, price, currency = 'EUR') => ({ id, label: id, priceLabel: `${price}`, priceMicros: Math.round(price * 1_000_000), currency });
+  // What the sheet selects when it opens with these store prices, the user not having tapped.
+  const opensWith = (plans, pending = null) => defaultPlanID(plans, pending, bestValuePlanID(plans));
+  const play = [plan('monthly', 1.99), plan('yearly', 7.99), plan('lifetime', 14.99)]; // 28 Nov Play prices
+  check('lifetime <= 2x yearly: the badge is on Lifetime', bestValuePlanID(play) === 'lifetime');
+  check('lifetime <= 2x yearly: the screen opens with Lifetime selected', opensWith(play) === 'lifetime');
+  const atTwice = [plan('monthly', 1.99), plan('yearly', 10), plan('lifetime', 20)];
+  check('lifetime exactly 2x yearly still opens on Lifetime', opensWith(atTwice) === 'lifetime' && bestValuePlanID(atTwice) === 'lifetime');
+  const web = [plan('monthly', 4.99), plan('yearly', 29.99), plan('lifetime', 69.99)];
+  check('lifetime > 2x yearly: the badge is on Yearly', bestValuePlanID(web) === 'yearly');
+  check('lifetime > 2x yearly: the screen opens with Yearly selected', opensWith(web) === 'yearly');
+  check('a pendingPlanID still wins over the badge',
+    opensWith(play, 'monthly') === 'monthly' && opensWith(play, 'yearly') === 'yearly' && opensWith(web, 'lifetime') === 'lifetime');
+  check('a pendingPlanID not on sale falls through to the badge', opensWith(play.filter((p) => p.id !== 'monthly'), 'monthly') === 'lifetime');
+  const mixed = [plan('yearly', 7.99, 'EUR'), plan('lifetime', 14.99, 'USD')];
+  check('different currencies: no Lifetime badge, opens on Yearly', bestValuePlanID(mixed) === 'yearly' && opensWith(mixed) === 'yearly');
+  const noPrices = ['monthly', 'yearly', 'lifetime'].map((id) => ({ id, label: id, priceLabel: '' }));
+  check('no prices: opens on Yearly as before', opensWith(noPrices) === 'yearly');
+  const noYearly = [plan('monthly', 1.99), plan('lifetime', 14.99)];
+  check('no Yearly on sale: no badge, falls back to Lifetime', bestValuePlanID(noYearly) === null && opensWith(noYearly) === 'lifetime');
+  check('only Monthly: falls back to the first plan', opensWith([plan('monthly', 1.99)]) === 'monthly' && opensWith([]) === null);
+  // Wiring (source scan): the sheet uses the same two functions, the badge
+  // declared before the effect, and a tap on a plan is kept over the default.
+  const modal = readFileSync(join(root, 'src/components/ProUpsellModal.tsx'), 'utf8');
+  const best = modal.indexOf('const bestValueID = useMemo(() => bestValuePlanID(shownPlans), [shownPlans]);');
+  const effect = modal.indexOf('defaultPlanID(shownPlans, pendingPlanID, bestValueID)');
+  check('the sheet badges and selects with bestValuePlanID / defaultPlanID, badge computed first', best > 0 && effect > best);
+  check('a user tap is kept: the tap sets userPickedPlan and the default applies only without it',
+    /onClick=\{\(\) => pickPlan\(plan\.id\)\}/.test(modal) && /userPickedPlan\.current = true;\s*setSelectedPlanID\(planID\);/.test(modal)
+    && /userPickedPlan\.current && shownPlans\.some\(\(plan\) => plan\.id === current\)\s*\? current\s*: defaultPlanID/.test(modal)
+    && !/onClick=\{\(\) => setSelectedPlanID/.test(modal));
+  check('closing the wall forgets the tap, so the next open starts on the default',
+    /if \(!open\) \{\s*userPickedPlan\.current = false;\s*return;\s*\}/.test(modal));
 }
 
 // ---- pro_checkout carries a stage and nothing else ---------------------------
