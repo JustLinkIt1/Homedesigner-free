@@ -178,6 +178,27 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
   check(EMAIL_OPTIN_DETAILS.every((d) => server.includes(`'${d}'`)) && server.includes("'email_optin'"), 'the worker accepts the same email_optin details');
 }
+// 3D "Time of day" slider (1.22.79): sun carries only 'moved', once per app session.
+{
+  sent.length = 0;
+  trackEvent('sun', 'moved', { once: true });
+  trackEvent('sun', 'moved', { once: true });
+  trackEvent('sun', '12.5');
+  trackEvent('sun', '06:30');
+  trackEvent('sun', 'MOVED');
+  trackEvent('sun');
+  await flush();
+  const sun = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'sun');
+  check(sun.length === 1 && sun[0].detail === 'moved' && Object.keys(sun[0]).sort().join() === 'detail,event',
+    'sun sends { event, detail: moved } once per session and drops any other detail');
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  check(/^\s*'sun',$/m.test(server) && server.includes("sun: new Set(['moved'])"), 'the worker accepts sun with the detail moved');
+  const app = readFileSync('src/App.tsx', 'utf8');
+  const sliders = [...app.matchAll(/<label className="sun-slider"[\s\S]*?<\/label>/g)].map((m) => m[0]);
+  check(sliders.length === 2 && sliders.every((s) => s.includes("trackEvent('sun', 'moved', { once: true })")),
+    'both Time of day sliders (desktop bar and phone View popover) send sun moved, once');
+  check(!/trackEvent\('sun', (?!'moved', \{ once: true \}\))/.test(app), 'nothing sends sun with another detail or without once');
+}
 // AI point packs (1.22.73): ai_points carries only <short|packs_open|pack_tap>:<dialog>.
 {
   sent.length = 0;

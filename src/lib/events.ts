@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of twelve fixed event names with a short slug. What is NEVER used: the
+// and one of fourteen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -15,7 +15,7 @@ import { initFirst3D } from './first3d';
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points';
+  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun';
 
 /** The only details `pro_checkout` may carry: the step reached on the web Pro
  * checkout, never a price, plan, id, email or account. */
@@ -305,6 +305,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
     // And for ai_points: only <short|packs_open|pack_tap>:<dialog>.
     if (event === 'ai_points' && !AI_POINTS_DETAILS.includes(detail ?? '')) return;
+    // And for sun (1.22.79): only that the 3D "Time of day" slider was moved, never the time.
+    if (event === 'sun' && detail !== 'moved') return;
     if (opts.once) {
       const key = opts.once === 'detail' ? `${event}|${detail ?? ''}` : event;
       if (firedThisSession.has(key)) return;

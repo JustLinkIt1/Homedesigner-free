@@ -20,6 +20,9 @@ export const HD_EVENT_NAMES = new Set([
   // 1.22.73: AI point packs. Only <short|packs_open|pack_tap>:<dialog>; never
   // a pack id, price, balance or purchase result.
   'ai_points',
+  // 1.22.79: the 3D "Time of day" slider was moved, once per app session.
+  // Only the fixed detail 'moved'; never the time chosen.
+  'sun',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
@@ -31,6 +34,7 @@ export const HD_EVENT_NAMES = new Set([
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
+  sun: new Set(['moved']),
   ai_points: new Set([
     'short:plan', 'short:chat', 'short:design', 'short:render', 'short:account',
     'packs_open:plan', 'packs_open:chat', 'packs_open:design', 'packs_open:render', 'packs_open:account',

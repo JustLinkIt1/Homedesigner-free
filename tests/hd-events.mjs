@@ -84,7 +84,19 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 13 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export'), 'thirteen event names (ai_points since 1.22.73), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 14 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export'), 'fourteen event names (sun since 1.22.79), pro_checkout among them');
+  // 1.22.79: sun, the 3D "Time of day" slider was moved. Detail 'moved' and nothing else.
+  {
+    const sunInstall = '2f7c9e1b-5a3d-4b86-9e02-c4d8a1f6b3e5';
+    check(HD_EVENT_NAMES.has('sun') && HD_EVENT_DETAILS.sun.size === 1 && HD_EVENT_DETAILS.sun.has('moved'), 'sun allows exactly the detail moved');
+    const n = count();
+    check((await post({ ...good, install: sunInstall, events: [{ event: 'sun', detail: 'moved' }] }, T)).status === 202 && count() === n + 1, 'sun moved is stored');
+    for (const detail of ['12', '12.5', '06:30', 'MOVED', 'moved:12', 'night', 'dragged']) {
+      const m = count();
+      check((await post({ ...good, install: sunInstall, events: [{ event: 'sun', detail }] }, T)).status !== 202 && count() === m, `sun ${detail} is refused`);
+    }
+    check((await post({ ...good, install: sunInstall, events: [{ event: 'sun' }] }, T)).status !== 202, 'sun without a detail is refused');
+  }
   // 1.22.73: ai_points, its detail <short|packs_open|pack_tap>:<dialog> and nothing else.
   {
     const aiInstall = '6b1e3d9a-4c27-4f85-a0d3-7e9c2b5f1a48';

@@ -961,7 +961,7 @@ export default function App() {
                           max={24}
                           step={0.5}
                           value={sunTime}
-                          onChange={(e) => setSunTime(Number(e.target.value))}
+                          onChange={(e) => { setSunTime(Number(e.target.value)); trackEvent('sun', 'moved', { once: true }); }}
                           aria-label={t('Time of day')}
                         />
                         <span className="sun-time">{`${String(Math.floor(sunTime)).padStart(2, '0')}:${sunTime % 1 ? '30' : '00'}`}</span>
@@ -1058,7 +1058,7 @@ export default function App() {
                           max={24}
                           step={0.5}
                           value={sunTime}
-                          onChange={(e) => setSunTime(Number(e.target.value))}
+                          onChange={(e) => { setSunTime(Number(e.target.value)); trackEvent('sun', 'moved', { once: true }); }}
                           aria-label={t('Time of day')}
                         />
                         <span className="sun-time">{`${String(Math.floor(sunTime)).padStart(2, '0')}:${sunTime % 1 ? '30' : '00'}`}</span>
