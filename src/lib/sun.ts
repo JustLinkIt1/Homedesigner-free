@@ -1,6 +1,9 @@
 /**
  * Sun model: map a 0..24h clock to a light direction, colour and intensities.
- * The sun rises in the east (−x), peaks south-high at noon, sets west (+x);
+ * Compass follows the plan: the top of the 2D plan is north (as in planChat and
+ * parapetWalls), and a plan point (x, y) sits at (x, ·, y) in 3D, so east is +x
+ * and south is +z. The sun rises in the east (+x, plan right), peaks south-high
+ * at noon (+z, plan bottom) and sets in the west (−x, plan left);
  * colour warms toward sunrise/sunset and the whole rig dims into night so
  * artificial fixtures take over. After dark the key light becomes a faint, cool
  * moon so the building keeps its shape instead of sinking into a murky orange
@@ -23,14 +26,15 @@ export function sunModel(t: number) {
   // mid-afternoon; dawn and dusk are all but unchanged (sin scales, not clamps).
   const elevRad = Math.max(0.105, Math.asin(Math.min(1, day) * SUN_PEAK_SIN));
   // Azimuth sweeps east -> south -> west, so the lit face and the shadow
-  // direction actually change through the day instead of sitting behind the
-  // default camera all the time.
+  // direction actually change through the day. The default camera stands
+  // south-east of the plan, so it sees the sunlit side from morning to
+  // mid-afternoon and shadows fall away from it, to the north.
   const az = ((t - 6) / 12 - 0.5) * Math.PI; // -PI/2 sunrise, 0 south, +PI/2 sunset
   const ce = Math.cos(elevRad);
   const sunDir: [number, number, number] = [
-    ce * Math.sin(az), // east(-x) -> west(+x)
+    -ce * Math.sin(az), // east (+x, plan right) -> west (-x, plan left)
     Math.sin(elevRad),
-    -ce * Math.cos(az), // due south(-z) at midday
+    ce * Math.cos(az), // due south (+z, the bottom of the plan) at midday
   ];
   // Moonlight: 0 at sunset/sunrise, full an hour into the night. The key light
   // is all but off at the hand-over, so swapping its direction never pops.
@@ -57,5 +61,8 @@ export function sunModel(t: number) {
 /** sin of the sun's peak altitude (58 deg, a temperate-latitude summer noon). */
 const SUN_PEAK_SIN = 0.848;
 
-/** A high, front-left moon: keeps night shadows short and the model readable. */
+/**
+ * A high moon in the south-west sky (front-left of the default camera): keeps
+ * night shadows short and the model readable.
+ */
 const MOON_DIR: [number, number, number] = [-0.4, 0.76, 0.51];
