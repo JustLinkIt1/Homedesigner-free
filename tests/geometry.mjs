@@ -290,6 +290,22 @@ const allFinite = (built) =>
   check('roof: footprint offsets by half-wall + overhang', near(area, (500 + 2 * d) * (400 + 2 * d), 1), `got ${area}`);
   check('roof: no walls means no footprint', roofFootprint([], 45) === null);
 }
+{
+  // A flat roof's eaves reach the full overhang even where a wall jogs: an
+  // 800 x 600 box with a 60 cm step cut out of one corner.
+  const stepped = [{x:0,y:0},{x:800,y:0},{x:800,y:540},{x:740,y:540},{x:740,y:600},{x:0,y:600}];
+  const walls = wallsOf(stepped);
+  const span = (p) => [Math.min(...p.map((q) => q.x)), Math.max(...p.map((q) => q.x)), Math.min(...p.map((q) => q.y)), Math.max(...p.map((q) => q.y))];
+  const held = span(roofOutlines(walls, 100, false).eave);
+  const full = span(roofOutlines(walls, 100, false, true).eave);
+  check('roof: the plain offset holds back at a jog', held[0] > -60, JSON.stringify(held));
+  check('roof: a flat roof reaches the full overhang past a jog',
+    near(full[0], -106, 0.5) && near(full[1], 906, 0.5) && near(full[2], -106, 0.5) && near(full[3], 706, 0.5), JSON.stringify(full));
+  check('roof: within the safe distance the two offsets agree',
+    JSON.stringify(roofOutlines(walls, 10, false).eave) === JSON.stringify(roofOutlines(walls, 10, false, true).eave));
+  const built = buildRoofGeometry(roofOutlines(walls, 100, false, true).eave, null, roofDef({ type: 'flat', thickness: 20 }), 2.7);
+  check('roof: the merged outline builds a slab', !!built && built.geometry.getAttribute('position').count > 0);
+}
 
 // ---- gable/shed end infill ------------------------------------------------
 // Without this the roof clears the wall top by `overhang * tan(pitch)` and you

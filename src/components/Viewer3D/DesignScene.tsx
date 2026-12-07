@@ -790,8 +790,37 @@ function WindowDressing({ cx, sill, w, h, thickness, outSide }: { cx: number; si
   );
 }
 
+/** A glazed sectional garage door, shown shut: four rows of frosted panels in
+ *  a black aluminium grid. The panels are milky by day and glow from dusk, as
+ *  the windows do. `z` is the door plane and `face` the side it is seen from. */
+function GlazedGarageDoor({ cx, w, h, z, face }: { cx: number; w: number; h: number; z: number; face: number }) {
+  const glow = useNightGlow();
+  const rows = 4;
+  const cols = Math.max(2, Math.round(w / 1.0));
+  const rail = 0.055;
+  const cw = (w * 0.995 - rail) / cols;
+  const rh = (h - rail) / rows;
+  return (
+    <group>
+      <mesh position={[cx, h / 2, z]} castShadow receiveShadow>
+        <boxGeometry args={[w * 0.995, h, 0.04]} />
+        <meshStandardMaterial {...STEEL_MAT} />
+      </mesh>
+      {Array.from({ length: rows * cols }, (_, i) => {
+        const c = i % cols, r = Math.floor(i / cols);
+        return (
+          <mesh key={i} position={[cx - (w * 0.995) / 2 + rail / 2 + cw * (c + 0.5), rail / 2 + rh * (r + 0.5), z + face * 0.012]}>
+            <boxGeometry args={[cw - rail, rh - rail, 0.03]} />
+            <meshStandardMaterial color="#dfe6e6" roughness={0.3} metalness={0.05} emissive="#ffd9a0" emissiveIntensity={glow * 0.9} />
+          </mesh>
+        );
+      })}
+    </group>
+  );
+}
+
 /** One closed, glazed door leaf (a French door or a back door), centred on `x`. */
-function GlazedLeaf({ x, w, h, outSide, steel = false }: { x: number; w: number; h: number; outSide: 1 | -1; steel?: boolean }) {
+function GlazedLeaf({ x, w, h, outSide, steel = false, bars = steel }: { x: number; w: number; h: number; outSide: 1 | -1; steel?: boolean; bars?: boolean }) {
   const stile = steel ? 0.05 : 0.075;
   const top = steel ? 0.05 : 0.09;
   const bottom = steel ? 0.1 : 0.2;
@@ -806,7 +835,7 @@ function GlazedLeaf({ x, w, h, outSide, steel = false }: { x: number; w: number;
   );
   return (
     <group position={[x, 0, 0]}>
-      {steel && <GlazingBars x={0} y={glassY} w={w - stile * 2} h={glassH} cols={2} rows={Math.max(2, Math.round(glassH / 0.5))} depth={d * 0.8} />}
+      {bars && <GlazingBars x={0} y={glassY} w={w - stile * 2} h={glassH} cols={2} rows={Math.max(2, Math.round(glassH / 0.5))} depth={d * 0.8} />}
       {bar('l', -w / 2 + stile / 2, h / 2, stile, h * 0.995)}
       {bar('r', w / 2 - stile / 2, h / 2, stile, h * 0.995)}
       {bar('t', 0, h - top / 2, w - stile * 2, top)}
@@ -838,7 +867,9 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
     return <FrontDoor file="front_glazed" cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
   }
 
-  const steel = o.frame === 'black';
+  // Both dark frames share the slim sections; only `black` carries glazing bars.
+  const steel = o.frame === 'black' || o.frame === 'slim';
+  const bars = o.frame === 'black';
   if (o.type === 'door') {
     const leftX = (centreCm - o.width / 2) * M;
     const rightX = (centreCm + o.width / 2) * M;
@@ -905,6 +936,14 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       const face = exterior ? outSide : 1;
       const curtainH = garage ? h : h - 0.18;
       const rows = garage ? 4 : Math.max(8, Math.round(curtainH / 0.1));
+      if (garage && steel) {
+        return (
+          <group>
+            {jambs}
+            <GlazedGarageDoor cx={cx} w={w} h={curtainH} z={z} face={face} />
+          </group>
+        );
+      }
       return (
         <group>
           {jambs}
@@ -986,7 +1025,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
               />
             </mesh>
             {exterior && <GlassSheenPlane x={0} y={ph / 2} z={outSide * 0.008} w={pw - bar * 2} h={ph - bar * 2} outSide={outSide} />}
-            {steel && <GlazingBars x={0} y={ph / 2} w={pw - bar * 2} h={ph - bar * 2} cols={2} rows={Math.max(2, Math.round(ph / 0.52))} depth={0.03} />}
+            {bars && <GlazingBars x={0} y={ph / 2} w={pw - bar * 2} h={ph - bar * 2} cols={2} rows={Math.max(2, Math.round(ph / 0.52))} depth={0.03} />}
             {/* stiles */}
             <mesh position={[-half + bar / 2, ph / 2, 0]} castShadow>
               <boxGeometry args={[bar, ph, 0.045]} />{frameMat}
@@ -1037,8 +1076,8 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
             <boxGeometry args={[w + 0.04, 0.04, thickness * 1.05]} />
             <meshStandardMaterial {...casing} />
           </mesh>
-          <GlazedLeaf x={cx - leaf / 2 - 0.003} w={leaf} h={h} outSide={outSide} steel={steel} />
-          <GlazedLeaf x={cx + leaf / 2 + 0.003} w={leaf} h={h} outSide={outSide} steel={steel} />
+          <GlazedLeaf x={cx - leaf / 2 - 0.003} w={leaf} h={h} outSide={outSide} steel={steel} bars={bars} />
+          <GlazedLeaf x={cx + leaf / 2 + 0.003} w={leaf} h={h} outSide={outSide} steel={steel} bars={bars} />
         </group>
       );
     }
@@ -1092,7 +1131,8 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
   const td = thickness * 0.6;
   const plain = o.style !== 'sliding' && o.style !== 'casement' && o.style !== 'french';
   // Lights no wider than a real casement, and a transom on a tall window.
-  const lights = (exterior || steel) && plain ? Math.max(1, Math.round(w / 0.68)) : 1;
+  // Slim aluminium carries wide panes; timber and steel keep casement widths.
+  const lights = (exterior || steel) && plain ? Math.max(1, Math.round(w / (steel && !bars ? 1.3 : 0.68))) : 1;
   // A steel window is divided by its glazing bars instead of a transom.
   const transom = !steel && exterior && plain && h >= 1.15;
   const fm = steel ? STEEL_MAT : { color: TRIM, roughness: 0.7 };
@@ -1104,17 +1144,18 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       {exterior && (
         <OutsideGlass x={cx} y={sill + h / 2} z={outSide * (td * 0.25 + 0.004)} w={w} h={h} outSide={outSide} nightOnly={o.style === 'casement'} />
       )}
-      {exterior && <WindowDressing cx={cx} sill={sill} w={w} h={h} thickness={thickness} outSide={outSide} />}
+      {/* A slim aluminium window sits in the wall with no stone head or sill. */}
+      {exterior && (bars || !steel) && <WindowDressing cx={cx} sill={sill} w={w} h={h} thickness={thickness} outSide={outSide} />}
       {Array.from({ length: lights - 1 }, (_, i) => (
         <mesh key={`mullion-${i}`} position={[cx - w / 2 + ((i + 1) * w) / lights, sill + h / 2, 0]} castShadow>
           <boxGeometry args={[0.04, h, td * 0.9]} />
           <meshStandardMaterial {...fm} />
         </mesh>
       ))}
-      {steel && plain && Array.from({ length: lights }, (_, i) => (
+      {bars && plain && Array.from({ length: lights }, (_, i) => (
         <GlazingBars key={`bars-${i}`} x={cx - w / 2 + ((i + 0.5) * w) / lights} y={sill + h / 2} w={w / lights} h={h} cols={w / lights > 0.5 ? 2 : 1} rows={barRows} depth={td * 0.7} />
       ))}
-      {steel && o.style === 'french' && <GlazingBars x={cx} y={sill + h / 2} w={w} h={h} cols={1} rows={Math.max(2, Math.round(h / 0.52))} depth={td * 0.7} />}
+      {bars && o.style === 'french' && <GlazingBars x={cx} y={sill + h / 2} w={w} h={h} cols={1} rows={Math.max(2, Math.round(h / 0.52))} depth={td * 0.7} />}
       {transom && (
         <mesh position={[cx, sill + h * 0.72, 0]} castShadow>
           <boxGeometry args={[w, 0.04, td * 0.9]} />
@@ -1227,8 +1268,8 @@ function WingRoof({ room, top }: { room: Room; top: number }) {
  * is cut out of it (canopyOutline, lib/stairCut.ts): a hole when the stair is
  * wholly under it, a notch when it crosses the edge, no slab at all when the
  * stair covers it. */
-function CanopyRoof({ room, stairs, top, depth }: { room: Room; stairs: FurnitureItem[]; top: number; depth: number }) {
-  const geometry = useMemo(() => {
+function CanopyRoof({ room, stairs, top, depth, color = '#e9e6df', boarded = false }: { room: Room; stairs: FurnitureItem[]; top: number; depth: number; color?: string; boarded?: boolean }) {
+  const built = useMemo(() => {
     const ring = <T extends THREE.Path>(path: T, points: Point[]): T => {
       points.forEach((p, i) => {
         if (i === 0) path.moveTo(p.x * M, p.y * M);
@@ -1242,14 +1283,30 @@ function CanopyRoof({ room, stairs, top, depth }: { room: Room; stairs: Furnitur
       shape.holes = holes.map((hole) => ring(new THREE.Path(), hole));
       return shape;
     });
-    return shapes.length ? new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false }) : null;
-  }, [room.points, stairs, depth]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => () => geometry?.dispose(), [geometry]);
-  if (!geometry) return null;
+    if (!shapes.length) return null;
+    return {
+      slab: new THREE.ExtrudeGeometry(shapes, { depth, bevelEnabled: false }),
+      // The lining under it: the same outline, flat, its UVs in plan metres.
+      under: boarded ? new THREE.ShapeGeometry(shapes) : null,
+    };
+  }, [room.points, stairs, depth, boarded]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => {
+    built?.slab.dispose();
+    built?.under?.dispose();
+  }, [built]);
+  const boards = useMemo(() => (boarded ? soffitTexture() : null), [boarded]);
+  if (!built) return null;
   return (
-    <mesh geometry={geometry} rotation={[Math.PI / 2, 0, 0]} position={[0, top, 0]} castShadow receiveShadow>
-      <meshStandardMaterial color="#e9e6df" roughness={0.8} metalness={0} />
-    </mesh>
+    <>
+      <mesh geometry={built.slab} rotation={[Math.PI / 2, 0, 0]} position={[0, top, 0]} castShadow receiveShadow>
+        <meshStandardMaterial color={color} roughness={0.8} metalness={0} />
+      </mesh>
+      {built.under && (
+        <mesh geometry={built.under} rotation={[Math.PI / 2, 0, 0]} position={[0, top - depth - 0.004, 0]} receiveShadow>
+          <meshStandardMaterial map={boards} roughness={0.8} side={THREE.DoubleSide} />
+        </mesh>
+      )}
+    </>
   );
 }
 
@@ -1410,6 +1467,45 @@ function splitRoof(source: THREE.BufferGeometry): { top: THREE.BufferGeometry; t
   return { top: make(out.top), trim: make(out.trim) };
 }
 
+/** Cedar boards for the underside of the eaves, one metre to the image. */
+function soffitTexture(): THREE.Texture {
+  const t = customTexture(materialUrl('cedar_cladding'));
+  t.repeat.set(1, 1);
+  return t;
+}
+
+/**
+ * The trim, split again: the boards that stand on edge (fascia, bargeboards)
+ * and the ones you look up at from under the eaves (the soffit). The soffit
+ * gets plan-metre UVs so boards laid on it come out at their real width.
+ */
+function splitSoffit(source: THREE.BufferGeometry): { fascia: THREE.BufferGeometry; soffit: THREE.BufferGeometry } {
+  const geo = source.index ? source.toNonIndexed() : source;
+  const pos = geo.getAttribute('position');
+  const fascia: number[] = [], soffit: number[] = [], uv: number[] = [];
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3(), e = new THREE.Vector3();
+  for (let i = 0; i + 2 < pos.count; i += 3) {
+    a.fromBufferAttribute(pos, i);
+    b.fromBufferAttribute(pos, i + 1);
+    c.fromBufferAttribute(pos, i + 2);
+    n.subVectors(b, a).cross(e.subVectors(c, a)).normalize();
+    const under = Math.abs(n.y) > 0.25;
+    for (const v of [a, b, c]) {
+      (under ? soffit : fascia).push(v.x, v.y, v.z);
+      if (under) uv.push(v.x, v.z);
+    }
+  }
+  if (geo !== source) geo.dispose();
+  const f = new THREE.BufferGeometry();
+  f.setAttribute('position', new THREE.Float32BufferAttribute(fascia, 3));
+  f.computeVertexNormals();
+  const u = new THREE.BufferGeometry();
+  u.setAttribute('position', new THREE.Float32BufferAttribute(soffit, 3));
+  u.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  u.computeVertexNormals();
+  return { fascia: f, soffit: u };
+}
+
 /** A roof window: a frame set into the covering with dark glass in it. */
 function RoofWindow({ light, lift = 0 }: { light: RoofLight; lift?: number }) {
   const quaternion = useMemo(() => {
@@ -1536,12 +1632,25 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
   useEffect(() => () => tiles?.dispose(), [tiles]);
   // Under the tiles the deck is only seen down the pans, in their shade.
   const deckColor = useMemo(() => '#' + new THREE.Color(roof.color).multiplyScalar(0.55).getHexString(), [roof.color]);
+  // Wood under the eaves: the soffit comes out of the trim and is boarded.
+  const boarded = useMemo(() => (parts && roof.soffit === 'wood' ? splitSoffit(parts.trim) : null), [parts, roof.soffit]);
+  useEffect(() => () => {
+    boarded?.fascia.dispose();
+    boarded?.soffit.dispose();
+  }, [boarded]);
+  const boards = useMemo(() => (roof.soffit === 'wood' ? soffitTexture() : null), [roof.soffit]);
   if (!built || !parts) return null;
+  const fasciaColor = roof.fascia === 'roof' ? roof.color : '#f1efea';
   return (
     <>
-      <mesh geometry={parts.trim} castShadow receiveShadow>
-        <meshStandardMaterial color="#f1efea" roughness={0.6} side={THREE.DoubleSide} />
+      <mesh geometry={boarded ? boarded.fascia : parts.trim} castShadow receiveShadow>
+        <meshStandardMaterial color={fasciaColor} roughness={0.6} side={THREE.DoubleSide} />
       </mesh>
+      {boarded && (
+        <mesh geometry={boarded.soffit} castShadow receiveShadow>
+          <meshStandardMaterial map={boards} roughness={0.8} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       {built.lights?.map((light, i) => <RoofWindow key={i} light={light} lift={tiles ? BARREL_TILE_HEIGHT * Math.max(0.8, Math.min(2.5, tileScale)) + 0.005 : 0} />)}
       {tiles ? (
         <>
@@ -1911,7 +2020,10 @@ function FloorContent({
         // On the main roof's eave, as thick as it, and a hair lower so the two
         // never fight where a covered room also sits under a flat roof.
         const thickness = roof?.thickness ?? 14;
-        return <CanopyRoof key={`canopy-${r.id}`} room={r} stairs={canopyStairs} top={canopyTop(geom.walls, thickness) * M} depth={thickness * M} />;
+        // With the fascia in the roof's colour the canopy is the same band
+        // carried on: one fascia line and one colour. Otherwise a pale slab.
+        const color = roof?.fascia === 'roof' ? roof.color : undefined;
+        return <CanopyRoof key={`canopy-${r.id}`} room={r} stairs={canopyStairs} top={canopyTop(geom.walls, thickness) * M} depth={thickness * M} color={color} boarded={roof?.soffit === 'wood'} />;
       })}
       {riseTo != null && openWings.map((r) => (
         <WingRoof key={`wing-${r.id}`} room={r} top={riseTo * M + 0.1} />

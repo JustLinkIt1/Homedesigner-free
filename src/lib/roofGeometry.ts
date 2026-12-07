@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { orientedBox, boxFillRatio, offsetPolygon } from './polygonOffset';
+import { orientedBox, boxFillRatio, offsetPolygon, offsetPolygonMerged } from './polygonOffset';
 import { detectBuildingOutline } from './roomDetection';
 import { coverAt, decompose, kinkLines, maximalRects, planPrisms, rectilinear, squareOutline } from './roofRects';
 import { structuralWalls } from './fence';
@@ -36,14 +36,17 @@ const M = 0.01; // cm -> m, matching DesignScene
  *
  * `square` straightens walls that are a centimetre or two out of square, which
  * a pitched roof needs. A flat or shed roof follows the walls exactly as drawn.
+ *
+ * `merge` is for a flat roof: its eaves reach the full overhang even where the
+ * walls jog, closing over jogs narrower than the eaves (offsetPolygonMerged).
  */
-export function roofOutlines(walls: Wall[], overhang: number, square = true): { eave: Point[]; wall: Point[] } | null {
+export function roofOutlines(walls: Wall[], overhang: number, square = true, merge = false): { eave: Point[]; wall: Point[] } | null {
   const drawn = detectBuildingOutline(walls);
   if (!drawn || drawn.length < 3) return null;
   const outline = (square && squareOutline(drawn)) || drawn;
   const half = (walls.reduce((m, w) => Math.max(m, w.thickness), 0) || 10) / 2;
   return {
-    eave: offsetPolygon(outline, half + Math.max(0, overhang)),
+    eave: (merge ? offsetPolygonMerged : offsetPolygon)(outline, half + Math.max(0, overhang)),
     wall: offsetPolygon(outline, half),
   };
 }
@@ -888,7 +891,7 @@ export function roofParapetContext(walls: Wall[], aboveWalls?: Wall[], riseTo?: 
  * walls as drawn. `eaveY` is metres above the storey.
  */
 export function buildStoreyRoof(walls: Wall[], roof: Roof, eaveY: number, aboveWalls?: Wall[], riseTo?: number) {
-  const outlines = roofOutlines(structuralWalls(walls), roof.overhang, roof.type === 'gable' || roof.type === 'hip');
+  const outlines = roofOutlines(structuralWalls(walls), roof.overhang, roof.type === 'gable' || roof.type === 'hip', roof.type === 'flat');
   if (!outlines) return null;
   const parapet = roofParapetContext(walls, aboveWalls, riseTo, roof.parapetOff);
   const built = buildRoofGeometry(outlines.eave, outlines.wall, roof, eaveY, parapet);

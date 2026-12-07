@@ -69,6 +69,10 @@ export const MODEL_FILE: Record<string, string> = {
   wall_lantern: 'wall_lantern',
   path_light: 'path_light',
   rush_chair: 'rush_chair',
+  stone_pier: 'stone_pier',
+  boulder: 'boulder',
+  boxwood_ball: 'boxwood_ball',
+  planter_grass: 'planter_grass',
   slipcover_sofa: 'slipcover_sofa',
   woven_pendant: 'woven_pendant',
   brass_pendant: 'brass_pendant',
@@ -137,6 +141,9 @@ export const MODEL_FIT: Record<string, ModelFit> = {
   // A beam spans the room it is in, and an island is cabinetry: both keep their section.
   ceiling_beam: 'stretch',
   shaker_island: 'stretch',
+  // A pier is as tall as the roof it carries, and a boulder is whatever size it is set to.
+  stone_pier: 'stretch',
+  boulder: 'stretch',
   // Foliage and lamps: the catalogue box is the POT or the BASE, but the mesh
   // spans the whole leaf spread / lamp arm, so the footprint fit shrinks the
   // object to fit its own overhang inside the pot — this plant draws 36cm

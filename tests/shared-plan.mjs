@@ -89,6 +89,16 @@ check('id: missing, short, long or odd ids are refused',
   extra.owner = 'someone';
   const cleaned = parseSharedPlan(extra);
   check('unknown fields are not copied', !('script' in cleaned.blueprint.floors[0].rooms[0]) && !('texture' in cleaned.roof) && !('owner' in cleaned.blueprint));
+  const modern = good();
+  modern.roof.fascia = 'roof';
+  modern.roof.soffit = 'wood';
+  const kept = parseSharedPlan(modern);
+  const odd = good();
+  odd.roof.fascia = 'pink';
+  odd.roof.soffit = 'gold';
+  const dropped = parseSharedPlan(odd);
+  check('a dark fascia and a wood soffit come through, anything else does not',
+    kept.roof.fascia === 'roof' && kept.roof.soffit === 'wood' && !('fascia' in dropped.roof) && !('soffit' in dropped.roof));
 }
 // ---- S2b: which view a shared plan opens in
 {

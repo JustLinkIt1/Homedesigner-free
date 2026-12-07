@@ -298,9 +298,9 @@ check('two storeys become two floors, the upper one raised and roofed',
   && houseSnap.floors[0].name === '[Ground floor]' && houseSnap.activeFloorId === houseSnap.floors[0].id);
 const houseProblems = [...furnitureProblems(house, lower, 0), ...furnitureProblems(house, upper, 1)];
 check('the two-storey home is furnished without collisions', houseProblems.length === 0, houseProblems.slice(0, 4).join('; '));
-check('the garage is a plain opening on a free plan and a pair of doors on a Pro plan',
-  lower.openings.some((o) => o.width === 240 && o.style === 'passage')
-  && Object.values(app.blueprintToSnapshot(house, { allowPro: true }).floorGeom).some((geom) => geom.openings.some((o) => o.width === 240 && o.style === 'double')));
+check('the garage gets an overhead door, on a free plan and on a Pro plan alike',
+  lower.openings.some((o) => o.width === 240 && o.style === 'garage')
+  && Object.values(app.blueprintToSnapshot(house, { allowPro: true }).floorGeom).some((geom) => geom.openings.some((o) => o.width === 240 && o.style === 'garage')));
 check('stairs stand in the ground-floor stairwell and not on the top floor', has(lower, 'stairs') === 1 && has(upper, 'stairs') === 0);
 check('the open-plan room gets a kitchen, a table and a sofa', has(lower, 'fridge') === 1 && has(lower, 'dining_table') === 1 && has(lower, 'sofa') === 1,
   JSON.stringify(Object.fromEntries([...new Set(lower.furniture.map((i) => i.type))].map((type) => [type, has(lower, type)]))));

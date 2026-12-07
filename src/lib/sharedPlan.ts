@@ -61,6 +61,8 @@ function parseRoof(value: unknown): Roof | undefined {
     type: r.type as RoofType, pitch: r.pitch, overhang: r.overhang, thickness: r.thickness,
     covering: r.covering as RoofCovering, coveringScaleCm: r.coveringScaleCm, color: r.color,
     ...(within(r.windows, 1, 6) ? { windows: Math.round(r.windows) } : {}),
+    ...(r.fascia === 'roof' ? { fascia: 'roof' as const } : {}),
+    ...(r.soffit === 'wood' ? { soffit: 'wood' as const } : {}),
   };
 }
 

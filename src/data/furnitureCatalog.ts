@@ -365,6 +365,12 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'wall_lantern', pro: true, name: 'Wall Lantern', category: 'Lighting', width: 24, depth: 27, height: 56, color: '#1c1c1e', shape: 'ext_wall_light', icon: '🏮', mountY: 165, placement: 'wall', searchTerms: ['porch light', 'exterior light', 'coach lamp', 'sconce outdoor'] },
   { type: 'path_light', pro: true, name: 'Path Light', category: 'Lighting', width: 13, depth: 13, height: 56, color: '#1c1c1e', shape: 'ext_bollard', icon: '💡', searchTerms: ['bollard', 'garden light', 'driveway light'] },
   { type: 'rush_chair', pro: true, name: 'Rush Seat Chair', category: 'Dining', width: 44, depth: 51, height: 104, color: '#4a3020', shape: 'chair', icon: '🪑', searchTerms: ['ladder back chair', 'farmhouse chair', 'woven seat'] },
+  // Modern pack (7 Dec 2026): what a flat-roofed modern house stands in, seen in
+  // the AI render and modelled to match (tools/blender/modern_pack.py).
+  { type: 'stone_pier', pro: true, name: 'Stone Pier', category: 'Outdoor', width: 60, depth: 60, height: 275, color: '#aca9a4', shape: 'box', icon: '🧱', searchTerms: ['column', 'pillar', 'porch post', 'stacked stone', 'ledgestone'] },
+  { type: 'boulder', pro: true, name: 'Boulder', category: 'Outdoor', width: 95, depth: 72, height: 52, color: '#6a6866', shape: 'box', icon: '🪨', searchTerms: ['rock', 'stone', 'landscape rock', 'basalt'] },
+  { type: 'boxwood_ball', pro: true, name: 'Boxwood Ball', category: 'Outdoor', width: 75, depth: 75, height: 70, color: '#3f5a36', shape: 'plant', icon: '🌳', searchTerms: ['shrub', 'bush', 'topiary', 'buxus', 'hedge ball'] },
+  { type: 'planter_grass', pro: true, name: 'Grass Planter', category: 'Outdoor', width: 161, depth: 76, height: 120, color: '#2a2b2e', shape: 'box', icon: '🌾', searchTerms: ['trough', 'planter box', 'ornamental grass', 'modern planter'] },
   // Spanish interior pack (6 Dec 2026): the pieces of the AI render's living room, dining
   // room and kitchen, modelled to match (tools/blender/interior_pack.py).
   { type: 'slipcover_sofa', pro: true, name: 'Linen Slipcover Sofa', category: 'Living', width: 180, depth: 95, height: 86, color: '#55585c', shape: 'sofa', icon: '🛋️', searchTerms: ['couch', 'loose cover sofa', 'two seater', 'loveseat', 'grey sofa'] },

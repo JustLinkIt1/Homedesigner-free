@@ -126,7 +126,7 @@ function wallsFor(rooms: BlueprintRoom[]): Wall[] {
   return walls;
 }
 
-function openingFor(spec: BlueprintOpening, walls: Wall[], allowPro: boolean): Opening | null {
+function openingFor(spec: BlueprintOpening, walls: Wall[]): Opening | null {
   const wall = walls.find((w) => (spec.vertical
     ? w.start.x === w.end.x && w.start.x === spec.x && spec.y > w.start.y && spec.y < w.end.y
     : w.start.y === w.end.y && w.start.y === spec.y && spec.x > w.start.x && spec.x < w.end.x));
@@ -141,9 +141,8 @@ function openingFor(spec: BlueprintOpening, walls: Wall[], allowPro: boolean): O
     // The way in is a proper front door, shown closed.
     case 'entrance': return { ...base, type: 'door', height: 210, sill: 0, style: 'front' };
     case 'open': return { ...base, type: 'door', height: 210, sill: 0, style: 'passage' };
-    // There is no garage door in the catalogue. A pair of doors is the closest
-    // thing; that style is Pro, so a free plan gets a plain wide opening.
-    case 'garage': return { ...base, type: 'door', height: 210, sill: 0, style: allowPro ? 'double' : 'passage' };
+    // An overhead sectional door, shown shut.
+    case 'garage': return { ...base, type: 'door', height: 215, sill: 0, style: 'garage' };
     default: return { ...base, type: 'door', height: 210, sill: 0 };
   }
 }
@@ -456,7 +455,7 @@ export function blueprintToSnapshot(
   const floorGeom: Record<string, FloorGeom> = {};
   plan.floors.forEach((floor, level) => {
     const walls = wallsFor(floor.rooms);
-    const openings = floor.openings.map((spec) => openingFor(spec, walls, opts.allowPro)).filter((o): o is Opening => !!o);
+    const openings = floor.openings.map((spec) => openingFor(spec, walls)).filter((o): o is Opening => !!o);
     const rooms: Room[] = floor.rooms.map((room) => ({
       id: uid(),
       name: room.name,

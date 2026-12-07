@@ -134,8 +134,10 @@ export interface Opening {
   /** Swing the leaf toward the opposite side of the wall. */
   flipSwing?: boolean;
   /** Frame of a window or glazed door. Absent is the painted white frame;
-   *  `black` is slim black steel with a grid of glazing bars. */
-  frame?: 'black';
+   *  `black` is slim black steel with a grid of glazing bars; `slim` is black
+   *  aluminium round large undivided panes. On a garage door either one makes
+   *  it a glazed sectional door: frosted panels in a black grid. */
+  frame?: 'black' | 'slim';
 }
 
 export interface FurnitureItem {
@@ -286,6 +288,19 @@ export interface Roof {
    * adding or splitting a wall never moves the switch to another edge.
    */
   parapetOff?: string[];
+  /**
+   * What the fascia and soffit are finished in. Absent = painted off-white
+   * boards, as every roof was before. 'roof' = the roof's own colour, which on
+   * a flat roof is the deep dark metal fascia of a modern house; a covered
+   * porch or patio then carries the same band on.
+   */
+  fascia?: 'roof';
+  /**
+   * What the underside of the eaves is lined with. Absent = the same paint as
+   * the fascia. 'wood' = cedar boards, on the roof and on any covered porch or
+   * patio beside it.
+   */
+  soffit?: 'wood';
   /** A user-supplied image, which wins over `covering` when present. */
   texture?: CustomTexture;
 }

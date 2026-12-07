@@ -548,12 +548,32 @@ function RoofCard() {
           <input
             type="range"
             min={0}
-            max={120}
+            max={150}
             step={5}
             value={roof.overhang}
             onChange={(e) => setRoof({ overhang: Number(e.target.value) })}
           />
           <span className="field-val">{formatLength(roof.overhang, units)}</span>
+        </div>
+        <div className="prop-row">
+          <label>{t('Fascia')}</label>
+          <select
+            value={roof.fascia ?? ''}
+            onChange={(e) => setRoof({ fascia: e.target.value === 'roof' ? 'roof' : undefined })}
+          >
+            <option value="">{t('White')}</option>
+            <option value="roof">{t('Roof colour')}</option>
+          </select>
+        </div>
+        <div className="prop-row">
+          <label>{t('Soffit')}</label>
+          <select
+            value={roof.soffit ?? ''}
+            onChange={(e) => setRoof({ soffit: e.target.value === 'wood' ? 'wood' : undefined })}
+          >
+            <option value="">{t('Same as fascia')}</option>
+            <option value="wood">{t('Wood')}</option>
+          </select>
         </div>
         {roof.type === 'flat' && (
           <>
@@ -1190,19 +1210,20 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                   </select>
                 )}
               </div>
-              {(opening.type === 'window' ? opening.style !== 'bay' : opening.style === 'sliding' || opening.style === 'double') && (
+              {(opening.type === 'window' ? opening.style !== 'bay' : opening.style === 'sliding' || opening.style === 'double' || opening.style === 'garage') && (
                 <div className="prop-row">
                   <label>{t('Frame')}</label>
                   <select
                     value={opening.frame ?? 'white'}
                     onChange={(e) => {
-                      const black = e.target.value === 'black';
-                      if (black && !requirePro('catalog', 'catalog:opening')) return;
-                      s.updateOpening(opening.id, { frame: black ? 'black' : undefined });
+                      const dark = e.target.value === 'black' || e.target.value === 'slim';
+                      if (dark && !requirePro('catalog', 'catalog:opening')) return;
+                      s.updateOpening(opening.id, { frame: dark ? (e.target.value as 'black' | 'slim') : undefined });
                     }}
                   >
                     <option value="white">{t('White')}</option>
                     <option value="black">{t('Black steel')}{isPro ? '' : ' 👑'}</option>
+                    <option value="slim">{t('Black, no bars')}{isPro ? '' : ' 👑'}</option>
                   </select>
                 </div>
               )}

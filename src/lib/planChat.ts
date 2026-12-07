@@ -833,7 +833,8 @@ export function capabilityBrief(): string {
     `DOOR STYLES: ${DOOR_STYLES.join(',')}`,
     `WINDOW STYLES: ${WINDOW_STYLES.join(',')}`,
     `ROOM TYPES (the "style" of furnish_room): ${ROOM_TYPES.join(',')}`,
-    'THE APP ALSO DOES (you cannot do these for the user, but you can say where they are):',
+    // Kept short: every catalogue addition eats into the server's cap on this text.
+    'THE APP ALSO DOES (not yours to do; say where they are):',
     ...APP_FEATURES.map((f) => `- ${f}`),
   ].join('\n');
 }

@@ -474,16 +474,24 @@ check('desktop header Settings opens', await page.locator('.modal.settings').isV
   // The version sits at the bottom of the dialog's scrolling body, so without
   // this the pointer lands on whatever is on screen at those coordinates and no
   // event ever reaches it — measured: zero pointer events.
-  await version.scrollIntoViewIfNeeded();
-  const box = await version.boundingBox();
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(1500); // hold past HOLD_MS (1200ms)
-  await page.mouse.up();
-  // The copy waits on collectStoreDiagnostics, which asks the web store for
-  // plans over the network: 400 ms was a race it lost on a slow answer (null
-  // on idle runs, 28-29 Nov). Wait for the copy itself, up to 15 s.
-  await page.waitForFunction(() => window.__copied !== null, null, { timeout: 15000 }).catch(() => {});
+  // The viewport was resized just above and the dialog is still settling into
+  // it: its body finishes scrolling about 130 ms after the press starts, the
+  // version slides out from under the pointer, the span sees pointerleave and
+  // the hold is cancelled (measured 7 Dec: null on five runs in a row). A
+  // person whose finger slips presses again, so the test does too.
+  // The copy also waits on collectStoreDiagnostics, which asks the web store
+  // for plans over the network: 400 ms was a race it lost on a slow answer
+  // (null on idle runs, 28-29 Nov). Wait for the copy itself, up to 15 s.
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await version.scrollIntoViewIfNeeded();
+    const box = await version.boundingBox();
+    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+    await page.mouse.down();
+    await page.waitForTimeout(1500); // hold past HOLD_MS (1200ms)
+    await page.mouse.up();
+    const done = await page.waitForFunction(() => window.__copied !== null, null, { timeout: attempt < 2 ? 5000 : 15000 }).then(() => true, () => false);
+    if (done) break;
+  }
   const copied = await page.evaluate(() => window.__copied);
   check('long-pressing the version in Settings copies a store diagnostic',
     typeof copied === 'string' && /^app \S+/m.test(copied) && /^platform /m.test(copied),
