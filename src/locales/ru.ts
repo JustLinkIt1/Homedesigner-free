@@ -1233,4 +1233,8 @@ export const RU: Record<string, string> = {
   'Roof colour': 'Цвет крыши',
   'Soffit': 'Подшивка карниза',
   'Same as fascia': 'Как лобовая доска',
+  'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Нет подключения. Подключитесь к интернету, и оплата Google Play откроется сама.',
+  'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Не удалось связаться с Google Play. Проверьте подключение и нажмите ещё раз. Деньги не списаны.',
+  'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play сейчас не может оформить покупку на этом устройстве. Откройте Play Маркет, проверьте, что вы вошли в аккаунт и что приложение обновлено, затем попробуйте снова.',
+  'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Ваше приложение Play Маркет слишком старое для этой покупки. Обновите Play Маркет и попробуйте снова.',
 };

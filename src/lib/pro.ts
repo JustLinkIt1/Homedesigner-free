@@ -78,6 +78,96 @@ function codedError(message: string, code: string): Error & { code: string } {
   return Object.assign(new Error(message), { code });
 }
 
+/** The `code` of a thrown purchase error as a string ('' when it has none). */
+function errorCode(err: unknown): string {
+  const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  return typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+}
+
+/** Play response codes that mean "could not reach Play just now": -3
+ * SERVICE_TIMEOUT, -1 SERVICE_DISCONNECTED, 2 SERVICE_UNAVAILABLE and 12
+ * NETWORK_ERROR. Google's guidance for each is to try again. */
+const TRANSIENT_PLAY_CODES: ReadonlySet<string> = new Set(['-3', '-1', '2', '12']);
+
+/** True for a failed store call that is worth trying again: one of the Play
+ * codes above, or a product lookup of ours that ran out of time. */
+export function isTransientPlayError(err: unknown): boolean {
+  const code = errorCode(err);
+  return TRANSIENT_PLAY_CODES.has(code) || code === 'STORE_TIMEOUT';
+}
+
+export type PlayFailureStage = 'connect' | 'query' | 'launch' | 'purchase';
+
+/** Which step of a purchase the native plugin failed at. PlayBillingPlugin
+ * starts every Play rejection with the operation's name ("Product query failed
+ * (Play 12 ...)"). Only 'purchase' means the Play sheet was on screen; the
+ * other three fail before any sheet exists, so repeating them cannot charge
+ * anyone twice. */
+export function playFailureStage(err: unknown): PlayFailureStage | null {
+  const message = err instanceof Error ? err.message : '';
+  if (message.startsWith('Store connection failed')) return 'connect';
+  if (message.startsWith('Product query failed')) return 'query';
+  if (message.startsWith('Purchase launch failed')) return 'launch';
+  if (message.startsWith('Purchase failed')) return 'purchase';
+  return null;
+}
+
+/** What a failed purchase means for the buyer, for the message they are shown
+ * (src/store/proStore.ts): 'network' = Play could not be reached, 'unavailable'
+ * = Play billing is off for this device or account (code 3), 'outdated' = the
+ * Play Store app is too old for the call (code -2). Null: say what the error
+ * itself says. */
+export function playFailureKind(err: unknown): 'network' | 'unavailable' | 'outdated' | null {
+  if (isTransientPlayError(err)) return 'network';
+  const code = errorCode(err);
+  if (code === '3') return 'unavailable';
+  if (code === '-2') return 'outdated';
+  return null;
+}
+
+/** Waits before the 2nd and 3rd try of a store call that failed in a way worth
+ * repeating, and the longest a buyer may be kept waiting on those tries. A
+ * lookup that already used its whole 12 s is over the budget, so it is not
+ * repeated: three of those would be a 36 s spinner. */
+export const PLAY_RETRY_DELAYS_MS: readonly number[] = [700, 1500];
+export const PLAY_RETRY_BUDGET_MS = 6_000;
+
+/**
+ * Run a store call, and run it again when it fails in a way `canRetry` accepts.
+ *
+ * 18 of the first 52 Android buy taps (30 Nov to 7 Dec 2026) ended in a Play
+ * error, nearly all of them NETWORK_ERROR in the two seconds after the tap,
+ * before any sheet. The app tried once, showed Play's raw text and stopped; 14
+ * of the 16 buyers never tapped again.
+ */
+export async function retryTransient<T>(
+  run: () => Promise<T>,
+  canRetry: (err: unknown) => boolean,
+  opts: { delays?: readonly number[]; budgetMs?: number; sleep?: (ms: number) => Promise<void>; now?: () => number } = {},
+): Promise<T> {
+  const delays = opts.delays ?? PLAY_RETRY_DELAYS_MS;
+  const budgetMs = opts.budgetMs ?? PLAY_RETRY_BUDGET_MS;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const now = opts.now ?? Date.now;
+  const started = now();
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      return await run();
+    } catch (err) {
+      const delay = delays[attempt];
+      if (delay === undefined || !canRetry(err) || now() - started + delay > budgetMs) throw err;
+      await sleep(delay);
+    }
+  }
+}
+
+/** A purchase attempt may be repeated only when it failed before the Play
+ * sheet opened. */
+const failedBeforeSheet = (err: unknown): boolean => {
+  const stage = playFailureStage(err);
+  return isTransientPlayError(err) && (stage === 'connect' || stage === 'query' || stage === 'launch');
+};
+
 export interface ProProvider {
   init(): Promise<void>;
   /** Resolve the CURRENT entitlement. Reject (throw) on transport errors —
@@ -745,14 +835,14 @@ class DirectPlayProvider implements ProProvider {
     // No plan named means the single-button sheet, which sells the lifetime unlock.
     const plan = PLAY_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
     if (!plan) throw codedError('That plan is not sold on Google Play.', 'PLAN_NOT_SOLD');
-    const product = await this.planProduct(plan).catch((error: unknown) => {
+    const product = await retryTransient(() => this.planProduct(plan).catch((error: unknown) => {
       // A Play rejection already carries its response code; a lookup that
       // simply ran out of time does not, and is tagged as one. Same error.
       if (error instanceof Error && (error as { code?: unknown }).code == null) {
         Object.assign(error, { code: 'STORE_TIMEOUT' });
       }
       throw error;
-    });
+    }), isTransientPlayError);
     if (!product?.priceString) {
       throw codedError('Google Play did not return the Pro product for this account and country.', 'PRODUCT_NOT_FOUND');
     }
@@ -764,11 +854,13 @@ class DirectPlayProvider implements ProProvider {
 
     let purchase: PlayPurchase | null;
     try {
-      ({ purchase } = await withTimeout(
+      // The plugin connects, looks the product up again and only then opens
+      // the sheet; a network failure in those first steps is tried again.
+      ({ purchase } = await retryTransient(() => withTimeout(
         PlayBilling.purchase({ productId: plan.productId, productType: plan.productType }),
         PURCHASE_TIMEOUT_MS,
         PURCHASE_TIMEOUT,
-      ));
+      ), failedBeforeSheet));
     } catch (error) {
       if (!(error instanceof Error) || error.message !== PURCHASE_TIMEOUT) throw error;
       await PlayBilling.resetPurchaseFlow().catch(() => {});

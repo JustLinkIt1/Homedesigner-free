@@ -1233,4 +1233,8 @@ export const NL: Record<string, string> = {
   'Roof colour': 'Dakkleur',
   'Soffit': 'Dakoverstek',
   'Same as fascia': 'Zoals de dakrand',
+  'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Je bent offline. Maak verbinding met internet, dan opent het afrekenen van Google Play vanzelf.',
+  'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play is niet bereikbaar. Controleer je verbinding en tik opnieuw. Er is niets afgeschreven.',
+  'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play kan op dit apparaat nu geen aankopen verwerken. Open de Play Store, controleer of je bent ingelogd en of de app is bijgewerkt, en probeer het opnieuw.',
+  'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Je Play Store-app is te oud voor deze aankoop. Werk de Play Store bij en probeer het opnieuw.',
 };

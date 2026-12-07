@@ -1299,4 +1299,8 @@ export const TR: Record<string, string> = {
   'Roof colour': 'Çatı rengi',
   'Soffit': 'Saçak altı',
   'Same as fascia': 'Alın tahtasıyla aynı',
+  'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Çevrimdışısınız. İnternete bağlanın, Google Play ödeme ekranı kendiliğinden açılacak.',
+  'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play’e ulaşılamadı. Bağlantınızı kontrol edip tekrar dokunun. Sizden ücret alınmadı.',
+  'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play şu anda bu cihazda satın alma işlemi yapamıyor. Play Store’u açın, oturum açtığınızı ve güncel olduğunu kontrol edin, sonra tekrar deneyin.',
+  'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play Store uygulamanız bu satın alma için çok eski. Play Store’u güncelleyip tekrar deneyin.',
 };

@@ -2,7 +2,7 @@
 // snapshots feed undo/persist, and entitlement must never ride along.
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
-import { getProProvider, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID } from '../lib/pro';
+import { getProProvider, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID } from '../lib/pro';
 import {
   isValidReferralCode,
   markReferralRedeemed,
@@ -94,7 +94,10 @@ interface ProState {
    *  free the button. Called on resume — the only moment we can tell. Resolves
    *  true only when it flipped a non-Pro user to Pro. */
   settleStranded: () => Promise<boolean>;
-  purchase: (planID?: ProPlanID) => Promise<void>;
+  /** `resumed` is set only by the app itself, when it reopens a checkout that
+   *  failed for lack of a connection: it is the same buy tap, so it is not
+   *  counted as a second one. */
+  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean }) => Promise<void>;
   restore: () => Promise<void>;
   linkAccount: (account: { appUserID: string; email: string | null; displayName: string | null }) => Promise<void>;
   unlinkAccount: () => Promise<void>;
@@ -102,6 +105,59 @@ interface ProState {
   /** Omit the feature for a direct "buy Pro" entry with no feature framing. */
   openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: (() => void) | null) => void;
   closeUpsell: () => void;
+}
+
+/**
+ * What to tell a buyer whose purchase failed, or null to show the error's own
+ * text. Until 1.22.83 every Play failure showed Play's raw English text
+ * ("Product query failed (Play 12 ...)"), which says neither what went wrong
+ * nor what to do, and nearly nobody tapped again after it.
+ */
+export function purchaseFailureMessage(err: unknown, willResume: boolean): string | null {
+  switch (playFailureKind(err)) {
+    case 'network':
+      return willResume
+        ? t('You’re offline. Connect to the internet and the Google Play checkout will open by itself.')
+        : t('Couldn’t reach Google Play. Check your connection and tap again. You were not charged.');
+    case 'unavailable':
+      return t('Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.');
+    case 'outdated':
+      return t('Your Play Store app is too old for this purchase. Update the Play Store, then try again.');
+    default:
+      return null;
+  }
+}
+
+/** How long a checkout that failed offline waits for the connection to return. */
+export const RESUME_WINDOW_MS = 5 * 60_000;
+/** Pause after the device reports a connection, so Play has one too. */
+const RESUME_SETTLE_MS = 1_500;
+let cancelResume: (() => void) | null = null;
+
+/**
+ * A buyer tapped buy with no connection. Open the checkout for them when the
+ * connection returns, once, and only while the Pro sheet they tapped it on is
+ * still open: half of the first 18 Play billing errors came from people who
+ * were offline at that moment, and none of them came back to tap again.
+ */
+function resumeWhenOnline(planID: ProPlanID | undefined): void {
+  cancelResume?.();
+  if (typeof window === 'undefined') return;
+  const expires = Date.now() + RESUME_WINDOW_MS;
+  const stop = () => {
+    window.removeEventListener('online', onOnline);
+    if (cancelResume === stop) cancelResume = null;
+  };
+  function onOnline() {
+    stop();
+    window.setTimeout(() => {
+      const state = useProStore.getState();
+      if (Date.now() > expires || state.busy || state.isPro || !state.upsellOpen) return;
+      void state.purchase(planID, { resumed: true });
+    }, RESUME_SETTLE_MS);
+  }
+  window.addEventListener('online', onOnline);
+  cancelResume = stop;
 }
 
 export const useProStore = create<ProState>((set, get) => ({
@@ -231,13 +287,15 @@ export const useProStore = create<ProState>((set, get) => ({
     return unlocked;
   },
 
-  purchase: async (planID) => {
+  purchase: async (planID, opts = {}) => {
     if (get().busy) return;
     set({ busy: true });
+    // A new attempt replaces any checkout that was waiting for a connection.
+    cancelResume?.();
     // Android only (a no-op on web): one buy tap and the wall it came from
     // (as pro_wall_shown names it), no plan, product or price (part 58).
     const { upsellTrigger, upsellFeature } = get();
-    trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');
+    if (!opts.resumed) trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');
     // The Play sheet normally appears in well under a second. When Play Billing
     // cannot reach its service it appears never — and the provider's bound is
     // deliberately minutes long, because cutting a real purchase short is the
@@ -280,7 +338,17 @@ export const useProStore = create<ProState>((set, get) => ({
       const detail = billingErrorDetail(err);
       if (detail) trackProWallAction(detail);
       const msg = err instanceof Error ? err.message : '';
-      if (!/cancel/i.test(msg)) toast.error(msg || 'Purchase did not complete. You were not charged.');
+      if (!/cancel/i.test(msg)) {
+        // No connection at all: reopen the checkout when it comes back. Not
+        // after a resumed attempt, so one tap can open at most two checkouts.
+        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+        const willResume = offline && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';
+        // Play's codes only mean something on Android; the web checkout keeps
+        // its own error text.
+        const friendly = Capacitor.isNativePlatform() ? purchaseFailureMessage(err, willResume) : null;
+        toast.error(friendly ?? (msg || 'Purchase did not complete. You were not charged.'));
+        if (willResume) resumeWhenOnline(planID);
+      }
     } finally {
       clearTimeout(slow);
       set({ busy: false });
@@ -343,5 +411,8 @@ export const useProStore = create<ProState>((set, get) => ({
   },
 
   openUpsell: (f = null, trigger = null, onReplace = null) => set({ upsellFeature: f, upsellTrigger: trigger, upsellOpen: true, upsellReplace: onReplace }),
-  closeUpsell: () => set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null }),
+  closeUpsell: () => {
+    cancelResume?.();
+    set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null });
+  },
 }));

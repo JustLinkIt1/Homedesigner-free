@@ -26,7 +26,8 @@ const dir = mkdtempSync(join(tmpdir(), 'hdbilling-'));
 const entry = join(root, '.billing-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
-export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement } from '${rootImport}/src/lib/pro.ts';
+export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, retryTransient } from '${rootImport}/src/lib/pro.ts';
+export { purchaseFailureMessage } from '${rootImport}/src/store/proStore.ts';
 `);
 
 const out = join(dir, 'bundle.mjs');
@@ -732,6 +733,103 @@ const reset = (isPro) => {
       .filter((en) => !src.includes(`'${en.replace(/'/g, "\'")}':`));
     check(`trigger copy: ${lang} translates every headline and blurb`, missing.length === 0, missing[0]);
   }
+}
+
+// --- a purchase that fails before the Play sheet ------------------------------
+// 18 of the first 52 Android buy taps ended in a Play error (30 Nov to 7 Dec
+// 2026), nearly all NETWORK_ERROR within two seconds of the tap. The app tried
+// once and showed Play's raw text. It now tries again, and says what to do.
+{
+  const playError = (operation, code) => Object.assign(new Error(`${operation} failed (Play ${code} debug text)`), { code: String(code) });
+  const { isTransientPlayError, playFailureStage, playFailureKind, retryTransient, purchaseFailureMessage } = mod;
+
+  check('play errors: network, disconnect, unavailable-service and timeout codes are worth another try',
+    ['12', '-1', '2', '-3'].every((c) => isTransientPlayError(playError('Product query', c)))
+    && isTransientPlayError(Object.assign(new Error('Timed out'), { code: 'STORE_TIMEOUT' })));
+  check('play errors: billing-unavailable, old Play Store, a cancel and a missing product are not retried',
+    ['3', '-2', '1', '4', '5', '7'].every((c) => !isTransientPlayError(playError('Purchase', c)))
+    && !isTransientPlayError(Object.assign(new Error('x'), { code: 'PRODUCT_NOT_FOUND' }))
+    && !isTransientPlayError(new Error('no code')));
+  check('play errors: the failed step is read from the plugin message',
+    playFailureStage(playError('Store connection', 3)) === 'connect'
+    && playFailureStage(playError('Product query', 12)) === 'query'
+    && playFailureStage(playError('Purchase launch', 12)) === 'launch'
+    && playFailureStage(playError('Purchase', 12)) === 'purchase'
+    && playFailureStage(new Error('Purchase cancelled.')) === null);
+  // The plugin source must still start its rejections with those names.
+  const plugin = readFileSync(join(root, 'android/app/src/main/java/com/homedesigner/app/PlayBillingPlugin.java'), 'utf8');
+  check('play errors: the plugin still names the step first in every Play rejection',
+    plugin.includes('call.reject(operation + " failed (Play "')
+    && ['"Store connection"', '"Product query"', '"Purchase launch"', '"Purchase"'].every((name) => plugin.includes(`reject(call, ${name}, `)));
+  check('play errors: kinds for the buyer message',
+    playFailureKind(playError('Product query', 12)) === 'network'
+    && playFailureKind(playError('Store connection', 3)) === 'unavailable'
+    && playFailureKind(playError('Product query', -2)) === 'outdated'
+    && playFailureKind(playError('Purchase', 7)) === null);
+
+  const noSleep = { sleep: async () => {} };
+  {
+    let calls = 0;
+    const value = await retryTransient(async () => { calls++; if (calls < 3) throw playError('Product query', 12); return 'ok'; }, isTransientPlayError, noSleep);
+    check('retry: a network error is tried again, up to three times in all', value === 'ok' && calls === 3);
+  }
+  {
+    let calls = 0;
+    let thrown = null;
+    await retryTransient(async () => { calls++; throw playError('Product query', 12); }, isTransientPlayError, noSleep).catch((e) => { thrown = e; });
+    check('retry: after the third failure the Play error itself is thrown', calls === 3 && thrown?.code === '12');
+  }
+  {
+    let calls = 0;
+    await retryTransient(async () => { calls++; throw playError('Store connection', 3); }, isTransientPlayError, noSleep).catch(() => {});
+    check('retry: billing-unavailable is not repeated', calls === 1);
+  }
+  {
+    // A lookup that used its whole 12 s is over the budget: no second 12 s wait.
+    let calls = 0;
+    let t = 0;
+    await retryTransient(async () => { calls++; t += 12_000; throw Object.assign(new Error('Timed out'), { code: 'STORE_TIMEOUT' }); },
+      isTransientPlayError, { ...noSleep, now: () => t }).catch(() => {});
+    check('retry: a lookup that already took 12 s is not repeated', calls === 1);
+  }
+  {
+    // What pro.ts passes for the purchase call: only failures before the sheet.
+    const beforeSheet = (err) => isTransientPlayError(err) && ['connect', 'query', 'launch'].includes(playFailureStage(err));
+    let calls = 0;
+    await retryTransient(async () => { calls++; throw playError('Purchase', 12); }, beforeSheet, noSleep).catch(() => {});
+    check('retry: a network error from the open Play sheet is never repeated', calls === 1);
+    const src = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
+    check('retry: the purchase call retries only failures before the sheet',
+      /const failedBeforeSheet[\s\S]{0,260}stage === 'connect' \|\| stage === 'query' \|\| stage === 'launch'/.test(src)
+      && /PlayBilling\.purchase\([^)]*\),\s*PURCHASE_TIMEOUT_MS,\s*PURCHASE_TIMEOUT,\s*\), failedBeforeSheet\)/.test(src));
+  }
+
+  const net = purchaseFailureMessage(playError('Product query', 12), false);
+  const offline = purchaseFailureMessage(playError('Product query', 12), true);
+  const off = purchaseFailureMessage(playError('Store connection', 3), false);
+  const old = purchaseFailureMessage(playError('Product query', -2), false);
+  check('messages: a network failure says to check the connection and that nothing was charged',
+    /connection/.test(net) && /not charged/.test(net) && !/Play 12|failed \(/.test(net));
+  check('messages: offline says the checkout will open by itself', /offline/.test(offline) && /open by itself/.test(offline));
+  check('messages: billing-unavailable points at the Play Store', /Play Store/.test(off) && /signed in/.test(off));
+  check('messages: an old Play Store says to update it', /Update the Play Store/.test(old));
+  check('messages: any other error keeps its own text', purchaseFailureMessage(playError('Purchase', 7), false) === null
+    && purchaseFailureMessage(new Error('Purchase cancelled.'), false) === null);
+
+  // The store: a failing provider must free the button and never throw.
+  const failing = { ...fakeProvider(), async purchase() { throw playError('Product query', 12); } };
+  setProProvider(failing);
+  useProStore.setState({ isPro: false, busy: false, upsellOpen: true });
+  await useProStore.getState().purchase('lifetime');
+  check('store: a Play network failure frees the buy button and leaves the sheet open',
+    useProStore.getState().busy === false && useProStore.getState().upsellOpen === true && useProStore.getState().isPro === false);
+  const storeSrc = readFileSync(join(root, 'src/store/proStore.ts'), 'utf8');
+  check('store: a resumed checkout is not counted as a second buy tap',
+    storeSrc.includes("if (!opts.resumed) trackProWallBuyTap("));
+  check('store: the checkout resumes only offline, on Android, once, and while the sheet is open',
+    storeSrc.includes("const willResume = offline && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';")
+    && storeSrc.includes('state.busy || state.isPro || !state.upsellOpen'));
+  useProStore.setState({ upsellOpen: false });
 }
 
 rmSync(dir, { recursive: true, force: true });

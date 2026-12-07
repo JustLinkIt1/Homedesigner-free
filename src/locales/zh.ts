@@ -1233,4 +1233,8 @@ export const ZH: Record<string, string> = {
   'Roof colour': '屋顶颜色',
   'Soffit': '檐底',
   'Same as fascia': '与封檐板相同',
+  'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': '当前处于离线状态。连接网络后，Google Play 结账页面会自动打开。',
+  'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': '无法连接 Google Play。请检查网络后再点一次。尚未扣款。',
+  'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': '此设备目前无法通过 Google Play 购买。请打开 Play 商店，确认已登录且已更新到最新版本，然后重试。',
+  'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play 商店版本过旧，无法完成此次购买。请更新 Play 商店后重试。',
 };

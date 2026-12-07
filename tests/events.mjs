@@ -338,14 +338,15 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(PRO_WALL_ACTIONS.every((d) => server.includes(`'${d.toLowerCase()}'`)) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
   // Wiring in proStore.purchase: buy_tap after the busy guard and before the provider call; errors mapped.
   const ps = readFileSync('src/store/proStore.ts', 'utf8');
-  const body = ps.slice(ps.indexOf('purchase: async (planID) => {'), ps.indexOf('restore: async () => {'));
+  const body = ps.slice(ps.indexOf('purchase: async (planID, opts = {}) => {'), ps.indexOf('restore: async () => {'));
   const guard = body.indexOf('if (get().busy) return;');
   const tapCall = "trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');";
   const tap = body.indexOf(tapCall);
   const buy = body.indexOf('getProProvider().purchase(planID)');
   check(guard >= 0 && tap > guard && buy > tap && body.split('trackProWallBuyTap(').length === 2 && !body.includes("'buy_tap"),
     'buy_tap:<wall> fires once, after the busy guard, before the purchase');
-  check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct)');
+  // A checkout the app reopens by itself after an offline failure (1.22.83) is the same tap, so it is not sent again.
+  check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
 }
 console.log(`events: ${checks} checks passed`);

@@ -1233,4 +1233,8 @@ export const JA: Record<string, string> = {
   'Roof colour': '屋根の色',
   'Soffit': '軒天',
   'Same as fascia': '鼻隠しと同じ',
+  'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'オフラインです。インターネットに接続すると、Google Play の購入画面が自動で開きます。',
+  'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play に接続できませんでした。接続を確認して、もう一度タップしてください。請求は発生していません。',
+  'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'この端末では現在 Google Play で購入できません。Play ストアを開き、ログインしていることと最新版であることを確認してから、もう一度お試しください。',
+  'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play ストアアプリが古いため、この購入はできません。Play ストアを更新してから、もう一度お試しください。',
 };

@@ -1233,4 +1233,8 @@ export const IT: Record<string, string> = {
   'Roof colour': 'Colore del tetto',
   'Soffit': 'Sottogronda',
   'Same as fascia': 'Come la fascia',
+  'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Sei offline. Connettiti a Internet e il pagamento di Google Play si aprirà da solo.',
+  'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Impossibile raggiungere Google Play. Controlla la connessione e tocca di nuovo. Non ti è stato addebitato nulla.',
+  'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play non può elaborare acquisti su questo dispositivo in questo momento. Apri il Play Store, controlla di aver effettuato l’accesso e che sia aggiornato, poi riprova.',
+  'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'La tua app Play Store è troppo vecchia per questo acquisto. Aggiorna il Play Store e riprova.',
 };
