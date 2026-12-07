@@ -74,6 +74,10 @@ answers are in the Data safety notes for 1.22.43):
    history type, EXEC cycle 130).
    The 12th, `ai_chat_opened` (1.22.69), carries only where the plan-chat panel
    was opened from (`toast` or `card`); never the request text or the plan.
+   The 13th, `ai_points` (1.22.73), carries only `short|packs_open|pack_tap` and
+   the dialog it came from; never a pack, price, balance or purchase result.
+   The 14th, `sun` (1.22.79), carries only `moved` (the 3D Time of day slider was
+   moved, once per session); no time value, location or id.
 6. **Cloud model catalog** (Cloudflare R2): plain GET downloads, no user data.
 7. **Crash/feedback**: `mailto:` links the user sends themselves.
 
