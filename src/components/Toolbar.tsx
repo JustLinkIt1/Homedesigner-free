@@ -45,6 +45,7 @@ import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
 import FloorSwitcher from './FloorSwitcher';
+import { notePathStep } from '../lib/path';
 
 function SavedBadge({ tick }: { tick: number }) {
   const [saving, setSaving] = useState(false);
@@ -188,15 +189,15 @@ export default function Toolbar({
     try {
       if (kind === 'png') {
         const ok = await exportPlanPNG(s.projectName);
-        if (ok) { toast.success(t('Plan exported as PNG')); trackEvent('export', 'png'); }
+        if (ok) { toast.success(t('Plan exported as PNG')); trackEvent('export', 'png'); notePathStep(5); }
         else toast.info(t('Nothing to export yet — add walls or rooms first'));
       } else if (kind === 'dxf') {
         const ok = await exportPlanDXF(s.projectName);
-        if (ok) { toast.success(t('Plan exported as a layered DXF drawing')); trackEvent('export', 'dxf'); }
+        if (ok) { toast.success(t('Plan exported as a layered DXF drawing')); trackEvent('export', 'dxf'); notePathStep(5); }
         else toast.info(t('Nothing to export yet — add walls or rooms first'));
       } else if (kind === 'ifc') {
         const ok = await exportPlanIFC(s.projectName);
-        if (ok) { toast.success(t('Plan exported as an IFC model')); trackEvent('export', 'ifc'); }
+        if (ok) { toast.success(t('Plan exported as an IFC model')); trackEvent('export', 'ifc'); notePathStep(5); }
         else toast.info(t('Nothing to export yet — add walls or rooms first'));
       } else {
         const pages = await exportPlanPDF(s.projectName);
@@ -204,6 +205,7 @@ export default function Toolbar({
           if (pages > 1) toast.success(`${t('PDF exported — one page per floor')} (${pages})`);
           else toast.success(t('Plan exported as PDF'));
           trackEvent('export', 'pdf');
+          notePathStep(5);
         } else toast.info(t('Nothing to export yet — add walls or rooms first'));
       }
     } catch {

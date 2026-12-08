@@ -13,7 +13,9 @@ import { chromium } from 'playwright';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 4611;
-const BASE = `http://localhost:${PORT}/`;
+// The home screen opens on its Home tab; these checks drive the Projects tab
+// (the ways to start and the project cards), so they ask for it.
+const BASE = `http://localhost:${PORT}/?tab=projects`;
 const viteLog = openSync(join(root, 'tests', '.length-entry-vite.log'), 'w');
 const dev = spawn(process.execPath, [join(root, 'node_modules', 'vite', 'bin', 'vite.js'), '--port', String(PORT), '--strictPort'], {
   cwd: root, stdio: ['ignore', viteLog, viteLog],

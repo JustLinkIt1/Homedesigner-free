@@ -1,39 +1,52 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Home, Plus, Ruler, FolderOpen, Copy, Trash2, Pencil, Sofa, ChevronRight,
-  LayoutGrid, Settings, Lightbulb, PenTool, Square,
-  MessageCircle, Crown, WandSparkles,
+  Home, Ruler, LayoutGrid, Settings, PenTool, Square, MessageCircle, Crown, WandSparkles, Folder,
 } from 'lucide-react';
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
 import { requirePro } from '../lib/pro';
 import { replaceSoleProject } from '../lib/projectReplace';
-import { APP_NAME, APP_TAGLINE } from '../lib/appInfo';
-import { SAMPLES, samplePreviewUrl } from '../data/samples';
+import { APP_NAME } from '../lib/appInfo';
 import { useI18n } from '../lib/i18n';
 import { useAiCapabilities } from '../lib/aiCapabilities';
 import LanguagePicker from './LanguagePicker';
 import AccountButton from './AccountButton';
 import * as projects from '../lib/projects';
-import ProTag from './ProTag';
 import { useProStore } from '../store/proStore';
 import { trackEvent, trackProWallReplace, type ProWallReplaceFrom } from '../lib/events';
 import { noteNotAnImport } from '../lib/appReview';
 import { openCommunityForum } from '../lib/communityAccess';
+import { dropCover, dropPath, noteCover } from '../lib/path';
+import { setHomeBack } from '../lib/homeBack';
+import type { FeedItem, FeedTarget } from '../lib/feed';
+import { SHOWCASE_BY_ID, type ShowcaseHome } from '../data/showcase';
+import HomeTab from './home/HomeTab';
+import TemplatesTab, { TemplateDetail } from './home/TemplatesTab';
+import ProjectsTab, { type StartWay } from './home/ProjectsTab';
+import NewsArticle from './home/NewsArticle';
 
-function timeAgo(ts: number, t: (en: string) => string): string {
-  const mins = Math.max(1, Math.round((Date.now() - ts) / 60000));
-  if (mins < 60) return `${mins} ${t('min ago')}`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} ${t('h ago')}`;
-  const days = Math.round(hours / 24);
-  return days === 1 ? t('yesterday') : `${days} ${t('days ago')}`;
+export type HomeTabId = 'home' | 'templates' | 'projects';
+const TAB_IDS: HomeTabId[] = ['home', 'templates', 'projects'];
+
+/** The tab the home screens were last on, so coming back from the editor
+ *  returns to where you left. A link can open a tab directly with ?tab=. */
+let lastTab: HomeTabId | null = null;
+function initialTab(): HomeTabId {
+  if (lastTab) return lastTab;
+  try {
+    const q = new URLSearchParams(window.location.search).get('tab');
+    if (q && (TAB_IDS as string[]).includes(q)) return q as HomeTabId;
+  } catch {
+    /* no window (tests) */
+  }
+  return 'home';
 }
 
 /**
- * The app's home: every saved design as a card, plus the first-run actions
- * (sample / import / blank). Replaces the old one-shot WelcomeModal.
+ * The app's home, in four tabs: Home (the plan you were on, and news),
+ * Templates (finished homes), Projects (your plans and every way to start) and
+ * Settings. Community and support live in Settings on a phone.
  */
 export default function ProjectsScreen({
   onOpenEditor,
@@ -65,14 +78,16 @@ export default function ProjectsScreen({
   // Bundled samples don't count: only the user's own projects do.
   const ownCount = list.length ? projects.countOwnProjects() : 0;
   const projectsGated = ownCount >= 1 && !isPro;
-  const [renaming, setRenaming] = useState<string | null>(null);
-  // Which bottom-nav destination is selected. It's an explicit tapped state
-  // (not scroll-spy) — the home content barely overflows, so a scroll-position
-  // heuristic can't reliably tell "Home" from "Templates". Tapping a tab
-  // highlights it and scrolls; opening Settings (a modal) leaves it unchanged.
-  const [activeTab, setActiveTab] = useState<'home' | 'templates'>('home');
-  const templatesRef = useRef<HTMLDivElement>(null);
+  const [tab, setTabState] = useState<HomeTabId>(initialTab);
+  const [detail, setDetail] = useState<ShowcaseHome | null>(null);
+  const [article, setArticle] = useState<{ item: FeedItem; lang: string } | null>(null);
+  const [opening, setOpening] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
+  const setTab = (next: HomeTabId) => {
+    lastTab = next;
+    setTabState(next);
+    mainRef.current?.scrollTo({ top: 0 });
+  };
   const refresh = () => setList(projects.listProjects());
   useEffect(() => {
     refresh();
@@ -80,6 +95,17 @@ export default function ProjectsScreen({
     window.addEventListener('projects-updated', refresh);
     return () => window.removeEventListener('projects-updated', refresh);
   }, []);
+
+  // Android back: close what is open, then go to Home, then let the app exit.
+  useEffect(() => {
+    setHomeBack(() => {
+      if (article) { setArticle(null); return true; }
+      if (detail) { setDetail(null); return true; }
+      if (tab !== 'home') { setTab('home'); return true; }
+      return false;
+    });
+    return () => setHomeBack(null);
+  });
 
   const openProject = (id: string) => {
     // readProject returns unvalidated storage JSON; loadSnapshot's
@@ -123,38 +149,80 @@ export default function ProjectsScreen({
 
   const openSample = (sampleId: string, name: string) => {
     // Samples never open the Pro wall and don't count toward the free limit.
-    projects.createProject(name, { sample: true });
+    trackEvent('template_chosen', sampleId, { once: true });
+    noteCover(projects.createProject(name, { sample: true }), `sample:${sampleId}`);
     noteNotAnImport(); // a sample's first 3D frame is never a review moment
     loadSample(sampleId);
     onOpenEditor();
   };
 
-  // Template row = the bundled samples plus Import + Blank actions.
-  const templates = [
-    // Leads the row when the server can draw one: it is the only starting
-    // point that asks nothing of a newcomer but a sentence.
+  /** A showcase home opens like a sample: free, and not counted as a project
+   *  of your own until you change it. Its plan is fetched on demand. */
+  const openShowcase = async (home: ShowcaseHome) => {
+    if (opening) return;
+    setOpening(true);
+    try {
+      const snap = await home.load();
+      trackEvent('template_chosen', home.id, { once: true });
+      noteCover(projects.createProject(home.name, { sample: true }), `showcase:${home.id}`);
+      noteNotAnImport();
+      loadSnapshot(snap);
+      setDetail(null);
+      onOpenEditor();
+    } catch {
+      toast.error(t('Could not open that home. Check your connection and try again.'));
+    } finally {
+      setOpening(false);
+    }
+  };
+
+  const openFile = async () => {
+    const snap = await openProjectFile();
+    if (snap) {
+      projects.createProject(snap.projectName || 'Imported home');
+      loadSnapshot(snap);
+      onOpenEditor();
+    }
+  };
+
+  // Every way to start a project of your own. The first is free from any of
+  // them; after that each one asks for Pro, except the AI plan (it asks, then
+  // replaces the plan a free account has) and templates (always open).
+  const ways: StartWay[] = [
     ...(canPlan ? [{
       key: '__ai',
       title: t('Create a plan with AI'),
       sub: t('Describe your home in your own words'),
       icon: <WandSparkles className="icon" />,
-      preview: undefined,
+      paid: false,
+      recommended: true,
       onClick: onAiPlan,
     }] : []),
-    ...SAMPLES.map((smp) => ({
-      key: smp.id,
-      title: t(smp.name),
-      sub: t(smp.blurb),
-      icon: <Sofa className="icon" />,
-      preview: smp.hasPreview ? samplePreviewUrl(smp.id) : undefined,
-      onClick: () => openSample(smp.id, smp.name),
-    })),
+    {
+      // A blank canvas is a hard first step. This drops in a room you can
+      // furnish immediately, while '__blank' below still gives an empty page to
+      // anyone who wants one.
+      key: '__room',
+      title: t('Start with a room'),
+      sub: t('A 5 × 5 m room, ready to furnish'),
+      icon: <Square className="icon" />,
+      paid: true,
+      onClick: () => newProject(() => addStarterRoom()),
+    },
+    {
+      key: '__blank',
+      title: t('Start from scratch'),
+      sub: t('Draw walls and rooms yourself'),
+      icon: <PenTool className="icon" />,
+      paid: true,
+      onClick: () => newProject(),
+    },
     {
       key: '__import',
       title: t('Import a 2D plan'),
       sub: t('PDF / image / DXF'),
       icon: <Ruler className="icon" />,
-      preview: `${import.meta.env.BASE_URL}previews/import.webp`,
+      paid: true,
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
@@ -165,48 +233,45 @@ export default function ProjectsScreen({
         onImport();
       },
     },
-    {
-      // A blank canvas is a hard first step. This drops in a room you can
-      // furnish immediately, while '__blank' below still gives an empty page to
-      // anyone who wants one.
-      key: '__room',
-      title: t('Start with a room'),
-      sub: t('A 5 × 5 m room, ready to furnish'),
-      icon: <Square className="icon" />,
-      preview: undefined,
-      onClick: () => newProject(() => addStarterRoom()),
-    },
-    {
-      key: '__blank',
-      title: t('Start from scratch'),
-      sub: t('Draw walls and rooms yourself'),
-      icon: <PenTool className="icon" />,
-      preview: `${import.meta.env.BASE_URL}previews/blank.webp`,
-      onClick: () => newProject(),
-    },
   ];
 
+  /** Where a news article's button or "Try it" row leads. */
+  const followTarget = (target: FeedTarget) => {
+    setArticle(null);
+    if (target === 'pro') useProStore.getState().openUpsell();
+    else if (target === 'templates') setTab('templates');
+    else if (target === 'projects') setTab('projects');
+    else {
+      setTab('templates');
+      setDetail(SHOWCASE_BY_ID[target.slice('template:'.length)] ?? null);
+    }
+  };
+
+  const recent = list.length ? [...list].sort((a, b) => b.updatedAt - a.updatedAt)[0] : null;
+  const tabs: { id: HomeTabId; label: string; icon: JSX.Element }[] = [
+    { id: 'home', label: t('Home'), icon: <Home className="icon" /> },
+    { id: 'templates', label: t('Templates'), icon: <LayoutGrid className="icon" /> },
+    { id: 'projects', label: t('Projects'), icon: <Folder className="icon" /> },
+  ];
+  const title = tab === 'home' ? '' : tabs.find((x) => x.id === tab)?.label ?? '';
+
   return (
-    <div className="projects-screen">
+    <div className="projects-screen hs" data-tab={tab}>
       <header className="ps-head">
-        <div className="brand">
-          <div className="brand-mark">
-            <img src={`${import.meta.env.BASE_URL}brand-icon.png`} alt="" width={34} height={34} />
-          </div>
-          <div className="brand-name">
-            {APP_NAME}
-            <span className="sub">{APP_TAGLINE}</span>
-          </div>
+        <div className="hs-brand">
+          <img src={`${import.meta.env.BASE_URL}brand-icon.png`} alt="" width={32} height={32} />
+          <span>{APP_NAME}</span>
         </div>
+        <h1 className="hs-title">{title}</h1>
         <div className="ps-head-actions">
           {!isPro && (
             <button
-              className="lang-btn ps-pro-btn"
+              className="hs-pro-btn ps-pro-btn"
               aria-label={t('Unlock Pro')}
               onClick={() => useProStore.getState().openUpsell()}
             >
               <Crown className="icon" />
-              <span>{t('Unlock Pro')}</span>
+              <span>Pro</span>
             </button>
           )}
           <AccountButton />
@@ -218,202 +283,91 @@ export default function ProjectsScreen({
             <Settings className="icon" />
             <span>{t('Settings')}</span>
           </button>
-          <LanguagePicker align="right" />
+          <span className="hs-lang"><LanguagePicker align="right" /></span>
         </div>
       </header>
 
-      <main className="ps-main" ref={mainRef}>
-        {/* Hero */}
-        <section className="ps-hero">
-          <div className="ps-hero-text">
-            <h1>{list.length === 0 ? t('Welcome') : t('Welcome back')} <span className="ps-wave">👋</span></h1>
-            <p>{t('Design your dream home')}</p>
-          </div>
-          <button className="btn primary ps-hero-new" onClick={() => newProject()}>
-            <Plus className="icon" /> {t('New project')}
-            {projectsGated && <ProTag />}
-          </button>
-        </section>
-
-        {/* Start a project — template row */}
-        <section className="ps-section">
-          <div className="ps-section-head">
-            <h2>{t('Start a project')}</h2>
-          </div>
-          <div className="ps-templates-row" ref={templatesRef}>
-            {templates.map((tpl, i) => (
-              <button
-                key={tpl.key}
-                className={`tpl-card ${i === 0 ? 'accent' : ''} ${tpl.preview ? 'has-preview' : ''}`}
-                onClick={() => {
-                  trackEvent('template_chosen', tpl.key.replace(/^__/, ''), { once: true });
-                  tpl.onClick();
-                }}
-              >
-                {tpl.preview ? (
-                  <span className="tpl-preview">
-                    <img src={tpl.preview} alt="" loading="lazy" />
-                  </span>
-                ) : (
-                  <span className="tpl-ico">{tpl.icon}</span>
-                )}
-                <span className="tpl-title">{tpl.title}</span>
-                <span className="tpl-sub">{tpl.sub}</span>
-                {/* The AI plan is not a second project for a free account: it asks,
-                    then replaces the plan they have. A Pro badge there would
-                    wrongly say the AI tool itself needs Pro. Samples open free. */}
-                {projectsGated && tpl.key !== '__ai' && !SAMPLES.some((smp) => smp.id === tpl.key) && <ProTag />}
-              </button>
-            ))}
-          </div>
-        </section>
-
-        {/* Your projects */}
-        <section className="ps-section">
-          <div className="ps-section-head">
-            <h2>{t('Your projects')}</h2>
-            <button
-              className="ps-link"
-              onClick={async () => {
-                const snap = await openProjectFile();
-                if (snap) {
-                  projects.createProject(snap.projectName || 'Imported home');
-                  loadSnapshot(snap);
-                  onOpenEditor();
-                }
-              }}
-            >
-              <FolderOpen className="icon" /> {t('Open project file')}
-            </button>
-          </div>
-          {list.length === 0 ? (
-            <div className="ps-empty">
-              <Home className="icon" />
-              <span>{t('No projects yet — start one above.')}</span>
-            </div>
-          ) : (
-            <div className="ps-grid">
-              {list.map((p) => (
-                <div key={p.id} className="ps-card">
-                  <button className="ps-thumb" onClick={() => openProject(p.id)} aria-label={`${t('Open')} ${p.name}`}>
-                    {p.thumbnail ? (
-                      <img src={p.thumbnail} alt="" />
-                    ) : (
-                      <span className="ps-thumb-empty">
-                        <Home className="icon" />
-                      </span>
-                    )}
-                    <span className="ps-open">
-                      {t('Open')} <ChevronRight className="icon" />
-                    </span>
-                  </button>
-                  <div className="ps-meta">
-                    {renaming === p.id ? (
-                      <input
-                        className="ps-rename"
-                        defaultValue={p.name}
-                        autoFocus
-                        onBlur={(e) => {
-                          projects.renameProject(p.id, e.target.value.trim() || p.name);
-                          setRenaming(null);
-                          refresh();
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
-                          if (e.key === 'Escape') setRenaming(null);
-                        }}
-                      />
-                    ) : (
-                      <span className="ps-name" data-tip={p.name} aria-label={p.name}>{p.name}</span>
-                    )}
-                    <span className="ps-date">{timeAgo(p.updatedAt, t)}</span>
-                  </div>
-                  <div className="ps-card-actions">
-                    <button data-tip={t('Rename')} aria-label={`${t('Rename')} ${p.name}`} onClick={() => setRenaming(p.id)}>
-                      <Pencil className="icon" /> <span>{t('Rename')}</span>
-                    </button>
-                    <button
-                      data-tip={t('Duplicate')}
-                      aria-label={`${t('Duplicate')} ${p.name}`}
-                      onClick={() => {
-                        if (!requirePro('projects', 'projects:duplicate')) return;
-                        const id = projects.duplicateProject(p.id);
-                        if (id) {
-                          refresh();
-                          toast.success(t('Project duplicated'));
-                        }
-                      }}
-                    >
-                      <Copy className="icon" /> <span>{t('Duplicate')}</span>
-                      {!isPro && <ProTag />}
-                    </button>
-                    <button
-                      data-tip={t('Delete')}
-                      aria-label={`${t('Delete')} ${p.name}`}
-                      className="danger"
-                      onClick={async () => {
-                        const ok = await confirmDialog(
-                          `${t('Delete')} “${p.name}”?`,
-                          t('This permanently removes the project from this device.'),
-                          { confirmLabel: t('Delete'), danger: true },
-                        );
-                        if (ok) {
-                          projects.deleteProject(p.id);
-                          refresh();
-                          toast.info(t('Project deleted'));
-                        }
-                      }}
-                    >
-                      <Trash2 className="icon" /> <span>{t('Delete')}</span>
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {/* Inspiration banner — maps the mockup's "Explore ideas" to the
-            built-in Tips & shortcuts panel (honest, real destination). */}
-        <button className="ps-inspire" onClick={onHelp}>
-          <span className="ps-inspire-ico"><Lightbulb className="icon" /></span>
-          <span className="ps-inspire-text">
-            <strong>{t('Need inspiration?')}</strong>
-            <span>{t('Explore tips to bring your dream home to life.')}</span>
-          </span>
-          <span className="ps-inspire-cta">{t('Explore ideas')} <ChevronRight className="icon" /></span>
-        </button>
+      <main className="ps-main hs-paper" ref={mainRef}>
+        {tab === 'home' && (
+          <HomeTab
+            recent={recent}
+            onContinue={openProject}
+            onShowcase={(id) => { setTab('templates'); setDetail(SHOWCASE_BY_ID[id] ?? null); }}
+            onProjects={() => setTab('projects')}
+            onArticle={(item, lang) => setArticle({ item, lang })}
+          />
+        )}
+        {tab === 'templates' && (
+          <TemplatesTab
+            onShowcase={(id) => setDetail(SHOWCASE_BY_ID[id] ?? null)}
+            onSample={openSample}
+            onProjects={() => setTab('projects')}
+          />
+        )}
+        {tab === 'projects' && (
+          <ProjectsTab
+            list={list}
+            ways={ways}
+            gated={projectsGated}
+            isPro={isPro}
+            onOpen={openProject}
+            onNew={() => newProject()}
+            onTemplates={() => setTab('templates')}
+            onOpenFile={() => void openFile()}
+            onRename={(id, name) => { projects.renameProject(id, name); refresh(); }}
+            onDuplicate={(id) => {
+              if (!requirePro('projects', 'projects:duplicate')) return;
+              if (projects.duplicateProject(id)) {
+                refresh();
+                toast.success(t('Project duplicated'));
+              }
+            }}
+            onDelete={async (p) => {
+              const ok = await confirmDialog(
+                `${t('Delete')} “${p.name}”?`,
+                t('This permanently removes the project from this device.'),
+                { confirmLabel: t('Delete'), danger: true },
+              );
+              if (ok) {
+                projects.deleteProject(p.id);
+                dropPath(p.id);
+                dropCover(p.id);
+                refresh();
+                toast.info(t('Project deleted'));
+              }
+            }}
+            onHelp={onHelp}
+            onWay={(way) => {
+              trackEvent('template_chosen', way.key.replace(/^__/, ''), { once: true });
+              way.onClick();
+            }}
+          />
+        )}
       </main>
 
-      {/* Bottom nav (phones) — every tab is a real destination. */}
-      <nav className="ps-nav">
-        <button
-          className={activeTab === 'home' ? 'active' : ''}
-          aria-current={activeTab === 'home' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('home');
-            mainRef.current?.scrollTo({ top: 0, behavior: 'smooth' });
-          }}
-        >
-          <Home className="icon" /> <span>{t('Home')}</span>
-        </button>
-        <button
-          className={activeTab === 'templates' ? 'active' : ''}
-          aria-current={activeTab === 'templates' ? 'page' : undefined}
-          onClick={() => {
-            setActiveTab('templates');
-            templatesRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }}
-        >
-          <LayoutGrid className="icon" /> <span>{t('Templates')}</span>
-        </button>
-        <button onClick={() => void openCommunityForum()} aria-label={t('Community & support')}>
-          <MessageCircle className="icon" /> <span>{t('Community')}</span>
-        </button>
-        <button onClick={onSettings}>
-          <Settings className="icon" /> <span>{t('Settings')}</span>
+      {/* Four tabs on the screen edge — every one is a real destination. */}
+      <nav className="ps-nav" aria-label={t('Main')}>
+        {tabs.map((x) => (
+          <button
+            key={x.id}
+            className={tab === x.id ? 'active' : ''}
+            aria-current={tab === x.id ? 'page' : undefined}
+            onClick={() => setTab(x.id)}
+          >
+            <span className="hs-tab-i">{x.icon}</span> <span>{x.label}</span>
+          </button>
+        ))}
+        <button className="hs-tab-settings" onClick={onSettings}>
+          <span className="hs-tab-i"><Settings className="icon" /></span> <span>{t('Settings')}</span>
         </button>
       </nav>
+
+      {detail && (
+        <TemplateDetail home={detail} busy={opening} onClose={() => setDetail(null)} onStart={() => void openShowcase(detail)} />
+      )}
+      {article && (
+        <NewsArticle item={article.item} feedLang={article.lang} onClose={() => setArticle(null)} onTarget={followTarget} />
+      )}
     </div>
   );
 }

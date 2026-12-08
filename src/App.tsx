@@ -20,6 +20,8 @@ import WelcomeTour from './components/WelcomeTour';
 import ShoppingList from './components/ShoppingList';
 import ProUpsellModal from './components/ProUpsellModal';
 import ProjectsScreen from './components/ProjectsScreen';
+import { notePathStep } from './lib/path';
+import { runHomeBack } from './lib/homeBack';
 import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
@@ -209,6 +211,7 @@ export default function App() {
   useEffect(() => {
     if (screen === 'editor' && view === '3d') {
       trackEvent('view_3d_opened', wasAuto3D() ? 'auto' : 'user', { once: true });
+      notePathStep(2);
     }
   }, [screen, view]);
 
@@ -434,6 +437,7 @@ export default function App() {
         useDesign.getState().clearSelection();
         return true;
       }
+      if (st.screen === 'projects' && runHomeBack()) return true;
       if (st.screen === 'editor') {
         // Editor → projects home instead of exiting the app.
         goHome();

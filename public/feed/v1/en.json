@@ -1,0 +1,327 @@
+{
+ "version": 1,
+ "items": [
+  {
+   "id": "update-2026-12",
+   "type": "update",
+   "date": "2026-12-08",
+   "title": "What's new: a new look, AI plans in Pro and modern exteriors",
+   "teaser": "The biggest changes of the last few months, in one place.",
+   "image": "showcase/modern-3d-front-angle-dusk.webp",
+   "imageKind": "r3d",
+   "alt": "Our modern home at dusk, in the app's 3D view",
+   "action": {
+    "label": "See what Pro adds",
+    "target": "pro"
+   },
+   "body": [
+    {
+     "p": "HomeDesigner gets an update most weeks, and most of them are small. Added up, the last few months changed the app quite a lot. Here is what is new, starting with the newest."
+    },
+    {
+     "h": "A new look, with Home, Templates and Projects",
+     "icon": "layout"
+    },
+    {
+     "p": "The app now opens on **Home**, where news like this lives next to the plan you were working on. **Templates** holds finished homes you can open and change, and **Projects** holds your own plans and every way to start a new one. Settings, and the way to our community, sit in the last tab."
+    },
+    {
+     "h": "Two showcase homes, built by us",
+     "icon": "home"
+    },
+    {
+     "p": "Templates starts with two new homes that we drew and furnished ourselves in the app: a **Spanish courtyard house** built around a patio with a timber pergola, and a **modern flat-roof house** with cedar on the front and a covered terrace. Open either one, walk through it in 3D and take it apart."
+    },
+    {
+     "fig": {
+      "img": "showcase/courtyard-3d-court-day.webp",
+      "cap": "The courtyard of our Spanish courtyard house, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "try": "Open the Spanish courtyard house and look at how the rooms wrap around the patio.",
+     "target": "template:courtyard"
+    },
+    {
+     "h": "AI plans now come with Pro",
+     "icon": "sparkles"
+    },
+    {
+     "p": "Until now, AI plans ran on points you bought separately. That was one thing too many to learn in your first session. Since version 1.22.86, **Pro includes AI plans**: describe the home you want, and the app draws it, room by room. Point packs are still there as a top-up."
+    },
+    {
+     "h": "Checkout that recovers",
+     "icon": "refresh"
+    },
+    {
+     "p": "Some purchases on Google Play failed with an unhelpful message. Checkout now retries by itself and tells you plainly what happened and what to do next."
+    },
+    {
+     "h": "The modern exterior pack",
+     "icon": "home"
+    },
+    {
+     "p": "Modern houses used to look a little bare from the street. Now you get dark fascias, wood soffits, deep flat-roof eaves, stone and cedar on the walls, and a glass garage door. Our modern home in Templates shows all of it."
+    },
+    {
+     "fig": {
+      "img": "showcase/modern-3d-front-angle-day.webp",
+      "cap": "Our modern home in Templates, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "An AI plan chat that does the work",
+     "icon": "chat"
+    },
+    {
+     "p": "The plan chat used to ask a lot of questions. The new one acts: it remembers what you said, lays out the rooms, and shows each change as it happens. Ask it to \"make the kitchen bigger and move the study next to the entry\" and watch it do it."
+    },
+    {
+     "h": "Drawing on a phone got easier",
+     "icon": "ruler"
+    },
+    {
+     "list": [
+      "Type a wall's length instead of dragging to the exact centimetre.",
+      "Measure anything and get a clear result card.",
+      "A magnifier shows what is under your finger while you draw.",
+      "See the floor below as a faint underlay when you draw the next one up.",
+      "Import a floor plan as a PDF or picture and the app traces the walls, doors and windows more cleanly than before."
+     ]
+    },
+    {
+     "h": "Homes that look finished",
+     "icon": "layers"
+    },
+    {
+     "list": [
+      "**Roofs** now follow real plan shapes, with parapets, covered areas and facade trim.",
+      "**Stairs** come in four shapes, with handrails.",
+      "**Doors and windows** can be edited straight in 3D.",
+      "New pieces: low half walls, metal railings, AC units, a corner kitchen unit and an exhaust fan.",
+      "Floors can be renamed, shown and hidden."
+     ]
+    },
+    {
+     "fig": {
+      "img": "showcase/courtyard-3d-aerial-back.webp",
+      "cap": "Roofs that follow the plan: our courtyard home in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "For the professionals",
+     "icon": "filetext"
+    },
+    {
+     "p": "Pro can now export **IFC4**, the open format architects and engineers use, next to PDF and DXF."
+    },
+    {
+     "h": "What we are working on",
+     "icon": "calendar"
+    },
+    {
+     "list": [
+      "Guidance in the editor that shows the next step, from the first wall to the first photo.",
+      "Better furniture and styling in the older templates.",
+      "More showcase homes."
+     ]
+    },
+    {
+     "p": "Thank you for every bug report and idea. Most of this list started as a message from one of you."
+    },
+    {
+     "sign": "The HomeDesigner team"
+    }
+   ]
+  },
+  {
+   "id": "styles-2026",
+   "type": "ideas",
+   "date": "2026-12-08",
+   "title": "Top 10 home design styles of 2026",
+   "teaser": "Warm, textured and built around the garden: the ten looks shaping homes this year, and how to try each one.",
+   "image": "showcase/own-modern-patio-dusk.webp",
+   "imageKind": "ai",
+   "alt": "A modern patio at dusk, rendered by the app",
+   "action": {
+    "label": "Try a style on a template",
+    "target": "templates"
+   },
+   "body": [
+    {
+     "p": "The cold grey box is on its way out. Across this year's trend reports from designers, builders and house-plan studios, the same picture keeps coming back: warmer colours, natural materials, and plans that give rooms a job again. Here are the ten styles we saw most, each with a way to try it on your own plan."
+    },
+    {
+     "h": "Warm minimalism",
+     "n": 1
+    },
+    {
+     "p": "Still calm and uncluttered, but no longer white and sharp. Think cream walls, oak floors, linen, and one or two good pieces instead of ten. It is minimalism you can sit down in."
+    },
+    {
+     "try": "Pick a light wood floor, keep the walls off-white, and furnish each room with fewer, larger pieces."
+    },
+    {
+     "fig": {
+      "img": "showcase/courtyard-3d-int-bedroom-day.webp",
+      "cap": "Bedroom of our courtyard home, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Soft modern",
+     "n": 2
+    },
+    {
+     "p": "The modern house, warmed up. Flat roofs and big glass stay, but black-and-white contrast gives way to timber cladding, stone and deep shady eaves."
+    },
+    {
+     "try": "Our modern home in Templates uses the modern exterior pack: cedar on the front, a wood soffit and wide flat-roof eaves.",
+     "target": "template:modern"
+    },
+    {
+     "fig": {
+      "img": "showcase/modern-3d-front-angle-day.webp",
+      "cap": "Our modern home in Templates, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Courtyard living",
+     "n": 3
+    },
+    {
+     "p": "Homes that wrap around a private garden, with glass doors opening onto it from several rooms. It brings light into the middle of the plan and gives you an outdoor room that nobody overlooks."
+    },
+    {
+     "try": "Start from our courtyard home, or draw a U-shaped plan and put a pergola in the middle.",
+     "target": "template:courtyard"
+    },
+    {
+     "fig": {
+      "img": "showcase/courtyard-3d-court-day.webp",
+      "cap": "Our courtyard home in Templates, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Mediterranean revival",
+     "n": 4
+    },
+    {
+     "p": "Stucco walls and clay tile roofs are back, in softer colours than before. Add arched openings, terracotta pots and a shaded terrace and the house feels like a holiday."
+    },
+    {
+     "try": "Cream walls, a tile hip roof, and an archway between the dining room and the kitchen."
+    },
+    {
+     "fig": {
+      "img": "showcase/own-courtyard-front-dusk.webp",
+      "cap": "Our courtyard home as an AI render, made from its 3D view",
+      "kind": "ai"
+     }
+    },
+    {
+     "h": "Biophilic design",
+     "n": 5
+    },
+    {
+     "p": "More than a plant on the windowsill. This year the idea is built into the plan: rooms placed for daylight, views of green from where you actually sit, and big plants treated like furniture."
+    },
+    {
+     "try": "Stand in each room in 3D and look at what you see from the sofa and the bed. Then move a window."
+    },
+    {
+     "fig": {
+      "img": "showcase/modern-3d-int-living-a.webp",
+      "cap": "Living room of our modern home, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Curves and arches",
+     "n": 6
+    },
+    {
+     "p": "Rounded kitchen islands, arched doorways, round tables and rugs. Curves soften a plan made of rectangles and make a room easier to walk through."
+    },
+    {
+     "try": "Swap one square table and one rug for round ones, and turn a plain opening into an archway."
+    },
+    {
+     "fig": {
+      "img": "showcase/courtyard-3d-top-living.webp",
+      "cap": "Living room from above, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "The zoned open plan",
+     "n": 7
+    },
+    {
+     "p": "Fully open plans are losing ground. The new version keeps the long views but marks out a kitchen, a dining place and a sitting area with half walls, level changes, rugs and furniture."
+    },
+    {
+     "try": "Add a low half wall between the kitchen and the living area, and give each zone its own rug."
+    },
+    {
+     "fig": {
+      "img": "showcase/modern-3d-int-living-c.webp",
+      "cap": "Living and dining in our modern home, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Heritage maximalism",
+     "n": 8
+    },
+    {
+     "p": "For everyone bored by beige: pattern, colour, books, art and old furniture mixed with new. Designers say it is now one of the styles clients ask for most."
+    },
+    {
+     "try": "Choose one room, a study or a dining room, and go dark on the walls with a full bookshelf and a patterned rug."
+    },
+    {
+     "h": "Texture on the walls",
+     "n": 9
+    },
+    {
+     "p": "Flat paint is giving way to limewash, slatted wood and plaster you want to touch. Outside, the same idea shows up as stone bases and timber cladding."
+    },
+    {
+     "try": "Give one wall in the living room a wood finish, and put stone or cedar on the front of the house."
+    },
+    {
+     "fig": {
+      "img": "showcase/modern-3d-front-angle-dusk.webp",
+      "cap": "Stone and cedar on our modern home, in the app's 3D view",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Rooms that can change",
+     "n": 10
+    },
+    {
+     "p": "A main bedroom set apart from the others, a study that can become a nursery, a guest room that works as a gym. The plan is designed for the next ten years, not only for moving-in day."
+    },
+    {
+     "try": "Duplicate your plan and furnish the spare room two different ways. If both work, the room is the right size."
+    },
+    {
+     "h": "One rule for all ten"
+    },
+    {
+     "p": "Whatever style you like, the plan comes first. A sofa has to face something, a bed needs room on both sides, and the route from the front door to the kitchen should be short. Get that right and every style above will look good on it."
+    },
+    {
+     "note": "These are forecasts from trend reports, not measurements. Use the ones you like."
+    }
+   ]
+  }
+ ]
+}

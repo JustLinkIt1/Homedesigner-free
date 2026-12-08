@@ -30,6 +30,10 @@
 /app/version.json
   Cache-Control: no-store
 
+/app/feed/*
+  Access-Control-Allow-Origin: *
+  Cache-Control: public, max-age=300
+
 /.well-known/assetlinks.json
   Content-Type: application/json
   Cache-Control: public, max-age=300

@@ -37,6 +37,7 @@ import { recordRecent } from '../lib/recent';
 import { useProStore } from './proStore';
 import { sampleContentKey } from '../lib/sampleContent';
 import * as projects from '../lib/projects';
+import { notePathStep } from '../lib/path';
 import { backgroundOriginals, originalKeyFor, type StoredOriginal } from '../lib/backgroundOriginals';
 import { warpImageDataUrl } from '../lib/homography';
 import { deviceDefaultUnits, type Units } from '../lib/units';
@@ -762,11 +763,13 @@ export const useDesign = create<DesignState>((set, get) => {
       });
     },
 
-    updateRoom: (id, patch) =>
+    updateRoom: (id, patch) => {
+      if ('floorMaterial' in patch || 'floorTexture' in patch) notePathStep(3);
       commit((d) => {
         const i = d.rooms.findIndex((r) => r.id === id);
         if (i >= 0) d.rooms[i] = { ...d.rooms[i], ...patch };
-      }),
+      });
+    },
 
     renameRooms: (names) => {
       const byId = new Map(names.map(({ id, name }) => [id, name.trim().slice(0, 60)]));
@@ -783,6 +786,7 @@ export const useDesign = create<DesignState>((set, get) => {
       const id = uid();
       const entry = CATALOG_BY_TYPE[type];
       if (!entry) return id;
+      notePathStep(3); // "Make it yours": the first piece placed
       commit((d) => {
         d.furniture.push({
           id,

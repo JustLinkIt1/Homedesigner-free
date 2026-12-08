@@ -35,12 +35,21 @@ chromium.launch = async (options) => {
 };
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PORT = 4599;
-const BASE = `http://localhost:${PORT}/`;
+// SMOKE_PORT lets a second checkout run the suite without sharing a server.
+const PORT = Number(process.env.SMOKE_PORT) || 4599;
+// The home screen opens on its Home tab; these checks drive the Projects tab
+// (the ways to start and the project cards), so they ask for it.
+const BASE = `http://localhost:${PORT}/?tab=projects`;
 const PAGE_BOOT_TIMEOUT = 60000;
 // Last smoke step reached (a check name or a settle label), printed with NAV and
 // CRASH lines so an unexpected reload or crash says where it happened.
 let lastStep = 'boot';
+
+// Starter homes are on the Templates tab of the home screen.
+const openStarter = async (p) => {
+  await p.locator('.ps-nav button', { hasText: 'Templates' }).first().click();
+  await p.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+};
 
 // Launch Vite through Node so the smoke suite is portable: Windows cannot
 // spawn the extensionless `.bin/vite` shim directly.
@@ -510,7 +519,7 @@ check('desktop header Settings opens', await page.locator('.modal.settings').isV
 }
 
 await page.locator('.modal.settings .modal-foot .btn.primary').click();
-await page.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+await openStarter(page);
 check('editor opens', await page.waitForSelector('.toolbar', { timeout: 15000 }).then(() => true).catch(() => false));
 await page.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
 check('2D canvas mounts', (await page.locator('.konvajs-content canvas').count()) > 0);
@@ -1174,7 +1183,7 @@ browser.close().catch(() => {});
   });
   await lp.goto(BASE);
   await lp.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await lp.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(lp);
   await lp.waitForSelector('.toolbar', { timeout: 20000 });
   await lp.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
   await lp.waitForSelector('.konvajs-content canvas', { timeout: 15000 });
@@ -1436,7 +1445,7 @@ browser.close().catch(() => {});
   });
   await md.goto(BASE);
   await md.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await md.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(md);
   await md.waitForSelector('.toolbar', { timeout: 20000 });
   await md.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
 
@@ -1556,7 +1565,7 @@ if (!process.env.SMOKE_SKIP_3D) {
   const r3 = await isolatedBrowser.newPage({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
   await r3.goto(BASE);
   await r3.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await r3.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(r3);
   await r3.waitForSelector('.toolbar', { timeout: 20000 });
   await r3.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
   await r3.waitForTimeout(500);
@@ -1584,7 +1593,7 @@ if (!process.env.SMOKE_SKIP_3D) {
   const od = await isolatedBrowser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await od.goto(BASE);
   await od.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await od.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(od);
   await od.waitForSelector('.toolbar', { timeout: 20000 });
   await od.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
   await od.waitForTimeout(500);
@@ -1637,7 +1646,7 @@ if (!process.env.SMOKE_SKIP_3D) {
   const fp = await isolatedBrowser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await fp.goto(BASE);
   await fp.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await fp.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(fp);
   await fp.waitForSelector('.toolbar', { timeout: 20000 });
   await fp.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
   await fp.waitForTimeout(500);
@@ -1720,7 +1729,7 @@ if (!process.env.SMOKE_SKIP_3D) {
   const hp = await isolatedBrowser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await hp.goto(BASE);
   await hp.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await hp.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(hp);
   await hp.waitForSelector('.toolbar', { timeout: 20000 });
   await hp.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
   await hp.waitForTimeout(500);
@@ -1781,7 +1790,7 @@ if (!process.env.SMOKE_SKIP_3D) {
   const gp = await isolatedBrowser.newPage({ viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
   await gp.goto(BASE);
   await gp.waitForSelector('.projects-screen', { timeout: PAGE_BOOT_TIMEOUT });
-  await gp.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(gp);
   await gp.waitForSelector('.toolbar', { timeout: 20000 });
   await gp.locator('.coach-skip').click({ timeout: 3000 }).catch(() => {});
   await gp.waitForTimeout(500);
@@ -2699,7 +2708,7 @@ await staleEditorPage.close();
     localStorage.setItem('homedesigner.tips.v1', 'dismissed');
   });
   await gl.reload({ waitUntil: 'networkidle' });
-  await gl.getByRole('button', { name: /Sunlit open-plan home/ }).first().click();
+  await openStarter(gl);
   await gl.waitForSelector('.toolbar', { timeout: 20000 });
   await gl.click('.view-toggle button:nth-child(2)');
   await gl.waitForTimeout(14000);

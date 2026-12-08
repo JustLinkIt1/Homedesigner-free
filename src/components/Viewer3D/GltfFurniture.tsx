@@ -115,15 +115,32 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
       );
     }
 
+    // A rug whose colour was chosen (a showcase home's, or one recoloured in
+    // the editor) is painted in it: the model's own colours are baked in, so
+    // without this every rug is the same pink. The border is the same colour,
+    // a step darker. A rug left at its catalogue colour keeps the model's look.
+    const entry = CATALOG_BY_TYPE[item.type];
+    const rugTint = entry?.shape === 'rug' && item.color && item.color.toLowerCase() !== entry.color.toLowerCase()
+      ? new THREE.Color(item.color)
+      : null;
     clone.traverse((o) => {
       const m = o as THREE.Mesh;
       if (m.isMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
+        if (rugTint) {
+          const border = /_1$/.test(m.name);
+          const paint = (mat: THREE.Material) => {
+            const next = mat.clone() as THREE.MeshStandardMaterial;
+            if (next.color) next.color.copy(rugTint).multiplyScalar(border ? 0.82 : 1);
+            return next;
+          };
+          m.material = Array.isArray(m.material) ? m.material.map(paint) : paint(m.material);
+        }
       }
     });
     return clone;
-  }, [scene, item.width, item.depth, item.height, def.fit, def.offsetY, def.yaw]);
+  }, [scene, item.type, item.color, item.width, item.depth, item.height, def.fit, def.offsetY, def.yaw]);
 
   useCompileBeforeDraw(node, def.url);
 

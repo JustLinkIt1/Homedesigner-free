@@ -33,7 +33,7 @@ try {
       Object.defineProperty(Element.prototype, prop, { configurable: true, get() { return window.__zeroLayout ? 0 : d.get.call(this); } });
     }
   });
-  await page.goto(`http://localhost:${PORT}/`, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.goto(`http://localhost:${PORT}/?tab=projects`, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('.tpl-card', { timeout: 120000 });
   const skip = page.getByRole('button', { name: 'Skip' });
   if (await skip.isVisible().catch(() => false)) await skip.click();

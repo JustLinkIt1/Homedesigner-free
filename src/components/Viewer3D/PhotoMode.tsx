@@ -23,6 +23,7 @@ import { captureRenderer } from '../../lib/renderCapture';
 import { toast } from '../../lib/ui';
 import { nudgeWatermarkedExport } from '../../lib/watermarkNudge';
 import { trackPhoto, type PhotoStage } from '../../lib/events';
+import { notePathStep } from '../../lib/path';
 
 const MAX_SAMPLES = 200;
 
@@ -347,6 +348,7 @@ export default function PhotoMode({ onClose }: { onClose: () => void }) {
       await new Promise(resolve => setTimeout(resolve, 30));
       await capture();
       photoEvent(mode === 'trace' ? 'trace_saved' : 'raster_saved');
+      notePathStep(4);
       nudgeWatermarkedExport();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not save the photo.');
