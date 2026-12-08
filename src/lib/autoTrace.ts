@@ -12,6 +12,12 @@ export interface PixelSegment {
   x2: number;
   y2: number;
   thickness: number; // band thickness in source px
+  /**
+   * Breaks in the wall's ink that the tracer bridged: a doorway or a window.
+   * `from`/`to` are fractions along the segment (x1,y1 -> x2,y2). The wall is
+   * drawn through so its room closes; the break is kept so it is not sealed.
+   */
+  openings?: { from: number; to: number; kind: 'door' | 'window' }[];
 }
 
 export interface TraceOptions {
@@ -85,11 +91,43 @@ function otsu3(hist: number[], total: number): { t1: number; t2: number } {
  * Working at ~260px keeps this to a few hundred thousand operations.
  */
 function midToneIsWallShaped(img: ImageData, t1: number, t2: number): boolean {
-  const maxDim = 260;
+  const widths = toneHalfWidths(img, t1, t2);
+  if (widths === null) return false;
+  // 85th percentile, so a few thick junctions don't dominate.
+  const halfWidth = widths[Math.floor(widths.length * 0.85)];
+  const short = Math.min(img.width, img.height) / Math.max(1, Math.max(img.width, img.height) / 260);
+  // Below ~1.4px it is speckle (JPEG noise, dithering); above 5% of the short
+  // edge it is a filled room, a shaded garden or a photo background, not a wall.
+  return halfWidth >= 1.4 && halfWidth <= short * 0.05;
+}
+
+/**
+ * Is the DARK tone already drawing the walls? True when a real share of it is
+ * thicker than a pen line. Measured at ~520px, where a stroke four pixels wide
+ * is 0.8% of the sheet: black poche walls are that wide or wider, while the
+ * linework, text and dimension strings of a plan whose walls are grey-filled
+ * are one or two pixels.
+ */
+function darkToneDrawsWalls(img: ImageData, t1: number): boolean {
+  const widths = toneHalfWidths(img, -1, t1, 520);
+  if (widths === null) return false;
+  let thick = 0;
+  for (const v of widths) if (v >= 1.9) thick++;
+  return thick / widths.length >= 0.12;
+}
+
+/**
+ * Half-widths (sorted), at ~260px, of the pixels whose luminance is in
+ * (lo, hi], from a distance transform. Null when there is too little of that
+ * tone to judge.
+ */
+function toneHalfWidths(img: ImageData, lo: number, hi: number, maxDim = 260): number[] | null {
+  const t1 = lo;
+  const t2 = hi;
   const scale = Math.max(1, Math.max(img.width, img.height) / maxDim);
   const w = Math.round(img.width / scale);
   const h = Math.round(img.height / scale);
-  if (w < 16 || h < 16) return false;
+  if (w < 16 || h < 16) return null;
   const src = img.data;
   const mask = new Uint8Array(w * h);
   for (let y = 0; y < h; y++) {
@@ -131,16 +169,11 @@ function midToneIsWallShaped(img: ImageData, t1: number, t2: number): boolean {
     }
   }
 
-  // 85th-percentile half-width, so a few thick junctions don't dominate.
   const vals: number[] = [];
   for (let i = 0; i < d.length; i++) if (mask[i]) vals.push(d[i] / 3);
-  if (vals.length < 40) return false;
+  if (vals.length < 40) return null;
   vals.sort((a, b) => a - b);
-  const halfWidth = vals[Math.floor(vals.length * 0.85)];
-
-  // Below ~1.4px it is speckle (JPEG noise, dithering); above 5% of the short
-  // edge it is a filled room, a shaded garden or a photo background, not a wall.
-  return halfWidth >= 1.4 && halfWidth <= Math.min(w, h) * 0.05;
+  return vals;
 }
 
 /**
@@ -158,6 +191,13 @@ function midToneIsWallShaped(img: ImageData, t1: number, t2: number): boolean {
  * and Otsu chose 154.) So we also fit a three-class threshold, and when there is
  * a substantial middle tone sitting under a clear paper majority we cut above
  * it, keeping the fill as ink.
+ *
+ * Unless the dark tone already draws the walls. A plan with black poche walls
+ * and COLOURED furniture or floor fills is three-toned too, and its middle tone
+ * is sofas and worktops, about as wide as a wall. Cutting above it turned every
+ * filled piece of furniture into thick ink for the tracer. A drawing uses one
+ * convention for its walls: when the dark class is itself thick ribbons, the
+ * middle tone is something else and the plain two-class cut stands.
  */
 export function autoThreshold(img: ImageData, maxDim = 700): number {
   const scale = Math.max(1, Math.max(img.width, img.height) / maxDim);
@@ -214,7 +254,8 @@ export function autoThreshold(img: ImageData, maxDim = 700): number {
     lightShare >= 0.4 &&
     t2 - t1 >= 25 &&
     t2 > threshold &&
-    midToneIsWallShaped(img, t1, t2)
+    midToneIsWallShaped(img, t1, t2) &&
+    !darkToneDrawsWalls(img, t1)
   ) {
     return Math.max(60, Math.min(240, t2));
   }

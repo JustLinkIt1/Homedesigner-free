@@ -8,7 +8,7 @@ import { importDxf } from '../lib/dxfImport';
 import { pointInPolygon } from '../lib/geometry';
 import { autoThreshold, type PixelSegment } from '../lib/autoTrace';
 import { traceWallsV2, traceWallsAuto } from '../lib/wallTrace';
-import { segmentsToWalls } from '../lib/wallBuilder';
+import { segmentsToPlan, segmentsToWalls } from '../lib/wallBuilder';
 import { toast } from '../lib/ui';
 import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
@@ -233,7 +233,9 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           threshold: sensitivity,
           minLength: minLenCm / cmPerPx,
         });
-    const walls = segmentsToWalls(segs, cmPerPx, { x: 0, y: 0 }, {
+    // With the doors and windows the tracer found as breaks in a wall: the
+    // wall is drawn through, so its room closes, and the way in stays open.
+    const { walls, openings } = segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
       height: s.defaultWallHeight,
       thickness: s.defaultWallThickness,
     });
@@ -243,7 +245,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       trackEvent('import_result', 'fail');
       return;
     }
-    s.importWalls(walls, replace);
+    s.importWalls(walls, replace, openings);
     s.detectRoomsFromWalls(); // auto-create floors from the traced walls
     s.requestFit();
     s.setView(openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d');

@@ -4,11 +4,11 @@ import type { Point, Wall } from '../types';
  * Close the corners of walls that came from a measured drawing.
  *
  * A CAD file is exact, so its corners must be closed without bending anything.
- * The raster tracer's `snapCorners` is the wrong tool for that: it pulls every
- * endpoint within 90 cm onto a shared average, which is right for a traced
- * photo whose ends are tens of centimetres off, and ruinous for a small flat
- * where a 30 cm wall stub and a 1.2 m bathroom are real. On one such file it
- * turned a square plan into a fan of slanted walls and several of zero length.
+ * Pulling every endpoint within 90 cm onto a shared average, as the raster
+ * tracer once did, is the wrong tool for that: ruinous for a small flat where
+ * a 30 cm wall stub and a 1.2 m bathroom are real. On one such file it turned
+ * a square plan into a fan of slanted walls and several of zero length. (The
+ * tracer has since been given the rule below too - see `wallBuilder.ts`.)
  *
  * Here an endpoint only ever moves ALONG ITS OWN WALL, to where that wall's
  * line crosses a neighbour's. A centreline stops half a wall-thickness from
