@@ -13,6 +13,7 @@ import { useI18n, useLang } from '../lib/i18n';
 import { confirmDialog, toast } from '../lib/ui';
 import { trackEvent, trackProWallLater } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
+import { orderBenefits } from '../lib/proBenefits';
 import Modal from './Modal';
 
 const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blurb: string }> = {
@@ -116,14 +117,6 @@ const CORE_BENEFITS: { icon: typeof Crown; label: string; legacy?: string; featu
  * menu). Looked up through t() like TRIGGER_COPY, so locales without a
  * translation show English. */
 const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
-
-/** Which "Everything in Pro" bullet a feature's wall is about. */
-function benefitIsFor(b: { feature?: ProFeature; label: string }, feature: ProFeature | null) {
-  if (!feature) return false;
-  if (feature === 'multiFloor') return b.feature === 'projects';
-  if (feature === 'voiceTour') return b.label === 'AI voice tours of your home';
-  return b.feature === feature;
-}
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
@@ -308,11 +301,9 @@ export default function ProUpsellModal() {
     ...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),
     ...(voiceTours ? [{ icon: Mic, label: 'AI voice tours of your home' }] : []),
   ];
-  // The bullet that matches the wall the user hit goes first.
-  const matched = benefitList.filter((b) => benefitIsFor(b, feature));
+  // Plan export first, then the bullet that matches the wall the user hit, then the rest (orderBenefits).
   const benefits = [
-    ...matched,
-    ...benefitList.filter((b) => !matched.includes(b)),
+    ...orderBenefits(benefitList, feature),
     // Only claim what is on sale (Fable 25 Nov): several plans -> the choice; one Lifetime plan, or
     // native with its one-time unlock -> one-time; a single subscription or no prices -> no claim.
     ...(shownPlans.length > 1
