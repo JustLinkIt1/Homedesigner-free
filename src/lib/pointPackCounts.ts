@@ -39,6 +39,20 @@ export function packWork(
   return plans >= 1 && edits >= 1 ? { plans, edits } : null;
 }
 
+/**
+ * AI plans in Pro's points bundle (the worker's `proBundle`, 1.22.86), or null
+ * when the server did not send one: then the app says nothing about it. The
+ * count is the server's, or computed from the server's prices, like a pack's.
+ */
+export function proBundlePlans(state: {
+  features?: Features;
+  proBundle?: { points?: unknown; approxPlans?: unknown; approxEdits?: unknown };
+} | null | undefined): number | null {
+  const bundle = state?.proBundle;
+  if (!bundle || typeof bundle.points !== 'number') return null;
+  return packWork({ points: bundle.points, approxPlans: bundle.approxPlans, approxEdits: bundle.approxEdits }, state?.features)?.plans ?? null;
+}
+
 /** Fill the (already translated) K1 template. Call sites pass a literal
  *  t('Up to {plans} AI plans or {edits} AI edits') so tests/i18n.mjs sees it. */
 export function packWorkLine(template: string, work: PackWork): string {

@@ -118,5 +118,26 @@ try {
   const plan = readFileSync(join(root, 'src/components/AiPlanDialog.tsx'), 'utf8');
   check(plan.includes("isUntouchedFreeGrant(points) && <p className=\"ai-fineprint\">{t('Free points: 1 AI plan + 1 AI edit')}</p>"), 'AI plan dialog shows the grant line');
 
+  // 1.22.86: AI plans come with Pro. The count is the server's.
+  check(app.proBundlePlans({ features: worker.FEATURES, proBundle: { points: worker.PRO_BUNDLE_POINTS, ...worker.packWorkCounts(worker.PRO_BUNDLE_POINTS) } }) === 10, 'Pro bundle: 10 AI plans from the worker counts');
+  check(app.proBundlePlans({ features: worker.FEATURES, proBundle: { points: worker.PRO_BUNDLE_POINTS } }) === 10, 'Pro bundle: 10 AI plans computed from the worker prices');
+  check(app.proBundlePlans({ features: worker.FEATURES }) === null && app.proBundlePlans(null) === null, 'Pro bundle: an older worker makes no claim');
+  check(app.proBundlePlans({ features: worker.FEATURES, proBundle: { points: 200 } }) === null, 'Pro bundle: under one plan makes no claim');
+  check(app.proBundlePlans({ proBundle: { points: 'many' } }) === null, 'Pro bundle: a malformed reply makes no claim');
+  check(packs.includes("{proOffer && <div className=\"ai-pro-offer\">") && packs.indexOf('ai-pro-offer') < packs.indexOf("<p>{t('One-time purchase — no subscription')}</p>"), 'short card: Pro leads, the packs follow');
+  check(packs.includes("t('Pro includes {plans} AI plans').replace('{plans}', String(proOffer.plans))"), 'short card: the plan count is the one passed in');
+  check(plan.includes("const proOffer = !isPro && bundlePlans !== null") && plan.includes("requirePro('aiPlans', 'aiPlans:short')"), 'AI plan dialog: the Pro card only without Pro and with a server count');
+  for (const file of ['AccountPointsDialog', 'AiChatDialog', 'AiDesignDialog', 'AiRenderDialog']) {
+    check(!/<AiPointPacks[^>]*proOffer/.test(readFileSync(join(root, `src/components/${file}.tsx`), 'utf8')), `${file} shows no Pro card`);
+  }
+  const modal = readFileSync(join(root, 'src/components/ProUpsellModal.tsx'), 'utf8');
+  check(modal.includes("...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),"), 'Pro wall: the AI plans bullet needs a server count');
+  const appSrc = readFileSync(join(root, 'src/App.tsx'), 'utf8');
+  check(appSrc.includes("if (state.isPro && !before.isPro && before.upsellTrigger === 'aiPlans:short') setAiPlanOpen(true);"), 'the AI plan dialog reopens when Pro arrives from its wall');
+  for (const lang of ['pl', 'ru']) {
+    const src = readFileSync(join(root, 'src/locales', `${lang}.ts`), 'utf8');
+    check(/'Pro includes \{plans\} AI plans': '[^']*(planów|планов)[^']*'/.test(src) && /'\{plans\} AI plans included': '[^']*(planów|планов)[^']*'/.test(src), `${lang}: the Pro bundle lines use the "many" form (right for 10)`);
+  }
+
   console.log(`Point pack counts: ${checks} checks passed`);
 } finally { rmSync(dir, { recursive: true, force: true }); }

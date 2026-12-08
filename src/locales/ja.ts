@@ -1237,4 +1237,10 @@ export const JA: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play に接続できませんでした。接続を確認して、もう一度タップしてください。請求は発生していません。',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'この端末では現在 Google Play で購入できません。Play ストアを開き、ログインしていることと最新版であることを確認してから、もう一度お試しください。',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play ストアアプリが古いため、この購入はできません。Play ストアを更新してから、もう一度お試しください。',
+  'Pro includes {plans} AI plans': 'ProにはAIプラン{plans}件が含まれます',
+  '{plans} AI plans included': 'AIプラン{plans}件付き',
+  'Plus every project, every floor and plan export.': 'さらに、すべてのプロジェクト、すべての階、図面の書き出しも使えます。',
+  'Or buy AI points': 'またはAIポイントを購入',
+  'More AI plans with Pro': 'ProでAIプランをもっと',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'Proにすると、プランや変更に使えるAIポイントがアカウントに追加されます。ここまでの回答は保存されています。',
 };

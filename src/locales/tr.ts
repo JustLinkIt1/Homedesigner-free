@@ -1303,4 +1303,10 @@ export const TR: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play’e ulaşılamadı. Bağlantınızı kontrol edip tekrar dokunun. Sizden ücret alınmadı.',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play şu anda bu cihazda satın alma işlemi yapamıyor. Play Store’u açın, oturum açtığınızı ve güncel olduğunu kontrol edin, sonra tekrar deneyin.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play Store uygulamanız bu satın alma için çok eski. Play Store’u güncelleyip tekrar deneyin.',
+  'Pro includes {plans} AI plans': 'Pro’ya {plans} yapay zekâ planı dahildir',
+  '{plans} AI plans included': '{plans} yapay zekâ planı dahil',
+  'Plus every project, every floor and plan export.': 'Ayrıca tüm projeler, tüm katlar ve plan dışa aktarma.',
+  'Or buy AI points': 'Veya yapay zekâ puanı satın alın',
+  'More AI plans with Pro': 'Pro ile daha fazla yapay zekâ planı',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'Pro, daha fazla plan ve değişiklik için hesabınıza yapay zekâ puanı ekler. Şimdiye kadarki yanıtlarınız kaydedildi.',
 };

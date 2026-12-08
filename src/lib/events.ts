@@ -85,8 +85,8 @@ export const PRO_WALL_FROM = [
   'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
   'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc',
   'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-  'cleanExport:saved', 'cleanExport:render', '3d_exit',
-  'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
+  'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit',
+  'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
   'direct',
 ] as const;
 /** The walls that offer the free "Replace my current project" exit (part 59). */

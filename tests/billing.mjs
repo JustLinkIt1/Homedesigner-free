@@ -725,7 +725,7 @@ const reset = (isPro) => {
   // Triggers that open with no feature and show the generic Pro pitch on purpose.
   const generic = ['3d_exit'];
   check('trigger copy: every ProTrigger key has a headline and blurb',
-    keys.length === 18 && keys.every((k) => copy.has(k) || generic.includes(k)), keys.filter((k) => !copy.has(k) && !generic.includes(k)).join(', '));
+    keys.length === 19 && keys.every((k) => copy.has(k) || generic.includes(k)), keys.filter((k) => !copy.has(k) && !generic.includes(k)).join(', '));
   check('trigger copy: generic triggers carry no copy of their own', generic.every((k) => keys.includes(k) && !copy.has(k)));
   for (const lang of ['es', 'pt', 'pl', 'tr']) {
     const src = readFileSync(join(root, 'src/locales', lang + '.ts'), 'utf8');

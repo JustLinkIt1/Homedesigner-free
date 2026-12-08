@@ -1236,4 +1236,10 @@ export const DE: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play ist nicht erreichbar. Prüfe deine Verbindung und tippe noch einmal. Es wurde nichts abgebucht.',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play kann auf diesem Gerät gerade keine Käufe abwickeln. Öffne den Play Store, prüfe, ob du angemeldet bist und ob er aktuell ist, und versuche es dann noch einmal.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Deine Play-Store-App ist für diesen Kauf zu alt. Aktualisiere den Play Store und versuche es dann noch einmal.',
+  'Pro includes {plans} AI plans': 'Pro enthält {plans} KI-Pläne',
+  '{plans} AI plans included': '{plans} KI-Pläne inklusive',
+  'Plus every project, every floor and plan export.': 'Dazu alle Projekte, alle Etagen und der Plan-Export.',
+  'Or buy AI points': 'Oder KI-Punkte kaufen',
+  'More AI plans with Pro': 'Mehr KI-Pläne mit Pro',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'Pro schreibt deinem Konto KI-Punkte für weitere Pläne und Änderungen gut. Deine bisherigen Angaben sind gespeichert.',
 };

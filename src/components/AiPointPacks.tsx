@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Crown } from 'lucide-react';
 import { isNative } from '../lib/native';
 import { PlayBilling } from '../lib/playBilling';
 import { STORE_TIMEOUT_MS, withTimeout } from '../lib/pro';
@@ -18,6 +19,7 @@ export default function AiPointPacks({
   onRefresh,
   expanded = false,
   short = false,
+  proOffer = null,
   source,
 }: {
   points: PointsState | null;
@@ -28,6 +30,10 @@ export default function AiPointPacks({
   /** AI plan dialog, balance below one plan: a fixed card (no fold) that says
    *  so, with each pack leading on what it buys. */
   short?: boolean;
+  /** Short card only, for an account without Pro when the server says what
+   *  Pro's bundle holds: Pro leads the card and the packs follow as the
+   *  top-up (1.22.86). `onOpen` opens the Pro sheet. */
+  proOffer?: { plans: number; onOpen: () => void } | null;
   /** Which dialog shows the packs: the `<src>` of the ai_points event. */
   source: AiPointsSource;
 }) {
@@ -107,6 +113,12 @@ export default function AiPointPacks({
   // Short of a plan: a fixed section, so the offer cannot be folded away.
   if (short) return <section className="ai-packs-short">
     <h3>{t('Not enough AI points for this plan')}</h3>
+    {proOffer && <div className="ai-pro-offer">
+      <strong><Crown className="icon" /> {t('Pro includes {plans} AI plans').replace('{plans}', String(proOffer.plans))}</strong>
+      <span>{t('Plus every project, every floor and plan export.')}</span>
+      <button className="btn primary" disabled={busy} onClick={proOffer.onOpen}>{t('See Pro')}</button>
+    </div>}
+    {proOffer && <h4>{t('Or buy AI points')}</h4>}
     <p>{t('One-time purchase — no subscription')}</p>
     {packList}
   </section>;

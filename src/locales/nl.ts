@@ -1237,4 +1237,10 @@ export const NL: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play is niet bereikbaar. Controleer je verbinding en tik opnieuw. Er is niets afgeschreven.',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play kan op dit apparaat nu geen aankopen verwerken. Open de Play Store, controleer of je bent ingelogd en of de app is bijgewerkt, en probeer het opnieuw.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Je Play Store-app is te oud voor deze aankoop. Werk de Play Store bij en probeer het opnieuw.',
+  'Pro includes {plans} AI plans': 'Pro bevat {plans} AI-ontwerpen',
+  '{plans} AI plans included': '{plans} AI-ontwerpen inbegrepen',
+  'Plus every project, every floor and plan export.': 'Plus al je projecten, alle verdiepingen en het exporteren van plattegronden.',
+  'Or buy AI points': 'Of koop AI-punten',
+  'More AI plans with Pro': 'Meer AI-ontwerpen met Pro',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'Pro zet AI-punten op je account voor meer ontwerpen en aanpassingen. Je antwoorden tot nu toe zijn opgeslagen.',
 };

@@ -39,6 +39,7 @@ const mod = await import(pathToFileURL(out).href);
 const {
   FEATURES, PACKS, USD_PER_POINT, PLAY_FEE_RATE, PRO_DISCOUNT,
   FREE_GRANT_POINTS, MAX_FREE_GRANTS_PER_MONTH, erasePoints, erasedTag,
+  PRO_BUNDLE_POINTS, PRO_BUNDLE_MAX_COST_USD, grantProPoints, packWorkCounts,
   assertPricingIsSolvent, pointsFor,
   spendPoints, refundPoints, grantFreePoints, readAccount, readLiability, runMetered,
   creditPurchase, packById, packPriceCents, readUnsettledPurchases, UNSETTLED_BALANCE,
@@ -198,6 +199,97 @@ console.log('Free grant (G10)');
   const overflow = await grantFreePoints(db, 'bulk-overflow');
   check('the monthly ceiling blocks the next grant', overflow.granted === 0);
   check('the ceiling reports why', overflow.reason === 'ceiling', `got ${overflow.reason}`);
+}
+
+// ------------------------------------------------------------- Pro bundle
+
+console.log('Pro bundle (1.22.86)');
+{
+  check('the bundle is ten AI plans at today\'s price',
+    PRO_BUNDLE_POINTS === 3000 && packWorkCounts(PRO_BUNDLE_POINTS).approxPlans === 10,
+    `points ${PRO_BUNDLE_POINTS}`);
+  check('the bundle costs no more than its ceiling',
+    PRO_BUNDLE_POINTS * USD_PER_POINT <= PRO_BUNDLE_MAX_COST_USD);
+  check('the ceiling is under the smallest Pro sale on record (about 1.4 EUR net)', PRO_BUNDLE_MAX_COST_USD <= 1.25);
+
+  const db = makeDb();
+  await grantFreePoints(db, 'pro-a');
+  const first = await grantProPoints(db, 'pro-a');
+  check('the first Pro grant pays the bundle', first.granted === PRO_BUNDLE_POINTS, `granted ${first.granted}`);
+  check('it lands on top of the free grant', first.balance === FREE_GRANT_POINTS + PRO_BUNDLE_POINTS, `balance ${first.balance}`);
+  const account = await readAccount(db, 'pro-a');
+  check('lifetime granted counts both grants', account.lifetimeGranted === FREE_GRANT_POINTS + PRO_BUNDLE_POINTS);
+
+  const second = await grantProPoints(db, 'pro-a');
+  check('a second Pro grant pays nothing', second.granted === 0 && second.balance === first.balance, `balance ${second.balance}`);
+
+  // Every AI dialog reads /v1/points on opening: two at once must credit once.
+  const racers = await Promise.all([grantProPoints(db, 'pro-race'), grantProPoints(db, 'pro-race'), grantProPoints(db, 'pro-race')]);
+  check('three grants at once pay one bundle',
+    racers.reduce((sum, r) => sum + r.granted, 0) === PRO_BUNDLE_POINTS
+      && (await readAccount(db, 'pro-race')).balance === PRO_BUNDLE_POINTS,
+    `balance ${(await readAccount(db, 'pro-race')).balance}`);
+
+  const row = db.raw.prepare(`SELECT kind, delta, feature, balance_after, ref FROM point_ledger WHERE id = 'pro-grant:pro-a'`).get();
+  check('the ledger row is a settled grant marked pro_bundle',
+    row && row.kind === 'grant' && row.delta === PRO_BUNDLE_POINTS && row.feature === 'pro_bundle'
+      && row.balance_after === FREE_GRANT_POINTS + PRO_BUNDLE_POINTS && row.ref === null,
+    JSON.stringify(row));
+
+  // A Pro account without the free grant (ceiling reached) still gets its bundle.
+  const alone = await grantProPoints(db, 'pro-only');
+  check('the bundle does not need the free grant', alone.granted === PRO_BUNDLE_POINTS && alone.balance === PRO_BUNDLE_POINTS);
+
+  // It buys ten plans and not an eleventh.
+  let plans = 0;
+  for (let i = 0; i < 11; i += 1) {
+    const spend = await spendPoints(db, 'pro-only', 'plan_design', `plan-${i}`);
+    if (spend.ok) plans += 1;
+  }
+  check('the bundle buys exactly ten AI plans', plans === 10, `plans ${plans}`);
+
+  // Erasure keeps the marker: deleting the account and coming back pays nothing.
+  await erasePoints(db, 'pro-a');
+  const leftover = db.raw.prepare(`SELECT COUNT(*) AS n FROM point_ledger WHERE instr(id, 'pro-a') > 0 OR subject = 'pro-a'`).get();
+  check('erasure leaves no raw subject on the Pro grant row', leftover.n === 0, `rows ${leftover.n}`);
+  const marker = db.raw.prepare(`SELECT COUNT(*) AS n FROM point_ledger WHERE id = ?`).get(`pro-grant:${await erasedTag('pro-a')}`);
+  check('erasure keeps the hashed Pro grant marker', marker.n === 1);
+  const again = await grantProPoints(db, 'pro-a');
+  check('an erased account that returns gets no second bundle', again.granted === 0 && again.balance === 0, `granted ${again.granted}`);
+}
+
+{
+  // Pro bundles do not use up the free-grant ceiling, and the ceiling does not block them.
+  const db = makeDb();
+  for (let i = 0; i < 50; i += 1) await grantProPoints(db, `pro-bulk-${i}`);
+  const counted = db.raw.prepare(`SELECT COUNT(*) AS n FROM point_ledger WHERE kind = 'grant' AND feature IS NULL`).get();
+  check('Pro bundles are not counted as free grants', counted.n === 0, `counted ${counted.n}`);
+  check('the free-grant ceiling query leaves Pro bundles out',
+    readFileSync(join(root, 'workers', 'design-sync', 'src', 'points.ts'), 'utf8')
+      .includes("WHERE kind = 'grant' AND feature IS NULL AND created_at >= ?"));
+}
+
+{
+  // The route: Pro is established before the bundle is granted, and the app is told what the bundle holds.
+  const index = readFileSync(join(root, 'workers', 'design-sync', 'src', 'index.ts'), 'utf8');
+  check('/v1/points grants the bundle only to a verified Pro account',
+    index.includes('if (isPro && identity.emailVerified) await grantProPoints(env.COMMUNITY, identity.subject);'));
+  check('/v1/points reads the balance after both grants',
+    index.indexOf('await grantProPoints(env.COMMUNITY, identity.subject);') > index.indexOf('async function pointsState')
+      && index.indexOf('await grantProPoints(env.COMMUNITY, identity.subject);')
+        < index.indexOf('const account = await readAccount(env.COMMUNITY, identity.subject);', index.indexOf('async function pointsState')));
+
+  // A transaction that fails leaves no claim behind, so the next read pays.
+  const db = makeDb();
+  db.failBatchAt = 1;
+  let threw = false;
+  try { await grantProPoints(db, 'pro-fail'); } catch { threw = true; }
+  check('a failed grant transaction credits nothing and leaves no claim',
+    threw && (await readAccount(db, 'pro-fail')).balance === 0
+      && db.raw.prepare(`SELECT COUNT(*) AS n FROM point_ledger WHERE id = 'pro-grant:pro-fail'`).get().n === 0);
+  const retried = await grantProPoints(db, 'pro-fail');
+  check('the next read after a failed grant pays the bundle', retried.granted === PRO_BUNDLE_POINTS && retried.balance === PRO_BUNDLE_POINTS);
+  check('/v1/points says what Pro adds', index.includes('proBundle: { points: PRO_BUNDLE_POINTS, ...packWorkCounts(PRO_BUNDLE_POINTS) },'));
 }
 
 // ------------------------------------------------------------------ spends

@@ -18,7 +18,7 @@ import {
   type PlayPurchase,
 } from './playBilling';
 
-export type ProFeature = 'multiFloor' | 'pdfExport' | 'catalog' | 'projects' | 'aiRender' | 'cleanExport' | 'voiceTour';
+export type ProFeature = 'multiFloor' | 'pdfExport' | 'catalog' | 'projects' | 'aiRender' | 'cleanExport' | 'voiceTour' | 'aiPlans';
 /** Which specific wall opened the Pro sheet (a finer cut than ProFeature). Picks
  * the headline and blurb in ProUpsellModal, and is what a future
  * `pro_wall_shown` event should report. */
@@ -28,6 +28,8 @@ export type ProTrigger =
   | 'pdfExport:pdf' | 'pdfExport:dxf' | 'pdfExport:ifc'
   | 'catalog:item' | 'catalog:opening' | 'catalog:appliance' | 'catalog:uppers' | 'catalog:corner'
   | 'cleanExport:saved' | 'cleanExport:render'
+  /** AI plan dialog, balance below one plan: the "Pro includes N AI plans" card (1.22.86). */
+  | 'aiPlans:short'
   /** First exit from 3D (lib/exit3dWall.ts): opened with no feature, so the generic Pro pitch. */
   | '3d_exit';
 export type ProPlanID = 'monthly' | 'yearly' | 'lifetime';

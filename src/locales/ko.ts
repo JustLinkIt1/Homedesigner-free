@@ -1237,4 +1237,10 @@ export const KO: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play에 연결할 수 없습니다. 연결을 확인하고 다시 눌러 주세요. 결제되지 않았습니다.',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': '지금은 이 기기에서 Google Play 구매를 진행할 수 없습니다. Play 스토어를 열어 로그인 상태와 최신 버전인지 확인한 뒤 다시 시도해 주세요.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play 스토어 앱이 오래되어 이 구매를 진행할 수 없습니다. Play 스토어를 업데이트한 뒤 다시 시도해 주세요.',
+  'Pro includes {plans} AI plans': 'Pro에는 AI 도면 {plans}개가 포함됩니다',
+  '{plans} AI plans included': 'AI 도면 {plans}개 포함',
+  'Plus every project, every floor and plan export.': '모든 프로젝트, 모든 층, 도면 내보내기도 함께 제공됩니다.',
+  'Or buy AI points': '또는 AI 포인트 구매',
+  'More AI plans with Pro': 'Pro로 더 많은 AI 도면',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'Pro를 구매하면 도면과 변경에 쓸 AI 포인트가 계정에 추가됩니다. 지금까지의 답변은 저장되어 있습니다.',
 };

@@ -169,6 +169,28 @@ export const FREE_GRANT_POINTS = 400;
 export const MAX_FREE_GRANTS_PER_MONTH = 5_000;
 
 /**
+ * What Pro adds to an account's points, once (1.22.86, the Boss's order of
+ * 8 Dec 2026): ten AI plans at today's price.
+ *
+ * Why: in the first weeks of the free grant 660 accounts spent it, 641 of them
+ * within ten minutes of signing in and nearly all on one AI plan, which leaves
+ * 100 points against a 300-point plan. 93 installs came back short of a second
+ * plan in three days; five tapped a pack and none bought. Someone in their
+ * first session was being asked to learn a currency. Now the next plans come
+ * with the one thing the app sells, and packs are the top-up.
+ *
+ * Worst case this gives away: 3,000 x USD_PER_POINT = $1.125 per Pro account,
+ * once. The smallest net Pro sale on record is about EUR 1.4 (a monthly plan
+ * in a low-price country), so the bundle never costs more than the sale that
+ * unlocked it. It is not refilled monthly: a refill has no ceiling for a
+ * lifetime buyer.
+ */
+export const PRO_BUNDLE_POINTS = 3_000;
+/** The most the bundle may cost to honour. `assertPricingIsSolvent` holds
+ *  PRO_BUNDLE_POINTS to it, so a bigger bundle is a deliberate second edit. */
+export const PRO_BUNDLE_MAX_COST_USD = 1.25;
+
+/**
  * G1: points charged must cover the worst case the endpoint can bill.
  * G2: net revenue per point must never fall below the real cost per point.
  *
@@ -193,6 +215,13 @@ export function assertPricingIsSolvent(): void {
         `Pack ${pack.id} violates G2: nets $${netPerPoint.toFixed(6)}/point against a $${USD_PER_POINT} cost`,
       );
     }
+  }
+
+  const bundleCost = PRO_BUNDLE_POINTS * USD_PER_POINT;
+  if (bundleCost > PRO_BUNDLE_MAX_COST_USD) {
+    throw new Error(
+      `Pro bundle gives away ${bundleCost.toFixed(3)} USD of compute against a ${PRO_BUNDLE_MAX_COST_USD} USD ceiling`,
+    );
   }
 }
 
@@ -432,7 +461,7 @@ export async function grantFreePoints(
 
   const monthAgo = now - 30 * 24 * 60 * 60 * 1000;
   const issued = await db
-    .prepare(`SELECT COUNT(*) AS grants FROM point_ledger WHERE kind = 'grant' AND created_at >= ?`)
+    .prepare(`SELECT COUNT(*) AS grants FROM point_ledger WHERE kind = 'grant' AND feature IS NULL AND created_at >= ?`)
     .bind(monthAgo)
     .first<{ grants: number }>();
   if ((issued?.grants ?? 0) >= MAX_FREE_GRANTS_PER_MONTH) {
@@ -467,6 +496,54 @@ export async function grantFreePoints(
   });
 
   return { granted: FREE_GRANT_POINTS, balance: updated.balance };
+}
+
+/**
+ * Pro's points bundle: PRO_BUNDLE_POINTS, once per account subject.
+ *
+ * The caller has already established that `subject` is a verified account with
+ * Pro (either rail). The ledger id `pro-grant:<sub>` is the "already had it"
+ * marker: the row is claimed, the balance credited and the row settled in one
+ * D1 transaction, so two reads of /v1/points at once cannot credit twice and a
+ * failure cannot leave a claim without its credit.
+ *
+ * Erasure rewrites the id to `pro-grant:erased:<hash>` like the free grant's,
+ * so deleting the account and linking the same purchase again pays nothing.
+ * Linking it to a different Google account does pay again; that costs a
+ * deletion per 1.125 USD of compute, and a new Google account gets the free
+ * grant without owning anything, so it is not worth a table to prevent.
+ *
+ * A Pro purchase that is later refunded keeps the bundle (points are not
+ * clawed back), the same as a free render already made.
+ */
+export async function grantProPoints(
+  db: D1Database,
+  subject: string,
+): Promise<{ granted: number; balance: number }> {
+  const id = `pro-grant:${subject}`;
+  const had = await db.prepare(`SELECT 1 AS found FROM point_ledger WHERE id = ? OR id = ?`)
+    .bind(id, `pro-grant:${await erasedTag(subject)}`)
+    .first<{ found: number }>();
+  if (had) return { granted: 0, balance: (await readAccount(db, subject)).balance };
+
+  const now = Date.now();
+  await ensureAccount(db, subject, now);
+  const pendingRef = `pending:${id}`;
+  const result = await db.batch([
+    db.prepare(`INSERT INTO point_ledger
+      (id, subject, kind, delta, feature, cost_micros, balance_after, ref, price_version, created_at)
+      VALUES (?, ?, 'grant', ?, 'pro_bundle', NULL, -1, ?, ?, ?) ON CONFLICT(id) DO NOTHING`)
+      .bind(id, subject, PRO_BUNDLE_POINTS, pendingRef, PRICE_VERSION, now),
+    db.prepare(`UPDATE point_accounts SET balance = balance + ?, lifetime_granted = lifetime_granted + ?, updated_at = ?
+      WHERE subject = ? AND EXISTS (SELECT 1 FROM point_ledger
+      WHERE id = ? AND subject = ? AND kind = 'grant' AND ref = ?)`)
+      .bind(PRO_BUNDLE_POINTS, PRO_BUNDLE_POINTS, now, subject, id, subject, pendingRef),
+    db.prepare(`UPDATE point_ledger SET balance_after = (SELECT balance FROM point_accounts WHERE subject = ?), ref = NULL
+      WHERE id = ? AND subject = ? AND kind = 'grant' AND ref = ?`)
+      .bind(subject, id, subject, pendingRef),
+  ]);
+  const granted = (result[0].meta.changes ?? 0) > 0 ? PRO_BUNDLE_POINTS : 0;
+  return { granted, balance: (await readAccount(db, subject)).balance };
 }
 
 export type Pack = (typeof PACKS)[number];

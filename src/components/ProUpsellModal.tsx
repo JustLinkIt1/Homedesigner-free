@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import {
-  Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic,
+  Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles,
 } from 'lucide-react';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
 import { isWebBillingConfigured, type ProFeature, type ProTrigger } from '../lib/pro';
+import { proBundlePlans } from '../lib/pointPackCounts';
 import { useAuthStore } from '../store/authStore';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
@@ -15,6 +16,12 @@ import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from
 import Modal from './Modal';
 
 const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blurb: string }> = {
+  // Opened from the AI plan dialog when the balance is below one plan (1.22.86).
+  aiPlans: {
+    icon: WandSparkles,
+    title: 'More AI plans with Pro',
+    blurb: 'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.',
+  },
   aiRender: {
     icon: Sparkles,
     title: 'Photorealistic AI renders',
@@ -75,6 +82,8 @@ export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: st
   'catalog:corner': { title: 'Add the corner unit', blurb: 'Corner units are part of the full Pro catalog.' },
   'cleanExport:saved': { title: 'Save it without the watermark', blurb: 'With Pro, every render and photo you save or share has no watermark.' },
   'cleanExport:render': { title: 'AI renders without the watermark', blurb: 'With Pro, every render and photo you save or share has no watermark.' },
+  // The AI plan dialog's Pro card: the same words as its feature copy (no new strings).
+  'aiPlans:short': { title: 'More AI plans with Pro', blurb: 'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.' },
   // '3d_exit' has no entry and opens with no feature: the generic Pro pitch (no new strings).
 };
 
@@ -291,8 +300,12 @@ export default function ProUpsellModal() {
   // so fall back to the one-time claim until the plans are actually loaded.
   // Only claimed once the server has said it can record one for this account.
   const voiceTours = usePointsStore((s) => s.state?.available?.voice_tour === true);
-  const benefitList: { icon: typeof Crown; label: string; legacy?: string; feature?: ProFeature }[] = [
+  // Pro's points bundle, in AI plans; claimed only when the server has said
+  // what it holds for this signed-in account (G7), never from a bundled number.
+  const bundlePlans = usePointsStore((s) => proBundlePlans(s.state));
+  const benefitList: { icon: typeof Crown; label: string; legacy?: string; feature?: ProFeature; plans?: number }[] = [
     ...CORE_BENEFITS,
+    ...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),
     ...(voiceTours ? [{ icon: Mic, label: 'AI voice tours of your home' }] : []),
   ];
   // The bullet that matches the wall the user hit goes first.
@@ -309,8 +322,8 @@ export default function ProUpsellModal() {
         : []),
   ];
   // The new label when this locale has it, else its translation of the old one.
-  const benefitText = (b: { label: string; legacy?: string }) => {
-    const translated = t(b.label);
+  const benefitText = (b: { label: string; legacy?: string; plans?: number }) => {
+    const translated = t(b.label).replace('{plans}', String(b.plans ?? ''));
     if (translated !== b.label || !b.legacy) return translated;
     const old = t(b.legacy);
     return old !== b.legacy ? old : b.label;

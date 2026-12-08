@@ -1302,4 +1302,10 @@ export const PT: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Não foi possível acessar o Google Play. Verifique sua conexão e toque novamente. Nada foi cobrado.',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'O Google Play não consegue processar compras neste dispositivo agora. Abra a Play Store, confira se você está conectado e se ela está atualizada, e tente novamente.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Seu app Play Store é antigo demais para esta compra. Atualize a Play Store e tente novamente.',
+  'Pro includes {plans} AI plans': 'O Pro inclui {plans} plantas com IA',
+  '{plans} AI plans included': '{plans} plantas com IA incluídas',
+  'Plus every project, every floor and plan export.': 'E mais: todos os projetos, todos os andares e a exportação de plantas.',
+  'Or buy AI points': 'Ou compre pontos de IA',
+  'More AI plans with Pro': 'Mais plantas com IA com o Pro',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'O Pro adiciona pontos de IA à sua conta para mais plantas e alterações. Suas respostas até aqui estão salvas.',
 };

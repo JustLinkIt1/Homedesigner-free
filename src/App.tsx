@@ -147,6 +147,12 @@ export default function App() {
   const [aiPlanOpen, setAiPlanOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
   useEffect(() => { loadAiCapabilities(); }, []);
+  // Pro bought from the AI plan dialog's "Pro includes N AI plans" card: the
+  // dialog closed to make room for the Pro sheet, so bring it back. Its first
+  // read of the balance is what adds Pro's AI plans to the account.
+  useEffect(() => useProStore.subscribe((state, before) => {
+    if (state.isPro && !before.isPro && before.upsellTrigger === 'aiPlans:short') setAiPlanOpen(true);
+  }), []);
   const [rendering, setRendering] = useState(false);
   const [renderScale, setRenderScale] = useState(3); // supersample factor for captures
   const [renderMenuOpen, setRenderMenuOpen] = useState(false);

@@ -61,18 +61,18 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:multifloor:add', 'later:multifloor:clone', 'later:multifloor:aiplan',
     'later:pdfexport:pdf', 'later:pdfexport:dxf', 'later:pdfexport:ifc',
     'later:catalog:item', 'later:catalog:opening', 'later:catalog:appliance', 'later:catalog:uppers', 'later:catalog:corner',
-    'later:cleanexport:saved', 'later:cleanexport:render', 'later:3d_exit',
+    'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
-    'later:voicetour', 'later:direct', 'later:other',
+    'later:voicetour', 'later:aiplans', 'later:direct', 'later:other',
     // The buy tap, by the wall it came from (part 58); plain 'buy_tap' above
     // stays for apps from before it.
     'buy_tap:projects:new', 'buy_tap:projects:import', 'buy_tap:projects:sample', 'buy_tap:projects:duplicate',
     'buy_tap:multifloor:add', 'buy_tap:multifloor:clone', 'buy_tap:multifloor:aiplan',
     'buy_tap:pdfexport:pdf', 'buy_tap:pdfexport:dxf', 'buy_tap:pdfexport:ifc',
     'buy_tap:catalog:item', 'buy_tap:catalog:opening', 'buy_tap:catalog:appliance', 'buy_tap:catalog:uppers', 'buy_tap:catalog:corner',
-    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:3d_exit',
+    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:aiplans:short', 'buy_tap:3d_exit',
     'buy_tap:multifloor', 'buy_tap:pdfexport', 'buy_tap:catalog', 'buy_tap:projects', 'buy_tap:airender', 'buy_tap:cleanexport',
-    'buy_tap:voicetour', 'buy_tap:direct', 'buy_tap:other',
+    'buy_tap:voicetour', 'buy_tap:aiplans', 'buy_tap:direct', 'buy_tap:other',
     // The wall's free "Replace my current project" exit, confirmed (part 59).
     'replace:projects:new', 'replace:projects:import',
     // The buy tap reached the Play purchase sheet, by wall (1.22.85). The same
@@ -81,9 +81,9 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:multifloor:add', 'sheet:multifloor:clone', 'sheet:multifloor:aiplan',
     'sheet:pdfexport:pdf', 'sheet:pdfexport:dxf', 'sheet:pdfexport:ifc',
     'sheet:catalog:item', 'sheet:catalog:opening', 'sheet:catalog:appliance', 'sheet:catalog:uppers', 'sheet:catalog:corner',
-    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:3d_exit',
+    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
-    'sheet:voicetour', 'sheet:direct', 'sheet:other',
+    'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
   ]),
 };
 export const HD_EVENTS_PER_REQUEST = 20;

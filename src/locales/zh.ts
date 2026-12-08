@@ -1237,4 +1237,10 @@ export const ZH: Record<string, string> = {
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': '无法连接 Google Play。请检查网络后再点一次。尚未扣款。',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': '此设备目前无法通过 Google Play 购买。请打开 Play 商店，确认已登录且已更新到最新版本，然后重试。',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play 商店版本过旧，无法完成此次购买。请更新 Play 商店后重试。',
+  'Pro includes {plans} AI plans': 'Pro 包含 {plans} 个 AI 平面图',
+  '{plans} AI plans included': '含 {plans} 个 AI 平面图',
+  'Plus every project, every floor and plan export.': '还包括所有项目、所有楼层和平面图导出。',
+  'Or buy AI points': '或购买AI积分',
+  'More AI plans with Pro': '用 Pro 获得更多 AI 平面图',
+  'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.': 'Pro 会为你的账户添加 AI积分，可用于更多平面图和修改。你目前的回答已保存。',
 };

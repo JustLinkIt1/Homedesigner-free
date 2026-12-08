@@ -8,7 +8,7 @@ import {
 } from './community';
 import {
   FEATURES, PACKS, PRO_DISCOUNT, TYPICAL_ROOM_POINTS, readAccount, grantFreePoints, runMetered,
-  creditPurchase, packById, packPriceCents, erasePoints, packWorkCounts,
+  creditPurchase, packById, packPriceCents, erasePoints, packWorkCounts, grantProPoints, PRO_BUNDLE_POINTS,
 } from './points';
 import {
   MAX_ROOMS_PER_CALL, generateRoomNames, generateColourScheme,
@@ -1146,8 +1146,11 @@ function slugType(value: unknown, fallback: string): string {
  */
 async function pointsState(request: Request, env: Env, identity: AuthIdentity): Promise<Response> {
   if (identity.emailVerified) await grantFreePoints(env.COMMUNITY, identity.subject);
-  const account = await readAccount(env.COMMUNITY, identity.subject);
   const isPro = await isProSubject(env, identity.subject);
+  // Pro's ten AI plans arrive here too: this is the read every AI dialog makes
+  // on opening, so the first one after the purchase shows them (1.22.86).
+  if (isPro && identity.emailVerified) await grantProPoints(env.COMMUNITY, identity.subject);
+  const account = await readAccount(env.COMMUNITY, identity.subject);
   return json(request, {
     balance: account.balance,
     lifetime: {
@@ -1189,6 +1192,10 @@ async function pointsState(request: Request, env: Env, identity: AuthIdentity): 
     })),
     typicalRoomPoints: TYPICAL_ROOM_POINTS,
     proDiscount: PRO_DISCOUNT,
+    // What Pro adds to an account, once, in the same units as a pack: the app
+    // says "Pro includes N AI plans" from THIS, never from a bundled number
+    // (G7). Additive; older apps ignore it.
+    proBundle: { points: PRO_BUNDLE_POINTS, ...packWorkCounts(PRO_BUNDLE_POINTS) },
   });
 }
 

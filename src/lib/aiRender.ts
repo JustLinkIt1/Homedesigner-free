@@ -30,6 +30,9 @@ export interface PointsState {
   /** Provider-backed tools this server can run. Absent on an older Worker,
    *  which is read as "none" so the app never offers a tool that would 404. */
   available?: { design_review?: boolean; voice_tour?: boolean; plan_design?: boolean; plan_chat?: boolean };
+  /** What Pro adds to an account's points, once (1.22.86). Absent on an older
+   *  Worker, and then the app makes no claim about it. */
+  proBundle?: { points: number; approxPlans?: number; approxEdits?: number };
 }
 
 async function aiRequest<T>(path: string, body: unknown, read: (response: Response) => Promise<T>, timeoutMs = 30_000): Promise<T> {

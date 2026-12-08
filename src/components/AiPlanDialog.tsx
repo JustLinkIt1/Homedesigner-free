@@ -3,7 +3,7 @@ import { Check, Crown, Minus, Plus, RotateCcw, Sparkles, WandSparkles } from 'lu
 import Modal from './Modal';
 import AiPointPacks from './AiPointPacks';
 import { aiJson, restorePlayPoints, type PointsState } from '../lib/aiRender';
-import { isUntouchedFreeGrant } from '../lib/pointPackCounts';
+import { isUntouchedFreeGrant, proBundlePlans } from '../lib/pointPackCounts';
 import {
   DEFAULT_BRIEF, ROOM_FILL, blueprintToSnapshot, isBlueprint, minimumArea,
   type Blueprint, type BlueprintFloor, type PlanBrief,
@@ -190,8 +190,15 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
   // Short of one plan: the packs are a fixed card where the user is looking,
   // not collapsed under the form. Same test as the `short` event above.
   const short = !!points && available && cost !== undefined && !enough;
+  // Without Pro, the next plans come with Pro: its bundle leads the card and
+  // the packs are the top-up. The answers and the last plan are saved, and the
+  // dialog reopens by itself when Pro arrives (App.tsx).
+  const bundlePlans = proBundlePlans(points);
+  const proOffer = !isPro && bundlePlans !== null
+    ? { plans: bundlePlans, onOpen: () => { onClose(); requirePro('aiPlans', 'aiPlans:short'); } }
+    : null;
   const packs = (
-    <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" short={short} />
+    <AiPointPacks points={points} busy={busy} run={run} onRefresh={reload} source="plan" short={short} proOffer={proOffer} />
   );
   const needed = minimumArea(brief);
   const tooSmall = brief.areaSqm < needed;
