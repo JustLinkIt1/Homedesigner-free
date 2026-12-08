@@ -61,7 +61,9 @@ export default function AiPointPacks({
 
   const buy = async (pack: PointPack) => {
     if (native) {
-      await withPointBalanceRefresh(() => buyPlayPoints(pack), onRefresh);
+      // The tap reached the Play sheet: sent alike for a purchase, a cancel, a
+      // pending payment or an error on the sheet; never the pack or the result.
+      await withPointBalanceRefresh(() => buyPlayPoints(pack, () => trackAiPoints('pack_sheet', source)), onRefresh);
       return;
     }
     const checkout = await aiJson<{ url: string }>('/v1/points/checkout', { packId: pack.id });

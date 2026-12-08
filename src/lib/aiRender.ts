@@ -1,6 +1,6 @@
 import { getGoogleIdToken } from './googleAuth';
 import { PlayBilling, type PlayPurchase } from './playBilling';
-import { withTimeout, STORE_TIMEOUT_MS, PURCHASE_TIMEOUT_MS } from './pro';
+import { withTimeout, notePlaySheet, STORE_TIMEOUT_MS, PURCHASE_TIMEOUT_MS } from './pro';
 import { useAuthStore } from '../store/authStore';
 import { restorePointPurchases } from './pointPurchases';
 import { usePointsStore } from '../store/pointsStore';
@@ -88,7 +88,11 @@ async function playAccountId(subject: string) {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`homedesigner-play:${subject}`));
   return [...new Uint8Array(bytes)].map(byte => byte.toString(16).padStart(2, '0')).join('');
 }
-export async function buyPlayPoints(pack: PointPack) {
+/** Buy `pack` through Google Play. `onSheet` (measurement only) is called once
+ * when the Play purchase sheet was reached (src/lib/pro.ts reachedPlaySheet),
+ * the same whether the user then paid, cancelled, left a pending payment or hit
+ * an error, so it can never say what happened on the sheet. */
+export async function buyPlayPoints(pack: PointPack, onSheet?: () => void) {
   const subject = useAuthStore.getState().account?.subject;
   if (!subject) throw new Error('Sign in before buying AI points.');
   const obfuscatedAccountId = await playAccountId(subject);
@@ -97,7 +101,11 @@ export async function buyPlayPoints(pack: PointPack) {
     productId: pack.playProductId,
     obfuscatedAccountId,
   }), PURCHASE_TIMEOUT_MS,
-    'Purchase is still pending. Use Restore point purchases before buying again.');
+    'Purchase is still pending. Use Restore point purchases before buying again.').catch((error: unknown) => {
+    notePlaySheet({ status: 'rejected', reason: error }, onSheet);
+    throw error;
+  });
+  notePlaySheet({ status: 'fulfilled' }, onSheet);
   if (subject !== useAuthStore.getState().account?.subject) throw new Error('Account changed. Sign back in and restore point purchases.');
   if (!result.purchase) throw new Error('No completed purchase returned.');
   await claimPack(result.purchase);

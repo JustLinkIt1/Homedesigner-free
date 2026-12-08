@@ -10,7 +10,7 @@ import {
 } from '../lib/referral';
 import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
-import { billingErrorDetail, trackProWallAction, trackProWallBuyTap } from '../lib/events';
+import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -315,7 +315,13 @@ export const useProStore = create<ProState>((set, get) => ({
       if (get().busy) toast.info(t('Still waiting for the Play Store…'));
     }, STORE_TIMEOUT_MS + 8_000);
     try {
-      const ok = await getProProvider().purchase(planID);
+      // Android only: this attempt reached the Play sheet, on the same wall as
+      // the buy tap; a resumed checkout's sheet is a real sheet, so it counts.
+      // The provider calls this alike for a purchase, a cancel, a pending
+      // payment or an error, so it says nothing about the outcome (1.22.85).
+      const ok = await getProProvider().purchase(planID, {
+        onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
+      });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and
         // announced it. Setting the flag again is harmless; congratulating the

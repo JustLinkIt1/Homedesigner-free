@@ -26,7 +26,7 @@ const dir = mkdtempSync(join(tmpdir(), 'hdbilling-'));
 const entry = join(root, '.billing-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
-export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, retryTransient } from '${rootImport}/src/lib/pro.ts';
+export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, retryTransient, reachedPlaySheet, notePlaySheet } from '${rootImport}/src/lib/pro.ts';
 export { purchaseFailureMessage } from '${rootImport}/src/store/proStore.ts';
 `);
 
@@ -830,6 +830,86 @@ const reset = (isPro) => {
     storeSrc.includes("const willResume = offline && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';")
     && storeSrc.includes('state.busy || state.isPro || !state.upsellOpen'));
   useProStore.setState({ upsellOpen: false });
+}
+
+// 1.22.85: "the Play sheet was reached" (pro_wall_action sheet:<wall>, ai_points
+// pack_sheet:<dialog>). Measurement only, and it must be the same for every
+// outcome on the sheet, so it can never tell a purchase from a cancel.
+{
+  const { reachedPlaySheet, notePlaySheet } = mod;
+  const playError = (operation, code) => Object.assign(new Error(`${operation} failed (Play ${code} debug text)`), { code: String(code) });
+  const coded = (code, message) => Object.assign(new Error(message), { code });
+  const rejected = (reason) => reachedPlaySheet({ status: 'rejected', reason });
+  const reached = {
+    'resolved (bought, pending or owned)': reachedPlaySheet({ status: 'fulfilled' }),
+    'USER_CANCELED': rejected(coded('USER_CANCELED', 'Purchase cancelled.')),
+    'code 1': rejected(coded('1', 'x')),
+    'numeric code 1': rejected(coded(1, 'x')),
+    'PURCHASE_PENDING': rejected(coded('PURCHASE_PENDING', 'Payment is pending in Google Play.')),
+    'PURCHASE_MISSING': rejected(coded('PURCHASE_MISSING', 'Google Play completed without returning the purchase.')),
+    'Purchase failed (Play 6)': rejected(playError('Purchase', 6)),
+    'Purchase failed (Play 12) from the open sheet': rejected(playError('Purchase', 12)),
+    'Purchase failed (Play 7)': rejected(playError('Purchase', 7)),
+  };
+  const notReached = {
+    'Store connection failed': rejected(playError('Store connection', 3)),
+    'Product query failed': rejected(playError('Product query', 12)),
+    'Purchase launch failed': rejected(playError('Purchase launch', 12)),
+    'Purchase launch failed with code 1': rejected(playError('Purchase launch', 1)),
+    'Purchase launch failed with code 7 (owned)': rejected(playError('Purchase launch', 7)),
+    'PURCHASE_IN_PROGRESS': rejected(coded('PURCHASE_IN_PROGRESS', 'Another purchase is already in progress')),
+    'PRODUCT_NOT_FOUND': rejected(coded('PRODUCT_NOT_FOUND', 'Google Play did not return x')),
+    'PLAN_NOT_SOLD': rejected(coded('PLAN_NOT_SOLD', 'That plan is not sold on Google Play.')),
+    'OFFER_NOT_FOUND': rejected(coded('OFFER_NOT_FOUND', 'without a purchasable offer.')),
+    'STORE_TIMEOUT': rejected(coded('STORE_TIMEOUT', 'Timed out')),
+    'the PURCHASE_TIMEOUT sentinel': rejected(new Error('homedesigner:purchase-timeout')),
+    'the plugin PURCHASE_TIMEOUT reset': rejected(coded('PURCHASE_TIMEOUT', 'Purchase result timed out; ownership will be checked directly.')),
+    "the packs' own timeout": rejected(new Error('Purchase is still pending. Use Restore point purchases before buying again.')),
+    'Owned purchase query failed': rejected(playError('Owned purchase query', 6)),
+    'productId is required': rejected(new Error('productId is required')),
+    'a non-Error': rejected('boom'),
+    'null': rejected(null),
+  };
+  for (const [name, value] of Object.entries(reached)) check(`sheet: ${name} -> reached`, value === true);
+  for (const [name, value] of Object.entries(notReached)) check(`sheet: ${name} -> not reached`, value === false);
+
+  let calls = 0;
+  notePlaySheet({ status: 'fulfilled' }, () => { calls++; });
+  notePlaySheet({ status: 'rejected', reason: coded('USER_CANCELED', 'x') }, () => { calls++; });
+  notePlaySheet({ status: 'rejected', reason: playError('Product query', 12) }, () => { calls++; });
+  notePlaySheet({ status: 'fulfilled' }, undefined);
+  let threw = false;
+  try { notePlaySheet({ status: 'fulfilled' }, () => { throw new Error('measurement broke'); }); } catch { threw = true; }
+  check('sheet: notePlaySheet calls back only when reached, with no arguments, and swallows a throwing callback', calls === 2 && !threw);
+
+  const whole = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
+  const direct = whole.slice(whole.indexOf('class DirectPlayProvider'), whole.indexOf('class WebRevenueCatProvider'));
+  const dbuy = direct.slice(direct.indexOf('async purchase('), direct.indexOf('async restore('));
+  const call = dbuy.indexOf('PlayBilling.purchase(');
+  const rej = dbuy.indexOf("notePlaySheet({ status: 'rejected', reason: error }, opts.onSheet);");
+  const sentinel = dbuy.indexOf('error.message !== PURCHASE_TIMEOUT) throw error;');
+  const ok = dbuy.indexOf("notePlaySheet({ status: 'fulfilled' }, opts.onSheet);");
+  const pending = dbuy.indexOf("'PURCHASE_PENDING'");
+  check('sheet: the Play provider decides once, right after the retried purchase call settles, before any outcome is handled',
+    /async purchase\(planID\?: ProPlanID, opts: ProPurchaseOpts = \{\}\)/.test(dbuy)
+    && call >= 0 && rej > call && sentinel > rej && ok > sentinel && pending > ok
+    && dbuy.split('opts.onSheet').length - 1 === 2 && dbuy.split('notePlaySheet(').length - 1 === 2);
+  const owned = dbuy.slice(sentinel, ok);
+  check('sheet: a timed-out sheet later found owned is not counted', owned.includes('this.owned()') && !owned.includes('notePlaySheet') && !owned.includes('onSheet'));
+  const web = whole.slice(whole.indexOf('export class WebRevenueCatProvider'));
+  const rc = whole.slice(whole.indexOf('class RevenueCatProvider'), whole.indexOf('class DirectPlayProvider'));
+  check('sheet: neither the web provider nor the legacy RevenueCat provider calls onSheet', !web.includes('onSheet') && !rc.includes('onSheet'));
+  check('sheet: onSheet takes no arguments, so it cannot carry an outcome', /onSheet\?: \(\) => void;/.test(whole));
+
+  // The store passes an onSheet that is safe on web (a no-op there) and does not change the outcome.
+  let seen = null;
+  const sheetProvider = { ...fakeProvider(), async purchase(_plan, opts) { seen = opts; opts?.onSheet?.(); throw Object.assign(new Error('Purchase cancelled.'), { code: 'USER_CANCELED' }); } };
+  setProProvider(sheetProvider);
+  useProStore.setState({ isPro: false, busy: false, upsellOpen: true, upsellTrigger: 'projects:new', upsellFeature: 'projects' });
+  await useProStore.getState().purchase('lifetime');
+  check('sheet: the store hands the provider an onSheet, and a cancelled sheet still frees the button and leaves Pro locked',
+    typeof seen?.onSheet === 'function' && useProStore.getState().busy === false && useProStore.getState().isPro === false);
+  useProStore.setState({ upsellOpen: false, upsellTrigger: null, upsellFeature: null });
 }
 
 rmSync(dir, { recursive: true, force: true });

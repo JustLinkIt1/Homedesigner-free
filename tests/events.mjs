@@ -204,12 +204,18 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   sent.length = 0;
   const { trackAiPoints, AI_POINTS_DETAILS, AI_POINTS_SOURCES } = mod;
   check(AI_POINTS_SOURCES.join() === 'plan,chat,design,render,account', 'ai_points has the five dialogs');
-  check(AI_POINTS_DETAILS.length === 15 && AI_POINTS_DETAILS.every((d) => /^(short|packs_open|pack_tap):(plan|chat|design|render|account)$/.test(d)), 'ai_points has the fifteen details');
+  check(AI_POINTS_DETAILS.length === 20 && AI_POINTS_DETAILS.every((d) => /^(short|packs_open|pack_tap|pack_sheet):(plan|chat|design|render|account)$/.test(d)), 'ai_points has the twenty details (pack_sheet: 1.22.85)');
+  check(mod.AI_POINTS_KINDS.join() === 'short,packs_open,pack_tap,pack_sheet', 'ai_points kinds: no cancel, pending or purchase kind');
   for (const source of AI_POINTS_SOURCES) {
     trackAiPoints('short', source); trackAiPoints('short', source);
     trackAiPoints('packs_open', source); trackAiPoints('packs_open', source);
     trackAiPoints('pack_tap', source); trackAiPoints('pack_tap', source);
+    trackAiPoints('pack_sheet', source); // web: never sent (no Play sheet)
+    trackEvent('ai_points', `pack_sheet:${source}`); trackEvent('ai_points', `pack_sheet:${source}`); // what Android sends
   }
+  trackEvent('ai_points', 'pack_sheet:plan:p500');
+  trackEvent('ai_points', 'pack_cancel:plan');
+  trackEvent('ai_points', 'pack_paid:plan');
   trackEvent('ai_points', 'pack_tap:plan:p500');
   trackEvent('ai_points', 'short:shop');
   trackEvent('ai_points', 'PACK_TAP:PLAN:4.99');
@@ -222,6 +228,12 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(AI_POINTS_SOURCES.every((s) => counted(`short:${s}`) === 1 && counted(`packs_open:${s}`) === 1),
     'short and packs_open go once per session per dialog (a reopened dialog does not spam)');
   check(AI_POINTS_SOURCES.every((s) => counted(`pack_tap:${s}`) === 2), 'every pack_tap is sent');
+  check(AI_POINTS_SOURCES.every((s) => counted(`pack_sheet:${s}`) === 2), 'pack_sheet passes the allowlist and is never deduplicated (the web trackAiPoints call sent nothing)');
+  {
+    const ev = readFileSync('src/lib/events.ts', 'utf8');
+    check(/if \(kind === 'pack_sheet' && !Capacitor\.isNativePlatform\(\)\) return;/.test(ev), 'trackAiPoints sends pack_sheet on Android only');
+    check(/const every = kind === 'pack_tap' \|\| kind === 'pack_sheet';/.test(ev), 'every pack_sheet is sent, like pack_tap');
+  }
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
   check(AI_POINTS_DETAILS.every((d) => server.includes(`'${d}'`)) && server.includes("'ai_points'"), 'the worker accepts the same ai_points details');
   // Wiring (source scan): AiPointPacks sends pack_tap with its source before the purchase, and packs_open when shown.
@@ -235,6 +247,20 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     && packs.split("trackAiPoints('pack_tap', source)").length - 1 === 1, 'the short card shares the one pack_tap and the mount packs_open');
   check(/source="plan" short=\{short\}/.test(readFileSync('src/components/AiPlanDialog.tsx', 'utf8')), 'the plan dialog renders the short card when short');
   check(!/trackAiPoints\([^)]*(pack\.|price|points\.)/.test(packs), 'no pack id, price or balance rides on ai_points');
+  // 1.22.85: the native buy passes a no-argument callback that sends pack_sheet:<source>, nothing else.
+  check(/if \(native\) \{[\s\S]{0,300}buyPlayPoints\(pack, \(\) => trackAiPoints\('pack_sheet', source\)\)/.test(packs)
+    && packs.split("trackAiPoints('pack_sheet'").length - 1 === 1, 'the native pack buy sends pack_sheet:<source> only through buyPlayPoints');
+  {
+    const ai = readFileSync('src/lib/aiRender.ts', 'utf8');
+    const buy = ai.slice(ai.indexOf('export async function buyPlayPoints'), ai.indexOf('export async function restorePlayPoints'));
+    check(/export async function buyPlayPoints\(pack: PointPack, onSheet\?: \(\) => void\)/.test(buy), 'buyPlayPoints takes an argument-less onSheet');
+    const call = buy.indexOf('PlayBilling.purchase(');
+    const rej = buy.indexOf("notePlaySheet({ status: 'rejected', reason: error }, onSheet);");
+    const ok = buy.indexOf("notePlaySheet({ status: 'fulfilled' }, onSheet);");
+    const claim = buy.indexOf('claimPack(');
+    check(call >= 0 && rej > call && ok > rej && claim > ok && buy.split('onSheet').length - 1 === 3,
+      'pack_sheet is decided right after PlayBilling.purchase settles, by the shared rule, before the claim');
+  }
   const callers = { plan: 'AiPlanDialog', chat: 'AiChatDialog', design: 'AiDesignDialog', render: 'AiRenderDialog', account: 'AccountPointsDialog' };
   for (const [source, file] of Object.entries(callers)) {
     const tsx = readFileSync(`src/components/${file}.tsx`, 'utf8');
@@ -280,8 +306,12 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
   check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
-    ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', 'replace:projects:new', 'replace:projects:import'].join(),
-    'pro_wall_action has exactly the 76 details (plain buy_tap kept for old apps)');
+    ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', 'replace:projects:new', 'replace:projects:import',
+    ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
+    'pro_wall_action has exactly the 103 details (plain buy_tap kept for old apps)');
+  check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 27, 'sheet:<wall> covers the same 27 walls as buy_tap');
+  check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
+    'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   check(mod.PRO_WALL_REPLACE_FROM.join() === 'projects:new,projects:import', 'replace:<wall> only for the projects:new and projects:import walls');
   check(PRO_WALL_FROM.length === 26, 'later covers 26 walls');
   {
@@ -311,10 +341,13 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_wall_action', 'buy_tap:pro_lifetime');
   trackEvent('pro_wall_action', 'replace:catalog:item');
   trackEvent('pro_wall_action', 'purchase_success');
+  trackEvent('pro_wall_action', 'sheet:projects:new:cancel');
+  trackEvent('pro_wall_action', 'sheet_paid:direct');
+  trackEvent('pro_wall_action', 'sheet:pro_lifetime');
   trackEvent('pro_wall_action');
   for (let i = 0; i < 4; i++) await flush(); // 20 per request
   const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
-  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 76 details (slugged to lowercase) and drops anything else');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 103 details (slugged to lowercase) and drops anything else');
   check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
   // Web: trackProWallAction is a no-op (the web keeps pro_checkout).
   sent.length = 0;
@@ -324,6 +357,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   mod.trackProWallLater('somethingNew');
   mod.trackProWallBuyTap('projects:new');
   mod.trackProWallReplace('projects:import');
+  mod.trackProWallSheet('projects:new');
+  mod.trackProWallSheet('somethingNew');
   await flush();
   check(sent.length === 0, 'trackProWallAction sends nothing on web');
   {
@@ -331,6 +366,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     check(/function proWallSlug\(from: string\): string \{\s*return \(PRO_WALL_FROM as readonly string\[\]\)\.includes\(from\) \? from : 'other';/.test(ev), 'an unknown wall is slugged to other');
     check(/export function trackProWallLater\(from: string\): void \{\s*trackProWallAction\(`later:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as later:other');
     check(/export function trackProWallBuyTap\(from: string\): void \{\s*trackProWallAction\(`buy_tap:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as buy_tap:other');
+    check(/export function trackProWallSheet\(from: string\): void \{\s*trackProWallAction\(`sheet:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as sheet:other, through the native-only trackProWallAction');
     check(/export function trackProWallReplace\(from: ProWallReplaceFrom\): void \{\s*trackProWallAction\(`replace:\$\{from\}`\);/.test(ev), 'replace:<wall> is typed to the two replace walls');
     check(!/purchase_success|purchase_done|paid/.test(ev.slice(ev.indexOf('PRO_WALL_ACTIONS'), ev.indexOf('];', ev.indexOf('PRO_WALL_ACTIONS')))), 'no purchase-success detail on Android (Play Purchase history)');
   }
@@ -342,11 +378,14 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const guard = body.indexOf('if (get().busy) return;');
   const tapCall = "trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');";
   const tap = body.indexOf(tapCall);
-  const buy = body.indexOf('getProProvider().purchase(planID)');
+  const buy = body.indexOf('getProProvider().purchase(planID');
   check(guard >= 0 && tap > guard && buy > tap && body.split('trackProWallBuyTap(').length === 2 && !body.includes("'buy_tap"),
     'buy_tap:<wall> fires once, after the busy guard, before the purchase');
   // A checkout the app reopens by itself after an offline failure (1.22.83) is the same tap, so it is not sent again.
   check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
+  // 1.22.85: the provider's onSheet sends sheet:<same wall as buy_tap>, also for a resumed checkout (a real sheet).
+  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*\}\)/.test(body)
+    && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
 }
 console.log(`events: ${checks} checks passed`);

@@ -78,6 +78,11 @@ answers are in the Data safety notes for 1.22.43):
    the dialog it came from; never a pack, price, balance or purchase result.
    The 14th, `sun` (1.22.79), carries only `moved` (the 3D Time of day slider was
    moved, once per session); no time value, location or id.
+   Since 1.22.85 (Android only) `pro_wall_action` may also carry `sheet:<wall>`
+   and `ai_points` `pack_sheet:<dialog>`: the buy tap reached the Google Play
+   purchase sheet, sent the same whether the user then paid, cancelled, got a
+   pending payment or hit an error on the sheet. Never a product, price, cancel
+   or purchase result. Still app-interaction data: no new Data safety type.
 6. **Cloud model catalog** (Cloudflare R2): plain GET downloads, no user data.
 7. **Crash/feedback**: `mailto:` links the user sends themselves.
 

@@ -35,11 +35,14 @@ export type PhotoStage = typeof PHOTO_STAGES[number];
 export const AI_POINTS_SOURCES = ['plan', 'chat', 'design', 'render', 'account'] as const;
 export type AiPointsSource = typeof AI_POINTS_SOURCES[number];
 /** What `ai_points` says happened: the balance was below the tool's cost when
- * the dialog opened, the pack list became visible, or a pack buy was tapped. */
-export const AI_POINTS_KINDS = ['short', 'packs_open', 'pack_tap'] as const;
+ * the dialog opened, the pack list became visible, a pack buy was tapped, or
+ * (Android, 1.22.85) that tap reached the Google Play purchase sheet. `pack_sheet`
+ * is sent the same whether the user then paid, cancelled, got a pending payment
+ * or hit an error on the sheet, so it says nothing about the outcome. */
+export const AI_POINTS_KINDS = ['short', 'packs_open', 'pack_tap', 'pack_sheet'] as const;
 export type AiPointsKind = typeof AI_POINTS_KINDS[number];
 /** The only details `ai_points` may carry: `<kind>:<dialog>`. Never a pack id,
- * price, balance, cost or purchase result. */
+ * price, balance, cost, cancel or purchase result. */
 export const AI_POINTS_DETAILS: readonly string[] = AI_POINTS_KINDS.flatMap(
   (kind) => AI_POINTS_SOURCES.map((source) => `${kind}:${source}`),
 );
@@ -53,9 +56,12 @@ export type EmailOptinDetail = typeof EMAIL_OPTIN_DETAILS[number];
 
 // `pro_wall_action` (Android only, 1.22.58, EXEC cycle 417): did the user tap
 // buy on the Pro wall, and if Play then failed, with which Play response code;
-// or did they tap "Maybe later", and on which wall (cycle 418).
+// or did they tap "Maybe later", and on which wall (cycle 418); and (1.22.85)
+// did that tap reach the Google Play purchase sheet (`sheet:<wall>`), sent the
+// same whatever happened on the sheet (paid, cancelled, pending or an error).
 // Measurement only: never an order id, product id, SKU, plan, price or amount.
-// A user cancel is not an error and is never sent; neither is a pending payment.
+// A user cancel is not an error and is never sent; neither is a pending payment
+// nor a purchase success (Purchase history is not declared on Data safety).
 /** Play BillingResponseCode values a failed purchase can carry, -3
  * (SERVICE_TIMEOUT) to 12 (NETWORK_ERROR). 1 is USER_CANCELED: never sent. */
 export const PLAY_BILLING_ERROR_CODES = [-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12] as const;
@@ -97,6 +103,10 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   'later:other',
   // The wall's free "Replace my current project" exit, confirmed (part 59).
   ...PRO_WALL_REPLACE_FROM.map((from) => `replace:${from}`),
+  // The buy tap reached the Play purchase sheet (1.22.85), by wall. Never the
+  // outcome: see reachedPlaySheet in src/lib/pro.ts.
+  ...PRO_WALL_FROM.map((from) => `sheet:${from}`),
+  'sheet:other',
 ];
 
 /**
@@ -348,6 +358,13 @@ export function trackProWallBuyTap(from: string): void {
   trackProWallAction(`buy_tap:${proWallSlug(from)}`);
 }
 
+/** The buy tap on the Pro wall `from` reached the Google Play purchase sheet
+ * (src/lib/pro.ts reachedPlaySheet). Android only; at most once per purchase
+ * attempt, and the same whatever the user then did on the sheet (1.22.85). */
+export function trackProWallSheet(from: string): void {
+  trackProWallAction(`sheet:${proWallSlug(from)}`);
+}
+
 /** The user confirmed the free "Replace my current project" exit on the Pro
  * wall `from`. Android only. Sent by the onReplace wrappers in ProjectsScreen,
  * so the sheet's button must not send it too (part 59). */
@@ -368,9 +385,13 @@ export function trackPhoto(stage: PhotoStage): void {
 
 /** AI point packs (1.22.73): `short` and `packs_open` go once per app session
  * per dialog, so reopening a dialog does not spend the install's daily event
- * cap; every `pack_tap` is sent (each is a separate buy intent). */
+ * cap; every `pack_tap` is sent (each is a separate buy intent), and so is
+ * every `pack_sheet` (that tap reached the Play sheet; Android only, 1.22.85). */
 export function trackAiPoints(kind: AiPointsKind, source: AiPointsSource): void {
-  trackEvent('ai_points', `${kind}:${source}`, kind === 'pack_tap' ? {} : { once: 'detail' });
+  // Only the Android app opens a Play sheet; the web never sends pack_sheet.
+  if (kind === 'pack_sheet' && !Capacitor.isNativePlatform()) return;
+  const every = kind === 'pack_tap' || kind === 'pack_sheet';
+  trackEvent('ai_points', `${kind}:${source}`, every ? {} : { once: 'detail' });
 }
 
 /** The email opt-in was shown or answered (src/store/emailConsentStore.ts). */

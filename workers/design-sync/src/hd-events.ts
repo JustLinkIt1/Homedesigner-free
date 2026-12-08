@@ -17,8 +17,9 @@ export const HD_EVENT_NAMES = new Set([
   // 1.22.69 (EXEC cycle 591): the plan-chat panel was opened, from the AI-plan
   // "ready" toast or from the AI assistant card. Nothing else rides on it.
   'ai_chat_opened',
-  // 1.22.73: AI point packs. Only <short|packs_open|pack_tap>:<dialog>; never
-  // a pack id, price, balance or purchase result.
+  // 1.22.73: AI point packs. Only <short|packs_open|pack_tap|pack_sheet>:<dialog>
+  // (pack_sheet: 1.22.85, Android, the tap reached the Play sheet, sent the same
+  // whatever the outcome); never a pack id, price, balance or purchase result.
   'ai_points',
   // 1.22.79: the 3D "Time of day" slider was moved, once per app session.
   // Only the fixed detail 'moved'; never the time chosen.
@@ -30,7 +31,11 @@ export const HD_EVENT_NAMES = new Set([
  * answered: never the email address or the account id. `pro_wall_action`
  * (Android, 1.22.58) says only that buy was tapped, which wall "Maybe later" left, or the Play Billing response
  * code (or a fixed slug) a purchase failed with: never an order id, product,
- * plan or amount. 1 (USER_CANCELED) is absent: a cancel is never sent.
+ * plan or amount. 1 (USER_CANCELED) is absent: a cancel is never sent. Since
+ * 1.22.85 it may also say `sheet:<wall>`: that buy tap reached the Google Play
+ * purchase sheet, sent the same whether the user then paid, cancelled, got a
+ * pending payment or an error, so it never says a purchase happened. `ai_points`
+ * `pack_sheet:<dialog>` is the same signal for an AI point pack.
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
@@ -39,6 +44,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'short:plan', 'short:chat', 'short:design', 'short:render', 'short:account',
     'packs_open:plan', 'packs_open:chat', 'packs_open:design', 'packs_open:render', 'packs_open:account',
     'pack_tap:plan', 'pack_tap:chat', 'pack_tap:design', 'pack_tap:render', 'pack_tap:account',
+    'pack_sheet:plan', 'pack_sheet:chat', 'pack_sheet:design', 'pack_sheet:render', 'pack_sheet:account',
   ]),
   email_optin: new Set(['shown:signin', 'shown:settings', 'yes:signin', 'no:signin', 'yes:settings', 'no:settings']),
   pro_wall_action: new Set([
@@ -69,6 +75,15 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'buy_tap:voicetour', 'buy_tap:direct', 'buy_tap:other',
     // The wall's free "Replace my current project" exit, confirmed (part 59).
     'replace:projects:new', 'replace:projects:import',
+    // The buy tap reached the Play purchase sheet, by wall (1.22.85). The same
+    // whatever the outcome: never a purchase, cancel, pending payment or product.
+    'sheet:projects:new', 'sheet:projects:import', 'sheet:projects:sample', 'sheet:projects:duplicate',
+    'sheet:multifloor:add', 'sheet:multifloor:clone', 'sheet:multifloor:aiplan',
+    'sheet:pdfexport:pdf', 'sheet:pdfexport:dxf', 'sheet:pdfexport:ifc',
+    'sheet:catalog:item', 'sheet:catalog:opening', 'sheet:catalog:appliance', 'sheet:catalog:uppers', 'sheet:catalog:corner',
+    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:3d_exit',
+    'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
+    'sheet:voicetour', 'sheet:direct', 'sheet:other',
   ]),
 };
 export const HD_EVENTS_PER_REQUEST = 20;

@@ -112,6 +112,46 @@ export function playFailureStage(err: unknown): PlayFailureStage | null {
   return null;
 }
 
+/** How a `PlayBilling.purchase(...)` call settled, after any retries. */
+export type PlaySheetOutcome = { status: 'fulfilled' } | { status: 'rejected'; reason: unknown };
+
+/** Rejection codes that only exist once the Play purchase sheet was shown:
+ * the user closed it (USER_CANCELED, Play code 1), Play answered from the
+ * sheet with a pending payment, or Play answered OK without the purchase
+ * (PlayBillingPlugin onPurchasesUpdated). */
+const SHEET_CODES: ReadonlySet<string> = new Set(['USER_CANCELED', '1', 'PURCHASE_PENDING', 'PURCHASE_MISSING']);
+
+/**
+ * Did a Play purchase call reach the Google Play purchase sheet? True when the
+ * call resolved, or rejected with one of SHEET_CODES or at the 'purchase' stage
+ * (Play answered the open sheet with an error). False for a failure to connect,
+ * look the product up or launch the flow, another purchase in progress, no
+ * product or offer, and a sheet Play never answered (the PURCHASE_TIMEOUT
+ * sentinel or the plugin's PURCHASE_TIMEOUT reset), even if a purchase is later
+ * found owned.
+ *
+ * Measurement only (pro_wall_action `sheet:<wall>`, ai_points `pack_sheet`):
+ * true is returned alike for a purchase, a cancel, a pending payment and an
+ * error, so the event it drives can never say what happened on the sheet. Play
+ * Purchase history is not declared on Data safety (docs/PLAY_POLICY_COMPLIANCE.md 3.5).
+ */
+export function reachedPlaySheet(outcome: PlaySheetOutcome): boolean {
+  if (outcome.status === 'fulfilled') return true;
+  const err = outcome.reason;
+  if (err instanceof Error && err.message === PURCHASE_TIMEOUT) return false;
+  const stage = playFailureStage(err);
+  if (stage === 'purchase') return true;
+  if (stage !== null) return false; // connect, query or launch: no sheet yet
+  return SHEET_CODES.has(errorCode(err));
+}
+
+/** Call `onSheet` when `outcome` reached the Play sheet. A measurement callback
+ * that throws must never change how the purchase ends. */
+export function notePlaySheet(outcome: PlaySheetOutcome, onSheet: (() => void) | undefined): void {
+  if (!onSheet || !reachedPlaySheet(outcome)) return;
+  try { onSheet(); } catch { /* measurement only */ }
+}
+
 /** What a failed purchase means for the buyer, for the message they are shown
  * (src/store/proStore.ts): 'network' = Play could not be reached, 'unavailable'
  * = Play billing is off for this device or account (code 3), 'outdated' = the
@@ -168,6 +208,14 @@ const failedBeforeSheet = (err: unknown): boolean => {
   return isTransientPlayError(err) && (stage === 'connect' || stage === 'query' || stage === 'launch');
 };
 
+export interface ProPurchaseOpts {
+  /** Android (DirectPlayProvider) only: called at most once, when this attempt
+   * reached the Google Play purchase sheet (reachedPlaySheet), before the
+   * outcome is handled; the same for a purchase, a cancel, a pending payment
+   * or an error. Carries nothing. The web provider never calls it. */
+  onSheet?: () => void;
+}
+
 export interface ProProvider {
   init(): Promise<void>;
   /** Resolve the CURRENT entitlement. Reject (throw) on transport errors —
@@ -179,7 +227,7 @@ export interface ProProvider {
    *  catalogue data. It never configures the purchase SDK and can never buy. */
   getSignedOutPlans?(): Promise<ProPlan[]>;
   /** Returns true if the user completed the purchase. */
-  purchase(planID?: ProPlanID): Promise<boolean>;
+  purchase(planID?: ProPlanID, opts?: ProPurchaseOpts): Promise<boolean>;
   /** Returns true if a previous purchase was restored. */
   restore(): Promise<boolean>;
   /** Push the store account's purchases up and re-read ownership, without any
@@ -831,7 +879,7 @@ class DirectPlayProvider implements ProProvider {
     return playPlansFromProducts(products);
   }
 
-  async purchase(planID?: ProPlanID): Promise<boolean> {
+  async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
     // No plan named means the single-button sheet, which sells the lifetime unlock.
     const plan = PLAY_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
     if (!plan) throw codedError('That plan is not sold on Google Play.', 'PLAN_NOT_SOLD');
@@ -862,6 +910,7 @@ class DirectPlayProvider implements ProProvider {
         PURCHASE_TIMEOUT,
       ), failedBeforeSheet));
     } catch (error) {
+      notePlaySheet({ status: 'rejected', reason: error }, opts.onSheet);
       if (!(error instanceof Error) || error.message !== PURCHASE_TIMEOUT) throw error;
       await PlayBilling.resetPurchaseFlow().catch(() => {});
       const owned = await this.owned().catch(() => []);
@@ -875,6 +924,8 @@ class DirectPlayProvider implements ProProvider {
       // Error.cause would need lib ES2022, which this project does not use.
       throw codedError("The Play Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.", 'PURCHASE_TIMEOUT');
     }
+    // Every path through the catch above throws or returns: Play resolved.
+    notePlaySheet({ status: 'fulfilled' }, opts.onSheet);
 
     if (purchase?.purchaseState === 2) {
       throw codedError('Payment is pending in Google Play. Pro will unlock when payment completes.', 'PURCHASE_PENDING');

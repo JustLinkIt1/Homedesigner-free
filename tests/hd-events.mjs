@@ -101,13 +101,14 @@ try {
   {
     const aiInstall = '6b1e3d9a-4c27-4f85-a0d3-7e9c2b5f1a48';
     const details = [];
-    for (const kind of ['short', 'packs_open', 'pack_tap']) for (const src of ['plan', 'chat', 'design', 'render', 'account']) details.push(`${kind}:${src}`);
-    check(HD_EVENT_DETAILS.ai_points.size === 15 && details.every((d) => HD_EVENT_DETAILS.ai_points.has(d)), 'ai_points allows exactly the fifteen details');
+    for (const kind of ['short', 'packs_open', 'pack_tap', 'pack_sheet']) for (const src of ['plan', 'chat', 'design', 'render', 'account']) details.push(`${kind}:${src}`);
+    check(HD_EVENT_DETAILS.ai_points.size === 20 && details.every((d) => HD_EVENT_DETAILS.ai_points.has(d)), 'ai_points allows exactly the twenty details (pack_sheet: 1.22.85)');
     for (const detail of details) {
       const n = count();
       check((await post({ ...good, install: aiInstall, events: [{ event: 'ai_points', detail }] }, T)).status === 202 && count() === n + 1, `ai_points ${detail} is stored`);
     }
-    for (const detail of ['pack_tap', 'pack_tap:shop', 'short:plan:500', 'pack_tap:plan:p500', 'PACK_TAP:PLAN', 'buy:plan', 'packs_open:account.4-99', 'balance:120']) {
+    for (const detail of ['pack_tap', 'pack_tap:shop', 'short:plan:500', 'pack_tap:plan:p500', 'PACK_TAP:PLAN', 'buy:plan', 'packs_open:account.4-99', 'balance:120',
+      'pack_sheet', 'pack_sheet:shop', 'pack_sheet:plan:p500', 'pack_cancel:plan', 'pack_paid:plan', 'pack_pending:plan', 'pack_bought:plan']) {
       const n = count();
       check((await post({ ...good, install: aiInstall, events: [{ event: 'ai_points', detail }] }, T)).status !== 202 && count() === n, `ai_points ${detail} is refused`);
     }
@@ -164,14 +165,19 @@ try {
       'cleanExport:saved', 'cleanExport:render', '3d_exit', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour',
       'direct'].map((f) => `later:${f.toLowerCase()}`),
     'later:other',
+    // 1.22.85: the buy tap reached the Play sheet, by wall; never the outcome.
+    ...wallFrom.map((f) => `sheet:${f.toLowerCase()}`), 'sheet:other',
   ];
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 76 details');
+  check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 27, 'sheet:<wall> mirrors the 27 buy_tap walls');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 103 details');
+  check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
+    'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 76 details are more than one install may send in a day (60): use two.
-    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04'];
+    // 103 details are more than one install may send in a day (60): use three.
+    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {
-      check((await post({ ...good, install: wallInstalls[i < 40 ? 0 : 1], events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);
+      check((await post({ ...good, install: wallInstalls[Math.floor(i / 60)], events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);
     }
     check(count() === n + wallDetails.length, 'every pro_wall_action detail is stored');
     check(sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE event = 'pro_wall_action' AND detail = 'billing_error:-1'").get().n === 1, 'a negative Play code passes the DETAIL check');
@@ -188,6 +194,9 @@ try {
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'replace:catalog:item' }] }, 'pro_wall_action replace from a wall that offers no replace is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'replace:other' }] }, 'pro_wall_action replace:other is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'purchase_success' }] }, 'pro_wall_action never accepts a purchase success');
+  for (const detail of ['sheet', 'sheet:', 'sheet:lifetime', 'sheet:projects:new:pro_lifetime', 'sheet:projects:new:cancel', 'sheet_cancel:projects:new', 'sheet_paid:direct', 'sheet_pending:direct', 'sheet:direct:1']) {
+    await bad({ ...good, events: [{ event: 'pro_wall_action', detail }] }, `pro_wall_action ${detail} is rejected (sheet carries the wall only, never an outcome or product)`);
+  }
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'pro_wall_action', detail: 'billing_error:4.99' }] }, 'one bad pro_wall_action detail rejects the whole batch');
   // Refused-batch counter (0014, EXEC cycle 446): one row per UTC day and reason, only a count.
   {
