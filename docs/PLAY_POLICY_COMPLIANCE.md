@@ -83,6 +83,10 @@ answers are in the Data safety notes for 1.22.43):
    purchase sheet, sent the same whether the user then paid, cancelled, got a
    pending payment or hit an error on the sheet. Never a product, price, cancel
    or purchase result. Still app-interaction data: no new Data safety type.
+   Since 1.22.86 a code 3 (BILLING_UNAVAILABLE) failure is sent as
+   `billing_error:3:<reason>`, reason one of store_old, signed_out, country,
+   no_service, busy, empty, other. The phone reads Play's debug message to pick
+   the reason; the message itself is never sent. Still app-interaction data.
 6. **Cloud model catalog** (Cloudflare R2): plain GET downloads, no user data.
 7. **Crash/feedback**: `mailto:` links the user sends themselves.
 

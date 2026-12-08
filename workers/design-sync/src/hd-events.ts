@@ -55,6 +55,9 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:in_progress', 'billing_error:no_product', 'billing_error:no_offer',
     'billing_error:no_purchase', 'billing_error:timeout', 'billing_error:store_timeout',
     'billing_error:other',
+    // Code 3 (BILLING_UNAVAILABLE) with the reason picked on the phone (1.22.86): never Play's text.
+    'billing_error:3:store_old', 'billing_error:3:signed_out', 'billing_error:3:country', 'billing_error:3:no_service',
+    'billing_error:3:busy', 'billing_error:3:empty', 'billing_error:3:other',
     // "Maybe later" on the wall, by the wall's trigger (EXEC cycle 418); lowercase,
     // because the app slugs every detail to lowercase before sending.
     'later:projects:new', 'later:projects:import', 'later:projects:sample', 'later:projects:duplicate',

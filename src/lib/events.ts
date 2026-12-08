@@ -75,6 +75,27 @@ const BILLING_ERROR_SLUG_BY_CODE: Record<string, string> = {
   PURCHASE_TIMEOUT: 'timeout', // src/lib/pro.ts: the Play sheet never answered
   STORE_TIMEOUT: 'store_timeout', // src/lib/pro.ts: the product lookup before the sheet timed out
 };
+/** Why Play Billing is unavailable (code 3), as one fixed slug (1.22.86, EXEC cycle 649; the
+ * same set as Battle Crew 0.2.81). Play's debug message is read on the phone and NEVER sent.
+ * store_old: Play Store / billing API too old; signed_out: no Google account in Play;
+ * country: billing not offered in the account's country; no_service: the billing service
+ * could not be bound (Play Store missing or disabled); busy: already connecting;
+ * empty: Play gave no message; other: anything else. */
+export const PLAY_UNAVAILABLE_REASONS = ['store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'] as const;
+export type PlayUnavailableReason = typeof PLAY_UNAVAILABLE_REASONS[number];
+export function playUnavailableReason(message: unknown): PlayUnavailableReason {
+  const raw = typeof message === 'string' ? message : '';
+  // PlayBillingPlugin.reject: "<operation> failed (Play 3 <debug message>)".
+  const m = /\(Play\s+-?\d+\s*([\s\S]*)\)\s*$/.exec(raw);
+  const text = (m ? m[1] : raw).trim();
+  if (!text || text === 'null') return 'empty';
+  if (/version|less than|update|outdated/i.test(text)) return 'store_old';
+  if (/countr|region|location/i.test(text)) return 'country';
+  if (/sign(ed)?[ -]?in|log(ged)?[ -]?in|account|authenticat/i.test(text)) return 'signed_out';
+  if (/already|in the process/i.test(text)) return 'busy';
+  if (/service unavailable|unavailable on device|bind|not (installed|available)/i.test(text)) return 'no_service';
+  return 'other';
+}
 export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'] as const;
 /** Every value `pro_wall_shown` can carry (ProUpsellModal: trigger ?? feature ??
  * 'direct'): each ProTrigger, each ProFeature and 'direct'. A "Maybe later" tap
@@ -98,6 +119,8 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   ...PRO_WALL_FROM.map((from) => `buy_tap:${from}`),
   'buy_tap:other',
   ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
+  // Code 3 with its reason (1.22.86); plain billing_error:3 stays for older apps.
+  ...PLAY_UNAVAILABLE_REASONS.map((reason) => `billing_error:3:${reason}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
   'later:other',
@@ -112,8 +135,9 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
 /**
  * The `pro_wall_action` detail for an error thrown by a purchase, or null when
  * nothing may be sent: a user cancel (code USER_CANCELED or 1, or a message
- * that says cancel) or a pending payment. Reads only the error's `code`; the
- * message is used for nothing but the cancel test, so no text from Play or the
+ * that says cancel) or a pending payment. Reads the error's `code`; the message
+ * is used only for the cancel test and, for code 3 (BILLING_UNAVAILABLE, 1.22.86),
+ * to pick one of PLAY_UNAVAILABLE_REASONS on the phone. No text from Play or the
  * product ever leaves the device.
  */
 export function billingErrorDetail(err: unknown): string | null {
@@ -124,6 +148,7 @@ export function billingErrorDetail(err: unknown): string | null {
   if (code === 'PURCHASE_PENDING') return null;
   if (/^-?\d+$/.test(code)) {
     const n = Number(code);
+    if (n === 3) return `billing_error:3:${playUnavailableReason(message)}`;
     return (PLAY_BILLING_ERROR_CODES as readonly number[]).includes(n) ? `billing_error:${n}` : 'billing_error:other';
   }
   const slug = Object.prototype.hasOwnProperty.call(BILLING_ERROR_SLUG_BY_CODE, code) ? BILLING_ERROR_SLUG_BY_CODE[code] : 'other';
