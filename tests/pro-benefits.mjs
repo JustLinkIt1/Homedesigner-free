@@ -32,7 +32,7 @@ const order = (feature, list = full) => orderBenefits(list, feature).map((b) => 
 
 const EXPORT = 'pdfExport';
 // Export first on every wall.
-for (const f of [null, 'projects', 'multiFloor', 'catalog', 'cleanExport', 'pdfExport', 'aiRender', 'voiceTour', 'aiPlans']) {
+for (const f of [null, 'projects', 'multiFloor', 'catalog', 'cleanExport', 'pdfExport', 'aiRender', 'voiceTour']) {
   check(order(f)[0] === EXPORT, `export first on the ${f ?? 'no-feature'} wall`);
   check(order(f).length === full.length, `${f ?? 'no-feature'}: nothing dropped or repeated`);
 }
@@ -41,7 +41,9 @@ check(order('projects').join() === [EXPORT, 'projects', 'catalog', 'cleanExport'
 check(order('multiFloor')[1] === 'projects', 'multi-floor wall: projects second');
 check(order('catalog')[1] === 'catalog', 'catalog wall: catalog second');
 check(order('cleanExport')[1] === 'cleanExport', 'clean export wall: watermark-free second');
-check(order('aiPlans')[1] === 'aiPlans', 'AI plan wall: "N AI plans included" second');
+check(order('aiPlans').join() === ['aiPlans', EXPORT, 'projects', 'catalog', 'cleanExport', 'Sharper, higher-resolution photos', VOICE.label].join(),
+  'AI plan wall (exception, EXEC cycle 651): "N AI plans included" 1st, export 2nd, then list order');
+check(order('aiPlans').length === full.length, 'AI plan wall: nothing dropped or repeated');
 check(order('voiceTour')[1] === VOICE.label, 'voice tour wall: voice tours second');
 check(order('pdfExport').join() === [EXPORT, 'projects', 'catalog', 'cleanExport', 'Sharper, higher-resolution photos', 'aiPlans', VOICE.label].join(), 'export wall: export once, then list order');
 check(order(null).join() === order('pdfExport').join(), 'no-feature wall (3D exit, direct): same as the export wall');
