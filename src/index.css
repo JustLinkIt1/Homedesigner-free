@@ -3638,6 +3638,21 @@ button.brand:hover .brand-name {
   background: #f8faff;
   border-color: #5f6368;
 }
+/* iPhone app: Sign in with Apple, above and as prominent as Google (HIG). */
+.signin-buttons { display: grid; gap: 10px; width: 100%; }
+.apple-signin {
+  width: 100%;
+  min-height: 44px;
+  background: #000;
+  color: #fff;
+  border-color: #000;
+  font-weight: 700;
+}
+.apple-signin:hover:not(:disabled) { background: #1c1c1e; }
+.signin-buttons .google-signin { min-height: 44px; }
+.apple-mark { width: 18px; height: 18px; flex: 0 0 18px; margin-top: -2px; }
+.modal.signin-chooser { max-width: 380px; }
+.modal.signin-chooser .modal-body { display: grid; gap: 12px; }
 .google-mark {
   width: 20px;
   height: 20px;

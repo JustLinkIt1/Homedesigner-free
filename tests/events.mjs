@@ -258,8 +258,18 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     const rej = buy.indexOf("notePlaySheet({ status: 'rejected', reason: error }, onSheet);");
     const ok = buy.indexOf("notePlaySheet({ status: 'fulfilled' }, onSheet);");
     const claim = buy.indexOf('claimPack(');
-    check(call >= 0 && rej > call && ok > rej && claim > ok && buy.split('onSheet').length - 1 === 3,
+    // The fourth `onSheet` is the iPhone hand-off at the top (buyApplePoints below).
+    check(call >= 0 && rej > call && ok > rej && claim > ok && buy.split('onSheet').length - 1 === 4
+      && buy.includes('if (isIosApp()) return buyApplePoints(pack, onSheet);'),
       'pack_sheet is decided right after PlayBilling.purchase settles, by the shared rule, before the claim');
+    // iPhone: the same argument-less callback, once, right after the App Store
+    // sheet settles (bought, cancelled or pending alike) and before the claim.
+    const apple = ai.slice(ai.indexOf('async function buyApplePoints'), ai.indexOf('async function restoreApplePoints'));
+    const appleCall = apple.indexOf('AppStoreBilling.purchase(');
+    const appleSheet = apple.indexOf('onSheet?.();');
+    check(appleCall >= 0 && appleSheet > appleCall && apple.indexOf("result.status === 'cancelled'") > appleSheet
+      && apple.indexOf('claimApplePack(') > appleSheet && apple.split('onSheet').length - 1 === 2,
+      'iPhone: pack_sheet is sent once after the App Store sheet settles, whatever happened on it, before the claim');
   }
   const callers = { plan: 'AiPlanDialog', chat: 'AiChatDialog', design: 'AiDesignDialog', render: 'AiRenderDialog', account: 'AccountPointsDialog' };
   for (const [source, file] of Object.entries(callers)) {

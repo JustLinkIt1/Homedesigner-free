@@ -17,7 +17,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: ['claude/hd-ios', 'claude/home-design-app-2d-plans-12y5u5']
+    branches: ['claude/hd-ios', 'claude/hd-ios-accounts', 'claude/home-design-app-2d-plans-12y5u5']
     paths:
       - 'ios/**'
       - 'native/**'
@@ -49,7 +49,8 @@ jobs:
         run: npm run build
 
       - name: Sync Capacitor into the iOS project
-        run: npx cap sync ios
+        # HD_PLATFORM=ios turns Sign in with Apple on in capacitor.config.ts.
+        run: HD_PLATFORM=ios npx cap sync ios
 
       - name: Pick Xcode
         run: |
@@ -63,6 +64,14 @@ jobs:
           CODE=$(grep -m1 'versionCode' android/app/build.gradle | grep -oE '[0-9]+')
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "build=$CODE.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          # Google's iOS client id is public; its reversed form is the URL scheme
+          # Google Sign-In returns through. Unset: the app offers Apple sign-in only.
+          IOS_CLIENT=$(grep -m1 '^VITE_GOOGLE_IOS_CLIENT_ID=' .env.production | cut -d= -f2- | tr -d '[:space:]' || true)
+          if [ -n "$IOS_CLIENT" ]; then
+            echo "google_scheme=com.googleusercontent.apps.${IOS_CLIENT%.apps.googleusercontent.com}" >> "$GITHUB_OUTPUT"
+          else
+            echo "google_scheme=com.googleusercontent.apps.unset" >> "$GITHUB_OUTPUT"
+          fi
           echo "iOS $VERSION build $CODE.$GITHUB_RUN_NUMBER"
 
       - name: Compile for the simulator (unsigned)
@@ -75,6 +84,7 @@ jobs:
             -derivedDataPath build/dd \
             MARKETING_VERSION=${{ steps.ver.outputs.version }} \
             CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            GOOGLE_REVERSED_CLIENT_ID=${{ steps.ver.outputs.google_scheme }} \
             CODE_SIGNING_ALLOWED=NO build | tail -200
 
       - name: Archive, sign and upload to App Store Connect
@@ -99,6 +109,7 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
             MARKETING_VERSION=${{ steps.ver.outputs.version }} \
             CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            GOOGLE_REVERSED_CLIENT_ID=${{ steps.ver.outputs.google_scheme }} \
             "${AUTH[@]}" archive | tail -200
           cat > build/ExportOptions.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>

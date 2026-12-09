@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
-import { accountsAvailable } from '../lib/platform';
+import { mayMentionOtherStores } from '../lib/platform';
 import {
   Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles,
 } from 'lucide-react';
@@ -284,7 +284,7 @@ export default function ProUpsellModal() {
       : t('Get the Android app');
   const purchaseAndOfferLink = async (planID?: 'monthly' | 'yearly' | 'lifetime') => {
     await purchase(planID);
-    if (native && !account && accountsAvailable() && useProStore.getState().isPro) {
+    if (native && !account && useProStore.getState().isPro) {
       toast.action(
         t('Pro is active on this device. Sign in to use it on web and other devices.'),
         { label: t('Sign in'), onClick: () => { void signIn(); } },
@@ -450,7 +450,7 @@ export default function ProUpsellModal() {
               {t('Restore purchase')}
             </button>
           )}
-          {native && !account && accountsAvailable() && (
+          {native && !account && mayMentionOtherStores() && (
             <button
               className="pro-restore"
               onClick={() => { void signIn(); }}

@@ -28,3 +28,21 @@ Never add the service-account JSON file to this repository or to the client
 bundle. The Worker verifies Play purchase tokens with `purchases.productsv2`,
 acknowledges unacknowledged purchases, and stores only the verified receipt
 metadata in D1.
+
+## iPhone app (App Store)
+
+The iPhone app needs these on top of the above. Secrets are set by the owner
+with `npx wrangler secret put NAME` (never committed, never pasted into chat):
+
+| Name | What it is | Needed for |
+|---|---|---|
+| `APPLE_IAP_KEY_ID`, `APPLE_IAP_ISSUER_ID`, `APPLE_IAP_PRIVATE_KEY` | An **In-App Purchase** key from App Store Connect → Users and Access → Integrations (the `.p8` text) | Checking Pro and point pack purchases with Apple (`/v1/apple/*`, `/v1/points/apple/claim`). Without them those routes answer 503. |
+| `SESSION_SECRET` | 32+ random characters (`openssl rand -base64 48`) | iPhone sign-in (`/v1/auth/session`). Without it the iPhone app cannot sign in. Changing it signs every iPhone out. |
+| `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_PRIVATE_KEY` | A **Sign in with Apple** key from developer.apple.com → Keys, plus the Team ID | Revoking Sign in with Apple when an account is deleted (App Store guideline 5.1.1). Optional for sign-in itself. |
+
+`GOOGLE_IOS_CLIENT_ID` is a plain var (public value) in `wrangler.jsonc`: the
+iPhone app's Google OAuth client id. The same value goes into
+`.env.production` as `VITE_GOOGLE_IOS_CLIENT_ID`.
+
+Migrations `0017_apple_purchases.sql` and `0018_sessions.sql` must be applied
+before deploying.

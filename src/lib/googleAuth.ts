@@ -1,9 +1,12 @@
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { Capacitor } from '@capacitor/core';
-import { accountsAvailable } from './platform';
+import { isIosApp } from './platform';
+import { endSession, hasSession, sessionProvider, sessionToken, startSession } from './iosSession';
 
 export interface GoogleAccount {
-  /** Stable Google OpenID subject. Never use the mutable email as identity. */
+  /** Stable Google OpenID subject. Never use the mutable email as identity.
+   *  In the iPhone app an account can also come from Sign in with Apple; its
+   *  subject is `apple:<Apple's user id>`, so the two can never collide. */
   subject: string;
   email: string | null;
   name: string | null;
@@ -13,6 +16,10 @@ export interface GoogleAccount {
 /** Google OAuth Web client IDs are public identifiers, not secrets. Keeping it
  * in an env value lets development and production use separate Cloud projects. */
 const GOOGLE_WEB_CLIENT_ID = (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID ?? '').trim();
+/** The iPhone app's own Google OAuth client (type "iOS", bundle
+ * com.homedesigner.app). Also public. Its reversed form must be a URL scheme in
+ * ios/App/App/Info.plist. Empty: the iPhone app offers Sign in with Apple only. */
+const GOOGLE_IOS_CLIENT_ID = (import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID ?? '').trim();
 const GOOGLE_REDIRECT_URL = 'https://homedesignerapp.com/app/';
 const GOOGLE_OAUTH_PENDING_KEY = 'social_login_oauth_pending';
 const GOOGLE_PROVIDER_STATE_KEY = 'capgo_social_login_google_state';
@@ -88,10 +95,22 @@ function tokenIsFresh(token: string): boolean {
   return typeof payload?.exp === 'number' && payload.exp * 1000 > Date.now() + 60_000;
 }
 
+/** Whether this build can sign anyone in at all. The name is historic: in the
+ * iPhone app Sign in with Apple is always there, with or without Google. */
 export function isGoogleSignInConfigured(): boolean {
-  // The iOS app has no accounts yet (platform.ts): no sign-in anywhere.
-  if (!accountsAvailable()) return false;
+  if (isIosApp()) return true;
   return GOOGLE_WEB_CLIENT_ID.endsWith('.apps.googleusercontent.com');
+}
+
+/** Sign in with Apple: the iPhone app only. */
+export function appleSignInAvailable(): boolean {
+  return isIosApp();
+}
+
+/** Whether a "Sign in with Google" button can work here. */
+export function googleSignInAvailable(): boolean {
+  if (!GOOGLE_WEB_CLIENT_ID.endsWith('.apps.googleusercontent.com')) return false;
+  return !isIosApp() || GOOGLE_IOS_CLIENT_ID.endsWith('.apps.googleusercontent.com');
 }
 
 /**
@@ -313,6 +332,20 @@ async function initializeGoogle(): Promise<void> {
   if (!isGoogleSignInConfigured()) {
     throw new Error('Google Sign-In is not configured in this build.');
   }
+  if (isIosApp()) {
+    initializePromise ??= SocialLogin.initialize({
+      // Native Sign in with Apple needs no client id; '' stops the web redirect.
+      apple: { redirectUrl: '' },
+      ...(googleSignInAvailable()
+        ? { google: { iOSClientId: GOOGLE_IOS_CLIENT_ID, iOSServerClientId: GOOGLE_WEB_CLIENT_ID, mode: 'online' as const } }
+        : {}),
+    }).catch((error) => {
+      initializePromise = null;
+      throw error;
+    });
+    await initializePromise;
+    return;
+  }
   const google = {
     webClientId: GOOGLE_WEB_CLIENT_ID,
     mode: 'online' as const,
@@ -352,6 +385,7 @@ export async function signInWithGoogle(): Promise<GoogleAccount> {
     return startGooglePageRedirect();
   }
   await initializeGoogle();
+  if (isIosApp()) return signInOnIos('google');
   // The plugin can retain a provider session after the app's local account was
   // cleared (for example, an offline sign-out). Reset that stale session before
   // starting a new login so desktop and Android do not fail with "already
@@ -405,7 +439,55 @@ export async function signInWithGoogle(): Promise<GoogleAccount> {
   };
 }
 
+/** Sign in with Apple (iPhone app only). */
+export async function signInWithApple(): Promise<GoogleAccount> {
+  if (!appleSignInAvailable()) throw new Error('Sign in with Apple is only available in the iPhone app.');
+  await initializeGoogle();
+  return signInOnIos('apple');
+}
+
+/**
+ * iPhone sign-in: the provider's sheet, then one exchange of its identity
+ * token for a HomeDesigner session (iosSession.ts). The provider's own session
+ * is not kept: the app session is what every later request uses.
+ */
+async function signInOnIos(provider: 'google' | 'apple'): Promise<GoogleAccount> {
+  if (provider === 'google') {
+    if (!googleSignInAvailable()) throw new Error('Google Sign-In is not configured in this build.');
+    const existing = await SocialLogin.isLoggedIn({ provider: 'google' }).catch(() => ({ isLoggedIn: false }));
+    if (existing.isLoggedIn) await SocialLogin.logout({ provider: 'google' }).catch(() => {});
+    const { result } = await SocialLogin.login({ provider: 'google', options: {} });
+    if (result.responseType !== 'online' || !result.idToken) {
+      throw new Error('Google Sign-In did not return an identity profile.');
+    }
+    const session = await startSession('google', result.idToken);
+    return {
+      subject: session.subject,
+      email: session.email ?? result.profile.email,
+      name: result.profile.name,
+      imageUrl: result.profile.imageUrl,
+    };
+  }
+  // Apple's default request already asks for name and email.
+  const { result } = await SocialLogin.login({ provider: 'apple', options: {} });
+  if (!('idToken' in result) || !result.idToken) throw new Error('Sign in with Apple did not return an identity.');
+  const apple = result as import('@capgo/capacitor-social-login').AppleProviderResponse;
+  // Without `useProperTokenExchange` the plugin hands the one-time
+  // authorization code over as `accessToken.token`. The Worker trades it for
+  // the refresh token it needs to revoke the sign-in on account deletion.
+  const session = await startSession('apple', result.idToken, apple.accessToken?.token ?? null);
+  // Apple shares the name only on the very first sign-in.
+  const name = [apple.profile?.givenName, apple.profile?.familyName].filter(Boolean).join(' ').trim();
+  return {
+    subject: session.subject,
+    email: session.email ?? apple.profile?.email ?? null,
+    name: name || null,
+    imageUrl: null,
+  };
+}
+
 export async function hasGoogleSession(): Promise<boolean> {
+  if (isIosApp()) return hasSession();
   await initializeGoogle();
   const { isLoggedIn } = await SocialLogin.isLoggedIn({ provider: 'google' });
   if (!isLoggedIn) {
@@ -456,6 +538,15 @@ export async function signOutFromGoogle(): Promise<void> {
   // the provider is taking time to finish its own logout.
   currentIdToken = null;
   clearPersistedGoogleCredential();
+  if (isIosApp()) {
+    const provider = sessionProvider();
+    endSession();
+    // The provider's own session was only needed for the sign-in sheet.
+    if (provider === 'google' && googleSignInAvailable()) {
+      await initializeGoogle().then(() => SocialLogin.logout({ provider: 'google' })).catch(() => {});
+    }
+    return;
+  }
   try {
     await initializeGoogle();
     await SocialLogin.logout({ provider: 'google' });
@@ -471,6 +562,8 @@ export async function signOutFromGoogle(): Promise<void> {
 /** Returns a short-lived Google ID token for server authentication.
  * Tokens remain in memory only and are verified again by the sync Worker. */
 export async function getGoogleIdToken(): Promise<string> {
+  // The iPhone app sends its HomeDesigner session token instead (iosSession.ts).
+  if (isIosApp()) return sessionToken();
   await initializeGoogle();
   if (currentIdToken && tokenIsFresh(currentIdToken)) return currentIdToken;
 
@@ -499,5 +592,6 @@ export async function getGoogleIdToken(): Promise<string> {
 
 /** Namespaces Google subjects so future identity providers cannot collide. */
 export function revenueCatUserId(account: GoogleAccount): string {
+  if (account.subject.startsWith('apple:')) return account.subject;
   return `google:${account.subject}`;
 }

@@ -11,13 +11,13 @@ const originalFetch = globalThis.fetch;
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
-  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'email-consent']) {
+  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'session', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'email-consent']) {
     let source = readFileSync(`workers/design-sync/src/${name}.ts`, 'utf8');
-    if (name === 'index') source += '\nexport { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan };\nexport function primeTestToken() { playAccessToken = { value: "test-only", expiresAt: Date.now() + 3600000 }; }';
+    if (name === 'index') source += '\nexport { stripeWebhook, claimPlayPoints, claimApplePoints, reviewDesign, narrateTour, designPlan };\nexport function primeTestToken() { playAccessToken = { value: "test-only", expiresAt: Date.now() + 3600000 }; }';
     const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
     writeFileSync(join(dir, `${name}.mjs`), compiled.replace(/from '(\.\/[a-z-]+)'/g, "from '$1.mjs'"));
   }
-  const { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, primeTestToken } = await import(pathToFileURL(join(dir, 'index.mjs')).href);
+  const { stripeWebhook, claimPlayPoints, claimApplePoints, reviewDesign, narrateTour, designPlan, primeTestToken } = await import(pathToFileURL(join(dir, 'index.mjs')).href);
   const { creditPurchase } = await import(pathToFileURL(join(dir, 'points.mjs')).href);
   primeTestToken();
   const sql = new DatabaseSync(':memory:');
@@ -230,6 +230,47 @@ try {
   const none = await (await worker.fetch(openRequest, env, { waitUntil() {} })).json();
   check(capabilities.plan_design === true && capabilities.voice_tour === true && none.plan_design === false && none.design_review === false,
     'Anyone can ask which AI tools are switched on, and learns nothing else');
+
+  // --- App Store point packs (iPhone): claimApplePoints against a fake Apple ---
+  {
+    const { generateKeyPairSync } = await import('node:crypto');
+    const { appleAccountToken } = await import(pathToFileURL(join(dir, 'apple.mjs')).href);
+    const appleEnv = { ...env, APPLE_IAP_KEY_ID: 'TESTKEY', APPLE_IAP_ISSUER_ID: 'issuer',
+      APPLE_IAP_PRIVATE_KEY: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+    const buyer = 'apple:001.buyer';
+    const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+    let tx = { transactionId: '7000000001', originalTransactionId: '7000000001', productId: 'points_2000', bundleId: 'com.homedesigner.app',
+      purchaseDate: Date.now(), type: 'Consumable', quantity: 1, environment: 'Production', appAccountToken: (await appleAccountToken(buyer)).toUpperCase() };
+    globalThis.fetch = async url => {
+      const address = String(url);
+      if (address.startsWith('https://api.storekit.itunes.apple.com/inApps/v1/transactions/')) {
+        return address.endsWith(`/${tx.transactionId}`) ? Response.json({ signedTransactionInfo: `${b64({ alg: 'ES256' })}.${b64(tx)}.sig` }) : new Response('{}', { status: 404 });
+      }
+      if (address.startsWith('https://api.storekit-sandbox.itunes.apple.com/')) return new Response('{}', { status: 404 });
+      if (address.startsWith('https://api.revenuecat.com/')) return new Response(null, { status: 404 });
+      throw new Error(`Unexpected network request: ${address}`);
+    };
+    const appleClaim = (who = buyer, id = tx.transactionId) => claimApplePoints(
+      new Request('https://test.local/v1/points/apple/claim', { method: 'POST', body: JSON.stringify({ transactionId: id }) }),
+      appleEnv, { subject: who, email: null, emailVerified: true });
+    check((await appleClaim('someone-else')).status === 409 && balance('someone-else') === 0, 'App Store pack: another account cannot claim the receipt');
+    const first = await appleClaim();
+    const firstBody = await first.json();
+    check(first.status === 200 && firstBody.credited === 2000 && firstBody.finish === true && balance(buyer) === 2000, 'App Store pack: the buyer is credited once Apple confirms');
+    const again = await appleClaim();
+    check(again.status === 200 && (await again.json()).replay === true && balance(buyer) === 2000, 'App Store pack: a replay credits nothing more');
+    check((await appleClaim(buyer, 'not-a-number')).status === 400, 'App Store pack: a malformed transaction id is refused');
+    check((await appleClaim(buyer, '7999999999')).status === 402, 'App Store pack: a transaction Apple does not know is refused');
+    tx = { ...tx, transactionId: '7000000002', originalTransactionId: '7000000002', revocationDate: Date.now() };
+    check((await appleClaim()).status === 402 && balance(buyer) === 2000, 'App Store pack: a refunded purchase is refused');
+    tx = { ...tx, transactionId: '7000000003', originalTransactionId: '7000000003', revocationDate: undefined, quantity: 2 };
+    check((await appleClaim()).status === 409, 'App Store pack: quantity must be one');
+    tx = { ...tx, transactionId: '7000000004', originalTransactionId: '7000000004', quantity: 1, productId: 'points_2000_pro' };
+    check((await appleClaim()).status === 403 && balance(buyer) === 2000, 'App Store pack: the Pro-priced pack needs Pro');
+    tx = { ...tx, transactionId: '7000000005', originalTransactionId: '7000000005', productId: 'pro_lifetime', type: 'Non-Consumable' };
+    check((await appleClaim()).status === 402, 'App Store pack: a Pro purchase is not a point pack');
+    check((await claimApplePoints(new Request('https://test.local/x', { method: 'POST', body: '{}' }), appleEnv, { subject: buyer, email: null, emailVerified: true })).status === 400, 'App Store pack: transactionId is required');
+  }
 
   sql.close();
   console.log(`Point routes: ${checks} checks passed`);

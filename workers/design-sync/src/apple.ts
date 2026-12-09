@@ -22,6 +22,33 @@ export const APPLE_BUNDLE_ID = 'com.homedesigner.app';
 /** The Pro ladder in App Store Connect (same ids as Google Play). */
 export const APPLE_PRO_PRODUCT_IDS: ReadonlySet<string> = new Set(['pro_lifetime', 'pro_monthly', 'pro_yearly']);
 
+/** AI point packs on the App Store (consumables), same ids as Google Play.
+ *  The `_pro` ones are the Pro-discounted packs. */
+export const APPLE_POINT_PRODUCTS: ReadonlyMap<string, { packId: string; pro: boolean }> = new Map([
+  ['points_2000', { packId: 'points_2000', pro: false }],
+  ['points_6000', { packId: 'points_6000', pro: false }],
+  ['points_15000', { packId: 'points_15000', pro: false }],
+  ['points_2000_pro', { packId: 'points_2000', pro: true }],
+  ['points_6000_pro', { packId: 'points_6000', pro: true }],
+  ['points_15000_pro', { packId: 'points_15000', pro: true }],
+]);
+export const APPLE_POINT_PRODUCT_IDS: ReadonlySet<string> = new Set(APPLE_POINT_PRODUCTS.keys());
+
+/**
+ * The appAccountToken the iPhone app attaches to a point purchase: a UUID made
+ * from a one-way hash of the account subject (the twin of Play's
+ * obfuscatedAccountId). Apple returns it inside the signed transaction, so a
+ * receipt can only be claimed by the account that bought it.
+ */
+export async function appleAccountToken(subject: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`homedesigner-apple:${subject}`)));
+  const b = digest.slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x40; // version 4 layout
+  b[8] = (b[8] & 0x3f) | 0x80; // RFC 4122 variant
+  const hex = [...b].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
 export interface AppleEnv {
   APPLE_IAP_KEY_ID?: string;
   APPLE_IAP_ISSUER_ID?: string;
@@ -117,11 +144,14 @@ export interface AppleVerification {
   expiresAt: number | null;
   environment: string | null;
   appAccountToken: string | null;
+  /** 'Consumable', 'Non-Consumable', 'Auto-Renewable Subscription'… */
+  type: string | null;
+  quantity: number | null;
 }
 
 const INACTIVE: AppleVerification = {
   active: false, productId: null, transactionId: null, originalTransactionId: null,
-  purchasedAt: null, expiresAt: null, environment: null, appAccountToken: null,
+  purchasedAt: null, expiresAt: null, environment: null, appAccountToken: null, type: null, quantity: null,
 };
 
 /** Subscription states from Apple that still unlock Pro: active (1),
@@ -156,6 +186,8 @@ export async function verifyAppleTransaction(
     expiresAt: info.expiresDate ?? null,
     environment: info.environment ?? lookup.environment,
     appAccountToken: info.appAccountToken ?? null,
+    type: info.type ?? null,
+    quantity: info.quantity ?? null,
   };
   if (info.revocationDate) return base;
   if (info.type !== 'Auto-Renewable Subscription') {

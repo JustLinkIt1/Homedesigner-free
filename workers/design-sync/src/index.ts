@@ -29,7 +29,14 @@ import {
   knowsNewChatOps, logUnmet, sanitizeChat,
 } from './ai-chat';
 import { stripeSignatureValid } from './stripe';
-import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
+import {
+  APPLE_POINT_PRODUCT_IDS, APPLE_POINT_PRODUCTS, appleAccountToken, appleConfigured, validTransactionId,
+  verifyAppleTransaction, type AppleVerification,
+} from './apple';
+import {
+  appleRefreshToken, isSessionToken, issueSession, revokeAppleToken, sessionsConfigured, verifyAppleIdToken,
+  verifyGoogleIdToken, verifySession, type SessionIdentity,
+} from './session';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
 import {
@@ -64,6 +71,15 @@ interface Env {
   APPLE_IAP_KEY_ID?: string;
   APPLE_IAP_ISSUER_ID?: string;
   APPLE_IAP_PRIVATE_KEY?: string;
+  /** Signs the iPhone app's own sign-in sessions (src/session.ts). Without it
+   *  /v1/auth/session answers 503 and the iPhone app cannot sign in. */
+  SESSION_SECRET?: string;
+  /** The iPhone app's Google OAuth client id (a public value). */
+  GOOGLE_IOS_CLIENT_ID?: string;
+  /** Sign in with Apple key: revokes Apple sign-in on account deletion. Optional. */
+  APPLE_TEAM_ID?: string;
+  APPLE_SIWA_KEY_ID?: string;
+  APPLE_SIWA_PRIVATE_KEY?: string;
   FAL_KEY: string;
   /** Explicit rollout/circuit-breaker switch. Unset leaves paid generation off. */
   AI_RENDER_ENABLED?: string;
@@ -102,6 +118,8 @@ interface AuthIdentity {
   subject: string;
   email: string | null;
   emailVerified: boolean;
+  /** Set when the request carried an iPhone session token (src/session.ts). */
+  session?: { provider: 'google' | 'apple' };
 }
 
 interface ProjectRecord {
@@ -149,7 +167,22 @@ function json(request: Request, body: unknown, status = 200, extraHeaders: Heade
 async function authenticate(request: Request, env: Env): Promise<AuthIdentity> {
   const header = request.headers.get('Authorization') ?? '';
   if (!header.startsWith('Bearer ')) throw new Error('Unauthorized');
-  const { payload } = await jwtVerify(header.slice(7), googleKeys, {
+  const bearer = header.slice(7);
+  if (isSessionToken(bearer)) {
+    // The iPhone app's own session. Refused once the account signed out
+    // everywhere or was deleted after the token was issued.
+    const session = await verifySession(env, bearer);
+    const floor = await env.COMMUNITY.prepare('SELECT not_before FROM session_floor WHERE subject = ?')
+      .bind(session.subject).first<{ not_before: number }>();
+    if (floor && session.issuedAt < floor.not_before) throw new Error('Unauthorized');
+    return {
+      subject: session.subject,
+      email: session.email,
+      emailVerified: session.emailVerified,
+      session: { provider: session.provider },
+    };
+  }
+  const { payload } = await jwtVerify(bearer, googleKeys, {
     audience: env.GOOGLE_WEB_CLIENT_ID,
     issuer: ['https://accounts.google.com', 'accounts.google.com'],
   });
@@ -692,6 +725,84 @@ async function appleEntitled(env: Env, subject: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+async function createSession(request: Request, env: Env): Promise<Response> {
+  if (!sessionsConfigured(env)) return json(request, { error: 'Sign-in is not available in this app yet.' }, 503);
+  if (Number(request.headers.get('Content-Length') ?? 0) > 20_000) return json(request, { error: 'Payload too large' }, 413);
+  const body = await request.json().catch(() => ({})) as { provider?: unknown; idToken?: unknown; authorizationCode?: unknown };
+  if (typeof body.idToken !== 'string' || body.idToken.length > 8_000) return json(request, { error: 'An identity token is required.' }, 400);
+  let identity: SessionIdentity;
+  try {
+    if (body.provider === 'apple') identity = await verifyAppleIdToken(body.idToken);
+    else if (body.provider === 'google') identity = await verifyGoogleIdToken(env, body.idToken);
+    else return json(request, { error: 'Unknown sign-in provider.' }, 400);
+  } catch {
+    return json(request, { error: 'Sign-in could not be verified. Please try again.' }, 401);
+  }
+  // Keep Apple's refresh token so the sign-in can be revoked on deletion.
+  if (identity.provider === 'apple' && typeof body.authorizationCode === 'string'
+    && body.authorizationCode.length > 0 && body.authorizationCode.length <= 1_000) {
+    const refresh = await appleRefreshToken(env, body.authorizationCode).catch(() => null);
+    if (refresh) {
+      await env.COMMUNITY.prepare(
+        `INSERT INTO apple_sign_in (subject, refresh_token, updated_at) VALUES (?, ?, ?)
+         ON CONFLICT(subject) DO UPDATE SET refresh_token = excluded.refresh_token, updated_at = excluded.updated_at`,
+      ).bind(identity.subject, refresh, Date.now()).run();
+    }
+  }
+  const session = await issueSession(env, identity);
+  return json(request, {
+    ...session,
+    account: { subject: identity.subject, email: identity.email, provider: identity.provider },
+  });
+}
+
+/**
+ * Credits an App Store point pack (consumable): the twin of claimPlayPoints.
+ * Apple's signed transaction must carry this account's appAccountToken, so a
+ * receipt can only ever be credited to the account that bought it. The device
+ * finishes the transaction only after this answers 200.
+ */
+async function claimApplePoints(request: Request, env: Env, identity: AuthIdentity): Promise<Response> {
+  const body = await request.json().catch(() => ({})) as { transactionId?: unknown };
+  if (!validTransactionId(body.transactionId)) return json(request, { error: 'A valid transactionId is required' }, 400);
+  const transactionId = body.transactionId;
+  const verified = await verifyAppleTransaction(env, transactionId, APPLE_POINT_PRODUCT_IDS);
+  if (!verified.active || !verified.productId || verified.type !== 'Consumable') {
+    return json(request, { error: 'The App Store did not confirm this purchase.' }, 402);
+  }
+  if (verified.appAccountToken !== await appleAccountToken(identity.subject)) {
+    return json(request, { error: 'This App Store purchase belongs to a different HomeDesigner account.' }, 409);
+  }
+  if (verified.quantity !== 1) return json(request, { error: 'Point packs must be purchased one at a time.' }, 409);
+  const product = APPLE_POINT_PRODUCTS.get(verified.productId);
+  const pack = product ? packById(product.packId) : null;
+  if (!product || !pack) return json(request, { error: 'That product does not map to a point pack.' }, 400);
+
+  const receiptId = String(verified.transactionId);
+  const prior = await env.COMMUNITY.prepare(
+    'SELECT subject, delta, purchase_settled FROM point_ledger WHERE id = ?',
+  ).bind(`purchase:apple:${receiptId}`).first<{ subject: string; delta: number; purchase_settled: number }>();
+  const alreadyCredited = prior?.subject === identity.subject && prior.delta === pack.points && prior.purchase_settled === 1;
+  if (product.pro && !alreadyCredited && !(await isProSubject(env, identity.subject))) {
+    return json(request, { error: 'That pack is discounted for Pro members.' }, 403);
+  }
+  const credited = await creditPurchase(env.COMMUNITY, identity.subject, pack.id, 'apple', receiptId, packPriceCents(pack, product.pro));
+  if (!credited.ok) {
+    if (credited.reason === 'unsettled') return json(request, { error: 'This earlier purchase needs reconciliation. Keep your receipt and contact support.' }, 503);
+    if (credited.reason === 'receipt_reused') return json(request, { error: 'This receipt is already associated with a different account or pack.' }, 409);
+    return json(request, { error: 'That pack is no longer sold.' }, 400);
+  }
+  const settled = await env.COMMUNITY.prepare('SELECT subject, purchase_settled FROM point_ledger WHERE id = ?')
+    .bind(`purchase:apple:${receiptId}`).first<{ subject: string; purchase_settled: number }>();
+  if (settled?.subject !== identity.subject) {
+    return json(request, { error: 'This purchase belongs to another account. Sign in to that account to restore it.' }, 409);
+  }
+  if (settled.purchase_settled !== 1) {
+    return json(request, { error: 'Your points are still being credited. Try restoring later; contact support if this persists.' }, 503);
+  }
+  return json(request, { credited: credited.credited, balance: credited.balance, replay: credited.replay, finish: true });
 }
 
 type FalEndpoint =
@@ -2150,6 +2261,15 @@ export default {
     // A Play receipt must be verified and acknowledged even when the buyer has
     // not created an app account yet. The token is checked with Google before
     // any grant is returned; linking it to a person remains authenticated.
+    // iPhone sign-in: trade a fresh Google or Apple identity token for a
+    // HomeDesigner session token (src/session.ts).
+    if (request.method === 'POST' && url.pathname === '/v1/auth/session') {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'anon';
+      const { success } = await env.USER_WRITE_LIMITER.limit({ key: `ip:${ip}:auth-session` });
+      if (!success) return json(request, { error: 'Too many requests' }, 429, { 'Retry-After': '60' });
+      return await createSession(request, env);
+    }
+
     // The App Store twin of /v1/play/verify: no sign-in, the transaction id is
     // checked with Apple before anything is recorded or returned.
     if (request.method === 'POST' && url.pathname === '/v1/apple/verify') {
@@ -2303,6 +2423,15 @@ export default {
       if (request.method === 'POST' && url.pathname === '/v1/play/link') {
         return await linkPlayPurchaseRequest(request, env, identity.subject);
       }
+      if (request.method === 'POST' && url.pathname === '/v1/auth/session/refresh') {
+        if (!identity.session) return json(request, { error: 'Only session tokens can be renewed.' }, 400);
+        const renewed = await issueSession(env, { ...identity, provider: identity.session.provider });
+        return json(request, renewed);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/points/apple/claim') {
+        if (!appleConfigured(env)) return json(request, { error: 'App Store verification is not configured.' }, 503);
+        return await claimApplePoints(request, env, identity);
+      }
       if (request.method === 'POST' && url.pathname === '/v1/apple/link') {
         try {
           return await linkApplePurchaseRequest(request, env, identity.subject);
@@ -2449,6 +2578,21 @@ export default {
         // The email address and the whole consent history go too. With no
         // consent row nobody can be emailed, so nothing else is needed.
         await eraseEmailConsent(env.COMMUNITY, identity.subject);
+        // iPhone: end every session of this account, detach App Store
+        // purchases like Play ones above, and revoke Sign in with Apple.
+        await env.COMMUNITY.prepare(
+          `INSERT INTO session_floor (subject, not_before) VALUES (?, ?)
+           ON CONFLICT(subject) DO UPDATE SET not_before = excluded.not_before`,
+        ).bind(identity.subject, Math.floor(Date.now() / 1000) + 1).run();
+        await env.COMMUNITY.prepare(
+          `UPDATE apple_purchases SET account_subject = NULL, linked_at = NULL WHERE account_subject = ?`,
+        ).bind(identity.subject).run();
+        const appleSignIn = await env.COMMUNITY.prepare('SELECT refresh_token FROM apple_sign_in WHERE subject = ?')
+          .bind(identity.subject).first<{ refresh_token: string }>();
+        if (appleSignIn) {
+          await revokeAppleToken(env, appleSignIn.refresh_token).catch(() => false);
+          await env.COMMUNITY.prepare('DELETE FROM apple_sign_in WHERE subject = ?').bind(identity.subject).run();
+        }
         return json(request, { deleted: deletedObjects });
       }
 

@@ -19,6 +19,7 @@ import { nudgeWatermarkedExport } from './lib/watermarkNudge';
 import WelcomeTour from './components/WelcomeTour';
 import ShoppingList from './components/ShoppingList';
 import ProUpsellModal from './components/ProUpsellModal';
+import SignInChooser from './components/SignInButtons';
 import ProjectsScreen from './components/ProjectsScreen';
 import { notePathStep } from './lib/path';
 import { runHomeBack } from './lib/homeBack';
@@ -51,7 +52,6 @@ import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
 import { useI18n, t as translate } from './lib/i18n';
 import { trackEvent } from './lib/events';
-import { accountsAvailable } from './lib/platform';
 
 // Heavy modules loaded on demand to keep the 2D-first experience light:
 //  - Scene3D pulls in three + drei + postprocessing
@@ -599,6 +599,7 @@ export default function App() {
           }}
         />
         <ProUpsellModal />
+        <SignInChooser />
         <UpdateBanner />
         <EmailOptinCard />
         <Toaster />
@@ -1116,11 +1117,11 @@ export default function App() {
                   </button>
                   {renderMenuOpen && (
                     <div className="export-menu render-menu" role="menu">
-                      {accountsAvailable() && <button role="menuitem" onClick={() => {
+                      <button role="menuitem" onClick={() => {
                         setRenderMenuOpen(false);
                         // Open to every account: the dialog prices it (watermark or not) and offers Pro.
                         setAiRenderOpen(true);
-                      }}><Sparkles className="icon" /> {t('AI render')}</button>}
+                      }}><Sparkles className="icon" /> {t('AI render')}</button>
                       {/* Photo mode folded in here as the top quality tier —
                           it used to be its own button next to this one. */}
                       <button

@@ -1,5 +1,7 @@
 import { getGoogleIdToken } from './googleAuth';
 import { PlayBilling, type PlayPurchase } from './playBilling';
+import { AppStoreBilling, type AppStoreTransaction } from './appStoreBilling';
+import { isIosApp } from './platform';
 import { withTimeout, notePlaySheet, STORE_TIMEOUT_MS, PURCHASE_TIMEOUT_MS } from './pro';
 import { useAuthStore } from '../store/authStore';
 import { restorePointPurchases } from './pointPurchases';
@@ -96,6 +98,7 @@ async function playAccountId(subject: string) {
  * the same whether the user then paid, cancelled, left a pending payment or hit
  * an error, so it can never say what happened on the sheet. */
 export async function buyPlayPoints(pack: PointPack, onSheet?: () => void) {
+  if (isIosApp()) return buyApplePoints(pack, onSheet);
   const subject = useAuthStore.getState().account?.subject;
   if (!subject) throw new Error('Sign in before buying AI points.');
   const obfuscatedAccountId = await playAccountId(subject);
@@ -114,8 +117,81 @@ export async function buyPlayPoints(pack: PointPack, onSheet?: () => void) {
   await claimPack(result.purchase);
 }
 export async function restorePlayPoints() {
+  if (isIosApp()) return restoreApplePoints();
   const subject = useAuthStore.getState().account?.subject;
   if (!subject) throw new Error('Sign in before restoring AI points.');
   const { purchases } = await withTimeout(PlayBilling.getPurchases(), STORE_TIMEOUT_MS, 'Google Play did not respond.');
   await restorePointPurchases(purchases, claimPack, () => subject === useAuthStore.getState().account?.subject);
+}
+
+// --- iPhone: point packs through the App Store ------------------------------
+// The twin of the Play functions above (which hand over to these on iOS, so
+// every dialog keeps calling one name). Packs are consumables with the same
+// product ids as on Play. The purchase carries an appAccountToken made from
+// the account, the Worker credits the points after checking with Apple, and
+// only then is the transaction finished: an unfinished one stays in
+// `unfinished()` and is credited by the next restore.
+
+const POINT_PRODUCT = /^points_(2000|6000|15000)(_pro)?$/;
+
+/** Must match appleAccountToken() in workers/design-sync/src/apple.ts. */
+export async function appleAccountToken(subject: string): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`homedesigner-apple:${subject}`)));
+  const b = digest.slice(0, 16);
+  b[6] = (b[6] & 0x0f) | 0x40;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const hex = [...b].map(byte => byte.toString(16).padStart(2, '0')).join('');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+async function claimApplePack(transaction: AppStoreTransaction) {
+  await aiJson('/v1/points/apple/claim', { transactionId: transaction.transactionId });
+  // Credited (or already credited to this account): safe to finish now.
+  await withTimeout(AppStoreBilling.finish({ transactionId: transaction.transactionId }), STORE_TIMEOUT_MS, 'The App Store did not respond.')
+    .catch(() => undefined);
+}
+
+async function buyApplePoints(pack: PointPack, onSheet?: () => void) {
+  const subject = useAuthStore.getState().account?.subject;
+  if (!subject) throw new Error('Sign in before buying AI points.');
+  const appAccountToken = await appleAccountToken(subject);
+  if (subject !== useAuthStore.getState().account?.subject) throw new Error('Account changed. Please try again.');
+  const result = await withTimeout(AppStoreBilling.purchase({ productId: pack.playProductId, appAccountToken }),
+    PURCHASE_TIMEOUT_MS, 'Purchase is still pending. Use Restore point purchases before buying again.');
+  // The App Store sheet was reached whatever happened on it (measurement only).
+  onSheet?.();
+  if (result.status === 'cancelled') throw new Error('Purchase cancelled.');
+  if (result.status === 'pending') throw new Error('Payment is pending. Restore point purchases after the App Store completes it.');
+  if (subject !== useAuthStore.getState().account?.subject) throw new Error('Account changed. Sign back in and restore point purchases.');
+  if (result.status !== 'purchased' || !result.transaction) throw new Error('No completed purchase returned.');
+  await claimApplePack(result.transaction);
+}
+
+async function restoreApplePoints() {
+  const subject = useAuthStore.getState().account?.subject;
+  if (!subject) throw new Error('Sign in before restoring AI points.');
+  const { transactions } = await withTimeout(AppStoreBilling.unfinished(), STORE_TIMEOUT_MS, 'The App Store did not respond.');
+  const unchanged = () => subject === useAuthStore.getState().account?.subject;
+  let failures = 0;
+  let firstError = '';
+  for (const transaction of transactions) {
+    if (!unchanged()) throw new Error('Account changed. Sign back in and restore point purchases.');
+    if (!POINT_PRODUCT.test(transaction.productId) || transaction.revoked) continue;
+    try { await claimApplePack(transaction); }
+    catch (error) {
+      failures++;
+      if (!firstError) firstError = error instanceof Error ? error.message : 'Restore failed.';
+    }
+  }
+  if (failures) throw new Error(`${failures} point purchase(s) could not be restored. Other valid purchases were processed. ${firstError}`);
+}
+
+/** The store's own localised price for a pack ('' when the store cannot say). */
+export async function storePointPrice(productId: string): Promise<string> {
+  if (isIosApp()) {
+    const { products } = await withTimeout(AppStoreBilling.getProducts({ productIds: [productId] }), STORE_TIMEOUT_MS, 'Store unavailable');
+    return products[0]?.priceString ?? '';
+  }
+  const { product } = await withTimeout(PlayBilling.getProduct({ productId }), STORE_TIMEOUT_MS, 'Store unavailable');
+  return product?.priceString ?? '';
 }

@@ -29,7 +29,6 @@ import { exportProject, openProjectFile } from '../lib/projectIO';
 import { exportPlanPNG, exportPlanPDF, exportPlanDXF, exportPlanIFC } from '../lib/planExport';
 import { toast } from '../lib/ui';
 import { isNative } from '../lib/native';
-import { accountsAvailable } from '../lib/platform';
 import { APP_NAME, APP_TAGLINE } from '../lib/appInfo';
 import { requirePro } from '../lib/pro';
 import { trackEvent } from '../lib/events';
@@ -314,11 +313,9 @@ export default function Toolbar({
           </button>
           {moreOpen && (
             <div className="export-menu more-menu" role="menu">
-              {accountsAvailable() && (
-                <button role="menuitem" onClick={() => { setMoreOpen(false); onAiDesign(); }}>
-                  <WandSparkles className="icon" /> {t('AI design assistant')}
-                </button>
-              )}
+              <button role="menuitem" onClick={() => { setMoreOpen(false); onAiDesign(); }}>
+                <WandSparkles className="icon" /> {t('AI design assistant')}
+              </button>
               {canPlan && (
                 <button role="menuitem" onClick={() => { setMoreOpen(false); onAiPlan(); }}>
                   <Sparkles className="icon" /> {t('Create a plan with AI')}
@@ -363,7 +360,7 @@ export default function Toolbar({
             <Crown className="icon" /><span>Pro</span>
           </button>
         )}
-        {accountsAvailable() && <button className="tbtn toolbar-ai" onClick={onAiDesign} aria-label={t('AI design assistant')} data-tip={t('AI design assistant')}><WandSparkles className="icon" /><span>AI</span></button>}
+        <button className="tbtn toolbar-ai" onClick={onAiDesign} aria-label={t('AI design assistant')} data-tip={t('AI design assistant')}><WandSparkles className="icon" /><span>AI</span></button>
         <AccountButton onAiDesign={onAiDesign} />
       </div>
 

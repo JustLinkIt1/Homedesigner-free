@@ -6,7 +6,6 @@ import { SAMPLES, samplePreviewUrl } from '../../data/samples';
 import { SHOWCASE, showcasePic, type ShowcaseHome } from '../../data/showcase';
 import { PathList } from './Path';
 import Pic from './Pic';
-import { accountsAvailable } from '../../lib/platform';
 
 /** Floor area in the reader's units. */
 function areaLabel(m2: number, imperial: boolean): { n: string; unit: string } {
@@ -112,7 +111,7 @@ export function TemplateDetail({
         </div>
         <div className="hs-sec-h"><h2>{t('What happens next')}</h2></div>
         <div className="hs-td-path">
-          <PathList done={[false, false, false, false, false]} subs={subs} proSub={accountsAvailable() ? t('More projects, floors, styles and AI plans.') : t('More projects, floors and styles.')} />
+          <PathList done={[false, false, false, false, false]} subs={subs} proSub={t('More projects, floors, styles and AI plans.')} />
         </div>
       </div>
       <div className="hs-dock">
