@@ -29,19 +29,27 @@ public class InstallReferrerPlugin extends Plugin {
             final InstallReferrerClient client = InstallReferrerClient.newBuilder(context).build();
             client.startConnection(new InstallReferrerStateListener() {
                 @Override
-                public void onInstallReferrerSetupFinished(int responseCode) {
-                    String referrer = null;
-                    try {
-                        if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
-                            referrer = "";
-                            String raw = client.getInstallReferrer().getInstallReferrer();
-                            if (raw != null) referrer = raw;
+                public void onInstallReferrerSetupFinished(final int responseCode) {
+                    // This callback runs on the main thread, and getInstallReferrer()
+                    // is a blocking call into the Play Store. On a busy budget phone it
+                    // took long enough for Android to report the app as not responding
+                    // (Play vitals ANR, 1.22.72), so it runs on a worker thread.
+                    Thread worker = new Thread(() -> {
+                        String referrer = null;
+                        try {
+                            if (responseCode == InstallReferrerClient.InstallReferrerResponse.OK) {
+                                referrer = "";
+                                String raw = client.getInstallReferrer().getInstallReferrer();
+                                if (raw != null) referrer = raw;
+                            }
+                        } catch (Throwable ignored) {
+                            referrer = null;
                         }
-                    } catch (Throwable ignored) {
-                        referrer = null;
-                    }
-                    try { client.endConnection(); } catch (Throwable ignored) { /* ignore */ }
-                    finish(call, done, referrer);
+                        try { client.endConnection(); } catch (Throwable ignored) { /* ignore */ }
+                        finish(call, done, referrer);
+                    }, "hd-install-referrer");
+                    worker.setDaemon(true);
+                    worker.start();
                 }
 
                 @Override

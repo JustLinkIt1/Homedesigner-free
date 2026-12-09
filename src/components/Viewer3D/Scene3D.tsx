@@ -11,6 +11,7 @@ import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
 import { activeTier, tierCaps } from '../../lib/perfTier';
+import { Capacitor } from '@capacitor/core';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
 import { formatLength } from '../../lib/units';
 import { drawBridge, useDraw } from '../../lib/ui';
@@ -1032,6 +1033,33 @@ function CaptureBridge({ composerRef, buildFinish }: {
 }
 
 /**
+ * ANR fix (1.22.92): Play vitals traced the Android app's freezes to the
+ * WebView draw thread waiting on the GPU (stuck in the Adreno driver or behind
+ * Chromium's GPU thread) on budget phones, mostly 4 GB ones in India. While you
+ * orbit or walk the view rendered as fast as the phone allowed, which keeps a
+ * weak GPU's queue full, so the screen's own frame waits until Android gives
+ * up. In the Android app continuous rendering is capped at 30 fps: the canvas
+ * stays on 'demand' and this ticks invalidate() instead.
+ */
+const CAP_CONTINUOUS_FPS = typeof window !== 'undefined' && Capacitor.getPlatform() === 'android';
+const CAPPED_FPS = 30;
+
+function FrameCap({ active }: { active: boolean }) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    if (!active) return;
+    invalidate();
+    const tick = setInterval(() => {
+      // A hidden app gets no frames at all: nothing to show, and no GPU work.
+      if (typeof document !== 'undefined' && document.hidden) return;
+      invalidate();
+    }, 1000 / CAPPED_FPS);
+    return () => clearInterval(tick);
+  }, [active, invalidate]);
+  return null;
+}
+
+/**
  * First-3D freeze fix (1.22.49): three compiles each material's shader
  * synchronously inside the first frame (getProgramInfoLog blocks the main
  * thread ~28 s on an Intel HD 530). Canvas frameloop is held at 'never' until
@@ -1362,7 +1390,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       // (High-res photo/plan exports are separate and stay full quality.)
       flat={!noPost} // when post is dropped, let three apply its own tone mapping
       shadows={caps.softShadows ? 'soft' : caps.shadows}
-      frameloop={!compiled ? 'never' : walkMode || interacting ? 'always' : 'demand'}
+      frameloop={!compiled ? 'never' : (walkMode || interacting) && !CAP_CONTINUOUS_FPS ? 'always' : 'demand'}
       // MSAA + a higher DPR ceiling are the real fix for the mobile "jaggies":
       // the light tier used to ship with antialias off and DPR capped at 1.25,
       // so every wall/furniture edge stair-stepped. MSAA is cheap on modern
@@ -1526,6 +1554,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Force solid walls while walking so the real interior is visible. */}
       {/* Not in walk mode: indoors it is out of sight, and it is not walkable ground. */}
+      {CAP_CONTINUOUS_FPS && <FrameCap active={compiled && (walkMode || interacting)} />}
       {!walkMode && <StreetScene />}
       <DesignScene
         interactive
