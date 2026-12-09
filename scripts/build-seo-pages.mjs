@@ -31,6 +31,7 @@ import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FLOOR_PLANS, FLOOR_PLANS_HUB, FLOOR_PLANS_PATH, FLOOR_PLANS_DRAFT, DRAFT_PLACEHOLDER, floorPlanProblems } from './floor-plans-data.mjs';
+import { COMPARE_CHECKED, COMPARE_UPDATED, COMPARE_PATH, OURS, ROWS, RIVALS, rivalPath } from './compare-data.mjs';
 import { KITCHEN_HUB, KITCHEN_LAYOUTS, KITCHEN_CODES, KITCHEN_UI, KITCHEN_ALT, KITCHEN_LAYOUTS_DRAFT, kitchenLayoutProblems, kitchenLayoutWarnings } from './kitchen-layouts-data.mjs';
 
 const root = resolve(import.meta.dirname, '..');
@@ -1570,7 +1571,7 @@ function footer(code, paths, home = false) {
       <span>© ${UPDATED.slice(0, 4)} HomeDesigner</span>
       <span class="spacer"></span>
       ${topicsIn(code).map((t) => `<a href="${topicPath(t, code)}">${esc(t[code].nav)}</a>`).join('\n      ')}
-${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n${SOLO_FOOTER_LINKS.map(([path, nav]) => `      <a href="${path}">${esc(nav)}</a>\n`).join('')}` : ''}${home ? kitchenHubLink(code) : ''}      <a href="/buy/">Pro</a>
+${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n${SOLO_FOOTER_LINKS.map(([path, nav]) => `      <a href="${path}">${esc(nav)}</a>\n`).join('')}      <a href="${COMPARE_PATH}">Compare apps</a>\n` : ''}${home ? kitchenHubLink(code) : ''}      <a href="/buy/">Pro</a>
       <a href="/privacy">${esc(ui.privacy)}</a>
       <a href="/terms/">${esc(ui.terms)}</a>
     </div>
@@ -1953,6 +1954,173 @@ ${footer(code, paths)}
 </body>
 </html>
 `;
+}
+
+// /compare/ and /compare/<app>-alternative/ (9 Dec 2026): English only, data and
+// rules in scripts/compare-data.mjs. Same layout parts as /upload-floor-plan-free/.
+const compareCrumbs = (items) => ({
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: items.map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: ORIGIN + path })),
+});
+const compareFaq = (faq) => ({
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  inLanguage: 'en',
+  mainEntity: faq.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })),
+});
+const compareList = (items) => `<ul class="points">
+          ${items.map((t) => `<li>${esc(t)}</li>`).join('\n          ')}
+        </ul>`;
+const compareCta = (campaign) => ['Open HomeDesigner free', `/app/?utm_source=seo&utm_campaign=${campaign}`];
+
+function comparePage({ title, description, path, crumbs, h1, lead, campaign, body, faq }) {
+  const code = 'en';
+  const paths = { en: path };
+  const cta = compareCta(campaign);
+  const pair = AI_TOPIC.compare;
+  const cap = AI_TOPIC.en.compare;
+  const { colon, ui } = LANGS[code];
+  return `<!doctype html>
+<html lang="${code}">
+${head(code, { title, description, paths, jsonLd: [compareCrumbs(crumbs), compareFaq(faq)] })}
+<body>
+${header(code, null)}
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="crumbs">${crumbs.slice(0, -1).map(([n, p]) => `<a href="${p}">${esc(n)}</a> › `).join('')}${esc(crumbs[crumbs.length - 1][0])}</p>
+        <h1>${esc(h1[0])}<br /><span class="accent">${esc(h1[1])}</span></h1>
+        <p class="sub">${esc(lead)}</p>
+        <div class="ctas">
+          ${playBadge(code, false)}
+          <a class="btn primary" href="${esc(cta[1])}">${esc(cta[0])}</a>
+        </div>
+        <div class="compare">
+          <figure>${img(pair.before, cap.beforeAlt, false)}<figcaption><b>${esc(cap.beforeCap[0] + colon)}</b> ${esc(cap.beforeCap[1])}</figcaption></figure>
+          <figure>${img(pair.after, cap.afterAlt, false)}<figcaption><b>${esc(cap.afterCap[0] + colon)}</b> ${esc(cap.afterCap[1])}</figcaption></figure>
+        </div>
+      </div>
+    </section>
+${body}
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <h2 class="title">Questions</h2>
+        <div class="faq">
+          ${faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n          ')}
+        </div>
+        <div class="ctas start">
+          <a class="btn primary" href="${esc(cta[1])}">${esc(cta[0])}</a>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <span class="kicker">${esc(ui.more)}</span>
+        <div class="more">
+          <a href="/upload-floor-plan-free/"><b>Upload a floor plan free</b><span>PDF, photo or DXF to 3D.</span></a>
+          <a href="/floor-plan-export-free/"><b>Export a floor plan free</b><span>Save your plan as a PNG image.</span></a>
+          ${RIVALS.filter((r) => rivalPath(r) !== path).map((r) => `<a href="${rivalPath(r)}"><b>HomeDesigner vs ${esc(r.name)}</b><span>${esc(r.name)} alternative</span></a>`).join('\n          ')}
+        </div>
+      </div>
+    </section>
+
+${getTheApp(code)}
+  </main>
+
+${footer(code, paths)}
+</body>
+</html>
+`;
+}
+
+const compareNote = (names) =>
+  `Facts about ${names} as shown on ${names.includes(',') ? 'each company’s' : 'its'} own pricing page on ${COMPARE_CHECKED}, in the currency the page showed. They may have changed since; check the linked pages for current terms. HomeDesigner prices are shown in the app and on the Pro page in your currency.`;
+
+function renderRival(r) {
+  const path = rivalPath(r);
+  const table = `
+    <section class="block band" id="table">
+      <div class="wrap">
+        <h2 class="title" id="table-title">HomeDesigner vs ${esc(r.name)} <small>(checked ${esc(COMPARE_CHECKED)})</small></h2>
+        <div class="table-scroll" role="region" aria-labelledby="table-title" tabindex="0">
+          <table class="price-table">
+            <thead>
+              <tr><th scope="col"></th><th scope="col">HomeDesigner</th><th scope="col"><a href="${esc(r.pricing)}" target="_blank" rel="noopener">${esc(r.name)}</a></th></tr>
+            </thead>
+            <tbody>
+              ${ROWS.map(([k, label]) => `<tr><th scope="row">${esc(label)}</th><td>${esc(OURS[k])}</td><td>${esc(r.them[k])}</td></tr>`).join('\n              ')}
+            </tbody>
+          </table>
+        </div>
+        <p class="compare-note"><em>${esc(compareNote(r.name))}</em></p>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <h2 class="title">Where ${esc(r.name)} is stronger</h2>
+        ${compareList(r.stronger)}
+        <h2 class="title" style="margin-top:36px">Where HomeDesigner is different</h2>
+        ${compareList(r.different)}
+      </div>
+    </section>
+`;
+  return comparePage({
+    title: r.title + ' | HomeDesigner',
+    description: r.description,
+    path,
+    crumbs: [['HomeDesigner', '/'], ['Compare', COMPARE_PATH], [`vs ${r.name}`, path]],
+    h1: [`A free ${r.name} alternative`, `HomeDesigner vs ${r.name}`],
+    lead: r.lead,
+    campaign: `vs-${r.key}`,
+    body: table,
+    faq: [
+      ...r.faq,
+      ['Do I need an account?', 'No. Your design is saved on your device. Sign in with Google only to sync across devices or to use AI.'],
+      ['Is HomeDesigner really free?', 'Drawing, plan import, furnishing your first project, the 3D walk-through and PNG export (with a small watermark) are free, with no ads. Pro adds more projects and floors, the full catalog, PDF/DXF/IFC export and watermark-free images.'],
+    ],
+  });
+}
+
+function renderCompareHub() {
+  const short = (t) => firstSentence(t).replace(/\.$/, '');
+  const table = `
+    <section class="block band" id="table">
+      <div class="wrap">
+        <h2 class="title" id="table-title">Free plans side by side <small>(checked ${esc(COMPARE_CHECKED)})</small></h2>
+        <div class="table-scroll" role="region" aria-labelledby="table-title" tabindex="0">
+          <table class="price-table">
+            <thead>
+              <tr><th scope="col">App</th><th scope="col">Free plan</th><th scope="col">Upload an existing plan</th><th scope="col">Paid plan</th></tr>
+            </thead>
+            <tbody>
+              <tr class="own"><th scope="row">HomeDesigner</th><td>${esc(short(OURS.free))}</td><td>${esc(OURS.upload)}</td><td>${esc(short(OURS.paid))}</td></tr>
+              ${RIVALS.map((r) => `<tr><th scope="row"><a href="${rivalPath(r)}">${esc(r.name)}</a></th><td>${esc(r.them.free)}</td><td>${esc(r.them.upload)}</td><td>${esc(r.them.paid)}</td></tr>`).join('\n              ')}
+            </tbody>
+          </table>
+        </div>
+        <p class="compare-note"><em>${esc(compareNote(RIVALS.map((r) => r.name).join(', ')))}</em></p>
+      </div>
+    </section>
+`;
+  return comparePage({
+    title: 'Free Home Design App Alternatives Compared | HomeDesigner',
+    description:
+      'HomeDesigner compared with Planner 5D, RoomSketcher, Floorplanner, Homestyler and Maket: free plans, plan upload, export and prices side by side.',
+    path: COMPARE_PATH,
+    crumbs: [['HomeDesigner', '/'], ['Compare', COMPARE_PATH]],
+    h1: ['How HomeDesigner compares', 'with other home design apps'],
+    lead: "Most home design apps are free to try and then charge for the parts you need: importing a plan, exporting it, or more credits. Here's what each one includes for free, checked on their own pricing pages.",
+    campaign: 'compare',
+    body: table,
+    faq: [
+      ['Which home design app is free?', 'Most have a free plan with limits. In HomeDesigner, drawing, plan import, your first project in 3D and PNG export (with a small watermark) are free, with no ads and no credits.'],
+      ['Which app can import my existing floor plan for free?', 'HomeDesigner imports PDF, image and DXF plans for free and traces the walls. In the other apps compared here, plan upload is a paid feature or limited to one conversion.'],
+    ],
+  });
 }
 
 // /floor-plan-export-free/ (EXEC cycles 590/592, 5 Dec 2026): English only, built like
@@ -2441,6 +2609,8 @@ for (const code of CODES) {
 if (SOLO_FOOTER_LINKS.map(([path]) => path).join() !== [UPLOAD_FREE.path, EXPORT_FREE.path].join()) throw new Error('SOLO_FOOTER_LINKS no longer matches UPLOAD_FREE / EXPORT_FREE');
 await write(UPLOAD_FREE.path, renderUploadFree());
 await write(EXPORT_FREE.path, renderExportFree());
+await write(COMPARE_PATH, renderCompareHub());
+for (const r of RIVALS) await write(rivalPath(r), renderRival(r));
 if (EXPORT_FREE.elsewhere.sourceNote.includes(FPC_SOURCE_PLACEHOLDER)) console.log(`NOT READY: ${EXPORT_FREE.path} still shows ${FPC_SOURCE_PLACEHOLDER} under its table. Fill in EXPORT_FREE.elsewhere.sourceNote before deploying.`);
 await write(FLOOR_PLANS_PATH, fpDraft(renderFloorPlansHub()));
 if (!FLOOR_PLANS_DRAFT) written.push(FLOOR_PLANS_PATH);
@@ -2502,6 +2672,8 @@ const entries = [
   ...written.map((path) => [path, '0.9', UPDATED]),
   [UPLOAD_FREE.path, '0.9', UPLOAD_FREE.updated],
   [EXPORT_FREE.path, '0.9', EXPORT_FREE.updated],
+  [COMPARE_PATH, '0.8', COMPARE_UPDATED],
+  ...RIVALS.map((r) => [rivalPath(r), '0.8', COMPARE_UPDATED]),
   ...(KITCHEN_LAYOUTS_DRAFT ? [] : kitchenWritten.map((path) => [path, '0.9', KITCHEN_UPDATED])),
   ['/app/', '0.8', UPDATED_OTHER],
   ['/buy/', '0.6', UPDATED_OTHER],
@@ -2520,5 +2692,5 @@ ${entries.map(([path, pri, date]) => `  <url><loc>${ORIGIN}${path}</loc><lastmod
 );
 
 console.log(
-  `Wrote ${written.length + 2} pages (1 upload page, 1 export page, ${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
+  `Wrote ${written.length + 3 + RIVALS.length} pages (1 upload page, 1 export page, ${RIVALS.length + 1} compare pages, ${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
 );
