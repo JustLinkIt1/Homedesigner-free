@@ -20,9 +20,14 @@ export function benefitIsFor(b: ProBenefit, feature: ProFeature | null): boolean
  * IFC) always first, because export is the one reason paying users name; then
  * the bullet that matches the wall the user hit; then the rest in list order.
  * On an export wall the matched bullet is export itself, so nothing changes there.
+ * Exception (EXEC cycle 651): on the AI plan walls (feature aiPlans, the Boss's
+ * 1.22.86 "Pro includes N AI plans" card) the "N AI plans included" bullet
+ * stays 1st and export comes 2nd: whoever lands there came for AI plans.
  */
 export function orderBenefits<T extends ProBenefit>(list: readonly T[], feature: ProFeature | null): T[] {
   const exportFirst = list.filter((b) => b.feature === 'pdfExport');
   const matched = list.filter((b) => !exportFirst.includes(b) && benefitIsFor(b, feature));
-  return [...exportFirst, ...matched, ...list.filter((b) => !exportFirst.includes(b) && !matched.includes(b))];
+  const rest = list.filter((b) => !exportFirst.includes(b) && !matched.includes(b));
+  if (feature === 'aiPlans') return [...matched, ...exportFirst, ...rest];
+  return [...exportFirst, ...matched, ...rest];
 }
