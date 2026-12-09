@@ -24,6 +24,9 @@ export const HD_EVENT_NAMES = new Set([
   // 1.22.79: the 3D "Time of day" slider was moved, once per app session.
   // Only the fixed detail 'moved'; never the time chosen.
   'sun',
+  // 1.22.89 (EXEC cycle 653): the home screen. Only tab:<tab>, news:<article id
+  // from our own feed> or action:<feed target>; never user text or a user id.
+  'home',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
@@ -40,6 +43,12 @@ export const HD_EVENT_NAMES = new Set([
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
+  // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
+  home: new Set([
+    'tab:home', 'tab:templates', 'tab:projects', 'tab:settings',
+    'news:other',
+    'action:templates', 'action:projects', 'action:pro', 'action:template:courtyard', 'action:template:modern',
+  ]),
   ai_points: new Set([
     'short:plan', 'short:chat', 'short:design', 'short:render', 'short:account',
     'packs_open:plan', 'packs_open:chat', 'packs_open:design', 'packs_open:render', 'packs_open:account',
@@ -64,7 +73,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:multifloor:add', 'later:multifloor:clone', 'later:multifloor:aiplan',
     'later:pdfexport:pdf', 'later:pdfexport:dxf', 'later:pdfexport:ifc',
     'later:catalog:item', 'later:catalog:opening', 'later:catalog:appliance', 'later:catalog:uppers', 'later:catalog:corner',
-    'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit',
+    'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit', 'later:feed',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
     'later:voicetour', 'later:aiplans', 'later:direct', 'later:other',
     // The buy tap, by the wall it came from (part 58); plain 'buy_tap' above
@@ -73,7 +82,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'buy_tap:multifloor:add', 'buy_tap:multifloor:clone', 'buy_tap:multifloor:aiplan',
     'buy_tap:pdfexport:pdf', 'buy_tap:pdfexport:dxf', 'buy_tap:pdfexport:ifc',
     'buy_tap:catalog:item', 'buy_tap:catalog:opening', 'buy_tap:catalog:appliance', 'buy_tap:catalog:uppers', 'buy_tap:catalog:corner',
-    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:aiplans:short', 'buy_tap:3d_exit',
+    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:aiplans:short', 'buy_tap:3d_exit', 'buy_tap:feed',
     'buy_tap:multifloor', 'buy_tap:pdfexport', 'buy_tap:catalog', 'buy_tap:projects', 'buy_tap:airender', 'buy_tap:cleanexport',
     'buy_tap:voicetour', 'buy_tap:aiplans', 'buy_tap:direct', 'buy_tap:other',
     // The wall's free "Replace my current project" exit, confirmed (part 59).
@@ -84,10 +93,18 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:multifloor:add', 'sheet:multifloor:clone', 'sheet:multifloor:aiplan',
     'sheet:pdfexport:pdf', 'sheet:pdfexport:dxf', 'sheet:pdfexport:ifc',
     'sheet:catalog:item', 'sheet:catalog:opening', 'sheet:catalog:appliance', 'sheet:catalog:uppers', 'sheet:catalog:corner',
-    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit',
+    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit', 'sheet:feed',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
   ]),
+};
+/**
+ * A detail an event may carry besides its fixed list: `home` `news:<id>`, an
+ * article id from our own feed file, slugged by the app and limited to this
+ * shape (src/lib/events.ts HOME_NEWS_ID); anything else is sent as news:other.
+ */
+export const HD_EVENT_DETAIL_PATTERNS: Record<string, RegExp> = {
+  home: /^news:[a-z0-9][a-z0-9-]{0,39}$/,
 };
 export const HD_EVENTS_PER_REQUEST = 20;
 export const HD_EVENTS_PER_INSTALL_PER_DAY = 60;
@@ -143,7 +160,8 @@ function parse(raw: unknown): { ok: true; parsed: Parsed } | { ok: false; reason
       detail = e.detail;
     }
     const allowed = HD_EVENT_DETAILS[e.event];
-    if (allowed && (detail === null || !allowed.has(detail))) return no('detail');
+    const pattern = HD_EVENT_DETAIL_PATTERNS[e.event];
+    if (allowed && (detail === null || (!allowed.has(detail) && !(pattern && pattern.test(detail))))) return no('detail');
     events.push({ event: e.event, detail });
   }
   return { ok: true, parsed: { install: body.install.toLowerCase(), appVersion, source, events } };

@@ -14,7 +14,9 @@ import LanguagePicker from './LanguagePicker';
 import AccountButton from './AccountButton';
 import * as projects from '../lib/projects';
 import { useProStore } from '../store/proStore';
-import { trackEvent, trackProWallReplace, type ProWallReplaceFrom } from '../lib/events';
+import {
+  trackEvent, trackHomeAction, trackHomeNews, trackHomeTab, trackProWallReplace, type ProWallReplaceFrom,
+} from '../lib/events';
 import { noteNotAnImport } from '../lib/appReview';
 import { openCommunityForum } from '../lib/communityAccess';
 import { dropCover, dropPath, noteCover } from '../lib/path';
@@ -84,6 +86,8 @@ export default function ProjectsScreen({
   const [opening, setOpening] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
   const setTab = (next: HomeTabId) => {
+    // Counted only when the tab changes: the tab the screen opens on is not sent.
+    if (next !== tab) trackHomeTab(next);
     lastTab = next;
     setTabState(next);
     mainRef.current?.scrollTo({ top: 0 });
@@ -237,8 +241,11 @@ export default function ProjectsScreen({
 
   /** Where a news article's button or "Try it" row leads. */
   const followTarget = (target: FeedTarget) => {
+    trackHomeAction(target);
     setArticle(null);
-    if (target === 'pro') useProStore.getState().openUpsell();
+    // No feature, as before, so the wall shows the same generic Pro pitch; the
+    // 'feed' trigger only names the wall in pro_wall_shown / pro_wall_action.
+    if (target === 'pro') useProStore.getState().openUpsell(null, 'feed');
     else if (target === 'templates') setTab('templates');
     else if (target === 'projects') setTab('projects');
     else {
@@ -279,7 +286,7 @@ export default function ProjectsScreen({
             <MessageCircle className="icon" />
             <span>{t('Community & support')}</span>
           </button>
-          <button className="lang-btn ps-settings-btn" onClick={onSettings}>
+          <button className="lang-btn ps-settings-btn" onClick={() => { trackHomeTab('settings'); onSettings(); }}>
             <Settings className="icon" />
             <span>{t('Settings')}</span>
           </button>
@@ -294,7 +301,7 @@ export default function ProjectsScreen({
             onContinue={openProject}
             onShowcase={(id) => { setTab('templates'); setDetail(SHOWCASE_BY_ID[id] ?? null); }}
             onProjects={() => setTab('projects')}
-            onArticle={(item, lang) => setArticle({ item, lang })}
+            onArticle={(item, lang) => { trackHomeNews(item.id); setArticle({ item, lang }); }}
           />
         )}
         {tab === 'templates' && (
@@ -357,7 +364,7 @@ export default function ProjectsScreen({
             <span className="hs-tab-i">{x.icon}</span> <span>{x.label}</span>
           </button>
         ))}
-        <button className="hs-tab-settings" onClick={onSettings}>
+        <button className="hs-tab-settings" onClick={() => { trackHomeTab('settings'); onSettings(); }}>
           <span className="hs-tab-i"><Settings className="icon" /></span> <span>{t('Settings')}</span>
         </button>
       </nav>

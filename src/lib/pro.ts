@@ -31,7 +31,10 @@ export type ProTrigger =
   /** AI plan dialog, balance below one plan: the "Pro includes N AI plans" card (1.22.86). */
   | 'aiPlans:short'
   /** First exit from 3D (lib/exit3dWall.ts): opened with no feature, so the generic Pro pitch. */
-  | '3d_exit';
+  | '3d_exit'
+  /** The Pro button of a home screen news article (1.22.89): opened with no feature, so the
+   * generic Pro pitch, exactly as before it had a trigger. Only names the wall in events. */
+  | 'feed';
 export type ProPlanID = 'monthly' | 'yearly' | 'lifetime';
 
 export interface ProPlan {
