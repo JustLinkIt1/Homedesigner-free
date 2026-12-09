@@ -79,6 +79,12 @@ if (typeof window !== 'undefined') {
   Konva.pixelRatio = Math.min(window.devicePixelRatio || 1, touchCap);
 }
 
+// 2D pan and pinch (see "sliding the painted plan" in Canvas2D): a plan that
+// repaints within this many ms is repainted on every frame of a gesture;
+// a heavier one is slid on the GPU and repainted when the finger rests.
+const FAST_PAINT_MS = 9;
+const REST_BEFORE_REPAINT_MS = 90;
+
 // Touch devices need ~44px targets; mouse pointers stay precise at 16px.
 const IS_COARSE =
   typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
@@ -307,6 +313,10 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     panningRef.current = v;
     _setIsPanning(v);
   };
+  /** A finger pan: the flag without the state. The state only drives the mouse
+   * cursor and the mouse listeners, and setting it re-rendered the whole plan
+   * at the first move of every touch pan. */
+  const startTouchPan = () => { panningRef.current = true; };
   // Click-a-dimension-to-resize: an HTML input overlaid on the tapped wall
   // length label; committing moves that wall's end to the typed length.
   const [dimEdit, setDimEdit] = useState<{ wallId: string; x: number; y: number; value: string } | null>(null);
@@ -757,26 +767,118 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // the live pan. endPan() commits it to state once on release.
   const applyPan = (x: number, y: number) => {
     panRef.current = { x, y };
-    viewportChangedRef.current = true;
+    moveViewport();
+  };
+
+  // ---- sliding the painted plan instead of repainting it ----
+  // A furnished house takes tens of milliseconds to repaint on a phone, so
+  // repainting on every finger move made panning and pinching crawl (a tester
+  // saw it on the courtyard showcase home). During a gesture the layer's
+  // canvas is moved and scaled with a CSS transform, which the compositor does
+  // on the GPU without touching the scene. The scene is repainted for real
+  // when the finger rests, when the picture has slid or scaled far enough that
+  // the blank edge or the blur would show, and when the gesture ends. A plan
+  // that paints inside a frame is still repainted every frame, as before.
+  /** The viewport the layer's canvas was last painted at. */
+  const paintedRef = useRef({ x: 0, y: 0, zoom: 0.35 });
+  /** How long the scene last took to paint, timed on every layer draw. */
+  const paintCostRef = useRef(0);
+  const paintStartRef = useRef(0);
+  const lastPaintAtRef = useRef(0);
+  const lastMoveAtRef = useRef(0);
+  const gestureFrameRef = useRef(0);
+  /** Set layer attributes without Konva scheduling its own redraw for them. */
+  const quietly = (fn: () => void) => {
+    const auto = Konva.autoDrawEnabled;
+    Konva.autoDrawEnabled = false;
+    try { fn(); } finally { Konva.autoDrawEnabled = auto; }
+  };
+  /** CSS transform that carries the painted canvas to the live viewport. */
+  const slideCanvas = () => {
+    const el = layerRef.current?.getNativeCanvasElement();
+    if (!el) return;
+    const d = paintedRef.current;
+    const k = zoomRef.current / d.zoom;
+    const tx = panRef.current.x - d.x * k;
+    const ty = panRef.current.y - d.y * k;
+    const still = Math.abs(k - 1) < 1e-6 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01;
+    el.style.transformOrigin = '0 0';
+    el.style.transform = still ? '' : `translate(${tx}px, ${ty}px) scale(${k})`;
+  };
+  const paintViewport = () => {
     const layer = layerRef.current;
     if (!layer) return;
-    layer.listening(false); // skip the (expensive) hit-canvas redraw while panning
-    layer.position({ x, y });
-    layer.batchDraw();
+    quietly(() => {
+      layer.position(panRef.current);
+      layer.scale({ x: zoomRef.current, y: zoomRef.current });
+    });
+    layer.draw(); // synchronous; the 'draw' listener below resets the transform
   };
+  /** Does the slid picture need a real repaint now? */
+  const repaintDue = () => {
+    const d = paintedRef.current;
+    const k = zoomRef.current / d.zoom;
+    const tx = panRef.current.x - d.x * k;
+    const ty = panRef.current.y - d.y * k;
+    if (Math.abs(k - 1) < 1e-6 && Math.abs(tx) < 0.01 && Math.abs(ty) < 0.01) return false;
+    const now = performance.now();
+    if (paintCostRef.current <= FAST_PAINT_MS) return true; // cheap plan: every frame
+    if (now - lastMoveAtRef.current >= REST_BEFORE_REPAINT_MS) return true; // the finger rests
+    const far = Math.abs(tx) > size.w * 0.3 || Math.abs(ty) > size.h * 0.3 || k > 1.6 || k < 0.62;
+    return far && now - lastPaintAtRef.current >= paintCostRef.current * 4;
+  };
+  const gestureFrame = () => {
+    gestureFrameRef.current = 0;
+    if (!viewportChangedRef.current) return; // the gesture ended and was committed
+    if (repaintDue()) paintViewport();
+    const d = paintedRef.current;
+    if (d.x !== panRef.current.x || d.y !== panRef.current.y || d.zoom !== zoomRef.current) {
+      gestureFrameRef.current = requestAnimationFrame(gestureFrame);
+    }
+  };
+  const moveViewport = () => {
+    viewportChangedRef.current = true;
+    lastMoveAtRef.current = performance.now();
+    const layer = layerRef.current;
+    if (!layer) return;
+    // Skip the (expensive) hit-canvas redraw while the gesture is live.
+    if (layer.listening()) quietly(() => layer.listening(false));
+    slideCanvas();
+    if (!gestureFrameRef.current) gestureFrameRef.current = requestAnimationFrame(gestureFrame);
+  };
+  // Whoever repaints the layer (a gesture repaint, a React commit, an image
+  // that finished loading), the canvas now shows the layer's own position and
+  // scale, so the CSS transform is recomputed in the same task as the paint.
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!layer) return;
+    const painted = () => {
+      paintedRef.current = { x: layer.x(), y: layer.y(), zoom: layer.scaleX() };
+      slideCanvas();
+    };
+    painted();
+    layer.on('beforeDraw.slide', () => { paintStartRef.current = performance.now(); });
+    layer.on('draw.slide', () => {
+      const now = performance.now();
+      if (paintStartRef.current) paintCostRef.current = now - paintStartRef.current;
+      paintStartRef.current = 0;
+      lastPaintAtRef.current = now;
+      painted();
+    });
+    return () => {
+      layer.off('beforeDraw.slide');
+      layer.off('draw.slide');
+      cancelAnimationFrame(gestureFrameRef.current);
+      gestureFrameRef.current = 0;
+    };
+  }, []);
 
   // Pinch gestures update Konva directly and commit the final viewport once on
   // release. This removes two full React/Konva reconciliations per touch frame.
   const applyViewport = (nextPan: Point, nextZoom: number) => {
     panRef.current = nextPan;
     zoomRef.current = nextZoom;
-    viewportChangedRef.current = true;
-    const layer = layerRef.current;
-    if (!layer) return;
-    layer.listening(false);
-    layer.position(nextPan);
-    layer.scale({ x: nextZoom, y: nextZoom });
-    layer.batchDraw();
+    moveViewport();
   };
 
   // ---- interaction handlers ----
@@ -1379,7 +1481,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         touchMoved.current = true;
         cancelLongPress();
         if (touchPanEligible.current && !lastPan.current) {
-          setIsPanning(true);
+          startTouchPan();
           lastPan.current = st0 ?? cur;
         }
       }

@@ -5609,6 +5609,11 @@ button.brand:hover .brand-name {
 .konvajs-content canvas {
   touch-action: none;
 }
+/* During a pan or pinch the plan's canvas is slid with a CSS transform
+   (Canvas2D, "sliding the painted plan"); it must not spill over the page. */
+.konvajs-content {
+  overflow: hidden;
+}
 
 /* Visible keyboard focus everywhere (a11y) */
 :focus-visible {
