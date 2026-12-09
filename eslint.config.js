@@ -17,7 +17,7 @@ export default tseslint.config(
     // and they trip no-unused-vars. It is already gitignored, so the only
     // person who ever saw the failure was whoever had just run the dev server.
     ignores: [
-      'dist/**', 'site-dist/**', 'android/**', 'node_modules/**', '.claude/**',
+      'dist/**', 'site-dist/**', 'android/**', 'ios/**', 'native/**', 'node_modules/**', '.claude/**',
       '**/.wrangler/**',
       'tools/**', 'scripts/**', 'tests/**', '*.config.*',
       // Third-party three.js copied in for the landing page's 3D house.
