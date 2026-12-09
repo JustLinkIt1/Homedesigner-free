@@ -1347,7 +1347,7 @@ export interface SampleDef {
   name: string;
   blurb: string;
   build: () => MaybeFloored;
-  /** True when a photoreal preview render ships in public/previews/<id>.webp. */
+  /** True when a preview picture ships in public/previews/<id>.webp. */
   hasPreview?: true;
 }
 
@@ -1403,6 +1403,7 @@ export const SAMPLES: SampleDef[] = [
       roof: ROOFS.orangeGable,
       exterior: { color: '#e8a07c', material: 'beige_wall_001' },
     }),
+    hasPreview: true,
   },
   {
     id: 'modern-villa',
@@ -1414,6 +1415,7 @@ export const SAMPLES: SampleDef[] = [
       // from outside, and the crisp white wall is half of this look.
       exterior: { color: '#f4f1ec' },
     }),
+    hasPreview: true,
   },
 ];
 
