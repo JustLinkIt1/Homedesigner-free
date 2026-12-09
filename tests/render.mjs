@@ -62,10 +62,17 @@ try {
 
   const sql = new DatabaseSync(':memory:');
   for (const file of ['0004_points.sql', '0005_ai_renders.sql', '0006_ai_render_styles.sql', '0007_purchase_settlement.sql', '0008_ai_render_watermark.sql', '0013_ai_render_stage.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+  // D1 reports total_changes() across the statement, so rows written by a
+  // trigger count too (an insert that fires ai_render_reserve reports 2 or 3).
+  // node:sqlite's own .changes leaves triggers out and hid a production bug.
+  const d1Changes = (handle, run) => {
+    const total = () => handle.prepare('SELECT total_changes() AS n').get().n;
+    const before = total(); run(); return total() - before;
+  };
   const db = { prepare(query) {
     const stmt = sql.prepare(query);
     const bound = args => ({ first: async () => stmt.get(...args) ?? null,
-      run: async () => ({ meta: { changes: stmt.run(...args).changes } }), all: async () => ({ results: stmt.all(...args) }) });
+      run: async () => ({ meta: { changes: d1Changes(sql, () => stmt.run(...args)) } }), all: async () => ({ results: stmt.all(...args) }) });
     return { ...bound([]), bind: (...args) => bound(args) };
   } };
   const id = () => crypto.randomUUID();

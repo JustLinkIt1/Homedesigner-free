@@ -230,7 +230,10 @@ export async function reserveRender(db: D1Database, subject: string, id: string,
           eligible, allowance, price, expectedCharge).run();
     const job = await readRender(db, subject, id);
     if (!job) throw new RenderError('The render price or free allowance changed. Refresh before trying again.', 409);
-    return { job, created: inserted.meta.changes === 1 };
+    // D1 counts rows written by triggers too: this insert fires ai_render_reserve,
+    // so a created job reports 2 or 3 changes, never 1. Zero means no row went in
+    // (the price check in the WHERE refused it, or it is a replay).
+    return { job, created: (inserted.meta.changes ?? 0) > 0 };
   } catch (error) {
     const replay = await readRender(db, subject, id);
     if (replay) return { job: replay, created: false };
@@ -439,7 +442,8 @@ export async function refundUndeliveredRender(db: D1Database, subject: string, i
       EXISTS (SELECT 1 FROM point_ledger WHERE point_ledger.id = 'ai_render:' || ?2 || ':' || ?3 AND point_ledger.kind = 'spend')
       AND NOT EXISTS (SELECT 1 FROM point_ledger WHERE point_ledger.id = 'refund:ai_render:' || ?2 || ':' || ?3)))`)
     .bind(message, subject, id).run();
-  return result.meta.changes === 1;
+  // More than one change when it refunds: ai_render_refund's rows count too.
+  return (result.meta.changes ?? 0) > 0;
 }
 async function readBounded(response: Response, max: number) {
   const reader = response.body?.getReader();
