@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Globe, Home, Lightbulb, Newspaper, Sparkles } from 'lucide-react';
+import { ChevronRight, Globe, Home, Lightbulb, Newspaper, Plus, Sparkles } from 'lucide-react';
 import { useI18n, useLang } from '../../lib/i18n';
 import { cachedFeed, feedImageUrl, loadFeed, type Feed, type FeedItem, type FeedKind } from '../../lib/feed';
 import type { ProjectMeta } from '../../lib/projects';
@@ -24,13 +24,15 @@ export function KindIcon({ kind }: { kind: FeedKind }) {
  * from homedesignerapp.com. The top card never waits for the network.
  */
 export default function HomeTab({
-  recent, onContinue, onShowcase, onProjects, onArticle,
+  recent, onContinue, onShowcase, onProjects, onStart, onArticle,
 }: {
   /** The most recently edited project, if there is one. */
   recent: ProjectMeta | null;
   onContinue: (id: string) => void;
   onShowcase: (id: string) => void;
   onProjects: () => void;
+  /** Opens the chooser for a project of your own: with AI, from a plan, or from scratch. */
+  onStart: () => void;
   onArticle: (item: FeedItem, feedLang: string) => void;
 }) {
   const t = useI18n();
@@ -69,6 +71,7 @@ export default function HomeTab({
           </div>
           <PathLine done={pathOf(recent.id)} label />
           <button className="hs-btn is-primary" onClick={() => onContinue(recent.id)}>{t('Continue')}</button>
+          <button className="hs-btn is-tonal hs-newbtn" onClick={onStart}><Plus className="icon" />{t('Start a new project')}</button>
           <div className="hs-center">
             <button className="hs-link" onClick={onProjects}>{t('All projects')}<ChevronRight className="icon" /></button>
           </div>
@@ -86,9 +89,7 @@ export default function HomeTab({
             <button className="hs-btn is-primary" onClick={() => onShowcase(home.id)}>
               <Home className="icon" />{t('Start with this home')}
             </button>
-            <div className="hs-center">
-              <button className="hs-link" onClick={onProjects}>{t('Other ways to start')}<ChevronRight className="icon" /></button>
-            </div>
+            <button className="hs-btn is-tonal hs-newbtn" onClick={onStart}><Plus className="icon" />{t('Start a new project')}</button>
           </div>
         </section>
       )}

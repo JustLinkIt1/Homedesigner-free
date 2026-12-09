@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
-  Home, Ruler, LayoutGrid, Settings, PenTool, Square, MessageCircle, Crown, WandSparkles, Folder,
+  ChevronRight, Crown, Folder, Home, LayoutGrid, MessageCircle, PenTool, Ruler, Settings, Square, WandSparkles,
 } from 'lucide-react';
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
@@ -25,6 +25,8 @@ import HomeTab from './home/HomeTab';
 import TemplatesTab, { TemplateDetail } from './home/TemplatesTab';
 import ProjectsTab, { type StartWay } from './home/ProjectsTab';
 import NewsArticle from './home/NewsArticle';
+import Modal from './Modal';
+import ProTag from './ProTag';
 
 export type HomeTabId = 'home' | 'templates' | 'projects';
 const TAB_IDS: HomeTabId[] = ['home', 'templates', 'projects'];
@@ -82,6 +84,8 @@ export default function ProjectsScreen({
   const [detail, setDetail] = useState<ShowcaseHome | null>(null);
   const [article, setArticle] = useState<{ item: FeedItem; lang: string } | null>(null);
   const [opening, setOpening] = useState(false);
+  // Home's "Start a new project" chooser (with AI, import a plan, from scratch).
+  const [startOpen, setStartOpen] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
   const setTab = (next: HomeTabId) => {
     lastTab = next;
@@ -99,6 +103,7 @@ export default function ProjectsScreen({
   // Android back: close what is open, then go to Home, then let the app exit.
   useEffect(() => {
     setHomeBack(() => {
+      if (startOpen) { setStartOpen(false); return true; }
       if (article) { setArticle(null); return true; }
       if (detail) { setDetail(null); return true; }
       if (tab !== 'home') { setTab('home'); return true; }
@@ -235,6 +240,11 @@ export default function ProjectsScreen({
     },
   ];
 
+  // Home's chooser asks one question with three answers, in this order.
+  const startWays = ['__ai', '__import', '__blank']
+    .map((key) => ways.find((w) => w.key === key))
+    .filter((w): w is StartWay => !!w);
+
   /** Where a news article's button or "Try it" row leads. */
   const followTarget = (target: FeedTarget) => {
     setArticle(null);
@@ -294,6 +304,7 @@ export default function ProjectsScreen({
             onContinue={openProject}
             onShowcase={(id) => { setTab('templates'); setDetail(SHOWCASE_BY_ID[id] ?? null); }}
             onProjects={() => setTab('projects')}
+            onStart={() => setStartOpen(true)}
             onArticle={(item, lang) => setArticle({ item, lang })}
           />
         )}
@@ -362,6 +373,32 @@ export default function ProjectsScreen({
         </button>
       </nav>
 
+      <Modal open={startOpen} onClose={() => setStartOpen(false)} className="hs-newsheet" labelledBy="hs-new-title">
+        <div className="modal-head" id="hs-new-title">{t('Start a new project')}</div>
+        <div className="modal-body hs-new-body">
+          {startWays.map((w) => (
+            <button
+              key={w.key}
+              className={`tpl-card hs-way ${w.recommended ? 'is-rec' : ''}`}
+              data-way={w.key.replace(/^__/, '')}
+              onClick={() => {
+                setStartOpen(false);
+                trackEvent('template_chosen', w.key.replace(/^__/, ''), { once: true });
+                w.onClick();
+              }}
+            >
+              <span className="hs-way-ico">{w.icon}</span>
+              <span className="hs-way-text">
+                <b className="tpl-title">{w.title}</b>
+                <span className="hs-cap tpl-sub">{w.sub}</span>
+              </span>
+              <ChevronRight className="icon hs-way-go" />
+              {projectsGated && w.paid && <ProTag />}
+            </button>
+          ))}
+          <button className="hs-btn is-quiet" onClick={() => setStartOpen(false)}>{t('Cancel')}</button>
+        </div>
+      </Modal>
       {detail && (
         <TemplateDetail home={detail} busy={opening} onClose={() => setDetail(null)} onStart={() => void openShowcase(detail)} />
       )}
