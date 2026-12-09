@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of fourteen fixed event names with a short slug. What is NEVER used: the
+// and one of fifteen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -15,7 +15,34 @@ import { initFirst3D } from './first3d';
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun';
+  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home';
+
+// `home` (1.22.89, EXEC cycle 653): use of the home screen added in 1.22.88.
+// Only fixed shapes: `tab:<tab>` (the user moved to that tab; not the tab the
+// app opened on), `news:<article id>` (a news card was opened; the id comes from
+// our own feed file, public/feed/v1/<lang>.json, never from the user),
+// `action:<target>` (an article's button or "Try it" row was tapped; one of
+// FeedTarget in src/lib/feed.ts). Never text the user typed, a project name or
+// any id of the user. The five-step path (src/components/home/Path.tsx) has no
+// tappable step, so nothing is sent for it.
+/** The home screen tabs `home` may name (Settings opens the settings screen). */
+export const HOME_TABS = ['home', 'templates', 'projects', 'settings'] as const;
+export type HomeTab = typeof HOME_TABS[number];
+/** Where an article's button or "Try it" row can lead: FeedTarget in src/lib/feed.ts. */
+export const HOME_ACTION_TARGETS = ['templates', 'projects', 'pro', 'template:courtyard', 'template:modern'] as const;
+export type HomeActionTarget = typeof HOME_ACTION_TARGETS[number];
+/** An article id `news:<id>` may carry (after slug); any other id is sent as `news:other`. */
+export const HOME_NEWS_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+/** The fixed `home` details; `news:<id>` is the one patterned detail (HOME_NEWS_ID). */
+export const HOME_DETAILS: readonly string[] = [
+  ...HOME_TABS.map((tab) => `tab:${tab}`),
+  'news:other',
+  ...HOME_ACTION_TARGETS.map((target) => `action:${target}`),
+];
+/** Whether `detail` may ride on `home`. The worker checks the same. */
+export function isHomeDetail(detail: string): boolean {
+  return HOME_DETAILS.includes(detail) || (detail.startsWith('news:') && HOME_NEWS_ID.test(detail.slice('news:'.length)));
+}
 
 /** The only details `pro_checkout` may carry: the step reached on the web Pro
  * checkout, never a price, plan, id, email or account. */
@@ -106,7 +133,7 @@ export const PRO_WALL_FROM = [
   'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
   'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc',
   'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-  'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit',
+  'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed',
   'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
   'direct',
 ] as const;
@@ -342,6 +369,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'ai_points' && !AI_POINTS_DETAILS.includes(detail ?? '')) return;
     // And for sun (1.22.79): only that the 3D "Time of day" slider was moved, never the time.
     if (event === 'sun' && detail !== 'moved') return;
+    // And for home (1.22.89): only tab:/news:/action: in their fixed shapes, never free text.
+    if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {
       const key = opts.once === 'detail' ? `${event}|${detail ?? ''}` : event;
       if (firedThisSession.has(key)) return;
@@ -422,6 +451,29 @@ export function trackAiPoints(kind: AiPointsKind, source: AiPointsSource): void 
 /** The email opt-in was shown or answered (src/store/emailConsentStore.ts). */
 export function trackEmailOptin(detail: EmailOptinDetail): void {
   trackEvent('email_optin', detail);
+}
+
+/** The `home` detail for opening the news article `id`: `news:<id>` when the
+ * slugged id matches HOME_NEWS_ID, else `news:other`. */
+export function homeNewsDetail(id: string): string {
+  const clean = slug(typeof id === 'string' ? id : '', 64);
+  return HOME_NEWS_ID.test(clean) ? `news:${clean}` : 'news:other';
+}
+
+/** The user moved to a home screen tab. Once per tab per app session, so
+ * switching back and forth cannot use up the install's daily event cap. */
+export function trackHomeTab(tab: HomeTab): void {
+  trackEvent('home', `tab:${tab}`, { once: 'detail' });
+}
+
+/** A news article was opened. Once per article per app session. */
+export function trackHomeNews(id: string): void {
+  trackEvent('home', homeNewsDetail(id), { once: 'detail' });
+}
+
+/** An article's button or "Try it" row was tapped. Every tap is sent. */
+export function trackHomeAction(target: HomeActionTarget): void {
+  trackEvent('home', `action:${target}`);
 }
 
 /** Call once at startup: records the first launch and wires background flushes. */
