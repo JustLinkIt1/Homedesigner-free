@@ -85,6 +85,7 @@ export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: st
   // The AI plan dialog's Pro card: the same words as its feature copy (no new strings).
   'aiPlans:short': { title: 'More AI plans with Pro', blurb: 'Pro adds AI points to your account for more plans and edits. Your answers so far are saved.' },
   // '3d_exit' has no entry and opens with no feature: the generic Pro pitch (no new strings).
+  // 'feed' (a news article's Pro button, 1.22.89) likewise: no entry, no feature, the generic pitch.
 };
 
 /** Headline and blurb for a wall: the trigger's copy when it has any, else the
