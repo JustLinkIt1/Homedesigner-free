@@ -1,5 +1,7 @@
 import { create } from 'zustand';
 
+import { accountsAvailable } from './platform';
+
 const BASE = (import.meta.env.VITE_CLOUD_SYNC_URL ?? '').replace(/\/$/, '');
 
 /** Which provider-backed AI tools the server can run right now. */
@@ -20,7 +22,8 @@ export const useAiCapabilities = create<AiCapabilities>(() => ({}));
 
 let started = false;
 export function loadAiCapabilities(): void {
-  if (started || !BASE) return;
+  // Every AI tool needs an account, and the iOS app has none yet (platform.ts).
+  if (started || !BASE || !accountsAvailable()) return;
   started = true;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 10_000);

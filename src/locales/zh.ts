@@ -1285,6 +1285,7 @@ export const ZH: Record<string, string> = {
   'Pictures': '图片',
   'What happens next': '接下来',
   'More projects, floors, styles and AI plans.': '更多项目、楼层、风格和 AI 平面图。',
+  'More projects, floors and styles.': '更多项目、楼层和风格。',
   'Templates are always open.': '模板随时可打开。',
   'Could not open that home. Check your connection and try again.': '无法打开这套住宅。请检查网络后重试。',
   'Projects': '项目',

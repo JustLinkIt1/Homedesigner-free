@@ -1351,6 +1351,7 @@ export const TR: Record<string, string> = {
   'Pictures': 'Görseller',
   'What happens next': 'Sonra ne olur',
   'More projects, floors, styles and AI plans.': 'Daha fazla proje, kat, stil ve yapay zekâ planı.',
+  'More projects, floors and styles.': 'Daha fazla proje, kat ve stil.',
   'Templates are always open.': 'Şablonlar her zaman açıktır.',
   'Could not open that home. Check your connection and try again.': 'Bu ev açılamadı. Bağlantınızı kontrol edip tekrar deneyin.',
   'Projects': 'Projeler',

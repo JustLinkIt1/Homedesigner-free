@@ -1,0 +1,14 @@
+{
+  "name": "@homedesigner/app-store-billing",
+  "version": "0.1.0",
+  "private": true,
+  "description": "HomeDesigner's own StoreKit 2 bridge for iOS (Pro and AI point packs). The iOS twin of android/.../PlayBillingPlugin.java.",
+  "main": "index.js",
+  "files": ["ios/Sources", "Package.swift", "index.js"],
+  "capacitor": {
+    "ios": { "src": "ios" }
+  },
+  "peerDependencies": {
+    "@capacitor/core": ">=8.0.0"
+  }
+}

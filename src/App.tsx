@@ -51,6 +51,7 @@ import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
 import { useI18n, t as translate } from './lib/i18n';
 import { trackEvent } from './lib/events';
+import { accountsAvailable } from './lib/platform';
 
 // Heavy modules loaded on demand to keep the 2D-first experience light:
 //  - Scene3D pulls in three + drei + postprocessing
@@ -1115,11 +1116,11 @@ export default function App() {
                   </button>
                   {renderMenuOpen && (
                     <div className="export-menu render-menu" role="menu">
-                      <button role="menuitem" onClick={() => {
+                      {accountsAvailable() && <button role="menuitem" onClick={() => {
                         setRenderMenuOpen(false);
                         // Open to every account: the dialog prices it (watermark or not) and offers Pro.
                         setAiRenderOpen(true);
-                      }}><Sparkles className="icon" /> {t('AI render')}</button>
+                      }}><Sparkles className="icon" /> {t('AI render')}</button>}
                       {/* Photo mode folded in here as the top quality tier —
                           it used to be its own button next to this one. */}
                       <button

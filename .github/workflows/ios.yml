@@ -1,0 +1,119 @@
+# iOS app (App Store). Runs on GitHub's macOS machines, free for this public repo.
+#
+# - Every push to a branch that touches the iOS app: compile for the simulator,
+#   unsigned. Needs no secrets; proves the Swift and the Capacitor plugins build.
+# - "Run workflow" with upload ticked: archive, sign and upload to App Store
+#   Connect (TestFlight). Signing is automatic through an App Store Connect API
+#   key, so no certificate or profile is kept anywhere. Repo secrets, added by
+#   the owner (never by an agent):
+#     ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (the .p8 file's text), APPLE_TEAM_ID
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Archive, sign and upload to App Store Connect (TestFlight)
+        type: boolean
+        default: false
+  push:
+    branches: ['claude/hd-ios', 'claude/home-design-app-2d-plans-12y5u5']
+    paths:
+      - 'ios/**'
+      - 'native/**'
+      - 'src/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'capacitor.config.ts'
+      - '.github/workflows/ios.yml'
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - name: Build the web app
+        run: npm run build
+
+      - name: Sync Capacitor into the iOS project
+        run: npx cap sync ios
+
+      - name: Pick Xcode
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+
+      - name: Versions from package.json
+        id: ver
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          CODE=$(grep -m1 'versionCode' android/app/build.gradle | grep -oE '[0-9]+')
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "build=$CODE.$GITHUB_RUN_NUMBER" >> "$GITHUB_OUTPUT"
+          echo "iOS $VERSION build $CODE.$GITHUB_RUN_NUMBER"
+
+      - name: Compile for the simulator (unsigned)
+        if: ${{ !inputs.upload }}
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/dd \
+            MARKETING_VERSION=${{ steps.ver.outputs.version }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            CODE_SIGNING_ALLOWED=NO build | tail -200
+
+      - name: Archive, sign and upload to App Store Connect
+        if: ${{ inputs.upload }}
+        working-directory: ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -o pipefail
+          for v in ASC_KEY_ID ASC_ISSUER_ID ASC_KEY_P8 APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then echo "::error::Missing repo secret $v"; exit 1; fi
+          done
+          KEY="$RUNNER_TEMP/AuthKey.p8"
+          printf '%s' "$ASC_KEY_P8" > "$KEY"
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            -derivedDataPath build/dd \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION=${{ steps.ver.outputs.version }} \
+            CURRENT_PROJECT_VERSION=${{ steps.ver.outputs.build }} \
+            "${AUTH[@]}" archive | tail -200
+          cat > build/ExportOptions.plist <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>uploadSymbols</key><true/>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath build/App.xcarchive \
+            -exportOptionsPlist build/ExportOptions.plist -exportPath build/export \
+            "${AUTH[@]}" | tail -100
+          rm -f "$KEY"
+          echo "Uploaded iOS ${{ steps.ver.outputs.version }} (${{ steps.ver.outputs.build }}). It shows in TestFlight after Apple's processing (5-30 min)."

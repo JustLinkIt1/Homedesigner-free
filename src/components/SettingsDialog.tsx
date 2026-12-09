@@ -15,6 +15,7 @@ import { openCommunityForum } from '../lib/communityAccess';
 import Modal from './Modal';
 import { OPTIN_TEXT, WORDING_VERSION } from '../lib/emailConsent';
 import { useEmailConsentStore } from '../store/emailConsentStore';
+import { accountsAvailable } from '../lib/platform';
 
 const THEME_OPTIONS: { id: ThemePref; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'System', icon: Monitor },
@@ -112,7 +113,7 @@ export default function SettingsDialog({
           <Settings className="icon" /> {t('Settings')}
         </div>
         <div className="modal-body settings-body">
-          <section>
+          {accountsAvailable() && <section>
             <h3>{t('Account')}</h3>
             {account ? (
               <div className="account-card">
@@ -162,7 +163,7 @@ export default function SettingsDialog({
                 </small>
               </div>
             )}
-          </section>
+          </section>}
 
           {account ? (
             <section>

@@ -6,7 +6,12 @@
 import { Capacitor } from '@capacitor/core';
 import { useProStore } from '../store/proStore';
 import { APP_VERSION, playStoreUrl } from './appInfo';
-import { getCloudProEntitlement, linkPlayPurchases, verifyPlayPurchase } from './cloudSync';
+import { getCloudProEntitlement, linkApplePurchases, linkPlayPurchases, verifyApplePurchase, verifyPlayPurchase } from './cloudSync';
+import {
+  APPLE_PRO_PLANS, AppStoreBilling, isOwnedPro, ownedAppleProTransactions,
+  type AppStoreProduct, type AppStoreTransaction,
+} from './appStoreBilling';
+import { isIosApp } from './platform';
 import { trackProCheckout } from './events';
 import {
   PlayBilling,
@@ -1203,11 +1208,155 @@ export class WebRevenueCatProvider implements ProProvider {
   }
 }
 
+/** Plans the App Store will sell this buyer, in ladder order. */
+export function applePlansFromProducts(products: ReadonlyArray<AppStoreProduct>): ProPlan[] {
+  const plans: ProPlan[] = [];
+  for (const plan of APPLE_PRO_PLANS) {
+    const product = products.find((entry) => entry.identifier === plan.productId);
+    if (!product?.priceString) continue;
+    plans.push({
+      id: plan.id,
+      label: PLAN_LABELS[plan.id],
+      priceLabel: product.priceString,
+      priceMicros: Number.isFinite(product.price) ? Math.round(product.price * 1_000_000) : undefined,
+      currency: product.currencyCode,
+    });
+  }
+  return plans;
+}
+
+/** App Store (StoreKit 2) provider: the iOS twin of DirectPlayProvider.
+ * StoreKit verifies each transaction's signature on the device before the
+ * plugin returns it, so an owned entitlement unlocks Pro at once. The Worker
+ * then confirms the transaction id with Apple (record, refunds, and linking
+ * to an account for cross-platform Pro). */
+class AppleStoreProvider implements ProProvider {
+  private accountLinked = false;
+  private listening = false;
+
+  async init(): Promise<void> {
+    if (this.listening) return;
+    this.listening = true;
+    // Renewals, refunds, Ask to Buy approvals and purchases from another
+    // device. Pro transactions are finished once seen; the entitlement itself
+    // comes from currentEntitlements, which finishing does not change.
+    await AppStoreBilling.addListener('transactionUpdated', (transaction) => {
+      if (!(APPLE_PRO_PLANS as ReadonlyArray<{ productId: string }>).some((plan) => plan.productId === transaction.productId)) return;
+      void this.verifyOwned([transaction]).finally(() => {
+        void AppStoreBilling.finish({ transactionId: transaction.transactionId }).catch(() => {});
+        void useProStore.getState().refresh().catch(() => {});
+      });
+    }).catch((error) => {
+      this.listening = false;
+      console.warn('[pro] App Store listener failed', error);
+    });
+  }
+
+  private async owned(): Promise<AppStoreTransaction[]> {
+    return withTimeout(ownedAppleProTransactions(), STORE_TIMEOUT_MS, 'Timed out reading App Store purchases.');
+  }
+
+  private async verifyOwned(transactions: AppStoreTransaction[]): Promise<void> {
+    if (this.accountLinked) {
+      await linkApplePurchases(transactions.map((entry) => entry.transactionId)).catch((error) => {
+        console.warn('[pro] App Store account linking deferred', error);
+      });
+      return;
+    }
+    await Promise.all(transactions.map((entry) =>
+      verifyApplePurchase(entry.transactionId).catch((error) => {
+        // StoreKit already verified it on the device; the Worker record can wait.
+        console.warn('[pro] App Store verification deferred', error);
+      })));
+  }
+
+  async isEntitled(): Promise<boolean> {
+    const owned = await this.owned();
+    if (owned.length > 0) {
+      void this.verifyOwned(owned);
+      return true;
+    }
+    return this.accountLinked ? getCloudProEntitlement() : false;
+  }
+
+  private async products(): Promise<AppStoreProduct[]> {
+    const { products } = await withTimeout(
+      AppStoreBilling.getProducts({ productIds: APPLE_PRO_PLANS.map((plan) => plan.productId) }),
+      STORE_TIMEOUT_MS,
+      'Timed out loading App Store products.',
+    );
+    return products;
+  }
+
+  async getPrice(): Promise<string | null> {
+    const lifetime = (await this.products()).find((product) => product.identifier === 'pro_lifetime');
+    return lifetime?.priceString ?? null;
+  }
+
+  async getPlans(): Promise<ProPlan[]> {
+    return applePlansFromProducts(await this.products());
+  }
+
+  async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
+    const plan = APPLE_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
+    if (!plan) throw codedError('That plan is not sold in the App Store.', 'PLAN_NOT_SOLD');
+    let result;
+    try {
+      result = await withTimeout(AppStoreBilling.purchase({ productId: plan.productId }), PURCHASE_TIMEOUT_MS, PURCHASE_TIMEOUT);
+    } catch (error) {
+      opts.onSheet?.();
+      if (!(error instanceof Error) || error.message !== PURCHASE_TIMEOUT) throw error;
+      const owned = await this.owned().catch(() => []);
+      if (owned.length > 0) return true;
+      throw codedError("The App Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.", 'PURCHASE_TIMEOUT');
+    }
+    opts.onSheet?.();
+    if (result.status === 'pending') {
+      throw codedError('The purchase is waiting for approval. Pro will unlock when it is approved.', 'PURCHASE_PENDING');
+    }
+    if (result.status !== 'purchased' || !isOwnedPro(result.transaction)) return false;
+    const transaction = result.transaction;
+    await this.verifyOwned([transaction]);
+    await AppStoreBilling.finish({ transactionId: transaction.transactionId }).catch(() => {});
+    return true;
+  }
+
+  async restore(): Promise<boolean> {
+    // Apple's review checks for this: a visible restore that asks the App
+    // Store to sync, not just a re-read of what the device already has.
+    await withTimeout(AppStoreBilling.sync(), PURCHASE_TIMEOUT_MS, 'The App Store took too long. Try again in a moment.');
+    return this.sync();
+  }
+
+  async sync(): Promise<boolean> {
+    const owned = await this.owned();
+    if (owned.length > 0) {
+      await this.verifyOwned(owned);
+      return true;
+    }
+    return this.accountLinked ? getCloudProEntitlement() : false;
+  }
+
+  async identify(_appUserID: string, _email: string | null, _displayName: string | null): Promise<boolean> {
+    this.accountLinked = true;
+    const owned = await this.owned();
+    const applePro = owned.length > 0 ? await linkApplePurchases(owned.map((entry) => entry.transactionId)) : false;
+    return applePro || await getCloudProEntitlement();
+  }
+
+  async disconnect(): Promise<boolean> {
+    this.accountLinked = false;
+    return (await this.owned()).length > 0;
+  }
+}
+
 let provider: ProProvider | null = null;
 
 export function getProProvider(): ProProvider {
   if (!provider) {
-    provider = Capacitor.isNativePlatform() ? new DirectPlayProvider() : new WebRevenueCatProvider();
+    provider = isIosApp()
+      ? new AppleStoreProvider()
+      : Capacitor.isNativePlatform() ? new DirectPlayProvider() : new WebRevenueCatProvider();
   }
   return provider;
 }

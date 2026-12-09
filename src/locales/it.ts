@@ -1285,6 +1285,7 @@ export const IT: Record<string, string> = {
   'Pictures': 'Immagini',
   'What happens next': 'Cosa succede dopo',
   'More projects, floors, styles and AI plans.': 'Più progetti, piani, stili e progetti IA.',
+  'More projects, floors and styles.': 'Più progetti, piani e stili.',
   'Templates are always open.': 'I modelli sono sempre disponibili.',
   'Could not open that home. Check your connection and try again.': 'Impossibile aprire questa casa. Controlla la connessione e riprova.',
   'Projects': 'Progetti',
