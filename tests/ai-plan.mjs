@@ -243,6 +243,23 @@ check('a dialog can keep the keyboard closed by naming its own first focus',
   readFileSync(join(root, 'src', 'components', 'Modal.tsx'), 'utf8').includes("querySelector<HTMLElement>('[data-autofocus]')")
   && readFileSync(join(root, 'src', 'components', 'AiPlanDialog.tsx'), 'utf8').includes('data-autofocus'));
 
+// EXEC cycle 667: form first. A signed-out user gets the whole form, and "Create plan" asks for
+// Google sign-in (no points are priced or spent before it); the answers survive sign-in in a
+// draft kept apart from the account's saved (paid) plan.
+{
+  const dialog = readFileSync(join(root, 'src', 'components', 'AiPlanDialog.tsx'), 'utf8');
+  const signedOut = dialog.slice(dialog.indexOf('{!account ? ('), dialog.indexOf(') : (', dialog.indexOf('{!account ? (')));
+  check('signed out, the dialog shows the form', signedOut.includes('{form}'));
+  check('signed out, there is no separate sign-in-only screen', !signedOut.includes("t('Sign in with Google')"));
+  const form = dialog.slice(dialog.indexOf('const form = ('), dialog.indexOf('  );', dialog.indexOf('const form = (')));
+  check('signed out, Create plan runs Google sign-in and is not priced',
+    /account \? \([\s\S]*request\(\{\}\)[\s\S]*\) : \([\s\S]*run\(signIn\)\}>\{t\('Create plan'\)\}/.test(form));
+  check('the draft has its own key, apart from the saved plan',
+    dialog.includes("const DRAFT_KEY = 'homedesigner.aiPlan.draft.v1'") && dialog.includes("const SAVED_KEY = 'homedesigner.aiPlan.v1'"));
+  check('signed-out answers go to the draft; after sign-in the draft seeds the brief once and is cleared',
+    dialog.includes('else writeDraft(next);') && dialog.includes('saved?.brief ?? readDraft() ?? DEFAULT_BRIEF') && dialog.includes('writeDraft(null);'));
+}
+
 const boxOf = (item) => {
   const turned = item.rotation % 180 !== 0;
   const w = turned ? item.depth : item.width;
