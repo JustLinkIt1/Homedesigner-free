@@ -154,3 +154,32 @@ export function toBase64(bytes: Uint8Array): string {
   }
   return btoa(binary);
 }
+
+/**
+ * Why a metered AI plan failed, as one fixed label (EXEC cycle 666), stored in
+ * ai_usage.outcome next to the refund. Read from the error's class and from the
+ * fixed messages this worker throws (claudeJson above, compilePlan in ai-plan.ts);
+ * never the customer's text or the model's output.
+ */
+export const PLAN_FAILURE_LABELS = [
+  'timeout', 'unreachable', 'busy', 'unavailable', 'provider_error',
+  'refusal', 'max_tokens', 'empty', 'unreadable', 'invalid_plan', 'bad_layout', 'other',
+] as const;
+export type PlanFailureLabel = typeof PLAN_FAILURE_LABELS[number];
+export function planFailureLabel(error: unknown): PlanFailureLabel {
+  const cause = error instanceof Error ? (error as { cause?: unknown }).cause : undefined;
+  if (cause instanceof Anthropic.APIConnectionTimeoutError) return 'timeout';
+  if (cause instanceof Anthropic.APIConnectionError) return 'unreachable';
+  if (cause instanceof Anthropic.RateLimitError) return 'busy';
+  if (cause instanceof Anthropic.AuthenticationError || cause instanceof Anthropic.PermissionDeniedError) return 'unavailable';
+  if (cause instanceof Anthropic.APIError) return 'provider_error';
+  const message = error instanceof Error ? error.message : '';
+  if (message.startsWith('The AI designer could not be reached')) return 'unreachable';
+  if (message.startsWith('The AI designer could not review')) return 'refusal';
+  if (message.startsWith('The AI designer ran out of room')) return 'max_tokens';
+  if (message.startsWith('The AI designer returned an empty answer')) return 'empty';
+  if (message.startsWith('The AI designer returned an unreadable answer')) return 'unreadable';
+  if (message.startsWith('The AI planner returned a plan that could not be read')) return 'invalid_plan';
+  if (message.startsWith('The AI planner returned a layout that does not work')) return 'bad_layout';
+  return 'other';
+}

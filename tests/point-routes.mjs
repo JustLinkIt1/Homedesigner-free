@@ -21,7 +21,7 @@ try {
   const { creditPurchase } = await import(pathToFileURL(join(dir, 'points.mjs')).href);
   primeTestToken();
   const sql = new DatabaseSync(':memory:');
-  for (const file of ['0003_play_purchases.sql', '0004_points.sql', '0007_purchase_settlement.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+  for (const file of ['0003_play_purchases.sql', '0004_points.sql', '0007_purchase_settlement.sql', '0016_ai_usage.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
   const db = {
     prepare(query) {
       const stmt = sql.prepare(query);
@@ -223,6 +223,27 @@ try {
   claudeReply = () => claudeMessage({ ...modelPlan, floors: [] });
   const unusable = await designPlan(planRequest(), aiEnv, planUser);
   check(unusable.status === 502 && (await unusable.json()).refunded === true && balance(planUser.subject) === 1400, 'A plan that cannot be built is refunded, not sold');
+
+  // EXEC cycle 666: every charged plan attempt leaves one ai_usage row; a refunded failure carries one fixed label.
+  {
+    const planRows = () => sql.prepare("SELECT outcome, refunded, charged FROM ai_usage WHERE feature = 'plan_design' ORDER BY id").all();
+    const before = planRows().length;
+    claudeReply = () => Response.json({ type: 'error', error: { type: 'api_error', message: 'secret model text' } }, { status: 500 });
+    check((await designPlan(planRequest(), aiEnv, planUser)).status === 502 && balance(planUser.subject) === 1400, 'A provider error refunds the plan');
+    claudeReply = () => claudeMessage({}, 'refusal');
+    check((await designPlan(planRequest(), aiEnv, planUser)).status === 502 && balance(planUser.subject) === 1400, 'A refusal refunds the plan');
+    claudeReply = () => claudeMessage({ ...modelPlan }, 'max_tokens');
+    await designPlan(planRequest(), aiEnv, planUser);
+    const rows = planRows();
+    const labels = rows.map((r) => r.outcome);
+    check(labels.filter((o) => o === 'ok').length >= 2, 'The two plans sold above are logged as ok', labels.join());
+    check(['invalid_plan', 'bad_layout'].includes(labels[before - 1]) && rows[before - 1].refunded === 1 && rows[before - 1].charged === 0,
+      'The unbuildable plan is logged refunded, labelled invalid_plan or bad_layout', labels[before - 1]);
+    check(labels.slice(before).join() === 'provider_error,refusal,max_tokens', 'Provider error, refusal and max_tokens get their own labels', labels.slice(before).join());
+    const all = JSON.stringify(sql.prepare('SELECT * FROM ai_usage').all());
+    check(!/secret model text|Your points|bedroom/i.test(all), 'ai_usage holds no customer or model text');
+    check(labels.every((o) => o === 'ok' || /^[a-z_]+$/.test(o)), 'Every outcome is a fixed slug');
+  }
 
   const openRequest = new Request('https://test.local/v1/ai/capabilities');
   const worker = (await import(pathToFileURL(join(dir, 'index.mjs')).href)).default;
