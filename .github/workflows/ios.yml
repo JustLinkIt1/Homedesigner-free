@@ -1,0 +1,23 @@
+# iOS app (App Store). The real workflow lives on the iOS branches
+# (claude/hd-ios, claude/hd-ios-accounts). GitHub only offers "Run workflow"
+# for a workflow that also exists on the default branch, so this stub is here.
+# To build or upload: Actions -> iOS -> Run workflow -> "Use workflow from":
+# pick claude/hd-ios (or claude/hd-ios-accounts). That branch's own ios.yml
+# runs, not this file. When the iOS app is merged here, its ios.yml replaces this.
+name: iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: Archive, sign and upload to App Store Connect (TestFlight)
+        type: boolean
+        default: false
+
+jobs:
+  ios:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::This branch has no iOS app yet. Run the workflow from claude/hd-ios instead (Use workflow from)."
+          exit 1
