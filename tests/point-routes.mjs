@@ -239,7 +239,7 @@ try {
       APPLE_IAP_PRIVATE_KEY: generateKeyPairSync('ec', { namedCurve: 'P-256' }).privateKey.export({ type: 'pkcs8', format: 'pem' }) };
     const buyer = 'apple:001.buyer';
     const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
-    let tx = { transactionId: '7000000001', originalTransactionId: '7000000001', productId: 'points_2000', bundleId: 'com.homedesigner.app',
+    let tx = { transactionId: '7000000001', originalTransactionId: '7000000001', productId: 'points_2000', bundleId: 'com.homedesignerapp.app',
       purchaseDate: Date.now(), type: 'Consumable', quantity: 1, environment: 'Production', appAccountToken: (await appleAccountToken(buyer)).toUpperCase() };
     globalThis.fetch = async url => {
       const address = String(url);

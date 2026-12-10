@@ -50,7 +50,7 @@ const apple = await generateKeyPair('RS256');
 const appleJwk = { ...(await exportJWK(apple.publicKey)), kid: 'apple1', alg: 'RS256' };
 const appleKeys = createLocalJWKSet({ keys: [appleJwk] });
 const now = Math.floor(Date.now() / 1000);
-const appleToken = (claims, aud = 'com.homedesigner.app', iss = 'https://appleid.apple.com') => new SignJWT(claims)
+const appleToken = (claims, aud = 'com.homedesignerapp.app', iss = 'https://appleid.apple.com') => new SignJWT(claims)
   .setProtectedHeader({ alg: 'RS256', kid: 'apple1' }).setIssuer(iss).setAudience(aud).setSubject('001234.abcd.5678')
   .setIssuedAt(now).setExpirationTime(now + 600).sign(apple.privateKey);
 const a = await verifyAppleIdToken(await appleToken({ email: 'x@privaterelay.appleid.com', email_verified: 'true' }), appleKeys);

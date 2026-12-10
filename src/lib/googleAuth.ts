@@ -17,7 +17,7 @@ export interface GoogleAccount {
  * in an env value lets development and production use separate Cloud projects. */
 const GOOGLE_WEB_CLIENT_ID = (import.meta.env.VITE_GOOGLE_WEB_CLIENT_ID ?? '').trim();
 /** The iPhone app's own Google OAuth client (type "iOS", bundle
- * com.homedesigner.app). Also public. Its reversed form must be a URL scheme in
+ * com.homedesignerapp.app). Also public. Its reversed form must be a URL scheme in
  * ios/App/App/Info.plist. Empty: the iPhone app offers Sign in with Apple only. */
 const GOOGLE_IOS_CLIENT_ID = (import.meta.env.VITE_GOOGLE_IOS_CLIENT_ID ?? '').trim();
 const GOOGLE_REDIRECT_URL = 'https://homedesignerapp.com/app/';
