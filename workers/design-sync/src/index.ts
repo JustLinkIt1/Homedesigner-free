@@ -19,7 +19,7 @@ import {
   describePlan, planImageBase64, reviewFocus, reviewPrompt, roomLabels, speechLanguage,
   tourPrompt, validVoiceId, validateReview, validateTourScript,
 } from './ai-advisor';
-import { claudeJson, elevenLabsSpeech, toBase64, type ClaudeUsage } from './ai-providers';
+import { claudeJson, elevenLabsSpeech, planFailureLabel, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
 import {
   MAX_PREVIOUS_PLAN_CHARS, PLAN_MAX_TOKENS, PLAN_SCHEMA, compilePlan, planBrief, planChange, planPrompt,
   sanitizePlan, type PlanSource,
@@ -1645,13 +1645,37 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
   }
 
   const prompt = planPrompt(brief, body.language, previous, change);
+  const appVersion = typeof body.appVersion === 'string' && /^\d+\.\d+\.\d+$/.test(body.appVersion) ? body.appVersion : null;
+  // One ai_usage row per charged attempt (EXEC cycle 666): tokens, and for a
+  // refunded failure one fixed label (planFailureLabel), never text.
+  let usage: ClaudeUsage | null = null;
+  let failure: PlanFailureLabel = 'other';
   const outcome = await runMetered(
     env.COMMUNITY, identity.subject, 'plan_design',
     `plan_design:${identity.subject}:${key}`,
-    async () => compilePlan(await claudeJson(apiKey, {
-      ...prompt, schema: PLAN_SCHEMA, maxTokens: PLAN_MAX_TOKENS, effort: 'medium', timeoutMs: 85_000,
-    }), brief, !!previous),
+    async () => {
+      try {
+        return compilePlan(await claudeJson(apiKey, {
+          ...prompt, schema: PLAN_SCHEMA, maxTokens: PLAN_MAX_TOKENS, effort: 'medium', timeoutMs: 85_000,
+          onUsage: (u) => { usage = u; },
+        }), brief, !!previous);
+      } catch (error) {
+        failure = planFailureLabel(error);
+        throw error;
+      }
+    },
   );
+  // Refusals before any charge (insufficient points, a reused key) leave no row.
+  if (outcome.ok || outcome.reason === 'failed') {
+    await logAiUsage(env.COMMUNITY, 'plan_design', usage, {
+      outcome: outcome.ok ? 'ok' : failure,
+      charged: outcome.ok ? outcome.charged : 0,
+      refunded: !outcome.ok,
+      ops: 0,
+      repair: false,
+      appVersion,
+    });
+  }
   if (!outcome.ok) return meteredError(request, outcome);
   return json(request, { plan: outcome.result, charged: outcome.charged, balance: outcome.balance });
 }
