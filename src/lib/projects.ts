@@ -269,7 +269,7 @@ export function soleOwnProjectId(): string | null {
  *  never saved (null) is empty too. */
 export function isEmptyDesign(snap: unknown): boolean {
   if (snap === null || snap === undefined) return true;
-  if (typeof snap !== 'object') return false;
+  if (typeof snap !== 'object' || Array.isArray(snap)) return false;
   const s = snap as {
     walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown;
     floorGeom?: Record<string, { walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown }>;
@@ -279,19 +279,22 @@ export function isEmptyDesign(snap: unknown): boolean {
   return bare(s) && Object.values(s.floorGeom ?? {}).every((g) => !!g && typeof g === 'object' && bare(g));
 }
 
-/** An own (non-sample) project that is still empty, for a new start (Import a
- *  2D plan, Start from scratch, Start with a room) to reuse instead of creating
- *  a second one (EXEC cycle 662): an import closed before a file was chosen
- *  leaves an empty "Imported plan", and that must not use up the one free
- *  project. The active project also has to be empty in the editor (`live`),
- *  so an edit still waiting for its autosave is never thrown away. Prefers the
- *  active project; null when there is none. */
+/** Own projects this device created in this app session (createProject). */
+const createdThisSession = new Set<string>();
+
+/** The project a new start (Import a 2D plan, Start from scratch, Start with a
+ *  room) may reuse instead of creating a second one (EXEC cycle 662): an import
+ *  closed before a file was chosen leaves an empty "Imported plan", and that
+ *  must not use up the one free project. Only the ACTIVE project qualifies, and
+ *  only one this device created in this session: a project synced from another
+ *  device (whose newer copy may not have arrived yet) or one the user named
+ *  earlier is never reused. It must be empty both as stored and in the editor
+ *  (`live`), so an edit still waiting for its autosave is never thrown away. */
 export function emptyOwnProjectId(live: unknown): string | null {
-  const samples = new Set(sampleIds());
   const active = getActiveId();
-  const own = listProjects().filter((p) => !samples.has(p.id) && !isTombstoned(p.id));
-  const empty = own.filter((p) => isEmptyDesign(readJSON(projectKey(p.id))) && (p.id !== active || isEmptyDesign(live)));
-  return (empty.find((p) => p.id === active) ?? empty[0])?.id ?? null;
+  if (!active || !createdThisSession.has(active) || sampleIds().includes(active) || isTombstoned(active)) return null;
+  if (!listProjects().some((p) => p.id === active)) return null;
+  return isEmptyDesign(readJSON(projectKey(active))) && isEmptyDesign(live) ? active : null;
 }
 
 /** Re-stamp a project's card for a replace: new name, now as updatedAt, and no
@@ -320,6 +323,7 @@ export function nextProjectNeedsPro(): boolean {
 export function createProject(name = 'Untitled home', opts?: { sample?: boolean }): string {
   const id = uid();
   if (opts?.sample) writeJSON(SAMPLES_KEY, [...sampleIds(), id]);
+  else createdThisSession.add(id);
   writeIndex([{ id, name, updatedAt: Date.now() }, ...listProjects()]);
   setActiveId(id);
   notifyLocalChange();
