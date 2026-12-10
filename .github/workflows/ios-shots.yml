@@ -1,0 +1,86 @@
+# iPhone App Store screenshots, captured from the real iOS app in the iPhone
+# simulator (6.9", 1320x2868). Manual: Actions > iOS screenshots > Run workflow.
+# The web app is built in development mode so .github/ios-shots/shots.js can use
+# the dev-only test seams (window.useDesign, __r3f) to frame each screen; the
+# script is injected into this throwaway build only. Result: artifact "iphone-shots".
+name: iOS screenshots
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS machine pool
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15, macos-15-intel]
+      device:
+        description: Simulator device
+        default: iPhone 17 Pro Max
+
+jobs:
+  shots:
+    runs-on: ${{ inputs.runner || 'macos-26' }}
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      - name: Build the web app (development mode) with the shot script
+        run: |
+          NODE_ENV=development npx vite build
+          cp .github/ios-shots/shots.js dist/hd-shots.js
+          # Load before the app's module script so localStorage is seeded first.
+          perl -0pi -e 's#<head>#<head><script src="/hd-shots.js"></script>#' dist/index.html
+          grep -c hd-shots.js dist/index.html
+
+      - name: Sync Capacitor into the iOS project
+        run: npx cap sync ios
+
+      - name: Pick Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          echo "Using $XC"; sudo xcode-select -s "$XC"
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")
+          echo "runtime $RT"
+          UDID=$(xcrun simctl create shots "${{ inputs.device || 'iPhone 17 Pro Max' }}" "$RT")
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build the app for the simulator
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO build | tail -50
+
+      - name: Run the app and capture
+        run: |
+          OUT="$PWD/shots"; mkdir -p "$OUT"
+          python3 .github/ios-shots/server.py "$OUT" > server.log 2>&1 &
+          sleep 2
+          APP=$(ls -d ios/App/build/dd/Build/Products/Debug-iphonesimulator/App.app)
+          xcrun simctl install booted "$APP"
+          xcrun simctl launch booted com.homedesignerapp.app
+          for i in $(seq 1 240); do [ -f "$OUT/.done" ] && break; sleep 5; done
+          xcrun simctl io booted screenshot --type=png "$OUT/zz-last.png" || true
+          cat server.log
+          ls -la "$OUT"
+          [ -f "$OUT/.done" ] || echo "::warning::shot script did not finish"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-shots
+          path: |
+            shots/*.png
+            server.log
