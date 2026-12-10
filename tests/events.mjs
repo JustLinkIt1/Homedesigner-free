@@ -290,7 +290,11 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   {
     const { playUnavailableReason, PLAY_UNAVAILABLE_REASONS } = mod;
     const at = (debug) => `Store connection failed (Play 3 ${debug})`;
-    check(billingErrorDetail(coded('3', at('Google Play In-app Billing API version is less than 3'))) === 'billing_error:3:store_old', 'code 3, old Play Store -> store_old');
+    check(billingErrorDetail(coded('3', at('Google Play In-app Billing API version is less than 3'))) === 'billing_error:3:api_v3', 'code 3, "API version is less than 3" -> api_v3, not store_old');
+    check(billingErrorDetail(coded('3', at('The Play Store app on this device is blocked'))) === 'billing_error:3:blocked', 'code 3, Play Store blocked -> blocked');
+    check(billingErrorDetail(coded('3', at('Please update the Google Play Store app'))) === 'billing_error:3:store_old', 'code 3, a real update message -> store_old');
+    check(billingErrorDetail(coded('3', at('Play Store is blocked; please update'))) === 'billing_error:3:blocked', 'code 3, blocked beats store_old');
+    check(billingErrorDetail(coded('3', at('unblocked token'))) !== 'billing_error:3:blocked', 'code 3, "unblocked" is not blocked');
     check(billingErrorDetail(coded('3', at('Billing service unavailable on device.'))) === 'billing_error:3:no_service', 'code 3, no service -> no_service');
     check(billingErrorDetail(coded('3', at('Billing is not available for this account in your country'))) === 'billing_error:3:country', 'code 3, country beats account');
     check(billingErrorDetail(coded('3', at('User is not signed in'))) === 'billing_error:3:signed_out', 'code 3, signed out');
@@ -323,7 +327,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(billingErrorDetail(coded('GPA.3345-1234-5678-90123')) === 'billing_error:other', 'an order-id-like code -> other');
   check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
-  check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:3:store_old,billing_error:3:signed_out,billing_error:3:country,billing_error:3:no_service,billing_error:3:busy,billing_error:3:empty,billing_error:3:other,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
+  check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:3:blocked,billing_error:3:api_v3,billing_error:3:store_old,billing_error:3:signed_out,billing_error:3:country,billing_error:3:no_service,billing_error:3:busy,billing_error:3:empty,billing_error:3:other,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', 'replace:projects:new', 'replace:projects:import',
     ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
     'pro_wall_action has exactly the 119 details (plain buy_tap kept for old apps; feed wall since 1.22.89)');

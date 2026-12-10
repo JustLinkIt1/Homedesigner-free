@@ -167,11 +167,11 @@ try {
     'later:other',
     // 1.22.85: the buy tap reached the Play sheet, by wall; never the outcome.
     ...wallFrom.map((f) => `sheet:${f.toLowerCase()}`), 'sheet:other',
-    // 1.22.86: code 3 (BILLING_UNAVAILABLE) with a fixed reason picked on the phone.
-    ...['store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
+    // 1.22.86: code 3 (BILLING_UNAVAILABLE) with a fixed reason picked on the phone (blocked, api_v3: 1.22.94).
+    ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
   ];
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 119 details (feed wall since 1.22.89)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 121 details (feed wall since 1.22.89, blocked/api_v3 since 1.22.94)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {

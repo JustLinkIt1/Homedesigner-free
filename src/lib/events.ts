@@ -104,11 +104,14 @@ const BILLING_ERROR_SLUG_BY_CODE: Record<string, string> = {
 };
 /** Why Play Billing is unavailable (code 3), as one fixed slug (1.22.86, EXEC cycle 649; the
  * same set as Battle Crew 0.2.81). Play's debug message is read on the phone and NEVER sent.
- * store_old: Play Store / billing API too old; signed_out: no Google account in Play;
+ * blocked: Google's "Play Store is blocked" message; api_v3: Play's "API version is less than 3"
+ * text, also seen with an up-to-date Play Store (both checked before store_old; R15, EXEC cycle 664,
+ * the same as Battle Crew 0.2.83);
+ * store_old: Play Store too old; signed_out: no Google account in Play;
  * country: billing not offered in the account's country; no_service: the billing service
  * could not be bound (Play Store missing or disabled); busy: already connecting;
  * empty: Play gave no message; other: anything else. */
-export const PLAY_UNAVAILABLE_REASONS = ['store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'] as const;
+export const PLAY_UNAVAILABLE_REASONS = ['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'] as const;
 export type PlayUnavailableReason = typeof PLAY_UNAVAILABLE_REASONS[number];
 export function playUnavailableReason(message: unknown): PlayUnavailableReason {
   const raw = typeof message === 'string' ? message : '';
@@ -116,6 +119,8 @@ export function playUnavailableReason(message: unknown): PlayUnavailableReason {
   const m = /\(Play\s+-?\d+\s*([\s\S]*)\)\s*$/.exec(raw);
   const text = (m ? m[1] : raw).trim();
   if (!text || text === 'null') return 'empty';
+  if (/(^|[^a-z])blocked([^a-z]|$)/i.test(text)) return 'blocked';
+  if (/api version is less than 3|billing api version/i.test(text)) return 'api_v3';
   if (/version|less than|update|outdated/i.test(text)) return 'store_old';
   if (/countr|region|location/i.test(text)) return 'country';
   if (/sign(ed)?[ -]?in|log(ged)?[ -]?in|account|authenticat/i.test(text)) return 'signed_out';
