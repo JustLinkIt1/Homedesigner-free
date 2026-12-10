@@ -16,6 +16,11 @@ on:
         description: Archive, sign and upload to App Store Connect (TestFlight)
         type: boolean
         default: false
+      runner:
+        description: macOS machine pool (pick another if the job sits queued)
+        type: choice
+        default: macos-26
+        options: [macos-26, macos-15, macos-15-intel]
   push:
     branches: ['claude/hd-ios', 'claude/home-design-app-2d-plans-12y5u5']
     paths:
@@ -33,7 +38,7 @@ concurrency:
 
 jobs:
   ios:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -53,7 +58,11 @@ jobs:
 
       - name: Pick Xcode
         run: |
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          # Newest release Xcode on the machine. App Store uploads need the
+          # iOS 26 SDK (Xcode 26) since April 2026.
+          XC=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC"
           xcodebuild -version
 
       - name: Versions from package.json
