@@ -22,6 +22,9 @@ import { trackAiPoints } from '../lib/events';
 /** Planning a home is the slowest call the app makes. */
 const PLAN_TIMEOUT_MS = 120_000;
 const SAVED_KEY = 'homedesigner.aiPlan.v1';
+/** A signed-out user's answers (EXEC cycle 667: the form comes before sign-in).
+ *  Kept apart from SAVED_KEY so a draft never overwrites an account's paid plan. */
+const DRAFT_KEY = 'homedesigner.aiPlan.draft.v1';
 
 interface Saved { subject: string; brief: PlanBrief; plan: Blueprint | null }
 interface MeteredResult { charged: number; balance: number }
@@ -39,6 +42,29 @@ function readSaved(subject: string): Saved | null {
     return { subject, brief, plan: isBlueprint(saved.plan) ? saved.plan : null };
   } catch {
     return null;
+  }
+}
+
+/** The signed-out draft, checked like a saved brief. */
+function readDraft(): PlanBrief | null {
+  try {
+    const draft = JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Partial<PlanBrief> | null;
+    if (!draft || typeof draft !== 'object') return null;
+    const brief = { ...DEFAULT_BRIEF, ...draft };
+    const numbers = [brief.storeys, brief.bedrooms, brief.bathrooms, brief.areaSqm];
+    if (!numbers.every((n) => Number.isInteger(n)) || typeof brief.wishes !== 'string') return null;
+    return brief;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(brief: PlanBrief | null): void {
+  try {
+    if (brief) localStorage.setItem(DRAFT_KEY, JSON.stringify(brief));
+    else localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* storage unavailable: the answers still show until the dialog closes */
   }
 }
 
@@ -126,7 +152,16 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
   const imperial = useDesign((state) => state.units === 'imperial');
   const subject = account?.subject ?? '';
   const saved = useMemo(() => (subject ? readSaved(subject) : null), [subject]);
-  const [brief, setBrief] = useState<PlanBrief>(() => saved?.brief ?? DEFAULT_BRIEF);
+  // Signed out, the answers live in the draft; after sign-in the account's own
+  // saved answers win, else the draft carries over (the session remounts per subject).
+  const [brief, setBrief] = useState<PlanBrief>(() => saved?.brief ?? readDraft() ?? DEFAULT_BRIEF);
+  useEffect(() => {
+    if (!subject || saved) return;
+    const draft = readDraft();
+    if (!draft) return;
+    writeSaved({ subject, brief: draft, plan: null });
+    writeDraft(null);
+  }, [subject, saved]);
   const [plan, setPlan] = useState<Blueprint | null>(() => saved?.plan ?? null);
   const [level, setLevel] = useState(0);
   const [change, setChange] = useState('');
@@ -170,6 +205,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
     const next = { ...brief, ...patch };
     setBrief(next);
     if (subject) writeSaved({ subject, brief: next, plan });
+    else writeDraft(next);
   };
   const keep = (nextPlan: Blueprint | null, nextBrief = brief) => {
     setPlan(nextPlan);
@@ -270,14 +306,62 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
   const floorLabel = (index: number) => (index === 0 ? t('Ground floor') : index === 1 ? t('Upper floor') : `${t('Upper floor')} ${index}`);
   const priced = (label: string) => `${label} · ${cost ?? '—'} ${t('points')}`;
 
+  const form = (
+    <section className="ai-tool-card ai-premium-card">
+      <label className="ai-plan-field">
+        <span>{t('Describe the home you want')}</span>
+        <textarea
+          className="ai-preference" rows={3} maxLength={400} value={brief.wishes} disabled={busy}
+          onChange={(event) => update({ wishes: event.target.value })}
+          placeholder={t('For example: a bright family home with an open kitchen and a quiet office')}
+        />
+      </label>
+      <div className="ai-plan-row">
+        <span>{t('Storeys')}</span>
+        <div className="seg">
+          {[1, 2, 3].map((storeys) => (
+            <button key={storeys} type="button" disabled={busy} className={brief.storeys === storeys ? 'active' : ''} onClick={() => pickStoreys(storeys)}>
+              {storeys}{storeys > 1 && !isPro && <Crown className="icon pro-pill" style={{ width: 12, height: 12 }} />}
+            </button>
+          ))}
+        </div>
+      </div>
+      <Stepper label={t('Bedrooms')} value={brief.bedrooms} min={0} max={6} disabled={busy} onChange={(bedrooms) => update({ bedrooms })} />
+      <Stepper label={t('Bathrooms')} value={brief.bathrooms} min={1} max={4} disabled={busy} onChange={(bathrooms) => update({ bathrooms })} />
+      <Stepper label={t('Total size')} value={brief.areaSqm} min={30} max={400} step={10} unit="m²" disabled={busy} onChange={(areaSqm) => update({ areaSqm })} />
+      {imperial && <p className="ai-fineprint">≈ {Math.round(brief.areaSqm * 10.7639).toLocaleString()} ft²</p>}
+      <label className="ai-check">
+        <input type="checkbox" checked={brief.furnished} disabled={busy} onChange={(event) => update({ furnished: event.target.checked })} />
+        <span>{t('Furnished')}</span>
+      </label>
+      <label className="ai-check">
+        <input type="checkbox" checked={brief.garage} disabled={busy} onChange={(event) => update({ garage: event.target.checked })} />
+        <span>{t('Garage')}</span>
+      </label>
+      {tooSmall && <p className="ai-fineprint" role="status">{t('These rooms need more space. Choose at least:')} {needed} m²</p>}
+      <div className="ai-tool-actions">
+        {account ? (
+          <button className="btn primary" disabled={busy || !available || !enough || tooSmall} onClick={() => request({})}>
+            {busy ? t('Drawing your plan…') : priced(t('Create plan'))}
+          </button>
+        ) : (
+          <button className="btn primary" disabled={busy || tooSmall} onClick={() => run(signIn)}>{t('Create plan')}</button>
+        )}
+      </div>
+      <p className="ai-fineprint">{t('Your answers and description are sent to our AI provider to draw the plan. It can take up to a minute.')}</p>
+    </section>
+  );
+
   return (
     <Modal open onClose={onClose} className="ai-design-dialog ai-plan-dialog" labelledBy="ai-plan-title">
       <div className="modal-head" id="ai-plan-title" tabIndex={-1} data-autofocus><WandSparkles className="icon" /> {t('AI plan')}</div>
       <div className="modal-body ai-design-body">
         {!account ? (
           <>
+            {/* Form first (EXEC cycle 667): the answers come before sign-in, and
+                "Create plan" asks for Google sign-in; the answers are kept. */}
             <p>{t('Describe the home you want and get a floor plan you can edit. Sign in to start; new accounts get free AI points to try it.')}</p>
-            <button className="btn primary" disabled={busy} onClick={() => run(signIn)}>{t('Sign in with Google')}</button>
+            {form}
           </>
         ) : (
           <>
@@ -323,45 +407,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
                 </div>
               </section>
             ) : (
-              <section className="ai-tool-card ai-premium-card">
-                <label className="ai-plan-field">
-                  <span>{t('Describe the home you want')}</span>
-                  <textarea
-                    className="ai-preference" rows={3} maxLength={400} value={brief.wishes} disabled={busy}
-                    onChange={(event) => update({ wishes: event.target.value })}
-                    placeholder={t('For example: a bright family home with an open kitchen and a quiet office')}
-                  />
-                </label>
-                <div className="ai-plan-row">
-                  <span>{t('Storeys')}</span>
-                  <div className="seg">
-                    {[1, 2, 3].map((storeys) => (
-                      <button key={storeys} type="button" disabled={busy} className={brief.storeys === storeys ? 'active' : ''} onClick={() => pickStoreys(storeys)}>
-                        {storeys}{storeys > 1 && !isPro && <Crown className="icon pro-pill" style={{ width: 12, height: 12 }} />}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <Stepper label={t('Bedrooms')} value={brief.bedrooms} min={0} max={6} disabled={busy} onChange={(bedrooms) => update({ bedrooms })} />
-                <Stepper label={t('Bathrooms')} value={brief.bathrooms} min={1} max={4} disabled={busy} onChange={(bathrooms) => update({ bathrooms })} />
-                <Stepper label={t('Total size')} value={brief.areaSqm} min={30} max={400} step={10} unit="m²" disabled={busy} onChange={(areaSqm) => update({ areaSqm })} />
-                {imperial && <p className="ai-fineprint">≈ {Math.round(brief.areaSqm * 10.7639).toLocaleString()} ft²</p>}
-                <label className="ai-check">
-                  <input type="checkbox" checked={brief.furnished} disabled={busy} onChange={(event) => update({ furnished: event.target.checked })} />
-                  <span>{t('Furnished')}</span>
-                </label>
-                <label className="ai-check">
-                  <input type="checkbox" checked={brief.garage} disabled={busy} onChange={(event) => update({ garage: event.target.checked })} />
-                  <span>{t('Garage')}</span>
-                </label>
-                {tooSmall && <p className="ai-fineprint" role="status">{t('These rooms need more space. Choose at least:')} {needed} m²</p>}
-                <div className="ai-tool-actions">
-                  <button className="btn primary" disabled={busy || !available || !enough || tooSmall} onClick={() => request({})}>
-                    {busy ? t('Drawing your plan…') : priced(t('Create plan'))}
-                  </button>
-                </div>
-                <p className="ai-fineprint">{t('Your answers and description are sent to our AI provider to draw the plan. It can take up to a minute.')}</p>
-              </section>
+              form
             )}
             {busy && plan && <p role="status">{t('Drawing your plan…')}</p>}
             {!short && packs}
