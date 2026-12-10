@@ -257,7 +257,8 @@ check('a dialog can keep the keyboard closed by naming its own first focus',
   check('the draft has its own key, apart from the saved plan',
     dialog.includes("const DRAFT_KEY = 'homedesigner.aiPlan.draft.v1'") && dialog.includes("const SAVED_KEY = 'homedesigner.aiPlan.v1'"));
   check('signed-out answers go to the draft; after sign-in the draft seeds the brief once and is cleared',
-    dialog.includes('else writeDraft(next);') && dialog.includes('saved?.brief ?? readDraft() ?? DEFAULT_BRIEF') && dialog.includes('writeDraft(null);'));
+    dialog.includes('else writeDraft(next);') && dialog.includes('readDraft() ?? saved?.brief ?? DEFAULT_BRIEF') && dialog.includes('if (subject) writeDraft(null);'));
+  check('mounting never writes the account saved slot (only an edit or a landed plan does)', !/useEffect\(\(\) => \{[^}]*writeSaved/.test(dialog));
 }
 
 const boxOf = (item) => {

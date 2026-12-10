@@ -152,16 +152,16 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
   const imperial = useDesign((state) => state.units === 'imperial');
   const subject = account?.subject ?? '';
   const saved = useMemo(() => (subject ? readSaved(subject) : null), [subject]);
-  // Signed out, the answers live in the draft; after sign-in the account's own
-  // saved answers win, else the draft carries over (the session remounts per subject).
-  const [brief, setBrief] = useState<PlanBrief>(() => saved?.brief ?? readDraft() ?? DEFAULT_BRIEF);
+  // Signed out, the answers live in the draft. After sign-in (the session
+  // remounts per subject) the answers just typed win over the account's older
+  // saved brief; its saved plan is kept. Nothing is written to the account's
+  // slot until the user edits or a plan lands (update/keep), so a shared
+  // device never loses another account's paid plan, and the draft is always
+  // cleared once someone is signed in.
+  const [brief, setBrief] = useState<PlanBrief>(() => readDraft() ?? saved?.brief ?? DEFAULT_BRIEF);
   useEffect(() => {
-    if (!subject || saved) return;
-    const draft = readDraft();
-    if (!draft) return;
-    writeSaved({ subject, brief: draft, plan: null });
-    writeDraft(null);
-  }, [subject, saved]);
+    if (subject) writeDraft(null);
+  }, [subject]);
   const [plan, setPlan] = useState<Blueprint | null>(() => saved?.plan ?? null);
   const [level, setLevel] = useState(0);
   const [change, setChange] = useState('');
