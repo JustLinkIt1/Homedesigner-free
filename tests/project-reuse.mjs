@@ -1,0 +1,118 @@
+// EXEC cycle 662: a new start (Import a 2D plan, Start from scratch, Start with
+// a room) reuses an own project that is still empty instead of creating a
+// second one. Closing the import dialog before a file is chosen leaves an empty
+// "Imported plan"; a retry must not meet the "Start a second design" Pro wall
+// for it, while a project with real work in it still does. Bundles the real
+// projects lib, the reuse helper and the design store with a fake localStorage.
+//
+//   node tests/project-reuse.mjs
+import { build } from 'esbuild';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = process.cwd().replaceAll('\\', '/');
+const mem = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+  setItem: (k, v) => mem.set(k, String(v)),
+  removeItem: (k) => mem.delete(k),
+  key: (i) => [...mem.keys()][i] ?? null,
+  get length() { return mem.size; },
+  clear: () => mem.clear(),
+};
+globalThis.window = { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} };
+globalThis.document = { addEventListener() {}, visibilityState: 'visible' };
+globalThis.CustomEvent = class { constructor(t) { this.type = t; } };
+
+const dir = mkdtempSync(join(tmpdir(), 'hdreuse-'));
+const entry = join(dir, 'entry.ts');
+const outfile = join(dir, 'bundle.mjs');
+writeFileSync(entry, `export * as projects from '${root}/src/lib/projects.ts';
+export { reuseEmptyProject } from '${root}/src/lib/projectReplace.ts';
+export { useDesign } from '${root}/src/store/designStore.ts';`);
+
+let failures = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` -- ${detail}`}`);
+  if (!ok) failures++;
+};
+const settle = () => new Promise((r) => setTimeout(r, 750)); // the store's autosave debounce is 600 ms
+
+try {
+  await build({ entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent', define: { 'import.meta.env': '{}' } });
+  const { projects, reuseEmptyProject, useDesign } = await import(pathToFileURL(outfile).href);
+  const design = () => useDesign.getState();
+
+  // The free import tap exactly as ProjectsScreen's '__import' runs it: reuse an
+  // empty own project, else the gate (a wall when a second project needs Pro),
+  // else a new "Imported plan". Returns what the user met.
+  const importTap = () => {
+    if (reuseEmptyProject('Imported plan')) return 'reused';
+    if (projects.nextProjectNeedsPro()) return 'wall';
+    projects.createProject('Imported plan');
+    design().newProject();
+    return 'created';
+  };
+
+  // A showcase home opened first (a sample: free, not counted).
+  const sample = projects.createProject('Courtyard home', { sample: true });
+  design().newProject();
+  design().addStarterRoom();
+  await settle();
+
+  check('first import tap creates the free project', importTap() === 'created' && projects.countOwnProjects() === 1);
+  const first = projects.getActiveId();
+  await settle();
+  // The user closes the import dialog without choosing a file: nothing is drawn.
+  check('closing the dialog leaves an empty own project', projects.isEmptyDesign(projects.readProject(first)));
+
+  check('import again after closing the dialog: no Pro wall, the empty project is reused', importTap() === 'reused');
+  check('reuse keeps one own project and creates none', projects.countOwnProjects() === 1 && projects.listProjects().length === 2);
+  check('the reused project is the active one, named Imported plan',
+    projects.getActiveId() === first && design().projectName === 'Imported plan'
+    && projects.listProjects().find((p) => p.id === first)?.name === 'Imported plan');
+  check('the sample is untouched', !projects.isEmptyDesign(projects.readProject(sample)));
+
+  // An import that lands puts work in the project; the next start is a real second project.
+  design().addStarterRoom();
+  await settle();
+  check('a filled project still meets the Pro wall', importTap() === 'wall' && projects.countOwnProjects() === 1);
+
+  // An edit still waiting for its autosave counts as work: never reused, so it can't be lost.
+  const fresh = projects.createProject('Untitled home'); // e.g. a Pro account's second start
+  design().newProject();
+  await settle();
+  design().addStarterRoom(); // not saved yet (600 ms debounce)
+  check('an unsaved edit in the active project blocks reuse', reuseEmptyProject('Imported plan') === false);
+  await settle();
+  check('...and the edit is kept', !projects.isEmptyDesign(projects.readProject(fresh)));
+
+  // An empty project that isn't the active one is still found.
+  const other = projects.createProject('Imported plan');
+  design().newProject();
+  await settle();
+  projects.setActiveId(sample);
+  check('an empty own project that is not active is reused', reuseEmptyProject('Untitled home') === true && projects.getActiveId() === other);
+
+  // What counts as content.
+  check('null (never saved) is empty', projects.isEmptyDesign(null));
+  check('an underlay alone is content', !projects.isEmptyDesign({ walls: [], rooms: [], furniture: [], openings: [], background: { src: 'x' }, floorGeom: {} }));
+  check('furniture on an upper floor is content', !projects.isEmptyDesign({ walls: [], rooms: [], furniture: [], openings: [], background: null,
+    floorGeom: { a: { walls: [], rooms: [], furniture: [], openings: [], background: null }, b: { walls: [], rooms: [], furniture: [{}], openings: [], background: null } } }));
+} finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+
+// The screen calls the reuse before the gate, for import and for the New ways.
+{
+  const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
+  const imp = screen.indexOf("reuseEmptyProject('Imported plan')");
+  check('import tries the reuse before the projects:import wall', imp > 0 && imp < screen.indexOf("requirePro('projects', 'projects:import')"));
+  const blank = screen.indexOf("reuseEmptyProject('Untitled home')");
+  check('Start from scratch / with a room try the reuse before the projects:new wall', blank > 0 && blank < screen.indexOf("requirePro('projects', 'projects:new'"));
+}
+if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }
+console.log('\nall project-reuse checks passed');
+process.exit(0);
