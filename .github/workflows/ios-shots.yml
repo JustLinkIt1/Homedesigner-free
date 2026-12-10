@@ -1,0 +1,15 @@
+# iPhone App Store screenshots. The real workflow lives on claude/hd-ios; GitHub
+# only offers "Run workflow" for a workflow that also exists on the default
+# branch, so this stub is here. Run it with "Use workflow from": claude/hd-ios.
+name: iOS screenshots
+
+on:
+  workflow_dispatch:
+
+jobs:
+  shots:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "::error::This branch has no iOS app yet. Run the workflow from claude/hd-ios instead (Use workflow from)."
+          exit 1
