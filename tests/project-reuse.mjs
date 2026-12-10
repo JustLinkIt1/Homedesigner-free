@@ -89,15 +89,23 @@ try {
   await settle();
   check('...and the edit is kept', !projects.isEmptyDesign(projects.readProject(fresh)));
 
-  // An empty project that isn't the active one is still found.
+  // Only the active project, and only one created on this device this session.
   const other = projects.createProject('Imported plan');
   design().newProject();
   await settle();
   projects.setActiveId(sample);
-  check('an empty own project that is not active is reused', reuseEmptyProject('Untitled home') === true && projects.getActiveId() === other);
+  check('an empty project that is not the active one is not reused', reuseEmptyProject('Untitled home') === false && projects.getActiveId() === sample);
+  projects.setActiveId(other);
+  check('the active empty project created this session is reused', reuseEmptyProject('Untitled home') === true && projects.getActiveId() === other);
+  // A project that arrived by sync (not created here) is never reused, even if empty here.
+  const synced = 'synced-from-another-device';
+  localStorage.setItem('homedesigner.projects.index.v1', JSON.stringify([{ id: synced, name: 'Kitchen', updatedAt: 1 }, ...projects.listProjects()]));
+  projects.setActiveId(synced);
+  check('an empty synced project is not reused (its newer copy may still be on the way)', reuseEmptyProject('Imported plan') === false);
 
   // What counts as content.
   check('null (never saved) is empty', projects.isEmptyDesign(null));
+  check('an array or other odd shape is not empty (never overwritten)', !projects.isEmptyDesign([]) && !projects.isEmptyDesign('x'));
   check('an underlay alone is content', !projects.isEmptyDesign({ walls: [], rooms: [], furniture: [], openings: [], background: { src: 'x' }, floorGeom: {} }));
   check('furniture on an upper floor is content', !projects.isEmptyDesign({ walls: [], rooms: [], furniture: [], openings: [], background: null,
     floorGeom: { a: { walls: [], rooms: [], furniture: [], openings: [], background: null }, b: { walls: [], rooms: [], furniture: [{}], openings: [], background: null } } }));
