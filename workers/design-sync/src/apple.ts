@@ -17,7 +17,7 @@ import { decodeJwt, importPKCS8, SignJWT } from 'jose';
  * ones (App Review must be able to test Pro); they are never counted as sales.
  */
 
-export const APPLE_BUNDLE_ID = 'com.homedesigner.app';
+export const APPLE_BUNDLE_ID = 'com.homedesignerapp.app'; // com.homedesigner.app was already taken on the App Store
 
 /** The Pro ladder in App Store Connect (same ids as Google Play). */
 export const APPLE_PRO_PRODUCT_IDS: ReadonlySet<string> = new Set(['pro_lifetime', 'pro_monthly', 'pro_yearly']);

@@ -9,7 +9,7 @@ Apple's limits are in brackets.
 - **Name** [30]: Home Designer: Floor Plans 3D
   (if Apple says the name is taken: "HomeDesigner: Floor Plans 3D")
 - **Subtitle** [30]: Draw, furnish, walk through 3D
-- **Bundle ID**: com.homedesigner.app
+- **Bundle ID**: com.homedesignerapp.app (com.homedesigner.app was taken by another developer; the Android package name stays com.homedesigner.app)
 - **SKU**: homedesigner-ios
 - **Primary category**: Lifestyle. **Secondary**: Productivity
 - **Age rating**: answer "None" to every question → 4+
