@@ -6,7 +6,7 @@ import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
 import { requirePro } from '../lib/pro';
-import { replaceSoleProject } from '../lib/projectReplace';
+import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n } from '../lib/i18n';
 import { useAiCapabilities } from '../lib/aiCapabilities';
@@ -148,6 +148,12 @@ export default function ProjectsScreen({
   };
 
   const newProject = (then?: () => void) => {
+    // An own project that is still empty is reused, never walled (EXEC cycle 662).
+    if (reuseEmptyProject('Untitled home')) {
+      onOpenEditor();
+      then?.();
+      return;
+    }
     // Second-and-later projects are the Pro 'projects' feature.
     if (projects.countOwnProjects() >= 1 && !requirePro('projects', 'projects:new', replaceExit('projects:new', 'Untitled home', () => then?.()))) return;
     projects.createProject();
@@ -235,9 +241,13 @@ export default function ProjectsScreen({
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
-        if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
-        projects.createProject('Imported plan');
-        newProjectAction();
+        // A retry after closing the import dialog reuses the empty "Imported
+        // plan" it left behind instead of meeting the Pro wall (EXEC cycle 662).
+        if (!reuseEmptyProject('Imported plan')) {
+          if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
+          projects.createProject('Imported plan');
+          newProjectAction();
+        }
         onOpenEditor();
         onImport();
       },

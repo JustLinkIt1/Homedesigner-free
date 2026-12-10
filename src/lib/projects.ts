@@ -264,6 +264,36 @@ export function soleOwnProjectId(): string | null {
   return own.length === 1 ? own[0].id : null;
 }
 
+/** Whether a stored (or live) design holds nothing a user made: no walls,
+ *  rooms, furniture, openings or underlay on any floor. A project that was
+ *  never saved (null) is empty too. */
+export function isEmptyDesign(snap: unknown): boolean {
+  if (snap === null || snap === undefined) return true;
+  if (typeof snap !== 'object') return false;
+  const s = snap as {
+    walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown;
+    floorGeom?: Record<string, { walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown }>;
+  };
+  const bare = (g: { walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown }) =>
+    !(g.walls?.length) && !(g.rooms?.length) && !(g.furniture?.length) && !(g.openings?.length) && (g.background === null || g.background === undefined);
+  return bare(s) && Object.values(s.floorGeom ?? {}).every((g) => !!g && typeof g === 'object' && bare(g));
+}
+
+/** An own (non-sample) project that is still empty, for a new start (Import a
+ *  2D plan, Start from scratch, Start with a room) to reuse instead of creating
+ *  a second one (EXEC cycle 662): an import closed before a file was chosen
+ *  leaves an empty "Imported plan", and that must not use up the one free
+ *  project. The active project also has to be empty in the editor (`live`),
+ *  so an edit still waiting for its autosave is never thrown away. Prefers the
+ *  active project; null when there is none. */
+export function emptyOwnProjectId(live: unknown): string | null {
+  const samples = new Set(sampleIds());
+  const active = getActiveId();
+  const own = listProjects().filter((p) => !samples.has(p.id) && !isTombstoned(p.id));
+  const empty = own.filter((p) => isEmptyDesign(readJSON(projectKey(p.id))) && (p.id !== active || isEmptyDesign(live)));
+  return (empty.find((p) => p.id === active) ?? empty[0])?.id ?? null;
+}
+
 /** Re-stamp a project's card for a replace: new name, now as updatedAt, and no
  *  thumbnail (the old plan's picture must not outlive it; an empty plan has
  *  none to capture). Leaves the snapshot alone: the store's queued autosave

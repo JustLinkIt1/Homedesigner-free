@@ -24,3 +24,23 @@ export function replaceSoleProject(id: string, name: string): boolean {
   projects.resetProjectCard(id, name);
   return true;
 }
+
+/**
+ * A new start (Import a 2D plan, Start from scratch, Start with a room) reuses
+ * an own project that is still empty instead of creating a second one (EXEC
+ * cycle 662): closing the import dialog leaves an empty "Imported plan", and a
+ * retry must not meet the "Start a second design" Pro wall for it. Same in-place
+ * load as replaceSoleProject, but only ever on an empty project, so nothing is
+ * lost and the one-free-project rule is unchanged. Returns false, changing
+ * nothing, when there is no empty own project.
+ */
+export function reuseEmptyProject(name: string): boolean {
+  const design = useDesign.getState();
+  const id = projects.emptyOwnProjectId(design);
+  if (!id) return false;
+  projects.setActiveId(id);
+  design.newProject();
+  useDesign.getState().setProjectName(name);
+  projects.resetProjectCard(id, name);
+  return true;
+}
