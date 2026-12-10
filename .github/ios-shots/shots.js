@@ -34,6 +34,17 @@
     while (Date.now() < end) { var el = document.querySelector(sel); if (el) return el; await sleep(300); }
     throw new Error('timeout waiting for ' + sel);
   }
+  async function waitText(txt, gone, ms) {
+    var end = Date.now() + (ms || 240000);
+    while (Date.now() < end) { if ((document.body.innerText.indexOf(txt) >= 0) !== gone) return; await sleep(500); }
+    throw new Error('timeout waiting for text ' + (gone ? 'to go: ' : ': ') + txt);
+  }
+  async function view3d(on) {
+    var b = document.querySelector('.view-toggle button:nth-child(' + (on ? 2 : 1) + ')');
+    if (b && !b.classList.contains('active') && b.getAttribute('aria-pressed') !== 'true') b.click();
+    if (on) { await sleep(1500); await waitText('Loading 3D', true, 300000); await sleep(8000); }
+    else { await waitFor('.konvajs-content', 120000); await sleep(2500); }
+  }
   async function tryStep(label, fn) { try { await fn(); } catch (e) { await log('FAIL ' + label + ': ' + (e && e.message || e)); } }
   window.addEventListener('error', function (e) { log('PAGEERROR ' + e.message); });
   function design() { return window.useDesign && window.useDesign.getState(); }
@@ -61,10 +72,13 @@
     }
     await waitFor('.hs-show-card'); await sleep(3500);
     await shot('02-templates');
-    document.querySelector('.hs-show-card').click(); await sleep(1500);
-    var prim = document.querySelectorAll('button.hs-btn.is-primary'); prim[prim.length - 1].click();
-    await waitFor('.toolbar'); await sleep(4000);
+    document.querySelector('.hs-show-card').click(); await sleep(4000);
+    await shot('09-showcase');
+    var prim = Array.prototype.filter.call(document.querySelectorAll('button.hs-btn.is-primary'), function (b) { return /Start with this home/.test(b.textContent); });
+    (prim[prim.length - 1] || document.querySelectorAll('button.hs-btn.is-primary')[0]).click();
+    await waitFor('.view-toggle', 180000); await log('editor open'); await sleep(4000);
     await tryStep('2d', async function () {
+      await view3d(false);
       var box = document.querySelector('.konvajs-content').getBoundingClientRect();
       var W = 1800, D = 1500, m = 150, z = box.width / (W + 2 * m), cy = box.height * 0.47;
       design().setViewport({ x: m * z, y: cy - (D / 2) * z }, z);
@@ -84,8 +98,7 @@
       if (close) close.click();
       await sleep(800);
     });
-    document.querySelector('.view-toggle button:nth-child(2)').click();
-    await sleep(15000);
+    await tryStep('3d-load', async function () { await view3d(true); await log('3d loaded'); });
     await tryStep('doll', async function () { sun(15, true); orbit(25, 52, 34, [9, 0, 8.5]); clean(); hidePucks(); await sleep(5000); await shot('05-3d-doll'); });
     await tryStep('aerial', async function () { sun(15, false); orbit(25, 30, 40, [9, 1, 8.5]); clean(); hidePucks(); await sleep(5000); await shot('06-3d-aerial'); });
     await tryStep('render', async function () {
