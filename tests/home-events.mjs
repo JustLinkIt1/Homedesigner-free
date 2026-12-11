@@ -1,4 +1,4 @@
-// The home screen's anonymous events (1.22.89, EXEC cycle 653): `home` with
+// The home screen's anonymous events (1.22.95, EXEC cycle 653): `home` with
 // tab:<tab>, news:<feed article id> or action:<feed target>, and the `feed`
 // Pro wall. Client shapes, client/worker parity, and the wiring in the screens.
 //

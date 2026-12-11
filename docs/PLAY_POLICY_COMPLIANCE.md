@@ -87,7 +87,7 @@ answers are in the Data safety notes for 1.22.43):
    `billing_error:3:<reason>`, reason one of blocked, api_v3, store_old, signed_out, country,
    no_service, busy, empty, other. The phone reads Play's debug message to pick
    the reason; the message itself is never sent. Still app-interaction data.
-   The 15th, `home` (1.22.89), counts use of the home screen and carries only
+   The 15th, `home` (1.22.95), counts use of the home screen and carries only
    `tab:<home|templates|projects|settings>` (the user moved to that tab, once per
    tab per session; not the tab the app opens on), `news:<article id>` (a news
    article was opened, once per article per session; the id comes from our own
@@ -95,7 +95,7 @@ answers are in the Data safety notes for 1.22.43):
    `[a-z0-9][a-z0-9-]{0,39}` is sent as `news:other`) or `action:<target>` (an
    article's button or "Try it" row was tapped; target one of templates,
    projects, pro, template:courtyard, template:modern). Never text the user
-   typed, no project names, no ids of the user. Since 1.22.89 the Pro wall
+   typed, no project names, no ids of the user. Since 1.22.95 the Pro wall
    opened from an article also has its own source, `feed` (`pro_wall_shown`
    `feed`; `pro_wall_action` `buy_tap:feed`, `later:feed`, `sheet:feed`). Still
    app-interaction data: no new Data safety type.

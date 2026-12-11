@@ -17,7 +17,7 @@ export type HdEventName =
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home';
 
-// `home` (1.22.89, EXEC cycle 653): use of the home screen added in 1.22.88.
+// `home` (1.22.95, EXEC cycle 653): use of the home screen added in 1.22.88.
 // Only fixed shapes: `tab:<tab>` (the user moved to that tab; not the tab the
 // app opened on), `news:<article id>` (a news card was opened; the id comes from
 // our own feed file, public/feed/v1/<lang>.json, never from the user),
@@ -374,7 +374,7 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'ai_points' && !AI_POINTS_DETAILS.includes(detail ?? '')) return;
     // And for sun (1.22.79): only that the 3D "Time of day" slider was moved, never the time.
     if (event === 'sun' && detail !== 'moved') return;
-    // And for home (1.22.89): only tab:/news:/action: in their fixed shapes, never free text.
+    // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {
       const key = opts.once === 'detail' ? `${event}|${detail ?? ''}` : event;

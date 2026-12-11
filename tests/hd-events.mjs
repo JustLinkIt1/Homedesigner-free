@@ -84,7 +84,7 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 15 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home'), 'fifteen event names (home since 1.22.89), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 15 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home'), 'fifteen event names (home since 1.22.95), pro_checkout among them');
   // 1.22.79: sun, the 3D "Time of day" slider was moved. Detail 'moved' and nothing else.
   {
     const sunInstall = '2f7c9e1b-5a3d-4b86-9e02-c4d8a1f6b3e5';
@@ -167,15 +167,15 @@ try {
     'later:other',
     // 1.22.85: the buy tap reached the Play sheet, by wall; never the outcome.
     ...wallFrom.map((f) => `sheet:${f.toLowerCase()}`), 'sheet:other',
-    // 1.22.86: code 3 (BILLING_UNAVAILABLE) with a fixed reason picked on the phone (blocked, api_v3: 1.22.94).
+    // 1.22.86: code 3 (BILLING_UNAVAILABLE) with a fixed reason picked on the phone (blocked, api_v3: 1.22.95).
     ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
   ];
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 121 details (feed wall since 1.22.89, blocked/api_v3 since 1.22.94)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 121 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 119 details are more than one install may send in a day (60): use three.
+    // 121 details are more than one install may send in a day (60): use three.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {
@@ -200,7 +200,7 @@ try {
     await bad({ ...good, events: [{ event: 'pro_wall_action', detail }] }, `pro_wall_action ${detail} is rejected (sheet carries the wall only, never an outcome or product)`);
   }
   await bad({ ...good, events: [{ event: 'export', detail: 'png' }, { event: 'pro_wall_action', detail: 'billing_error:4.99' }] }, 'one bad pro_wall_action detail rejects the whole batch');
-  // 1.22.89: home, the home screen. tab:<tab>, news:<feed article id> or action:<feed target>; nothing else.
+  // 1.22.95: home, the home screen. tab:<tab>, news:<feed article id> or action:<feed target>; nothing else.
   {
     const homeInstall = '4d8a2c6e-1b9f-4e37-a5c0-8f3d7b1e2a69';
     const fixed = ['tab:home', 'tab:templates', 'tab:projects', 'tab:settings', 'news:other',
