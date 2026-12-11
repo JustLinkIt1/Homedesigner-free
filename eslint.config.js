@@ -20,6 +20,8 @@ export default tseslint.config(
       'dist/**', 'site-dist/**', 'android/**', 'ios/**', 'native/**', 'node_modules/**', '.claude/**',
       '**/.wrangler/**',
       'tools/**', 'scripts/**', 'tests/**', '*.config.*',
+      // Injected into the simulator's Safari by the App Store screenshot workflow.
+      '.github/ios-shots/**',
       // Third-party three.js copied in for the landing page's 3D house.
       'site/assets/vendor/**',
     ],
