@@ -251,6 +251,8 @@ check('a dialog can keep the keyboard closed by naming its own first focus',
   const signedOut = dialog.slice(dialog.indexOf('{!account ? ('), dialog.indexOf(') : (', dialog.indexOf('{!account ? (')));
   check('signed out, the dialog shows the form', signedOut.includes('{form}'));
   check('signed out, there is no separate sign-in-only screen', !signedOut.includes("t('Sign in with Google')"));
+  check('signed out, the intro no longer says sign in to start (R17)', !signedOut.includes('Sign in to start') && signedOut.includes("t('Answer a few questions, describe your home, and get a floor plan you can edit.')"));
+  check('signed out, the free-points line sits under Create plan (R17)', /run\(signIn\)\}>\{t\('Create plan'\)\}<\/button>\s*\)\}\s*<\/div>\s*\{\/\*[^*]*\*\/\}\s*\{!account && <p className="ai-fineprint">\{t\('Free points: 1 AI plan \+ 1 AI edit'\)\}/.test(dialog));
   const form = dialog.slice(dialog.indexOf('const form = ('), dialog.indexOf('  );', dialog.indexOf('const form = (')));
   check('signed out, Create plan runs Google sign-in and is not priced',
     /account \? \([\s\S]*request\(\{\}\)[\s\S]*\) : \([\s\S]*run\(signIn\)\}>\{t\('Create plan'\)\}/.test(form));
