@@ -289,6 +289,8 @@ function readSource(): Promise<string> {
         const host = typeof location !== 'undefined' ? location.hostname : '';
         return webSourceFor(Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV), host);
       }
+      // The App Store has no install referrer: every iOS install is 'ios'.
+      if (Capacitor.getPlatform() === 'ios') return 'ios';
       try {
         const cached = localStorage.getItem(SOURCE_KEY);
         if (cached) return cached;

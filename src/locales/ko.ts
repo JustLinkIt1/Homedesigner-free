@@ -1285,6 +1285,7 @@ export const KO: Record<string, string> = {
   'Pictures': '사진',
   'What happens next': '다음 단계',
   'More projects, floors, styles and AI plans.': '더 많은 프로젝트, 층, 스타일, AI 도면.',
+  'More projects, floors and styles.': '더 많은 프로젝트, 층, 스타일.',
   'Templates are always open.': '템플릿은 언제나 열 수 있습니다.',
   'Could not open that home. Check your connection and try again.': '이 집을 열 수 없습니다. 연결을 확인하고 다시 시도하세요.',
   'Projects': '프로젝트',

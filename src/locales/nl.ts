@@ -1285,6 +1285,7 @@ export const NL: Record<string, string> = {
   'Pictures': 'Afbeeldingen',
   'What happens next': 'Wat er daarna gebeurt',
   'More projects, floors, styles and AI plans.': 'Meer projecten, verdiepingen, stijlen en AI-ontwerpen.',
+  'More projects, floors and styles.': 'Meer projecten, verdiepingen en stijlen.',
   'Templates are always open.': 'Sjablonen zijn altijd open.',
   'Could not open that home. Check your connection and try again.': 'Dat huis kon niet worden geopend. Controleer je verbinding en probeer het opnieuw.',
   'Projects': 'Projecten',

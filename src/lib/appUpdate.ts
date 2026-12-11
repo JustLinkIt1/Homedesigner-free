@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { APP_VERSION } from './appInfo';
 import { isNative } from './native';
+import { isIosApp } from './platform';
 
 /**
  * "There's a new version" on startup.
@@ -141,6 +142,11 @@ export async function applyUpdate(): Promise<void> {
     // Reload from the network rather than the bfcache, or we come back to the
     // same bundle we are trying to leave.
     location.reload();
+    return;
+  }
+  if (isIosApp()) {
+    // iOS has no in-app update: the App Store page is the update.
+    await openStoreListing();
     return;
   }
   store.set({ busy: true });

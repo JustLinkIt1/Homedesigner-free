@@ -29,6 +29,7 @@ import {
   knowsNewChatOps, logUnmet, sanitizeChat,
 } from './ai-chat';
 import { stripeSignatureValid } from './stripe';
+import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
 import {
@@ -58,6 +59,11 @@ interface Env {
   REVENUECAT_PRO_ENTITLEMENT_ID?: string;
   /** JSON key for a Play Console service account with order/purchase access. */
   GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: string;
+  /** App Store Server API (iOS purchases): an In-App Purchase key from App
+   *  Store Connect. Without all three, /v1/apple/* answer 503. */
+  APPLE_IAP_KEY_ID?: string;
+  APPLE_IAP_ISSUER_ID?: string;
+  APPLE_IAP_PRIVATE_KEY?: string;
   FAL_KEY: string;
   /** Explicit rollout/circuit-breaker switch. Unset leaves paid generation off. */
   AI_RENDER_ENABLED?: string;
@@ -604,6 +610,88 @@ async function linkPlayPurchaseRequest(
     isPro = true;
   }
   return json(request, { isPro });
+}
+
+// --- App Store (iOS) purchases: the twin of the Play routes above. -------------
+
+async function persistAppleVerification(env: Env, result: AppleVerification): Promise<void> {
+  if (!result.originalTransactionId || !result.productId || !result.transactionId) return;
+  const now = Date.now();
+  await env.COMMUNITY.prepare(
+    `INSERT INTO apple_purchases
+      (original_transaction_id, transaction_id, product_id, purchased_at, expires_at, environment, status, last_verified_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT(original_transaction_id) DO UPDATE SET
+       transaction_id = excluded.transaction_id,
+       product_id = excluded.product_id,
+       purchased_at = COALESCE(apple_purchases.purchased_at, excluded.purchased_at),
+       expires_at = excluded.expires_at,
+       environment = excluded.environment,
+       status = excluded.status,
+       last_verified_at = excluded.last_verified_at`,
+  ).bind(
+    result.originalTransactionId, result.transactionId, result.productId, result.purchasedAt,
+    result.expiresAt, result.environment, result.active ? 'active' : 'revoked', now,
+  ).run();
+}
+
+async function verifyAndPersistApple(env: Env, transactionId: string): Promise<AppleVerification> {
+  const result = await verifyAppleTransaction(env, transactionId);
+  await persistAppleVerification(env, result);
+  return result;
+}
+
+async function verifyApplePurchaseRequest(request: Request, env: Env): Promise<Response> {
+  if (!appleConfigured(env)) return json(request, { error: 'App Store verification is not configured.' }, 503);
+  const length = Number(request.headers.get('Content-Length') ?? 0);
+  if (length > 2_000) return json(request, { error: 'Payload too large' }, 413);
+  const body = await request.json().catch(() => ({})) as { transactionId?: unknown };
+  if (!validTransactionId(body.transactionId)) return json(request, { error: 'Invalid transaction id' }, 400);
+  const result = await verifyAndPersistApple(env, body.transactionId);
+  return json(request, { active: result.active, productId: result.productId });
+}
+
+async function linkApplePurchaseRequest(request: Request, env: Env, subject: string): Promise<Response> {
+  if (!appleConfigured(env)) return json(request, { error: 'App Store verification is not configured.' }, 503);
+  const body = await request.json().catch(() => ({})) as { transactionIds?: unknown };
+  if (!Array.isArray(body.transactionIds) || body.transactionIds.length === 0 || body.transactionIds.length > 10
+    || !body.transactionIds.every(validTransactionId)) {
+    return json(request, { error: 'Invalid transaction ids' }, 400);
+  }
+  let isPro = false;
+  for (const transactionId of [...new Set(body.transactionIds as string[])]) {
+    const result = await verifyAndPersistApple(env, transactionId);
+    if (!result.active || !result.originalTransactionId) continue;
+    const linked = await env.COMMUNITY.prepare(
+      `UPDATE apple_purchases SET account_subject = ?, linked_at = ?
+       WHERE original_transaction_id = ? AND (account_subject IS NULL OR account_subject = ?)`,
+    ).bind(subject, Date.now(), result.originalTransactionId, subject).run();
+    if ((linked.meta.changes ?? 0) === 0) {
+      return json(request, { error: 'This App Store purchase is linked to another account.' }, 409);
+    }
+    isPro = true;
+  }
+  return json(request, { isPro });
+}
+
+async function appleEntitled(env: Env, subject: string): Promise<boolean> {
+  const rows = await env.COMMUNITY.prepare(
+    `SELECT original_transaction_id, transaction_id, last_verified_at, expires_at
+     FROM apple_purchases WHERE account_subject = ? AND status = 'active'`,
+  ).bind(subject).all<{ original_transaction_id: string; transaction_id: string; last_verified_at: number; expires_at: number | null }>();
+  for (const row of rows.results) {
+    const fresh = Date.now() - row.last_verified_at <= PLAY_VERIFY_CACHE_MS;
+    const unexpired = row.expires_at == null || row.expires_at > Date.now();
+    if (fresh && unexpired) return true;
+    if (!appleConfigured(env)) return unexpired;
+    try {
+      if ((await verifyAndPersistApple(env, row.transaction_id)).active) return true;
+    } catch {
+      // Apple unavailable: keep the last verified grant rather than lock a buyer out.
+      if (unexpired) return true;
+    }
+  }
+  return false;
 }
 
 type FalEndpoint =
@@ -1203,6 +1291,7 @@ async function pointsState(request: Request, env: Env, identity: AuthIdentity): 
  *  entitlement endpoint gives, so it is derived the same way. */
 async function isProSubject(env: Env, subject: string): Promise<boolean> {
   if (await playEntitled(env, subject)) return true;
+  if (await appleEntitled(env, subject).catch(() => false)) return true;
   try {
     return await revenueCatEntitled(env, subject);
   } catch {
@@ -2067,6 +2156,8 @@ async function playEntitled(env: Env, subject: string): Promise<boolean> {
 async function entitlement(request: Request, env: Env, subject: string): Promise<Response> {
   const play = await playEntitled(env, subject);
   if (play) return json(request, { isPro: true, source: 'google_play' });
+  const apple = await appleEntitled(env, subject).catch(() => false);
+  if (apple) return json(request, { isPro: true, source: 'app_store' });
   try {
     const web = await revenueCatEntitled(env, subject);
     return json(request, { isPro: web, source: web ? 'web_billing' : null });
@@ -2083,6 +2174,19 @@ export default {
     // A Play receipt must be verified and acknowledged even when the buyer has
     // not created an app account yet. The token is checked with Google before
     // any grant is returned; linking it to a person remains authenticated.
+    // The App Store twin of /v1/play/verify: no sign-in, the transaction id is
+    // checked with Apple before anything is recorded or returned.
+    if (request.method === 'POST' && url.pathname === '/v1/apple/verify') {
+      const ip = request.headers.get('CF-Connecting-IP') ?? 'anon';
+      const { success } = await env.USER_WRITE_LIMITER.limit({ key: `ip:${ip}:apple-verify` });
+      if (!success) return json(request, { error: 'Too many requests' }, 429, { 'Retry-After': '60' });
+      try {
+        return await verifyApplePurchaseRequest(request, env);
+      } catch {
+        return json(request, { error: 'The App Store could not verify this purchase.' }, 502);
+      }
+    }
+
     if (request.method === 'POST' && url.pathname === '/v1/play/verify') {
       const ip = request.headers.get('CF-Connecting-IP') ?? 'anon';
       const { success } = await env.USER_WRITE_LIMITER.limit({ key: `ip:${ip}:play-verify` });
@@ -2222,6 +2326,13 @@ export default {
       }
       if (request.method === 'POST' && url.pathname === '/v1/play/link') {
         return await linkPlayPurchaseRequest(request, env, identity.subject);
+      }
+      if (request.method === 'POST' && url.pathname === '/v1/apple/link') {
+        try {
+          return await linkApplePurchaseRequest(request, env, identity.subject);
+        } catch {
+          return json(request, { error: 'The App Store could not verify this purchase.' }, 502);
+        }
       }
       if (url.pathname === '/v1/email-consent' && (request.method === 'GET' || request.method === 'POST')) {
         const result = request.method === 'GET'

@@ -110,8 +110,10 @@
 
     <h2>Purchases</h2>
     <p>
-      The optional Pro upgrade can be bought in two places, and they involve different companies.
-      In the Android app the purchase is processed by <strong>Google Play</strong>. On the web it
+      The optional Pro upgrade can be bought in three places, and they involve different companies.
+      In the Android app the purchase is processed by <strong>Google Play</strong>. In the iPhone
+      app it is processed by <strong>Apple's App Store</strong>
+      (<a href="https://www.apple.com/legal/privacy/" rel="noopener">Apple privacy policy</a>). On the web it
       is processed by <strong>Stripe</strong>
       (<a href="https://stripe.com/privacy" rel="noopener">Stripe privacy policy</a>) through a
       checkout page hosted by RevenueCat. <strong>We never see or store your card details</strong>
@@ -120,7 +122,9 @@
     <p>
       For Android purchases, our server verifies the purchase with Google Play and keeps our own
       record: the purchase token, order ID, product, purchase time and, if you are signed in, a
-      link to your account. For web Pro purchases, a record is held by our billing provider,
+      link to your account. For iPhone purchases, our server verifies the purchase with Apple and
+      keeps the same kind of record: Apple's transaction IDs, the product, purchase and expiry
+      times and whether it is still active. Apple does not tell us who you are. For web Pro purchases, a record is held by our billing provider,
       RevenueCat
       (<a href="https://www.revenuecat.com/privacy" rel="noopener">RevenueCat privacy policy</a>).
       We also query RevenueCat with a namespaced version of your Google account identifier to

@@ -896,7 +896,7 @@ const reset = (isPro) => {
     && dbuy.split('opts.onSheet').length - 1 === 2 && dbuy.split('notePlaySheet(').length - 1 === 2);
   const owned = dbuy.slice(sentinel, ok);
   check('sheet: a timed-out sheet later found owned is not counted', owned.includes('this.owned()') && !owned.includes('notePlaySheet') && !owned.includes('onSheet'));
-  const web = whole.slice(whole.indexOf('export class WebRevenueCatProvider'));
+  const web = whole.slice(whole.indexOf('export class WebRevenueCatProvider'), whole.indexOf('export function applePlansFromProducts'));
   const rc = whole.slice(whole.indexOf('class RevenueCatProvider'), whole.indexOf('class DirectPlayProvider'));
   check('sheet: neither the web provider nor the legacy RevenueCat provider calls onSheet', !web.includes('onSheet') && !rc.includes('onSheet'));
   check('sheet: onSheet takes no arguments, so it cannot carry an outcome', /onSheet\?: \(\) => void;/.test(whole));

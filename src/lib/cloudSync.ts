@@ -95,6 +95,40 @@ export async function linkPlayPurchases(purchaseTokens: string[]): Promise<boole
   return result.isPro === true;
 }
 
+/** Ask the Worker to confirm an App Store transaction with Apple (no sign-in
+ * needed, like verifyPlayPurchase). The transaction id is checked with the App
+ * Store Server API; nothing the device says about it is trusted. */
+export async function verifyApplePurchase(transactionId: string): Promise<boolean> {
+  if (!isCloudSyncConfigured()) {
+    throw new Error('Purchase verification is not configured in this build.');
+  }
+  const response = await fetchWithTimeout(`${SYNC_URL}/v1/apple/verify`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ transactionId }),
+  });
+  const result = await response.json().catch(() => ({})) as { active?: boolean; error?: string };
+  if (!response.ok) throw new Error(result.error || `Purchase verification failed (${response.status}).`);
+  return result.active === true;
+}
+
+/** Attach App Store transactions to the signed-in account (cross-platform Pro). */
+export async function linkApplePurchases(transactionIds: string[]): Promise<boolean> {
+  if (!isCloudSyncConfigured() || transactionIds.length === 0) return false;
+  const token = await getGoogleIdToken();
+  const response = await fetchWithTimeout(`${SYNC_URL}/v1/apple/link`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ transactionIds: [...new Set(transactionIds)].slice(0, 10) }),
+  });
+  const result = await response.json().catch(() => ({})) as { isPro?: boolean; error?: string };
+  if (!response.ok) throw new Error(result.error || `Purchase linking failed (${response.status}).`);
+  return result.isPro === true;
+}
+
 export async function syncProjects(): Promise<number> {
   if (!isCloudSyncConfigured()) return 0;
   if (syncPromise) return syncPromise;

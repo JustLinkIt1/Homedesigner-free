@@ -1285,6 +1285,7 @@ export const JA: Record<string, string> = {
   'Pictures': '画像',
   'What happens next': 'この後の流れ',
   'More projects, floors, styles and AI plans.': 'プロジェクト、階、スタイル、AIプランをもっと。',
+  'More projects, floors and styles.': 'プロジェクト、階、スタイルをもっと。',
   'Templates are always open.': 'テンプレートはいつでも開けます。',
   'Could not open that home. Check your connection and try again.': 'この家を開けませんでした。接続を確認して、もう一度お試しください。',
   'Projects': 'プロジェクト',

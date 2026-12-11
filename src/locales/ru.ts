@@ -1285,6 +1285,7 @@ export const RU: Record<string, string> = {
   'Pictures': 'Изображения',
   'What happens next': 'Что дальше',
   'More projects, floors, styles and AI plans.': 'Больше проектов, этажей, стилей и ИИ-планов.',
+  'More projects, floors and styles.': 'Больше проектов, этажей и стилей.',
   'Templates are always open.': 'Шаблоны всегда доступны.',
   'Could not open that home. Check your connection and try again.': 'Не удалось открыть этот дом. Проверьте соединение и попробуйте ещё раз.',
   'Projects': 'Проекты',

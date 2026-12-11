@@ -1,5 +1,6 @@
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { Capacitor } from '@capacitor/core';
+import { accountsAvailable } from './platform';
 
 export interface GoogleAccount {
   /** Stable Google OpenID subject. Never use the mutable email as identity. */
@@ -88,6 +89,8 @@ function tokenIsFresh(token: string): boolean {
 }
 
 export function isGoogleSignInConfigured(): boolean {
+  // The iOS app has no accounts yet (platform.ts): no sign-in anywhere.
+  if (!accountsAvailable()) return false;
   return GOOGLE_WEB_CLIENT_ID.endsWith('.apps.googleusercontent.com');
 }
 
