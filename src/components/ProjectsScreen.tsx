@@ -241,9 +241,7 @@ export default function ProjectsScreen({
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
-        // A retry after closing the import dialog reuses the empty "Imported
-        // plan" it left behind instead of meeting the Pro wall (EXEC cycle 662).
-        if (!reuseEmptyProject('Imported plan')) {
+        if (!reuseEmptyProject('Imported plan')) { // a retry reuses the empty project (cycle 662)
           if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
           projects.createProject('Imported plan');
           newProjectAction();
