@@ -1,5 +1,6 @@
 import UIKit
 import Capacitor
+import WebKit
 
 @UIApplicationMain
 class AppDelegate: UIResponder, UIApplicationDelegate {
@@ -46,4 +47,33 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
         return ApplicationDelegateProxy.shared.application(application, continue: userActivity, restorationHandler: restorationHandler)
     }
 
+}
+
+/// Capacitor's web view, plus one line of JavaScript before the page loads:
+/// the device's model id (e.g. "iPad11,6"). iOS WebKit reports every GPU as
+/// "Apple GPU", so src/lib/perfTier.ts grades 3D quality from the model id
+/// instead (an A12 iPad on medium quality lagged, 11 Dec 2026).
+class HDBridgeViewController: CAPBridgeViewController {
+    override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
+        let config = super.webViewConfiguration(for: instanceConfiguration)
+        let model = HDBridgeViewController.modelIdentifier()
+            .replacingOccurrences(of: "\\", with: "")
+            .replacingOccurrences(of: "'", with: "")
+        let script = WKUserScript(source: "window.__HD_MODEL='\(model)';",
+                                  injectionTime: .atDocumentStart,
+                                  forMainFrameOnly: true)
+        config.userContentController.addUserScript(script)
+        return config
+    }
+
+    static func modelIdentifier() -> String {
+        if let sim = ProcessInfo.processInfo.environment["SIMULATOR_MODEL_IDENTIFIER"] {
+            return sim
+        }
+        var info = utsname()
+        uname(&info)
+        return withUnsafePointer(to: &info.machine) {
+            $0.withMemoryRebound(to: CChar.self, capacity: 1) { String(cString: $0) }
+        }
+    }
 }

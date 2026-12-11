@@ -54,6 +54,42 @@ const isTouch = () =>
  * cannot perturb the renderer — and the user can always override in Settings.
  */
 
+/**
+ * iOS: WebKit names every GPU "Apple GPU", and hardwareConcurrency/deviceMemory
+ * say little, so the native shell (HDBridgeViewController in AppDelegate.swift)
+ * hands us the model id, e.g. "iPad11,6", and we grade by chip. An iPad 8th gen
+ * (A12) on 'mid' (shadows at full retina size on a 10" screen) lagged, 11 Dec 2026.
+ *   iPhone: A15+ (iPhone14,x and up) high, A13/A14 mid, older low.
+ *   iPad: M-series high; A12X/Z, A14, A15, A16, A17 Pro mid; A13 and older low.
+ * Returns null when the id is missing or not one we know.
+ */
+export function iosTierForModel(model: string): PerfTier | null {
+  const m = /^(iPhone|iPad)(\d+),(\d+)$/.exec(model);
+  if (!m) return null;
+  const major = Number(m[2]);
+  const minor = Number(m[3]);
+  if (m[1] === 'iPhone') {
+    if (major >= 14) return 'high';
+    if (major >= 12) return 'mid';
+    return 'low';
+  }
+  if (major <= 7) return 'low';
+  if (major === 8) return 'mid'; // A12X / A12Z iPad Pro
+  if (major <= 12) return 'low'; // A12 (iPad 8th gen, Air 3, mini 5), A13 (iPad 9th gen)
+  if (major === 13) return [1, 2, 18, 19].includes(minor) ? 'mid' : 'high'; // A14 Air 4 / iPad 10th gen vs M1
+  if (major === 14) return minor <= 2 ? 'mid' : 'high'; // mini 6 (A15) vs M2
+  if (major === 15) return minor >= 7 ? 'mid' : 'high'; // iPad 11th gen (A16) vs Air M3
+  if (major === 16) return minor <= 2 ? 'mid' : 'high'; // mini A17 Pro vs M4
+  return 'high';
+}
+
+function iosModel(): string {
+  const w = typeof window !== 'undefined' ? (window as Window & { __HD_MODEL?: string }) : undefined;
+  return w?.__HD_MODEL ?? '';
+}
+
+const isIPad = () => iosModel().startsWith('iPad');
+
 let detected: PerfTier | null = null;
 
 export function autoTierForDevice({
@@ -83,6 +119,11 @@ export function detectTier(): PerfTier {
   if (detected) return detected;
 
   if (typeof navigator === 'undefined') return (detected = 'high');
+
+  if (Capacitor.getPlatform() === 'ios') {
+    const byModel = iosTierForModel(iosModel());
+    if (byModel) return (detected = byModel);
+  }
 
   const cores = navigator.hardwareConcurrency ?? 0;
   // Non-standard but widely available on Chrome/Android, which is our main target.
@@ -118,7 +159,7 @@ export interface TierCaps {
   maxDpr: number;
 }
 
-export function tierCaps(tier: PerfTier, touch = isTouch()): TierCaps {
+export function tierCaps(tier: PerfTier, touch = isTouch(), ipad = isIPad()): TierCaps {
   switch (tier) {
     case 'low':
       return {
@@ -130,7 +171,8 @@ export function tierCaps(tier: PerfTier, touch = isTouch()): TierCaps {
       return {
         tier, shadows: true, shadowMapSize: 1024, softShadows: false,
         contactShadows: true, post: false, envResolution: 128,
-        derivedNormals: true, maxDpr: 2,
+        // A 10-13" iPad at full retina size is ~3.5 million pixels a frame.
+        derivedNormals: true, maxDpr: ipad ? 1.5 : 2,
       };
     default:
       return {
