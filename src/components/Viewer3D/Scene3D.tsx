@@ -10,7 +10,7 @@ import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
-import { activeTier, tierCaps } from '../../lib/perfTier';
+import { activeTier, markStruggled, tierCaps } from '../../lib/perfTier';
 import { Capacitor } from '@capacitor/core';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
 import { formatLength } from '../../lib/units';
@@ -1060,6 +1060,34 @@ function FrameCap({ active }: { active: boolean }) {
 }
 
 /**
+ * Safety net for the GPU guess (1.22.94): on a phone Auto put above 'low', a
+ * gap of 2.5 s between animation frames while the app is on screen means the
+ * GPU stalled (the same stall that becomes an ANR at 5 s). The device is then
+ * remembered as struggling and Auto gives it 'low' from the next launch on;
+ * the canvas's context settings cannot change while it is open.
+ */
+const FREEZE_MS = 2500;
+
+function FreezeWatch() {
+  useEffect(() => {
+    let last = performance.now();
+    let raf = 0;
+    let done = false;
+    const onVisible = () => { last = performance.now(); };
+    const tick = (now: number) => {
+      if (document.hidden) last = now;
+      else if (now - last > FREEZE_MS && !done) { done = true; markStruggled(); }
+      last = now;
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener('visibilitychange', onVisible); };
+  }, []);
+  return null;
+}
+
+/**
  * First-3D freeze fix (1.22.49): three compiles each material's shader
  * synchronously inside the first frame (getProgramInfoLog blocks the main
  * thread ~28 s on an Intel HD 530). Canvas frameloop is held at 'never' until
@@ -1379,6 +1407,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         scheduleInteractEnd();
       }}
     >
+    {CAP_CONTINUOUS_FPS && caps.tier !== 'low' && compiled && !contextLost && <FreezeWatch />}
     {/* Unmounted while the context is lost. three.js keeps drawing against the
         dead context otherwise and throws on its null attributes — the view is
         already blank at that point, so there is nothing to preserve. */}

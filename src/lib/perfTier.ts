@@ -45,14 +45,84 @@ const isTouch = () =>
   window.matchMedia('(pointer: coarse)').matches;
 
 /**
- * NB: we deliberately do NOT sniff `WEBGL_debug_renderer_info` here.
- * Doing so means creating a throwaway WebGL context during render, and this app
- * already runs several live canvases at once (the main scene plus a preview
- * canvas per catalog item). Browsers cap concurrent contexts, and the extra
- * create/lose churn destabilised the catalog list badly enough to fail the smoke
- * suite. Core count, memory and pointer type are coarser but cost nothing and
- * cannot perturb the renderer — and the user can always override in Settings.
+ * GPU detection (1.22.94), ported from Battle Crew's deviceProfile.ts, where it
+ * brought the Android ANR rate down.
+ *
+ * Play vitals (Dec 2026) traced HomeDesigner's ANRs to the WebView's GPU thread
+ * stalling in the phone's driver: PowerVR GE8320-class parts (POCO C61, Oppo
+ * A17, Itel P40, Redmi A2), small Malis and old Adrenos. CPU count and RAM do
+ * not find those GPUs, the GPU's own name does. So the native app asks WebGL
+ * for it ONCE, at startup before any canvas exists (primeGpuName in main.tsx),
+ * and keeps it in localStorage, so later launches create no extra context at
+ * all. That is what keeps clear of the old problem here: a throwaway context
+ * created during render, next to the live catalog canvases, destabilised the
+ * catalog list.
+ *
+ * Android Auto: a GPU on the strong list (and not a 4 GB phone) gets full touch
+ * quality; everything else, including an unknown GPU, stays on low. A device
+ * whose 3D view froze once (markStruggled) drops to low for good. Settings can
+ * still overrule all of it.
  */
+export const WEAK_GPU = /PowerVR|Mali-(4\d\d|T\d+|G31|G51|G52|G57 MC[12]|G7[12](?! MP(?:[5-9]|\d\d)))\b|Adreno \(TM\) (3\d\d|4\d\d|50\d|51\d|53\d|60\d|61[0-2])\b/i;
+/** Snapdragon 845+ (Adreno 630+), Mali G76/G77/G78, big G71/G72, G6xx-G9xx
+ * from MC3 up (Dimensity 8000/9000, Tensor), Immortalis and Samsung Xclipse. */
+export const GOOD_GPU = /Adreno \(TM\) (6[3-9]\d|[7-9]\d\d)\b|Mali-G(7[6-9]|7[12] MP(?:[5-9]|\d\d))\b|Mali-G[6-9]\d\d(?! MC[12]\b)|Immortalis|Xclipse/i;
+
+const GPU_KEY = 'hd-gpu';
+const STRUGGLED_KEY = 'hd-gpu-struggled';
+let gpuName: string | undefined;
+
+/** The GPU's name as WebGL reports it; '' where it will not say. */
+export function gpuRenderer(): string {
+  if (gpuName !== undefined) return gpuName;
+  try {
+    const cached = localStorage.getItem(GPU_KEY);
+    if (cached) return (gpuName = cached);
+  } catch {
+    /* private mode */
+  }
+  gpuName = '';
+  try {
+    const canvas = document.createElement('canvas');
+    const gl = (canvas.getContext('webgl') ?? canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
+    if (gl) {
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      gpuName = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER) ?? '');
+      gl.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  } catch {
+    /* no WebGL */
+  }
+  try {
+    if (gpuName) localStorage.setItem(GPU_KEY, gpuName);
+  } catch {
+    /* private mode */
+  }
+  return gpuName;
+}
+
+/** Call once at startup, before React mounts any canvas (native Android only). */
+export function primeGpuName(): void {
+  if (typeof document === 'undefined' || Capacitor.getPlatform() !== 'android') return;
+  gpuRenderer();
+}
+
+function struggled(): boolean {
+  try {
+    return localStorage.getItem(STRUGGLED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+/** This device's 3D view froze: Auto uses low from the next launch on. */
+export function markStruggled(): void {
+  try {
+    localStorage.setItem(STRUGGLED_KEY, '1');
+  } catch {
+    /* private mode */
+  }
+}
 
 let detected: PerfTier | null = null;
 
@@ -61,17 +131,24 @@ export function autoTierForDevice({
   touch,
   cores,
   memory,
+  gpu = '',
+  froze = false,
 }: {
   nativeAndroid: boolean;
   touch: boolean;
   cores: number;
   memory: number;
+  gpu?: string;
+  froze?: boolean;
 }): PerfTier {
-  // Play vitals showed WebView GPU stalls in HardwareRenderer on both budget
-  // and nominally mid-range Android devices. CPU count and RAM are not useful
-  // GPU capability signals, so Auto must favour stability in the native app.
-  // Users can still explicitly choose Medium/High in Settings.
-  if (nativeAndroid) return 'low';
+  if (froze) return 'low';
+  if (nativeAndroid) {
+    // Unknown or weak GPU, or a 4 GB phone: low. Only a GPU we know copes gets
+    // shadows; a wrong 'low' costs polish, a wrong 'high' costs an ANR.
+    if (!gpu || WEAK_GPU.test(gpu)) return 'low';
+    if (memory > 0 && memory <= 4) return 'low';
+    return GOOD_GPU.test(gpu) ? 'high' : 'low';
+  }
   if (!touch) return 'high';
   if (cores <= 4 || (memory > 0 && memory <= 2)) return 'low';
   if (cores >= 8 && (memory === 0 || memory >= 6)) return 'high';
@@ -87,12 +164,15 @@ export function detectTier(): PerfTier {
   const cores = navigator.hardwareConcurrency ?? 0;
   // Non-standard but widely available on Chrome/Android, which is our main target.
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 0;
+  const nativeAndroid = Capacitor.getPlatform() === 'android';
 
   return (detected = autoTierForDevice({
-    nativeAndroid: Capacitor.getPlatform() === 'android',
+    nativeAndroid,
     touch: isTouch(),
     cores,
     memory: mem,
+    gpu: nativeAndroid ? gpuRenderer() : '',
+    froze: struggled(),
   }));
 }
 

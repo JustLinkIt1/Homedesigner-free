@@ -10,6 +10,7 @@ import { initTheme } from './lib/theme';
 import { toast } from './lib/ui';
 import { finishStrandedGooglePopup } from './lib/googleAuth';
 import { initEvents } from './lib/events';
+import { primeGpuName } from './lib/perfTier';
 import './index.css';
 
 const ModelStudio = React.lazy(() => import('./model-studio/ModelStudio'));
@@ -93,6 +94,8 @@ window.addEventListener('unhandledrejection', (event) => {
 
 // Apply the persisted (or OS) theme before first paint to avoid a flash.
 initTheme();
+// Read the GPU name once, before any canvas exists (lib/perfTier.ts).
+primeGpuName();
 // Anonymous first-session events (records the first launch; no-op offline).
 initEvents();
 
