@@ -20,7 +20,7 @@ on:
 jobs:
   shots:
     runs-on: ${{ inputs.runner || 'macos-26' }}
-    timeout-minutes: 90
+    timeout-minutes: 110
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -64,7 +64,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build | tail -50
 
       - name: Run the app and capture
-        timeout-minutes: 35
+        timeout-minutes: 50
         run: |
           OUT="$PWD/shots"; mkdir -p "$OUT/progress"
           python3 .github/ios-shots/server.py "$OUT" > server.log 2>&1 &
@@ -74,7 +74,7 @@ jobs:
           echo "launch $(date +%T)"; xcrun simctl launch booted com.homedesignerapp.app
           echo "launched $(date +%T)"
           SEEN=0
-          for i in $(seq 1 330); do
+          for i in $(seq 1 540); do
             [ -f "$OUT/.done" ] && break
             N=$(wc -l < server.log); if [ "$N" -gt "$SEEN" ]; then tail -n +$((SEEN+1)) server.log; SEEN=$N; fi
             # a picture every 2 minutes shows where it stalls
@@ -89,7 +89,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: iphone-shots
+          name: shots-${{ inputs.device || 'iPhone 17 Pro Max' }}
           path: |
             shots/
             server.log
