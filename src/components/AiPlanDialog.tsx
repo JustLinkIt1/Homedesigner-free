@@ -348,6 +348,8 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
           <button className="btn primary" disabled={busy || tooSmall} onClick={() => run(signIn)}>{t('Create plan')}</button>
         )}
       </div>
+      {/* R17: the free reward at the ask, as competitors that ask first do (existing string). */}
+      {!account && <p className="ai-fineprint">{t('Free points: 1 AI plan + 1 AI edit')}</p>}
       <p className="ai-fineprint">{t('Your answers and description are sent to our AI provider to draw the plan. It can take up to a minute.')}</p>
     </section>
   );
@@ -360,7 +362,9 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
           <>
             {/* Form first (EXEC cycle 667): the answers come before sign-in, and
                 "Create plan" asks for Google sign-in; the answers are kept. */}
-            <p>{t('Describe the home you want and get a floor plan you can edit. Sign in to start; new accounts get free AI points to try it.')}</p>
+            {/* R17 (EXEC cycle 669): the intro no longer asks for sign-in above a form that no longer
+                needs it first; an existing, translated line instead. */}
+            <p>{t('Answer a few questions, describe your home, and get a floor plan you can edit.')}</p>
             {form}
           </>
         ) : (
