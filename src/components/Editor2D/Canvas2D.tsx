@@ -1857,7 +1857,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     const top = -pan.y / zoom;
     const right = (size.w - pan.x) / zoom;
     const bottom = (size.h - pan.y) / zoom;
-    const step = gridSize;
+    // Zoomed out, lines a few pixels apart are a grey wash that still costs a
+    // Konva node each (hundreds on a whole-house view). Keep every 4th line,
+    // the major ones, until they are at least 10px apart on screen.
+    let step = gridSize;
+    while (step * zoom < 10) step *= 4;
     const startX = Math.floor(left / step) * step;
     const startY = Math.floor(top / step) * step;
     for (let x = startX; x <= right; x += step) {
@@ -3697,6 +3701,7 @@ function FurnitureItemGraphic({
           opacity={worktopColor ? 0.96 : 0.55}
           stroke={selected ? selectionColor : outlineColor}
           strokeWidth={(selected ? 3 : 1) / zoom}
+          perfectDrawEnabled={false}
         />
         <FurnitureSymbol shape={shape} width={width} depth={depth} mirrored={mirrored} color={ink} opacity={0.85} />
       </>
@@ -3718,6 +3723,13 @@ function FurnitureItemGraphic({
         stroke={selected ? selectionColor : overhead ? symbolColor : electrical ? undefined : outlineColor}
         strokeWidth={(selected ? 3 : overhead ? 1.4 : 1) / zoom}
         dash={overhead ? [6 / zoom, 4 / zoom] : undefined}
+        // A translucent shape with both fill and stroke is, by default, painted
+        // into an offscreen canvas the size of the whole layer and copied back,
+        // so the outline does not darken where it overlaps the fill. With one
+        // footprint per object that was 103 full-layer copies per repaint on
+        // the courtyard showcase: 34 of 42 ms on a desktop, far more on an
+        // A12 iPad, and pinch-zoom stuttered on it. The overlap is a hairline.
+        perfectDrawEnabled={false}
       />
       <FurnitureSymbol shape={shape} width={width} depth={depth} height={height} mirrored={mirrored} color={electrical ? ELECTRICAL_INK : ink} opacity={electrical ? 1 : overhead ? 0.5 : 0.85} dashed={dashed} />
     </>
