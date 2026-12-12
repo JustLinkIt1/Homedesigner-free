@@ -1,4 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useOutsidePress, guardedToggle } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
 import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette } from 'lucide-react';
 import Toolbar from './components/Toolbar';
@@ -476,39 +477,15 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Close the render-quality menu on any outside click.
-  useEffect(() => {
-    if (!renderMenuOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      if (renderMenuRef.current && !renderMenuRef.current.contains(e.target as Node)) {
-        setRenderMenuOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [renderMenuOpen]);
-
-  // Close the lighting popover on any outside click.
-  useEffect(() => {
-    if (!lightingOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      if (lightingRef.current && !lightingRef.current.contains(e.target as Node)) {
-        setLightingOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [lightingOpen]);
-
-  // Close the phone "View" popover on any outside click.
-  useEffect(() => {
-    if (!viewOpen) return;
-    const onDoc = (e: MouseEvent) => {
-      if (viewRef.current && !viewRef.current.contains(e.target as Node)) setViewOpen(false);
-    };
-    document.addEventListener('mousedown', onDoc);
-    return () => document.removeEventListener('mousedown', onDoc);
-  }, [viewOpen]);
+  // Close the 3D view's menus on a press outside them (pointerdown: see
+  // src/lib/outsidePress.ts for the iPad menu that closed itself).
+  useOutsidePress(renderMenuOpen, renderMenuRef, () => setRenderMenuOpen(false));
+  useOutsidePress(lightingOpen, lightingRef, () => setLightingOpen(false));
+  useOutsidePress(viewOpen, viewRef, () => setViewOpen(false));
+  // When each was last opened, so one tap delivered twice cannot close it again.
+  const renderMenuOpenedAt = useRef(0);
+  const lightingOpenedAt = useRef(0);
+  const viewOpenedAt = useRef(0);
 
   const handleRender = async (scale = renderScale) => {
     if (rendering) return;
@@ -936,7 +913,7 @@ export default function App() {
                     className="toggle"
                     aria-haspopup="menu"
                     aria-expanded={lightingOpen}
-                    onClick={() => setLightingOpen((o) => !o)}
+                    onClick={() => setLightingOpen(guardedToggle(lightingOpen, lightingOpenedAt))}
                     data-tip={t('Lighting')} aria-label={t('Lighting')}
                   >
                     {sunTime < 6 || sunTime >= 20 ? (
@@ -990,7 +967,7 @@ export default function App() {
                     className="toggle"
                     aria-haspopup="menu"
                     aria-expanded={viewOpen}
-                    onClick={() => setViewOpen((o) => !o)}
+                    onClick={() => setViewOpen(guardedToggle(viewOpen, viewOpenedAt))}
                     data-tip={t('View')} aria-label={t('View')}
                   >
                     <House className="icon" style={{ width: 15, height: 15 }} /> {t('View')}
@@ -1104,7 +1081,7 @@ export default function App() {
                 <div className="export-wrap" ref={renderMenuRef}>
                   <button
                     className="render-btn"
-                    onClick={() => setRenderMenuOpen((o) => !o)}
+                    onClick={() => setRenderMenuOpen(guardedToggle(renderMenuOpen, renderMenuOpenedAt))}
                     disabled={rendering}
                     aria-haspopup="menu"
                     aria-expanded={renderMenuOpen}

@@ -906,6 +906,28 @@ if (process.env.SMOKE_SKIP_3D) {
   check('3D lawn uses small enough triangles to keep grass under the floors',
     lawn && lawn.width / lawn.widthSegments <= 75 && lawn.height / lawn.heightSegments <= 75,
     JSON.stringify(lawn));
+  // The Render image menu closed itself a moment after opening on the iPad
+  // (12 Dec 2026): iOS can deliver a tap's mouse events late. A late mousedown
+  // or a duplicated click must not close it; a real press outside still does.
+  {
+    const renderBtn = page.locator('.export-wrap > button[aria-haspopup="menu"].render-btn');
+    const menu = page.locator('.render-menu');
+    await renderBtn.click(CLICK_3D);
+    const opened = await menu.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
+    await page.evaluate(() => {
+      const canvas = document.querySelector('canvas');
+      canvas?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+      document.querySelector('.export-wrap > button.render-btn')?.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    });
+    await page.waitForTimeout(100);
+    const stayed = await menu.isVisible().catch(() => false);
+    await page.evaluate(() => {
+      document.querySelector('canvas')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    });
+    const closed = await menu.waitFor({ state: 'hidden', timeout: 2000 }).then(() => true).catch(() => false);
+    check('3D Render image menu survives a late mousedown and a duplicated tap, closes on a press outside',
+      opened && stayed && closed, JSON.stringify({ opened, stayed, closed }));
+  }
   const objectsButton = page.locator('.objects3d-btn');
   check('3D Objects entry point appears', await objectsButton.isVisible().catch(() => false));
   await settleIdle('3D Objects button');
