@@ -45,7 +45,7 @@ export interface Feed {
 }
 
 // The web app is served under /app/ on the site (scripts/assemble-web.mjs).
-const SITE = 'https://homedesignerapp.com/app/';
+export const SITE = 'https://homedesignerapp.com/app/';
 const CACHE_PREFIX = 'hd.feed.';
 const MAX_AGE_MS = 6 * 60 * 60 * 1000;
 const KINDS: FeedKind[] = ['update', 'ideas', 'news', 'tip'];
@@ -152,7 +152,7 @@ export function cachedFeed(lang: string): Feed | null {
   return items.length ? { items, lang: c.lang } : null;
 }
 
-async function getJson(url: string): Promise<unknown | null> {
+export async function getJson(url: string): Promise<unknown | null> {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 8000);
   try {

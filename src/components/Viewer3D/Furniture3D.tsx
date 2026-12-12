@@ -24,6 +24,7 @@ import { pointInPolygon } from '../../lib/geometry';
 import { useCameraInside } from './daylightRig';
 import { METAL_RAILING_COLOR } from '../../lib/fence';
 import { clipGeometryBelowY, stairPostHeight } from '../../lib/stairCut';
+import { stairBodyGeometry } from '../../lib/stairBody';
 import { discCm, outlineCm } from '../../lib/shapeOutline';
 import type { Point } from '../../types';
 
@@ -64,6 +65,7 @@ export default function Furniture3D({
   preferRenderModel = false,
   clipY,
   cutY,
+  ghost = false,
 }: {
   item: FurnitureItem;
   selected: boolean;
@@ -82,6 +84,9 @@ export default function Furniture3D({
    *  storey's floor. When set the stair's geometry itself is cut there and no
    *  clipping planes are used (the tracer ignores them). */
   cutY?: number;
+  /** A tall or lifted user shape in Dollhouse: drawn see-through, so it does
+   *  not hide the rooms behind it (walls fade the same way). */
+  ghost?: boolean;
 }) {
   const w = item.width * M;
   const d = item.depth * M;
@@ -253,7 +258,7 @@ export default function Furniture3D({
         <ResilientGltfFurniture
           item={item}
           preferRender={preferRenderModel}
-          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
+          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} ghost={ghost} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
       )}
       {MODEL_LAMP[item.type] && (
@@ -391,9 +396,14 @@ function FourLegs({
   );
 }
 
+/** The plain rectangle a user shape without an outline is (local metres). */
+const rectCm = (w: number, d: number): Point[] => [
+  { x: -w / 2, y: -d / 2 }, { x: w / 2, y: -d / 2 }, { x: w / 2, y: d / 2 }, { x: -w / 2, y: d / 2 },
+];
+
 /** A user shape: a plan outline (local metres, plan y = scene z) extruded
  *  upwards from 0 to h. */
-function ExtrudedOutline({ points, h, color }: { points: Point[]; h: number; color: string }) {
+function ExtrudedOutline({ points, h, color, ghost = false }: { points: Point[]; h: number; color: string; /** Dollhouse: see-through, like a faded wall. */ ghost?: boolean }) {
   const key = points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(' ');
   const geometry = useMemo(() => {
     // The shape is drawn in x/-y so that laying it flat (-90° about X) puts
@@ -407,18 +417,24 @@ function ExtrudedOutline({ points, h, color }: { points: Point[]; h: number; col
   }, [key, h]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
-    <mesh geometry={geometry} castShadow receiveShadow>
-      <meshStandardMaterial color={color} roughness={0.75} metalness={0.04} />
+    <mesh geometry={geometry} castShadow={!ghost} receiveShadow={!ghost}>
+      <meshStandardMaterial key={ghost ? 'ghost' : 'solid'} color={color} roughness={0.75} metalness={0.04} transparent={ghost} opacity={ghost ? GHOST_OPACITY : 1} depthWrite={!ghost} />
     </mesh>
   );
 }
 
+/** How faint a tall user shape is drawn in Dollhouse: the same as a wall the
+ *  camera looks through (DesignScene's wall fade). */
+const GHOST_OPACITY = 0.18;
+
 export function ShapeMesh({
-  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0,
+  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0, ghost = false,
 }: {
   shape: Shape3D; w: number; d: number; h: number; color: string;
   /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
   outline?: Point[];
+  /** User shapes in Dollhouse: drawn see-through. */
+  ghost?: boolean;
   /** Wall-mounted items: how far below the item's base the floor is (m). */
   floorDrop?: number;
   /** Turns otherwise identical garden shapes so two trees never match. */
@@ -1389,10 +1405,10 @@ export function ShapeMesh({
     case 'slab': {
       // w/d are metres here; the outline helpers work in the same unit.
       const pts = outlineCm(outline, w, d);
-      return pts ? <ExtrudedOutline points={pts} h={h} color={color} /> : <Box w={w} d={d} h={h} y={h * 0.5} color={color} />;
+      return <ExtrudedOutline points={pts ?? rectCm(w, d)} h={h} color={color} ghost={ghost} />;
     }
     case 'disc':
-      return <ExtrudedOutline points={discCm(w, d)} h={h} color={color} />;
+      return <ExtrudedOutline points={discCm(w, d)} h={h} color={color} ghost={ghost} />;
     default:
       return <Box w={w} d={d} h={h} y={h * 0.5} color={color} />;
   }
@@ -1505,7 +1521,7 @@ function StairMesh({ shape, w, d, h, color, mirrored, railing, clipY, cutY }: {
   // program when a stair gains or loses its cut.
   const planes = clipY == null || cutY != null ? undefined : stairClipPlanes(clipY);
   const clipKey = planes ? 'clip' : 'whole';
-  const { even, odd, post, postH, rail } = useMemo(() => {
+  const { even, odd, body, post, postH, rail } = useMemo(() => {
     // The part at or below the cut. The helper hands back the same object when
     // nothing is above it, so the original is disposed only when replaced.
     const cut = (geo: THREE.BufferGeometry | null) => {
@@ -1536,12 +1552,14 @@ function StairMesh({ shape, w, d, h, color, mirrored, railing, clipY, cutY }: {
     return {
       even: cut(merge(parts[0])),
       odd: cut(merge(parts[1])),
+      // The concrete that carries the steps and the landing (lib/stairBody.ts).
+      body: cut(stairBodyGeometry(plan)),
       post: plan.post ? plan.post.radius * M : 0,
       postH: stairPostHeight(plan.steps * rise + 0.9, cutY),
       rail: cut(stairRailGeometry(plan, stairRailsFor(plan, railing), rise)),
     };
   }, [shape, w, d, h, mirrored, railing, cutY]);
-  useEffect(() => () => { even?.dispose(); odd?.dispose(); rail?.dispose(); }, [even, odd, rail]);
+  useEffect(() => () => { even?.dispose(); odd?.dispose(); body?.dispose(); rail?.dispose(); }, [even, odd, body, rail]);
   return (
     <group>
       {even && (
@@ -1552,6 +1570,11 @@ function StairMesh({ shape, w, d, h, color, mirrored, railing, clipY, cutY }: {
       {odd && (
         <mesh geometry={odd} castShadow receiveShadow>
           <meshStandardMaterial key={clipKey} color={shade(color, -14)} roughness={0.7} metalness={0.05} {...(planes && { clippingPlanes: planes, clipShadows: true })} />
+        </mesh>
+      )}
+      {body && (
+        <mesh geometry={body} castShadow receiveShadow>
+          <meshStandardMaterial key={clipKey} color={shade(color, -8)} roughness={0.75} metalness={0.05} {...(planes && { clippingPlanes: planes, clipShadows: true })} />
         </mesh>
       )}
       {post > 0 && postH > 0 && (

@@ -27,7 +27,8 @@ export * from '${rootImport}/src/lib/stairCut.ts';
 export { stairOpeningPoints } from '${rootImport}/src/lib/walkNavigation.ts';
 export { pointInPolygon, polygonArea } from '${rootImport}/src/lib/geometry.ts';
 export { offsetPolygon } from '${rootImport}/src/lib/polygonOffset.ts';
-export { isStairs } from '${rootImport}/src/lib/stairs.ts';
+export { isStairs, stairPlan, stairFitHeight, fitStairToStorey, STAIR_FIT_CM, STAIR_POST_CM } from '${rootImport}/src/lib/stairs.ts';
+export { stairBodyParts, stairBodyGeometry, STAIR_WAIST_CM } from '${rootImport}/src/lib/stairBody.ts';
 export * as THREE from 'three';
 `);
 const out = join(dir, 'bundle.mjs');
@@ -36,7 +37,7 @@ try {
 } finally {
   rmSync(entry, { force: true });
 }
-const { THREE, clipGeometryBelowY, stairPostHeight, SAMPLES, SLAB_T, stairHoleCut, stairHoleCutAbove, stairHoleRooms, stairHoleSpillRooms, stairCapY, stairOpeningPoints, pointInPolygon, isStairs, polygonArea, offsetPolygon, canopyOutline, CANOPY_OVERHANG_CM } = await import(pathToFileURL(out).href);
+const { THREE, clipGeometryBelowY, stairPostHeight, SAMPLES, SLAB_T, stairHoleCut, stairHoleCutAbove, stairHoleRooms, stairHoleSpillRooms, stairCapY, stairOpeningPoints, pointInPolygon, isStairs, polygonArea, offsetPolygon, canopyOutline, CANOPY_OVERHANG_CM, roomOutlineCut, stairPlan, stairFitHeight, fitStairToStorey, STAIR_FIT_CM, STAIR_POST_CM, stairBodyParts, stairBodyGeometry, STAIR_WAIST_CM } = await import(pathToFileURL(out).href);
 
 let checks = 0;
 const check = (v, label) => { assert.ok(v, label); checks++; };
@@ -49,9 +50,14 @@ const wallsOf = (pts, height = 270) => pts.map((p, i) => ({ id: `w${i}`, start: 
 const stair = (x, y, extra = {}) => ({ id: 's', type: 'stairs', name: 'Stairs', position: P(x, y), rotation: 0, width: 90, depth: 280, height: 280, color: '#fff', railing: 'both', ...extra });
 const FLAT = { type: 'flat', pitch: 0, overhang: 15, thickness: 18, parapet: 94, covering: 'tile', coveringScaleCm: 100, color: '#888' };
 
-// ---- stairHoleCut = the old inline test -----------------------------------------
+// ---- stairHoleCut: a room is cut wherever the footprint reaches into it ---------
 {
-  const old = (s, room) => stairOpeningPoints(s).every((point) => pointInPolygon(point, room.points));
+  // Until 1.23.2 only a footprint wholly inside the room was cut.
+  const whole = (s, room) => stairOpeningPoints(s).every((point) => pointInPolygon(point, room.points));
+  const touches = (s, room) => {
+    const fp = stairOpeningPoints(s);
+    return fp.some((p) => pointInPolygon(p, room.points)) || room.points.some((p) => pointInPolygon(p, fp));
+  };
   let seed = 7;
   const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
   const rooms = [
@@ -59,18 +65,109 @@ const FLAT = { type: 'flat', pitch: 0, overhang: 15, thickness: 18, parapet: 94,
     { points: [P(0, 0), P(600, 0), P(600, 300), P(300, 300), P(300, 600), P(0, 600)] },
     { points: [P(100, 0), P(500, 100), P(400, 500), P(0, 400)] },
   ];
-  let agree = 0, cut = 0;
+  let total = 0, cut = 0, notch = 0;
   for (let i = 0; i < 3000; i++) {
-    const s = stair(rnd() * 700 - 50, rnd() * 700 - 50, { rotation: Math.floor(rnd() * 8) * 45 + (rnd() < 0.2 ? rnd() * 90 : 0), width: 60 + rnd() * 200, depth: 60 + rnd() * 300, type: ['stairs', 'stairs_l', 'stairs_u', 'stairs_spiral'][i % 4] });
+    const s = stair(rnd() * 900 - 150, rnd() * 900 - 150, { rotation: Math.floor(rnd() * 8) * 45 + (rnd() < 0.2 ? rnd() * 90 : 0), width: 60 + rnd() * 200, depth: 60 + rnd() * 300, type: ['stairs', 'stairs_l', 'stairs_u', 'stairs_spiral'][i % 4] });
     for (const room of rooms) {
       const a = stairHoleCut(s, room);
-      assert.equal(a, old(s, room), `stairHoleCut differs from the old test for ${JSON.stringify(s)} in ${JSON.stringify(room.points)}`);
-      agree++;
+      if (whole(s, room)) assert.ok(a, `a footprint wholly inside the room is cut: ${JSON.stringify(s)}`);
+      if (a && !whole(s, room)) notch++;
+      // A corner inside the other shape means real overlap unless it only
+      // grazes the edge; no corner inside either way can still be a crossing,
+      // so only the one-way claim is checked.
+      if (!a) assert.ok(!whole(s, room), 'an uncut room never holds the whole footprint');
+      void touches;
+      total++;
       if (a) cut++;
     }
   }
   checks++;
-  check(cut > 100 && cut < agree - 100, `random cases cover both outcomes (${cut} cut of ${agree})`);
+  check(cut > 100 && cut < total - 100, `random cases cover both outcomes (${cut} cut of ${total})`);
+  check(notch > 100, `random cases include footprints across a room edge (${notch})`);
+  check(!stairHoleCut(stair(2000, 2000), rooms[0]), 'a stair nowhere near the room: not cut');
+  check(!stairHoleCut(stair(200, 300), { points: [P(0, 0), P(1, 1)] }), 'a degenerate room: not cut');
+}
+
+// ---- a stair lands on the storey above (1.23.2) ---------------------------------
+{
+  check(stairFitHeight({ height: 300 }, 282) === 282, 'fit: a 300 stair under a 282 storey is drawn 282');
+  check(stairFitHeight({ height: 280 }, 282) === 282, 'fit: the catalogue 280 stair reaches 282');
+  check(stairFitHeight({ height: 282 }, 282) === 282, 'fit: already right');
+  check(stairFitHeight({ height: 54 }, 282) === 54, 'fit: three porch steps keep their height');
+  check(stairFitHeight({ height: 141 }, 282) === 141, 'fit: a half-height stair keeps its height');
+  check(stairFitHeight({ height: 300 }, undefined) === 300, 'fit: no storey above, own height');
+  check(stairFitHeight({ height: 200, elevation: 100 }, 282) === 182, 'fit: a lifted stair reaches the floor from where it starts');
+  check(stairFitHeight({ height: 300, elevation: 100 }, 282) === 300, 'fit: a lifted stair far off keeps its height');
+  check(stairFitHeight({ height: 282 + STAIR_FIT_CM + 1 }, 282) === 282 + STAIR_FIT_CM + 1, 'fit: outside the tolerance, own height');
+  const s = stair(0, 0, { height: 300 });
+  const fitted = fitStairToStorey(s, 282);
+  check(fitted !== s && fitted.height === 282 && s.height === 300 && fitted.id === s.id, 'fit: a new item, the original untouched');
+  const right = stair(0, 0, { height: 282 });
+  check(fitStairToStorey(right, 282) === right, 'fit: nothing to change, the same object');
+  const sofa = { ...stair(0, 0), type: 'sofa', height: 290 };
+  check(fitStairToStorey(sofa, 282) === sofa, 'fit: only stairs');
+}
+
+// ---- the concrete under the steps (1.23.2) --------------------------------------
+{
+  const bounds = (geo) => { geo.computeBoundingBox(); return geo.boundingBox; };
+  // Signed volume: positive and equal to the solids' volume only when every
+  // triangle faces outward.
+  const volume = (geo) => {
+    const p = geo.getAttribute('position');
+    let v = 0;
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let i = 0; i < p.count; i += 3) {
+      a.fromBufferAttribute(p, i); b.fromBufferAttribute(p, i + 1); c.fromBufferAttribute(p, i + 2);
+      v += a.dot(b.clone().cross(c)) / 6;
+    }
+    return v;
+  };
+  const partVolume = (parts) => parts.reduce((sum, part) => sum + Math.abs(polygonArea(part.profile.map(([x, y]) => P(x, y)))) * (part.c1 - part.c0), 0) / 1e6;
+
+  const straight = stairPlan('stairs', 100, 250, 282);
+  check(straight.flights.length === 1 && straight.posts.length === 0, 'straight stair: one run, no post');
+  const sParts = stairBodyParts(straight);
+  check(sParts.length === 1, 'straight stair: one slab under the run');
+  const sGeo = stairBodyGeometry(straight);
+  const sb = bounds(sGeo);
+  check(sb.min.y >= -1e-6 && sb.max.y <= 2.82 + 1e-6, `straight stair: the slab stays between the base and the top (${sb.min.y}..${sb.max.y})`);
+  check(sb.min.x > -0.5 && sb.max.x < 0.5 && near(sb.min.z, -1.25, 1e-6) && near(sb.max.z, 1.25, 1e-6), 'straight stair: inside the footprint, the whole run long');
+  check(near(sb.max.y, 2.82, 1e-6), 'straight stair: the slab runs up to the top step');
+  check(near(volume(sGeo), partVolume(sParts), 1e-6) && volume(sGeo) > 0.3, `straight stair: closed, facing outward (${volume(sGeo)} m3)`);
+  // The slab hangs below the steps by the waist, measured straight down.
+  const drop = sParts[0].profile.find(([s, y]) => s === 125 && y < 281);
+  check(drop && near(drop[1], 282 - straight.rise - STAIR_WAIST_CM, 1e-9), 'straight stair: the underside is a waist below the steps');
+
+  for (const mirrored of [false, true]) {
+    const label = mirrored ? 'mirrored L stair' : 'L stair';
+    const plan = stairPlan('stairs_l', 240, 300, 282, mirrored);
+    check(plan.flights.length === 2 && plan.posts.length === 2, `${label}: two runs, two posts`);
+    const parts = stairBodyParts(plan);
+    check(parts.length === 5, `${label}: two slabs, the landing and two posts (${parts.length})`);
+    const landing = plan.treads.find((t) => t.landing);
+    const under = (landing.level - 1) * plan.rise - STAIR_WAIST_CM;
+    const posts = parts.filter((part) => part.profile.every(([, y]) => y === 0 || y === under) && part.c1 - part.c0 === STAIR_POST_CM);
+    check(posts.length === 2, `${label}: both posts run from the base to the underside of the landing`);
+    const lx = landing.poly.map((p) => p.x), ly = landing.poly.map((p) => p.y);
+    check(plan.posts.every((p) => p.x > Math.min(...lx) && p.x < Math.max(...lx) && p.y > Math.min(...ly) && p.y < Math.max(...ly)), `${label}: posts stand under the landing`);
+    const geo = stairBodyGeometry(plan);
+    const b = bounds(geo);
+    check(b.min.x >= -1.2 - 1e-6 && b.max.x <= 1.2 + 1e-6 && b.min.z >= -1.5 - 1e-6 && b.max.z <= 1.5 + 1e-6 && b.min.y >= -1e-6 && b.max.y <= 2.82, `${label}: inside the footprint`);
+    check(near(volume(geo), partVolume(parts), 1e-6), `${label}: closed, facing outward`);
+    // Every run's slab sits under its own steps: its span across is the run's.
+    plan.flights.forEach((f, i) => {
+      const steps = plan.treads.filter((t) => !t.landing && t.level >= f.firstLevel && t.level < f.firstLevel + f.count);
+      const across = steps.flatMap((t) => t.poly.map((p) => (f.axis === 'y' ? p.x : p.y)));
+      check(parts[i].axis === f.axis && parts[i].c0 > Math.min(...across) && parts[i].c1 < Math.max(...across) && parts[i].c1 - parts[i].c0 > Math.max(...across) - Math.min(...across) - 1, `${label}: slab ${i} under its run`);
+    });
+  }
+  const u = stairPlan('stairs_u', 220, 290, 282);
+  check(stairBodyParts(u).length === 5 && near(volume(stairBodyGeometry(u)), partVolume(stairBodyParts(u)), 1e-6), 'U stair: two slabs, the landing and two posts, closed');
+  const spiral = stairPlan('stairs_spiral', 160, 160, 282);
+  check(spiral.flights.length === 0 && stairBodyGeometry(spiral) === null, 'spiral stair: hangs off its post, no slab');
+  const low = stairPlan('stairs_l', 240, 300, 60);
+  check(stairBodyParts(low).every((part) => part.c1 - part.c0 !== STAIR_POST_CM), 'a low L stair: no posts under a landing near the ground');
 }
 
 // ---- stairCapY ------------------------------------------------------------------
@@ -95,37 +192,54 @@ const ground = box(0, 0, 800, 600);
   check(stairCapY(s, { walls: wallsOf(ground), roof: FLAT, riseTo: 290, roomsAbove }) === undefined, 'hole cut: no clip, even on a roof-carrying storey');
 }
 {
-  // Footprint crosses a room line above (two rooms split at y = 300): no hole,
-  // cut at the underside of the upper slab.
+  // Footprint crosses a room line above (two rooms split at y = 300): both
+  // rooms are cut open for it (1.23.2), so the stair is no longer stopped
+  // under the slab.
   const s = stair(200, 300);
   const roomsAbove = [{ points: box(0, 0, 800, 300) }, { points: box(0, 300, 800, 600) }];
-  check(!stairHoleCutAbove(s, roomsAbove), 'footprint across a room line above: no hole');
-  const y = stairCapY(s, { walls: wallsOf(ground), riseTo: 290, roomsAbove });
-  check(near(y, 2.9 - SLAB_T), `no hole: cut at the slab underside (got ${y})`);
+  check(stairHoleCutAbove(s, roomsAbove), 'footprint across a room line above: cut');
+  check(stairHoleRooms(s, roomsAbove).length === 2, 'footprint across a room line above: both rooms cut');
+  check(stairCapY(s, { walls: wallsOf(ground), riseTo: 290, roomsAbove }) === undefined, 'across a room line: no clip');
   check(SLAB_T === 0.22, 'slab is 22 cm');
+  // The two rooms' outlines with the footprint cut out: a notch in each.
+  const fpArea = 90 * 280;
+  const cutArea = roomsAbove.reduce((sum, r) => sum + roomOutlineCut(r, [s]).reduce((a, part) =>
+    a + Math.abs(polygonArea(part.outer)) - part.holes.reduce((h, ring) => h + Math.abs(polygonArea(ring)), 0), 0), 0);
+  check(near(cutArea, 800 * 600 - fpArea, 1e-6), `notches: the two rooms lose exactly the footprint (${cutArea})`);
+  check(roomsAbove.every((r) => roomOutlineCut(r, [s]).every((part) => part.holes.length === 0)), 'across a room line: notches, not holes');
+  const inside = roomOutlineCut({ points: ground }, [s]);
+  check(inside.length === 1 && inside[0].holes.length === 1, 'wholly inside one room: one hole');
+  const none = roomOutlineCut({ points: ground }, [stair(5000, 5000)]);
+  check(none.length === 1 && none[0].holes.length === 0 && none[0].outer.length === ground.length, 'stair elsewhere: the outline itself');
 }
 {
-  // Overlapping rooms above (1.22.52): the stair lies whole inside A and
-  // partly inside B. The one hole rule: the hole goes in every room that holds
-  // the whole footprint (A), whatever the order; B is a spill room the hole
-  // must not cut. DesignScene's per-room stairHoleCut gives the same answer.
+  // An outside stair whose top end reaches under the edge of the storey above
+  // (the tester's case): the room is notched and the stair comes up through.
+  const s = stair(200, -100); // y -240..40, the room starts at y 0
+  const roomsAbove = [{ points: ground }];
+  check(stairHoleCutAbove(s, roomsAbove), 'outside stair reaching under the storey above: cut');
+  check(stairCapY(s, { walls: wallsOf(ground), riseTo: 282, roomsAbove }) === undefined, 'outside stair: not stopped under the slab');
+  const parts = roomOutlineCut(roomsAbove[0], [s]);
+  const area = parts.reduce((a, part) => a + Math.abs(polygonArea(part.outer)), 0);
+  check(parts.length === 1 && parts[0].holes.length === 0 && near(area, Math.abs(polygonArea(ground)) - 90 * 40, 1e-6), `outside stair: a 90 x 40 notch (${area})`);
+}
+{
+  // Overlapping rooms above: the stair lies whole inside A and partly inside
+  // B. Both are cut (1.23.2); there are no spill rooms any more.
   const s = stair(400, 450, { rotation: 90, width: 100, depth: 300 });
   const A = { id: 'A', points: ground };
   const B = { id: 'B', points: box(450, 350, 800, 600) };
   for (const rooms of [[A, B], [B, A]]) {
     const order = rooms.map((r) => r.id).join('');
     const cut = stairHoleRooms(s, rooms);
-    check(cut.length === 1 && cut[0] === A, `overlap ${order}: hole only in A`);
-    check(rooms.filter((r) => stairHoleCut(s, r)).every((r) => cut.includes(r)) && stairHoleCut(s, A) && !stairHoleCut(s, B), `overlap ${order}: same rooms as the 3D per-room test`);
-    const spill = stairHoleSpillRooms(s, rooms);
-    check(spill.length === 1 && spill[0] === B, `overlap ${order}: B is the spill room`);
-    check(stairHoleCutAbove(s, rooms) && stairCapY(s, { walls: wallsOf(ground), riseTo: 290, roomsAbove: rooms }) === undefined, `overlap ${order}: hole cut, stair not clipped`);
+    check(cut.length === 2 && cut[0] === rooms[0] && cut[1] === rooms[1], `overlap ${order}: both rooms cut, in order`);
+    check(stairHoleSpillRooms(s, rooms).length === 0, `overlap ${order}: no spill rooms`);
+    check(stairHoleCutAbove(s, rooms) && stairCapY(s, { walls: wallsOf(ground), riseTo: 290, roomsAbove: rooms }) === undefined, `overlap ${order}: stair not clipped`);
   }
-  // Adjacent (non-overlapping) rooms, stair touching the shared edge: no spill.
+  // Adjacent rooms, stair touching the shared edge: only the room it is in.
   const t = stair(200, 150, { width: 100, depth: 300 }); // y 0..300, touching y = 300
-  check(stairHoleSpillRooms(t, [{ points: box(0, 0, 800, 300) }, { points: box(0, 300, 800, 600) }]).length === 0, 'adjacent rooms, stair on the shared edge: no spill');
-  // No hole anywhere: no spill either.
-  check(stairHoleSpillRooms(s, [{ points: box(0, 0, 800, 300) }, { points: box(0, 300, 800, 600) }]).length === 0, 'no hole: no spill');
+  const adj = [{ points: box(0, 0, 800, 300) }, { points: box(0, 300, 800, 600) }];
+  check(stairHoleRooms(t, adj).length === 1 && stairHoleRooms(t, adj)[0] === adj[0], 'stair on the shared edge: only its own room is cut');
 }
 {
   // Nothing above the stair at all (upper storey is elsewhere), storey carries a roof: eave.

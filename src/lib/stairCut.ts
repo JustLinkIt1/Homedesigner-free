@@ -2,10 +2,12 @@
 // the IFC export share, so both cut a stair at the same height.
 //
 // A stair belongs to the storey it stands on (the lower one). The storey
-// directly above cuts a stairwell hole for it in its slab and floor, but only
-// in a room that holds the stair's whole footprint: a THREE.Shape hole must sit
-// wholly inside its room, so stairs that cross a room boundary above stay
-// solid (`stairHoleCut`). Nothing ever cuts the roof.
+// directly above is cut open for it wherever its footprint reaches under one
+// of that storey's rooms: a hole when the footprint is wholly inside the room,
+// a notch when it crosses the room's edge (`stairHoleCut`, `roomOutlineCut`),
+// so the stair always comes up through the floor above (1.23.2; before that a
+// stair across a room line was stopped under the slab). Nothing ever cuts the
+// roof: under a roof the stair stops at the eave.
 //
 // API for the 3D clip (design manager):
 //   const capY = stairCapY(stair, {
@@ -24,7 +26,7 @@
 // order DesignScene's `stairsBelowByFloor` uses), not just the visible ones.
 import * as THREE from 'three';
 import polygonClipping from 'polygon-clipping';
-import { pointInPolygon, polygonArea } from './geometry';
+import { polygonArea } from './geometry';
 import { roofEaveHeight } from './ceilings';
 import { offsetPolygon } from './polygonOffset';
 import { stairOpeningPoints } from './walkNavigation';
@@ -36,12 +38,14 @@ export const SLAB_T = 0.22;
 
 const M = 0.01;
 
-/** Does `room` get a stairwell hole cut for this stair (the stair standing on
- *  the storey below)? True when the stair's whole rotated footprint lies
- *  inside the room polygon. Stairs that cross room boundaries remain solid
- *  until a clipped-opening model exists. */
+/** Does `room` get a stairwell cut for this stair (the stair standing on the
+ *  storey below)? True when the stair's rotated footprint reaches into the
+ *  room by more than 1 cm². A footprint wholly inside the room leaves a hole;
+ *  one across the room's edge leaves a notch (`roomOutlineCut`). Until 1.23.2
+ *  only a footprint wholly inside one room was cut, and a stair that crossed a
+ *  room line stopped dead under the slab. */
 export function stairHoleCut(stair: FurnitureItem, room: Pick<Room, 'points'>): boolean {
-  return stairOpeningPoints(stair).every((point) => pointInPolygon(point, room.points));
+  return room.points.length >= 3 && areaInsideConvex(room.points, stairOpeningPoints(stair)) > 1;
 }
 
 /** Was a stairwell hole cut for this stair anywhere on the storey above? */
@@ -84,36 +88,12 @@ function areaInsideConvex(poly: Point[], clip: Point[]): number {
   return ring.length >= 3 ? Math.abs(signed(ring)) : 0;
 }
 
-/** Rooms above that the stair's hole must NOT cut although the footprint
- *  reaches into them: when a hole is cut (some room holds the stair whole),
- *  every other room whose area overlaps the footprint by more than 1 cm². Only
- *  overlapping room outlines can produce one (a footprint wholly inside one
- *  room cannot reach into a room that does not overlap it), so for drawings
- *  without overlapping rooms this is always empty. */
-export function stairHoleSpillRooms<R extends Pick<Room, 'points'>>(stair: FurnitureItem, roomsAbove: R[]): R[] {
-  const cut = stairHoleRooms(stair, roomsAbove);
-  if (!cut.length) return [];
-  const fp = stairOpeningPoints(stair);
-  return roomsAbove.filter((room) => !cut.includes(room) && room.points.length >= 3 && areaInsideConvex(room.points, fp) > 1);
-}
-
-/** Does the stair's footprint touch any of these rooms at all? */
-function overlapsAny(stair: FurnitureItem, rooms: Pick<Room, 'points'>[]): boolean {
-  const fp = stairOpeningPoints(stair);
-  const segHit = (a: Point, b: Point, c: Point, d: Point) => {
-    const cr = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
-    return cr(a, b, c) * cr(a, b, d) < 0 && cr(c, d, a) * cr(c, d, b) < 0;
-  };
-  return rooms.some((room) => {
-    if (fp.some((p) => pointInPolygon(p, room.points))) return true;
-    if (room.points.some((p) => pointInPolygon(p, fp))) return true;
-    for (let i = 0; i < fp.length; i++) {
-      for (let j = 0; j < room.points.length; j++) {
-        if (segHit(fp[i], fp[(i + 1) % fp.length], room.points[j], room.points[(j + 1) % room.points.length])) return true;
-      }
-    }
-    return false;
-  });
+/** Rooms above that the stair's footprint reaches into without being cut.
+ *  Since 1.23.2 every room the footprint reaches into is cut (`stairHoleCut`),
+ *  so there are none; kept so the IFC export's one-slab path stays the one in
+ *  use and callers need no change. */
+export function stairHoleSpillRooms<R extends Pick<Room, 'points'>>(_stair: FurnitureItem, _roomsAbove: R[]): R[] {
+  return [];
 }
 
 export interface StairCapContext {
@@ -130,18 +110,14 @@ export interface StairCapContext {
 /**
  * Height (m above the storey's floor) at which a stair and its rail must be
  * cut, or undefined for no cut.
- *  - A storey above exists and cut a hole for the stair: undefined.
- *  - A storey above exists, no hole, and its rooms cover part of the stair:
- *    the underside of that storey's slab, riseTo − SLAB_T.
+ *  - A storey above exists and the stair reaches under one of its rooms: that
+ *    room is cut open for it (`stairHoleCut`), so undefined.
  *  - Otherwise, the storey carries a roof: the roof eave (roofEaveHeight).
  *  - Otherwise (open top, nothing above): undefined.
  */
 export function stairCapY(stair: FurnitureItem, ctx: StairCapContext): number | undefined {
   const above = ctx.roomsAbove;
-  if (above && above.length && ctx.riseTo != null) {
-    if (stairHoleCutAbove(stair, above)) return undefined;
-    if (overlapsAny(stair, above)) return ctx.riseTo * M - SLAB_T;
-  }
+  if (above && above.length && ctx.riseTo != null && stairHoleCutAbove(stair, above)) return undefined;
   if (ctx.roof) return roofEaveHeight(ctx.walls) * M;
   return undefined;
 }
@@ -196,7 +172,20 @@ const ringSign = (r: Point[]) => Math.sign(polygonArea(r));
  * Pure; cheap when no stair reaches in (no boolean is run then).
  */
 export function canopyOutline(room: Pick<Room, 'points'>, stairs: FurnitureItem[]): CanopyPolygon[] {
-  const wide = offsetPolygon(room.points, CANOPY_OVERHANG_CM);
+  return outlineCut(offsetPolygon(room.points, CANOPY_OVERHANG_CM), stairs);
+}
+
+/**
+ * A room's floor outline (cm, plan y down) with the footprint of every stair
+ * of the storey below cut out of it: the plan shape of that room's floor and
+ * of the slab under it. Same pieces as `canopyOutline` (hole, notch, split,
+ * nothing), without the overhang. No stair reaching in: the outline itself.
+ */
+export function roomOutlineCut(room: Pick<Room, 'points'>, stairsBelow: FurnitureItem[]): CanopyPolygon[] {
+  return outlineCut(room.points, stairsBelow);
+}
+
+function outlineCut(wide: Point[], stairs: FurnitureItem[]): CanopyPolygon[] {
   if (wide.length < 3) return [];
   const cuts = stairs.map(stairOpeningPoints).filter((fp) => areaInsideConvex(wide, fp) > CANOPY_MIN_AREA);
   if (!cuts.length) return [{ outer: wide, holes: [] }];

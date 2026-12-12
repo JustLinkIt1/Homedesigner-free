@@ -179,12 +179,17 @@ function ProfileEditor({ profile, onSaved }: { profile: CommunityProfile; onSave
   );
 }
 
-function Composer({ categories, onPosted }: {
+function Composer({ categories, onPosted, start }: {
   categories: Category[]; onPosted: (id: string) => void;
+  /** A post begun from a link (the app's design competition): where it goes
+   *  and what it starts with. Everything stays editable. */
+  start?: { category: string; title: string; body: string; note: string };
 }) {
-  const [category, setCategory] = useState(categories[0]?.id ?? 'general');
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
+  const [category, setCategory] = useState(
+    (start && categories.some((c) => c.id === start.category) ? start.category : categories[0]?.id) ?? 'general',
+  );
+  const [title, setTitle] = useState(start?.title ?? '');
+  const [body, setBody] = useState(start?.body ?? '');
   const [images, setImages] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -209,7 +214,8 @@ function Composer({ categories, onPosted }: {
 
   return (
     <div className="cm-card">
-      <h2>Start a discussion</h2>
+      <h2>{start ? 'Post your competition entry' : 'Start a discussion'}</h2>
+      {start && <p className="cm-muted">{start.note}</p>}
       <label>Category
         <select value={category} onChange={(e) => setCategory(e.target.value)}>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
@@ -217,7 +223,7 @@ function Composer({ categories, onPosted }: {
       </label>
       <label>Title<input value={title} maxLength={140} onChange={(e) => setTitle(e.target.value)} /></label>
       <label>Message<textarea value={body} maxLength={8000} rows={6} onChange={(e) => setBody(e.target.value)} /></label>
-      <label className="cm-file-field">Screenshots (optional, up to {MAX_SCREENSHOTS})
+      <label className="cm-file-field">{start ? `Pictures of your design (up to ${MAX_SCREENSHOTS})` : `Screenshots (optional, up to ${MAX_SCREENSHOTS})`}
         <input type="file" multiple accept="image/png,image/jpeg,image/webp" onChange={(e) => {
           const selection = readScreenshots(e.target.files);
           if (selection.error) { setError(selection.error); e.target.value = ''; return; }
@@ -228,11 +234,24 @@ function Composer({ categories, onPosted }: {
         {images.length > 0 && <span className="cm-muted">{images.length} image{images.length === 1 ? '' : 's'} selected</span>}
       </label>
       {error && <p className="cm-error">{error}</p>}
-      <button className="btn primary" disabled={busy || !title.trim() || !body.trim()} onClick={() => void post()}>
+      {start && images.length === 0 && <p className="cm-muted">Add at least one picture: an entry is judged on it.</p>}
+      <button className="btn primary" disabled={busy || !title.trim() || !body.trim() || (!!start && images.length === 0)} onClick={() => void post()}>
         {busy ? 'Posting…' : 'Post'}
       </button>
     </div>
   );
+}
+
+/** What a design-competition entry starts with (the app links here with
+ *  ?compose=showcase&competition=<id>, lib/competition.ts). */
+function competitionStart(route: URLSearchParams): { category: string; title: string; body: string; note: string } | undefined {
+  if (route.get('compose') !== 'showcase' || !/^[a-z0-9-]{1,24}$/.test(route.get('competition') ?? '')) return undefined;
+  return {
+    category: 'showcase',
+    title: 'Competition entry: ',
+    body: 'My entry for the HomeDesigner design competition.',
+    note: 'Give your home a name after "Competition entry:", say a word about your idea if you like, and add a picture of your finished design. One entry per person; your latest post counts.',
+  };
 }
 
 function ThreadView({ id, me }: { id: string; me: CommunityProfile | null }) {
@@ -432,10 +451,16 @@ export default function CommunityApp() {
   const [route, setRoute] = useState(() => new URLSearchParams(window.location.search));
   const [categories, setCategories] = useState<Category[]>([]);
   const [threads, setThreads] = useState<ThreadSummary[]>([]);
-  const [category, setCategory] = useState<string | undefined>();
+  // A link can open on one category (?category=showcase) or straight on a
+  // new competition entry (?compose=showcase&competition=<id>).
+  const entryStart = competitionStart(route);
+  const [category, setCategory] = useState<string | undefined>(() => {
+    const wanted = entryStart?.category ?? route.get('category') ?? '';
+    return /^[a-z-]{1,24}$/.test(wanted) ? wanted : undefined;
+  });
   const [error, setError] = useState<string | null>(null);
   const [me, setMe] = useState<CommunityProfile | null>(null);
-  const [composing, setComposing] = useState(false);
+  const [composing, setComposing] = useState(!!entryStart);
   const [editing, setEditing] = useState(false);
   const [moderating, setModerating] = useState(false);
 
@@ -520,12 +545,15 @@ export default function CommunityApp() {
               ? <p className="cm-muted">Checking sign-in…</p>
               : me
               ? (composing
-                ? <Composer categories={categories}
-                    onPosted={(id) => { setComposing(false); go(`?thread=${id}`); }} />
+                ? (categories.length > 0 && <Composer categories={categories} start={entryStart}
+                    onPosted={(id) => { setComposing(false); go(`?thread=${id}`); }} />)
                 : <button className="btn primary" onClick={() => setComposing(true)}>Start a discussion</button>)
               : account
                 ? <p className="cm-muted">Preparing your community profile…</p>
-                : <SignInPrompt what="post" />}
+                : <>
+                    {entryStart && <p className="cm-muted">Sign in with Google to post your competition entry. The entry form opens as soon as you are in.</p>}
+                    <SignInPrompt what="post" />
+                  </>}
 
             {error && <p className="cm-error">{error}</p>}
             {threads.length === 0 && !error && (

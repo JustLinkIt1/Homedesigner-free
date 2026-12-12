@@ -30,7 +30,7 @@ import type { CustomTexture, FacadeStyle, FenceStyle, OpeningStyle, RoofType, Ro
 
 import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, WALL_PAINTS } from '../data/materials';
 import { hasFronts, hasWorktop, swapTargets, worktopId } from '../lib/kitchenUnits';
-import { isStairs, stairTurns, type StairRailing } from '../lib/stairs';
+import { isStairs, stairFitHeight, stairTurns, type StairRailing } from '../lib/stairs';
 import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
 import { openingLabel } from '../lib/planSchedule';
 
@@ -654,6 +654,8 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
     openings: st.openings,
     background: st.background,
     units: st.units,
+    floors: st.floors,
+    activeFloorId: st.activeFloorId,
     alignSelected: st.alignSelected,
     applyRoomStyle: st.applyRoomStyle,
     distributeSelected: st.distributeSelected,
@@ -992,7 +994,16 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
               <>
               <NumberRow label={t('Width (cm)')} value={item.width} min={10} max={500} onChange={(v) => s.updateFurniture(item.id, { width: v })} />
               <NumberRow label={t('Depth (cm)')} value={item.depth} min={10} max={500} onChange={(v) => s.updateFurniture(item.id, { depth: v })} />
-              <NumberRow label={t('Height (cm)')} value={item.height} min={1} max={300} onChange={(v) => s.updateFurniture(item.id, { height: v })} />
+              <NumberRow label={t('Height (cm)')} value={item.height} min={1} max={isStairs(item) ? 400 : 300} onChange={(v) => s.updateFurniture(item.id, { height: v })} />
+              {/* A stair sized for the storey above is drawn onto it exactly
+                  (lib/stairs.ts stairFitHeight): say so, or the number looks ignored. */}
+              {isStairs(item) && (() => {
+                const here = s.floors.find((f) => f.id === s.activeFloorId);
+                const next = here && s.floors.filter((f) => f.elevation > here.elevation).sort((a, b) => a.elevation - b.elevation)[0];
+                return next && here && stairFitHeight(item, next.elevation - here.elevation) !== item.height
+                  ? <p className="prop-hint">{t('These stairs are drawn up to the floor above.')}</p>
+                  : null;
+              })()}
               {/* How high its base sits: an AC unit, a wall cabinet, a shelf.
                   Ceiling lights hang from the ceiling until a height is set. */}
               {(item.elevation != null || !['pendant', 'ceiling_light', 'spotlight', 'hung'].includes(CATALOG_BY_TYPE[item.type]?.shape ?? '')) && (

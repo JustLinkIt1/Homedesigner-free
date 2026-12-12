@@ -7194,6 +7194,23 @@ input[type='checkbox']:disabled {
 .hs-btn.is-tonal.hs-newbtn { margin: 10px 0 8px; min-height: 48px; gap: 8px; font-size: 16px; }
 .hs-btn.is-tonal.hs-newbtn .icon { width: 18px; height: 18px; }
 .modal.hs-newsheet { width: 440px; }
+/* Design competition: the Home card and its sheet. */
+.hs-card.hs-comp { display: flex; align-items: center; gap: 12px; width: calc(100% - 2 * var(--gutter)); margin: 12px var(--gutter) 0; padding: 14px 16px; text-align: left; box-shadow: inset 0 0 0 1.5px var(--brand-ink), var(--shadow-card, none); }
+.hs-comp-ico { display: inline-grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink); }
+.hs-comp-ico .icon { width: 24px; height: 24px; }
+.hs-comp-text { display: grid; gap: 2px; min-width: 0; flex: 1; }
+.hs-comp-text b { font-size: 17px; line-height: 1.25; font-weight: 800; color: var(--text); }
+.hs-comp-go { width: 20px; height: 20px; flex: none; color: var(--text-3); }
+.hs-comp-body { display: grid; gap: 10px; padding: 0 16px 12px; }
+.hs-comp-body h2 { font-size: 22px; line-height: 1.2; font-weight: 800; letter-spacing: -0.015em; }
+.hs-comp-note { padding: 10px 12px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-ink); font-size: 14px; font-weight: 680; }
+.hs-comp-steps { list-style: decimal; display: grid; gap: 6px; margin: 2px 0 4px; padding-left: 22px; font-size: 15px; line-height: 1.4; color: var(--text); }
+.hs-comp-rules { font-size: 13px; line-height: 1.45; color: var(--text-2); }
+.hs-comp-rules summary { min-height: var(--tap); display: flex; align-items: center; font-weight: 720; color: var(--text); cursor: pointer; }
+.hs-comp-rules ul { list-style: disc; display: grid; gap: 6px; padding-left: 18px; }
+.hs-comp-steps li, .hs-comp-rules li { display: list-item; }
+.hs-comp-body ol.hs-comp-steps { list-style: decimal outside; padding-left: 24px; }
+.hs-comp-body ol.hs-comp-steps > li { list-style: decimal outside; }
 .hs-new-body { display: grid; gap: 10px; padding: 0 16px 12px; }
 .hs-new-body .hs-way { background: var(--surface-2); box-shadow: none; text-align: left; }
 .hs-new-body .hs-way .hs-way-ico { background: var(--surface); }

@@ -10,6 +10,8 @@ import { PathLine } from './Path';
 import Pic from './Pic';
 import ProjectPic from './ProjectPic';
 import { feedDate, timeAgo } from './dates';
+import { CompetitionCard } from './Competition';
+import type { Competition } from '../../lib/competition';
 
 export const KIND_LABEL: Record<FeedKind, string> = { update: 'What’s new', ideas: 'Ideas', news: 'News', tip: 'Tip' };
 
@@ -24,7 +26,7 @@ export function KindIcon({ kind }: { kind: FeedKind }) {
  * from homedesignerapp.com. The top card never waits for the network.
  */
 export default function HomeTab({
-  recent, onContinue, onShowcase, onProjects, onStart, onArticle,
+  recent, onContinue, onShowcase, onProjects, onStart, onArticle, competition, onCompetition,
 }: {
   /** The most recently edited project, if there is one. */
   recent: ProjectMeta | null;
@@ -34,6 +36,9 @@ export default function HomeTab({
   /** Opens the chooser for a project of your own: with AI, from a plan, or from scratch. */
   onStart: () => void;
   onArticle: (item: FeedItem, feedLang: string) => void;
+  /** The design competition, while one is running or just decided. */
+  competition?: Competition | null;
+  onCompetition?: () => void;
 }) {
   const t = useI18n();
   const lang = useLang((s) => s.lang);
@@ -93,6 +98,8 @@ export default function HomeTab({
           </div>
         </section>
       )}
+
+      {competition && onCompetition && <CompetitionCard competition={competition} onOpen={onCompetition} />}
 
       {feed && feed.items.length > 0 ? (
         <>

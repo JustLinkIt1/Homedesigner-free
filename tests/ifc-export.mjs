@@ -496,19 +496,25 @@ const stairItem = (id, type, x, y, extra = {}) => ({ id, type, name: 'Stairs', p
   summary.push(`stairs-straight-spiral: ${JSON.stringify(r.counts)} ${text.length} bytes (stairs +${text.length - r.v150.length})`);
 }
 {
-  // Every shape, rotated and mirrored, crossing a room line upstairs: cut at the slab underside.
+  // Every shape, rotated and mirrored, crossing a room line upstairs. Until
+  // 1.23.2 such a stair was cut at the slab underside; now both rooms are cut
+  // open for it (stairHoleCut), so it comes up whole through its stairwell.
   const items = ['stairs', 'stairs_l', 'stairs_u', 'stairs_spiral'].map((type, i) =>
     stairItem(`cut-${type}`, type, 120 + i * 180, 300, { width: 150, depth: 220, rotation: i * 30, mirrored: i % 2 === 1 }));
   const built = stairProject(items, { split: true });
   const r = verify('stairs-cut-slab', built, true);
   const { model } = r;
-  eq(r.counts.stairs, 4, 'cut: four IfcStair');
-  const capZ = 2.9 - 0.22;
-  for (const it of items) eq(stairCapY(it, { walls: built.floorGeom.g.walls, riseTo: 290, roomsAbove: built.floorGeom.u.rooms }), capZ, `cut: ${it.type} capY = slab underside`);
-  for (const id of [...ids(model, WebIFC.IFCSTAIR), ...ids(model, WebIFC.IFCRAILING)]) {
+  eq(r.counts.stairs, 4, 'across: four IfcStair');
+  eq(r.counts.stairwells, 4, 'across: a stairwell for each');
+  for (const it of items) eq(stairCapY(it, { walls: built.floorGeom.g.walls, riseTo: 290, roomsAbove: built.floorGeom.u.rooms }), undefined, `across: ${it.type} is not capped`);
+  for (const id of ids(model, WebIFC.IFCSTAIR)) {
     const m = meshInfo(model, id);
-    check(m.max[2] <= capZ + 0.021 && m.max[2] > capZ - 0.3, `cut: #${id} stops at the upper slab's underside (z max ${m.max[2].toFixed(3)})`);
+    check(m.max[2] >= 2.9 - 1e-6, `across: stair #${id} reaches the upper floor (z max ${m.max[2].toFixed(3)})`);
   }
+  const slab = ids(model, WebIFC.IFCSLAB).filter((id) => api.GetLine(model, id).PredefinedType.value === 'FLOOR').find((id) => near(meshInfo(model, id).max[2], 2.9));
+  // The straight stair stands at (120, 300), unrotated: x 45..195, y 190..410.
+  check(!coversPoint(model, slab, 1.2, -2.5, 2.9) && !coversPoint(model, slab, 1.2, -3.5, 2.9), 'across: the slab is open on both sides of the room line');
+  check(coversPoint(model, slab, 7.5, -0.5, 2.9), 'across: the slab is solid away from the stairs');
   api.CloseModel(model);
   summary.push(`stairs-cut-slab: ${JSON.stringify(r.counts)} ${r.text.length} bytes`);
 }
@@ -548,11 +554,11 @@ const stairItem = (id, type, x, y, extra = {}) => ({ id, type, name: 'Stairs', p
 }
 
 {
-  // 1.22.52: overlapping rooms upstairs. Room A covers the whole plan, room B
+  // Overlapping rooms upstairs. Room A covers the whole plan, room B
   // (x 450..800, y 350..600) overlaps it. The stair (x 250..550, y 400..500)
-  // lies whole inside A and partly inside B. The 3D view cuts the hole in A
-  // only (stairHoleCut per room); the IFC export now writes one slab per room
-  // on that storey and voids A's only, so B's block stays solid. Either room order.
+  // lies whole inside A and partly inside B. Since 1.23.2 every room the
+  // footprint reaches into is cut, in 3D and here, so the storey keeps its one
+  // slab and the stairwell is open right through. Either room order.
   const P = (x, y) => ({ x, y });
   const s = stairItem('s-overlap', 'stairs', 400, 450, { rotation: 90 });
   for (const order of ['AB', 'BA']) {
@@ -560,29 +566,22 @@ const stairItem = (id, type, x, y, extra = {}) => ({ id, type, name: 'Stairs', p
     const A = { id: 'uA', name: 'A', points: [P(0, 0), P(800, 0), P(800, 600), P(0, 600)], floorMaterial: 'x', color: '#fff' };
     const B = { id: 'uB', name: 'B', points: [P(450, 350), P(800, 350), P(800, 600), P(450, 600)], floorMaterial: 'x', color: '#fff' };
     built.floorGeom.u.rooms = order === 'AB' ? [A, B] : [B, A];
-    const rooms3d = built.floorGeom.u.rooms.filter((r) => stairHoleCut(s, r)).map((r) => r.id);
-    eq(JSON.stringify(rooms3d), '["uA"]', `overlap ${order}: 3D cuts the hole in A only`);
-    eq(JSON.stringify(stairHoleRooms(s, built.floorGeom.u.rooms).map((r) => r.id)), '["uA"]', `overlap ${order}: shared rule picks A`);
+    const rooms3d = built.floorGeom.u.rooms.filter((r) => stairHoleCut(s, r)).map((r) => r.id).sort();
+    eq(JSON.stringify(rooms3d), '["uA","uB"]', `overlap ${order}: 3D cuts both rooms`);
+    eq(JSON.stringify(stairHoleRooms(s, built.floorGeom.u.rooms).map((r) => r.id).sort()), '["uA","uB"]', `overlap ${order}: shared rule picks both`);
     const input = inputOf(`stairs-overlap-${order}`, built);
     const text = buildIfc(input);
     check(buildIfc(input) === text, `overlap ${order}: byte-identical on rebuild`);
     if (outDir) writeFileSync(join(outDir, `stairs-overlap-${order}.ifc`), text);
     const model = api.OpenModel(new TextEncoder().encode(text));
     const upper = ids(model, WebIFC.IFCSLAB).filter((id) => api.GetLine(model, id).PredefinedType.value === 'FLOOR').filter((id) => near(meshInfo(model, id).max[2], 2.9));
-    eq(upper.length, 2, `overlap ${order}: upper storey has one floor slab per room`);
-    const slabA = upper.find((id) => near(meshInfo(model, id).min[0], 0, 0.01));
-    const slabB = upper.find((id) => near(meshInfo(model, id).min[0], 4.5, 0.01));
-    check(slabA && slabB, `overlap ${order}: slabs for A and B found`);
-    const voidsOf = (slab) => ids(model, WebIFC.IFCRELVOIDSELEMENT).map((id) => api.GetLine(model, id)).filter((l) => l.RelatingBuildingElement.value === slab).length;
-    eq(voidsOf(slabA), 1, `overlap ${order}: A's slab hosts the stairwell void`);
-    eq(voidsOf(slabB), 0, `overlap ${order}: B's slab is not voided`);
+    eq(upper.length, 1, `overlap ${order}: upper storey keeps its single slab`);
+    const voids = ids(model, WebIFC.IFCRELVOIDSELEMENT).map((id) => api.GetLine(model, id)).filter((l) => l.RelatingBuildingElement.value === upper[0]).length;
+    eq(voids, 1, `overlap ${order}: the slab hosts the stairwell void`);
     eq(countOf(model, WebIFC.IFCOPENINGELEMENT), 1, `overlap ${order}: one stairwell opening`);
-    check(!coversPoint(model, slabA, 3, -4.5, 2.9), `overlap ${order}: hole in A at the stair`);
-    check(!coversPoint(model, slabA, 5, -4.5, 2.9), `overlap ${order}: hole in A where B overlaps the stair`);
-    check(coversPoint(model, slabB, 5, -4.5, 2.9), `overlap ${order}: B solid over the stair, as in 3D`);
-    check(coversPoint(model, slabA, 1, -1, 2.9), `overlap ${order}: A solid away from the stair`);
-    const ground = ids(model, WebIFC.IFCSLAB).filter((id) => api.GetLine(model, id).PredefinedType.value === 'FLOOR').filter((id) => near(meshInfo(model, id).max[2], 0));
-    eq(ground.length, 1, `overlap ${order}: ground storey keeps its single slab`);
+    check(!coversPoint(model, upper[0], 3, -4.5, 2.9), `overlap ${order}: open at the stair`);
+    check(!coversPoint(model, upper[0], 5, -4.5, 2.9), `overlap ${order}: open where B overlaps the stair too`);
+    check(coversPoint(model, upper[0], 1, -1, 2.9), `overlap ${order}: solid away from the stair`);
     eq(stairCapY(s, { walls: built.floorGeom.g.walls, riseTo: 290, roomsAbove: built.floorGeom.u.rooms }), undefined, `overlap ${order}: stair not capped`);
     api.CloseModel(model);
     summary.push(`stairs-overlap-${order}: ${text.length} bytes`);

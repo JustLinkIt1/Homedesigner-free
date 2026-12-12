@@ -59,6 +59,19 @@ export interface StairRail {
 
 export type StairRailing = 'left' | 'right' | 'both';
 
+/** One straight run of steps, as `flight()` laid it out: it runs from `from`
+ *  to `to` along `axis` and spans `c0`..`c1` across. The 3D view hangs the
+ *  concrete under each run from this (lib/stairBody.ts). */
+export interface StairFlight {
+  axis: 'x' | 'y';
+  from: number;
+  to: number;
+  c0: number;
+  c1: number;
+  count: number;
+  firstLevel: number;
+}
+
 export interface StairPlan {
   treads: StairTread[];
   /** Where a handrail runs on each side. A spiral has only its outer one. */
@@ -74,7 +87,14 @@ export interface StairPlan {
   steps: number;
   /** Spiral stairs: the central post. */
   post?: { radius: number };
+  /** The straight runs of steps, bottom first. A spiral has none. */
+  flights: StairFlight[];
+  /** Where a landing stands on a post (the post's middle, local cm). */
+  posts: Point[];
 }
+
+/** Side of a landing post (cm). */
+export const STAIR_POST_CM = 18;
 
 /** Same step count the original straight stair used, so it looks unchanged. */
 export function stairStepCount(height: number): number {
@@ -121,6 +141,7 @@ export function stairPlan(
   const d = Math.max(1, depth);
   const hw = w / 2;
   const hd = d / 2;
+  const pc = STAIR_POST_CM / 2;
   let plan: StairPlan;
 
   if (shape === 'stairs_l') {
@@ -158,6 +179,12 @@ export function stairPlan(
       flightWidth: s,
       rise,
       steps,
+      flights: [
+        { axis: 'y', from: -hd, to: hd - s, c0: x0, c1: x1, count: n1, firstLevel: 1 },
+        { axis: 'x', from: x1, to: hw, c0: hd - s, c1: hd, count: n2, firstLevel: n1 + 2 },
+      ],
+      // The far edge of the landing, clear of both runs.
+      posts: [{ x: x0 + pc, y: hd - pc }, { x: x1 - pc, y: hd - pc }],
     };
   } else if (shape === 'stairs_u') {
     // Two flights side by side with a full-width half landing at the far end.
@@ -198,6 +225,11 @@ export function stairPlan(
       flightWidth: s,
       rise,
       steps: n1 + n2 + 1,
+      flights: [
+        { axis: 'y', from: -hd, to: hd - landing, c0: -hw, c1: -hw + s, count: n1, firstLevel: 1 },
+        { axis: 'y', from: hd - landing, to: -hd, c0: hw - s, c1: hw, count: n2, firstLevel: n1 + 2 },
+      ],
+      posts: [{ x: -hw + pc, y: hd - pc }, { x: hw - pc, y: hd - pc }],
     };
   } else if (shape === 'stairs_spiral') {
     // Wedge treads round a central post, starting at the back edge and turning
@@ -244,6 +276,8 @@ export function stairPlan(
       rise,
       steps,
       post: { radius: post },
+      flights: [],
+      posts: [],
     };
   } else {
     const e = railInset(w);
@@ -259,6 +293,8 @@ export function stairPlan(
       flightWidth: w,
       rise,
       steps,
+      flights: [{ axis: 'y', from: -hd, to: hd, c0: -hw, c1: hw, count: steps, firstLevel: 1 }],
+      posts: [],
     };
   }
 
@@ -275,7 +311,33 @@ export function stairPlan(
     path: plan.path.map(flip),
     low: { at: flip(plan.low.at), out: flip(plan.low.out) },
     high: { at: flip(plan.high.at), out: flip(plan.high.out) },
+    flights: plan.flights.map((f) => (f.axis === 'x'
+      ? { ...f, from: -f.from, to: -f.to }
+      : { ...f, c0: -f.c1, c1: -f.c0 })),
+    posts: plan.posts.map(flip),
   };
+}
+
+/** How close (cm) a stair's top must be to the storey above for the drawing to
+ *  stretch or shorten it onto that floor. Further off, it is a stair to
+ *  somewhere else (a few porch steps, a half landing) and keeps its height. */
+export const STAIR_FIT_CM = 45;
+
+/** The height (cm) a stair is drawn with: its own, or the height that lands
+ *  its top step on the storey above when it was sized for that floor but
+ *  misses it. `riseTo` is the height from this storey's floor to the next. */
+export function stairFitHeight(item: Pick<FurnitureItem, 'height' | 'elevation'>, riseTo: number | undefined): number {
+  if (riseTo == null) return item.height;
+  const want = riseTo - (item.elevation ?? 0);
+  if (want < 60 || Math.abs(item.height - want) > STAIR_FIT_CM) return item.height;
+  return want;
+}
+
+/** The stair as drawn (`stairFitHeight`). The same object when nothing changes. */
+export function fitStairToStorey<T extends FurnitureItem>(item: T, riseTo: number | undefined): T {
+  if (riseTo == null || !isStairs(item)) return item;
+  const height = stairFitHeight(item, riseTo);
+  return height === item.height ? item : { ...item, height };
 }
 
 export function stairPlanFor(item: FurnitureItem): StairPlan {

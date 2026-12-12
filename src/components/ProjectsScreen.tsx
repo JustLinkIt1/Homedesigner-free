@@ -28,6 +28,9 @@ import TemplatesTab, { TemplateDetail } from './home/TemplatesTab';
 import ProjectsTab, { type StartWay } from './home/ProjectsTab';
 import NewsArticle from './home/NewsArticle';
 import Modal from './Modal';
+import { CompetitionSheet, useCompetition } from './home/Competition';
+import { competitionProjectId, rememberCompetitionProject } from '../lib/competition';
+import { COMPETITION_PLAN_NAME, buildCompetitionPlan } from '../data/competitionPlan';
 import ProTag from './ProTag';
 
 export type HomeTabId = 'home' | 'templates' | 'projects';
@@ -88,6 +91,9 @@ export default function ProjectsScreen({
   const [opening, setOpening] = useState(false);
   // Home's "Start a new project" chooser (with AI, import a plan, from scratch).
   const [startOpen, setStartOpen] = useState(false);
+  // The design competition (lib/competition.ts): its card on Home opens this sheet.
+  const competition = useCompetition();
+  const [competitionOpen, setCompetitionOpen] = useState(false);
   const mainRef = useRef<HTMLDivElement>(null);
   const setTab = (next: HomeTabId) => {
     // Counted only when the tab changes: the tab the screen opens on is not sent.
@@ -108,6 +114,7 @@ export default function ProjectsScreen({
   useEffect(() => {
     setHomeBack(() => {
       if (startOpen) { setStartOpen(false); return true; }
+      if (competitionOpen) { setCompetitionOpen(false); return true; }
       if (article) { setArticle(null); return true; }
       if (detail) { setDetail(null); return true; }
       if (tab !== 'home') { setTab('home'); return true; }
@@ -168,6 +175,21 @@ export default function ProjectsScreen({
     noteCover(projects.createProject(name, { sample: true }), `sample:${sampleId}`);
     noteNotAnImport(); // a sample's first 3D frame is never a review moment
     loadSample(sampleId);
+    onOpenEditor();
+  };
+
+  /** The competition home: the project this person already started it in, or
+   *  a new one. Like a sample it never opens the Pro wall, so anyone can enter. */
+  const competitionProject = competition ? competitionProjectId(competition) : null;
+  const competitionStarted = !!competitionProject && list.some((p) => p.id === competitionProject);
+  const openCompetitionHome = () => {
+    if (!competition) return;
+    setCompetitionOpen(false);
+    if (competitionProject && competitionStarted) { openProject(competitionProject); return; }
+    trackEvent('template_chosen', `competition:${competition.id}`, { once: true });
+    rememberCompetitionProject(competition, projects.createProject(t(COMPETITION_PLAN_NAME), { sample: true }));
+    noteNotAnImport();
+    loadSnapshot(buildCompetitionPlan());
     onOpenEditor();
   };
 
@@ -321,6 +343,8 @@ export default function ProjectsScreen({
             onProjects={() => setTab('projects')}
             onStart={() => setStartOpen(true)}
             onArticle={(item, lang) => { trackHomeNews(item.id); setArticle({ item, lang }); }}
+            competition={competition}
+            onCompetition={() => setCompetitionOpen(true)}
           />
         )}
         {tab === 'templates' && (
@@ -414,6 +438,15 @@ export default function ProjectsScreen({
           <button className="hs-btn is-quiet" onClick={() => setStartOpen(false)}>{t('Cancel')}</button>
         </div>
       </Modal>
+      {competition && (
+        <CompetitionSheet
+          competition={competition}
+          open={competitionOpen}
+          started={competitionStarted}
+          onClose={() => setCompetitionOpen(false)}
+          onStart={openCompetitionHome}
+        />
+      )}
       {detail && (
         <TemplateDetail home={detail} busy={opening} onClose={() => setDetail(null)} onStart={() => void openShowcase(detail)} />
       )}

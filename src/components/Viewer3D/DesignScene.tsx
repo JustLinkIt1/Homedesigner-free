@@ -5,14 +5,13 @@ import { useCompileBeforeDraw } from './compileAsync';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useDesign } from '../../store/designStore';
-import { FLOOR_BY_ID } from '../../data/furnitureCatalog';
+import { FLOOR_BY_ID, isUserShape } from '../../data/furnitureCatalog';
 import { MATERIAL_BY_ID, materialUrl } from '../../data/materials';
 import { getFloorTexture, FLOOR_ROUGHNESS, customTexture, paintedBoxGeometry, derivedNormalTexture, getRoofTexture, getGroundTexture, GROUND_DEFAULTS } from '../../lib/textures';
 import { activeTier, tierCaps } from '../../lib/perfTier';
 import { dist, boundsOf, pointInPolygon } from '../../lib/geometry';
-import { stairOpeningPoints } from '../../lib/walkNavigation';
-import { isStairs } from '../../lib/stairs';
-import { SLAB_T, canopyOutline, stairCapY, stairHoleCut } from '../../lib/stairCut';
+import { fitStairToStorey, isStairs } from '../../lib/stairs';
+import { SLAB_T, canopyOutline, roomOutlineCut, stairCapY } from '../../lib/stairCut';
 import { wallFaceAt, finishForFace } from '../../lib/wallFaces';
 import { exteriorFaces, exteriorRanges, exteriorSideAt } from '../../lib/exteriorFaces';
 import { bayParts, isBay } from '../../lib/bayWindow';
@@ -1312,29 +1311,21 @@ function CanopyRoof({ room, stairs, top, depth, color = '#e9e6df', boarded = fal
 
 // SLAB_T: structural slab thickness between storeys (m), from lib/stairCut.ts.
 
-/** Shared shape builder: a room polygon as a THREE.Shape in plan meters. */
-function roomShape(room: Room, stairsBelow: FurnitureItem[] = []): THREE.Shape {
-  const shape = new THREE.Shape();
-  room.points.forEach((p, i) => {
-    if (i === 0) shape.moveTo(p.x * M, p.y * M);
-    else shape.lineTo(p.x * M, p.y * M);
+/** Dollhouse: a user shape whose top is above this (cm) is drawn see-through. */
+const DOLLHOUSE_GHOST_CM = 200;
+
+/** Shared shape builder: a room polygon as THREE.Shapes in plan meters, with
+ *  the stairs of the storey below cut out of it (a hole, or a notch where a
+ *  stair crosses the room's edge: roomOutlineCut, lib/stairCut.ts, the rule
+ *  the stair clip and the IFC export share). Usually one shape. */
+function roomShape(room: Room, stairsBelow: FurnitureItem[] = []): THREE.Shape[] {
+  const ring = (pts: Point[]) => pts.map((p) => new THREE.Vector2(p.x * M, p.y * M));
+  const parts = stairsBelow.length ? roomOutlineCut(room, stairsBelow) : [{ outer: room.points, holes: [] as Point[][] }];
+  return parts.map(({ outer, holes }) => {
+    const shape = new THREE.Shape(ring(outer));
+    shape.holes = holes.map((h) => new THREE.Path(ring(h)));
+    return shape;
   });
-  shape.closePath();
-  for (const stair of stairsBelow) {
-    // A THREE.Shape hole must sit wholly inside this room polygon. Stairs that
-    // cross room boundaries remain solid (stairHoleCut, lib/stairCut.ts, which
-    // the stair clip and the IFC export share).
-    if (!stairHoleCut(stair, room)) continue;
-    const opening = stairOpeningPoints(stair);
-    const hole = new THREE.Path();
-    opening.forEach((point, index) => {
-      if (index === 0) hole.moveTo(point.x * M, point.y * M);
-      else hole.lineTo(point.x * M, point.y * M);
-    });
-    hole.closePath();
-    shape.holes.push(hole);
-  }
-  return shape;
 }
 
 /**
@@ -1705,7 +1696,7 @@ function floorRoughness(room: Room): number {
 function polishedFloors(rooms: Room[], stairsBelow: FurnitureItem[]) {
   return rooms
     .filter((r) => !r.outdoor && r.points.length >= 3 && floorRoughness(r) <= GLOSS_ROUGHNESS)
-    .map((r) => ({ shape: roomShape(r, stairsBelow), gloss: glossOf(floorRoughness(r)) }));
+    .flatMap((r) => roomShape(r, stairsBelow).map((shape) => ({ shape, gloss: glossOf(floorRoughness(r)) })));
 }
 
 function FloorMesh({ room, stairsBelow, onTap, tint }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void; /** Outdoor ground: sinks back at night. */ tint?: THREE.Color }) {
@@ -1866,6 +1857,7 @@ function FloorContent({
   roof,
   trim,
   dollhouse,
+  ghostAbove,
   center,
   register,
   unregister,
@@ -1893,6 +1885,9 @@ function FloorContent({
   /** Facade trim for this storey's outside walls. */
   trim?: { plinth: boolean; band: boolean };
   dollhouse: boolean;
+  /** Dollhouse is on: a drawn shape whose top is above this height (cm above
+   *  this storey's floor) goes see-through. Undefined with Dollhouse off. */
+  ghostAbove?: number;
   center: [number, number, number];
   register: (id: string, f: WallFade) => void;
   unregister: (id: string) => void;
@@ -1980,24 +1975,33 @@ function FloorContent({
   // (lib/stairCut.ts, the rule the IFC export shares). World metres, because
   // three clips in world space and the storey group sits at its elevation.
   // Stairs with a proper stairwell (or open sky) above are not in the map.
+  // A stair sized for the storey above lands on it exactly, whatever height
+  // was typed for it (lib/stairs.ts stairFitHeight). Everything below draws
+  // the stair from this list, so the cut, the canopy gap and the steps agree.
+  const rise = nextStorey?.rise;
+  const furniture = useMemo(() => {
+    if (rise == null || !geom.furniture.some(isStairs)) return geom.furniture;
+    const fitted = geom.furniture.map((item) => fitStairToStorey(item, rise));
+    return fitted.some((item, i) => item !== geom.furniture[i]) ? fitted : geom.furniture;
+  }, [geom.furniture, rise]);
   const stairClipY = useMemo(() => {
     let map: Map<string, number> | null = null;
-    for (const item of geom.furniture) {
+    for (const item of furniture) {
       if (!isStairs(item)) continue;
       const capY = stairCapY(item, { walls: geom.walls, roof, riseTo: nextStorey?.rise, roomsAbove: nextStorey?.rooms });
       if (capY == null) continue;
       (map ??= new Map()).set(item.id, elevation * M + capY);
     }
     return map;
-  }, [geom.furniture, geom.walls, roof, nextStorey, elevation]);
+  }, [furniture, geom.walls, roof, nextStorey, elevation]);
 
   // The stairs a covered room's canopy is cut around: this storey's own, but
   // not one already cut off under the roof or the floor above (stairClipY).
   // That one stops below the canopy, so a gap would only show its sawn-off top.
   const canopyStairs = useMemo(() => {
-    const stairs = geom.furniture.filter((item) => isStairs(item) && !stairClipY?.has(item.id));
+    const stairs = furniture.filter((item) => isStairs(item) && !stairClipY?.has(item.id));
     return stairs.length ? stairs : NO_STAIRS;
-  }, [geom.furniture, stairClipY]);
+  }, [furniture, stairClipY]);
 
   return (
     // The named groups are identity transforms. They only label each kind of
@@ -2084,7 +2088,7 @@ function FloorContent({
       ))}
       </group>
       <group name="furniture">
-      {geom.furniture.map((f) => (
+      {furniture.map((f) => (
         <Furniture3D
           key={f.id}
           item={f}
@@ -2097,6 +2101,12 @@ function FloorContent({
           clipY={stairClipY?.get(f.id)}
           // Storey-local height of the same cut, for the path tracer.
           cutY={stairCut === 'geometry' && stairClipY?.has(f.id) ? stairClipY.get(f.id)! - elevation * M : undefined}
+          // Dollhouse opens the storey being edited: a drawn shape that stands
+          // or hangs above head height there (a wall panel, a lifted slab) goes
+          // see-through with the walls instead of blocking the view in. That
+          // holds for a shape drawn on a storey below too, once it rises that
+          // high: a canopy over the roof terrace, drawn from the ground floor.
+          ghost={ghostAbove != null && isUserShape(f.type) && (f.elevation ?? 0) + f.height > ghostAbove}
         />
       ))}
       </group>
@@ -2260,6 +2270,7 @@ export default function DesignScene({
             // Dollhouse fade cuts open only the storey being edited; the
             // storeys below stay solid (context, not subject).
             dollhouse={dollhouse && f.id === activeFloorId}
+            ghostAbove={dollhouse ? activeElevation + DOLLHOUSE_GHOST_CM - f.elevation : undefined}
             center={center}
             onSurfaceTap={onSurfaceTap}
             register={register}
