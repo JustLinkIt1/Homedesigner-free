@@ -126,6 +126,8 @@ export function checkPlan(plan: FloorPlan): Finding[] {
       const shape = (entry?.shape ?? 'box') as Shape3D;
       // Stairs meet doors by design, and anything hung on a wall is out of the way.
       if (NOT_AN_OBSTACLE.has(shape) || entry?.mountY != null || String(shape).startsWith('stairs')) continue;
+      // A shape lifted above door height (a roof slab, a canopy) is overhead.
+      if (entry?.category === 'Shapes' && (f.elevation ?? 0) >= 200) continue;
       if (overlaps(zone, footprint(f))) {
         blocking.add(f.id);
         out.push({ code: 'door_blocked', target: { kind: 'furniture', id: f.id } });

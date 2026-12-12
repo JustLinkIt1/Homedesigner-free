@@ -1315,4 +1315,13 @@ export const JA: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': '購入は承認待ちです。承認されると Pro が有効になります。',
   'Approve your payment to get Pro': '支払いを承認して Pro を手に入れましょう',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play がこの支払いの承認を待っています。AutoPay の設定を求められた場合は、UPI アプリまたは銀行アプリを開いてリクエストを承認してください。支払いが完了するとすぐに Pro が有効になります。承認されなかった注文は数日後にキャンセルされ、料金は請求されません。',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': '図形を描く',
+  'Shapes': '図形',
+  'Round block': '円形ブロック',
+  'Custom shape': 'カスタム図形',
+  'Length (cm)': '長さ (cm)',
+  'Click corners to draw a shape · click the first point to close it': '角をクリックして図形を描く · 最初の点をクリックして閉じる',
+  'A shape needs at least 3 corners that enclose an area.': '図形には面積を囲む3つ以上の角が必要です。',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': '床からの高さを設定して持ち上げます。テラスの屋根スラブ、棚、ひさしなどに。',
 };

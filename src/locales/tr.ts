@@ -1381,4 +1381,13 @@ export const TR: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': 'Satın alma onay bekliyor. Onaylandığında Pro açılacak.',
   'Approve your payment to get Pro': 'Pro\'yu almak için ödemeni onayla',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play bu ödemeyi onaylamanı bekliyor. Senden AutoPay kurman istendiyse UPI veya banka uygulamanı aç ve isteği orada onayla. Ödeme gerçekleşir gerçekleşmez Pro açılır. Onaylanmayan siparişler birkaç gün sonra iptal edilir ve senden ücret alınmaz.',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': 'Şekil çiz',
+  'Shapes': 'Şekiller',
+  'Round block': 'Yuvarlak blok',
+  'Custom shape': 'Özel şekil',
+  'Length (cm)': 'Uzunluk (cm)',
+  'Click corners to draw a shape · click the first point to close it': 'Şekil çizmek için köşelere tıklayın · kapatmak için ilk noktaya tıklayın',
+  'A shape needs at least 3 corners that enclose an area.': 'Bir şeklin bir alanı çevreleyen en az 3 köşesi olmalıdır.',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Yükseltmek için zeminden yüksekliği ayarlayın; teras üstü çatı plakası, raf veya saçak için.',
 };

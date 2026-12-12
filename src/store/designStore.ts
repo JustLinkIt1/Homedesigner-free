@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import type { WallAngleLock } from '../lib/snapping';
+import { shapeFromPoints } from '../lib/shapeOutline';
 import type {
   BackgroundPlan,
   CustomTexture,
@@ -169,6 +170,9 @@ interface DesignState extends DesignSnapshot {
     position: Point,
     placement?: Partial<Pick<FurnitureItem, 'rotation' | 'elevation'>>,
   ) => string;
+  /** Turn drawn corner points into a user shape (a Block with that outline),
+   *  select it and return its id; null when the points make no shape. */
+  addShape: (points: Point[]) => string | null;
   /** Whether the kitchen-run tool also tiles wall cabinets above the base run. */
   kitchenUppers: boolean;
   setKitchenUppers: (v: boolean) => void;
@@ -801,6 +805,30 @@ export const useDesign = create<DesignState>((set, get) => {
           color: entry.color,
         });
       });
+      haptics.tapLight();
+      return id;
+    },
+
+    addShape: (points) => {
+      const shape = shapeFromPoints(points);
+      const entry = CATALOG_BY_TYPE.shape_block;
+      if (!shape || !entry) return null;
+      const id = uid();
+      commit((d) => {
+        d.furniture.push({
+          id,
+          type: 'shape_block',
+          name: 'Custom shape',
+          position: shape.position,
+          rotation: 0,
+          width: shape.width,
+          depth: shape.depth,
+          height: entry.height,
+          color: entry.color,
+          outline: shape.outline,
+        });
+      });
+      set({ selection: { kind: 'furniture', id } });
       haptics.tapLight();
       return id;
     },

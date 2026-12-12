@@ -516,6 +516,8 @@ export default function App() {
     ? t('Click to run a fence line — pick its style and height in Properties once drawn')
     : tool === 'room'
     ? t('Click corners to outline a room · click the first point to close it')
+    : tool === 'shape'
+    ? t('Click corners to draw a shape · click the first point to close it')
     : tool === 'kitchen'
     ? t('Click along a wall, then click again — base cabinets tile the run and face the room')
     : tool === 'furniture' && pendingFurnitureType
@@ -720,15 +722,15 @@ export default function App() {
             // `chain`: the pill that carries undo-point / Finish / cancel. On
             // phones (<= 480 px) it drops the hint and the undo label so it
             // stays one row of controls; see .draw-affordance.chain in CSS.
-            <div className={`draw-affordance${tool === 'wall' || tool === 'halfWall' || tool === 'fence' || (view === '3d' && tool === 'room') ? ' chain' : ''}`}>
+            <div className={`draw-affordance${tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || (view === '3d' && tool === 'room') ? ' chain' : ''}`}>
               <span className="draw-hint">
                 {view === '2d' && tool === 'room'
                   ? t('Drag to size the room')
                   : coarsePointer
-                  ? tool === 'room'
+                  ? tool === 'room' || tool === 'shape'
                     ? t('Drag or tap · close on the first point, or finish')
                     : t('Drag or tap to place corners, then finish')
-                  : `${tool === 'room' ? t('Click the first point or') : t('Double-click or')} ${t('press Enter to finish')}`}
+                  : `${tool === 'room' || tool === 'shape' ? t('Click the first point or') : t('Double-click or')} ${t('press Enter to finish')}`}
               </span>
               {/* Exact dimensions in 3D ("beginner to architect"): retype the
                   just-drawn segment to a precise length. 2D keeps its inline
@@ -769,7 +771,7 @@ export default function App() {
                   {!isPro && <Crown className="icon pro-pill" style={{ width: 12, height: 12 }} />}
                 </label>
               )}
-              {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || (view === '3d' && tool === 'room')) && (
+              {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || (view === '3d' && tool === 'room')) && (
                 <button className="undo-point-btn" onClick={() => drawBridge.undoPoint?.()} aria-label={t('Undo last point')} title={t('Undo last point')}>
                   <RotateCcw className="icon" /> <span className="undo-label">{t('Undo point')}</span>
                 </button>
@@ -1145,7 +1147,7 @@ export default function App() {
               armed-tool tip bubble renders top-centre and collided with the
               top-left floor pills on phones (tester screenshot, v1.0.53). */}
           {!walkMode && !drawing &&
-            !(view === '2d' && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen') && !tipsDismissed) && (
+            !(view === '2d' && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'shape' || tool === 'kitchen') && !tipsDismissed) && (
             <FloorSwitcher variant="floating" />
           )}
           {/* Phones: the one standing way into Pro from inside the editor. The

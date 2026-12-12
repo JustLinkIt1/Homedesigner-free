@@ -1315,4 +1315,13 @@ export const RU: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': 'Покупка ожидает подтверждения. Pro откроется, когда она будет подтверждена.',
   'Approve your payment to get Pro': 'Подтвердите платёж, чтобы получить Pro',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play ждёт, пока вы подтвердите этот платёж. Если вас попросили настроить AutoPay, откройте приложение UPI или банка и подтвердите запрос там. Pro откроется, как только платёж пройдёт. Неподтверждённые заказы отменяются через несколько дней, и деньги не списываются.',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': 'Нарисовать фигуру',
+  'Shapes': 'Фигуры',
+  'Round block': 'Круглый блок',
+  'Custom shape': 'Своя фигура',
+  'Length (cm)': 'Длина (см)',
+  'Click corners to draw a shape · click the first point to close it': 'Нажимайте углы, чтобы нарисовать фигуру · нажмите первую точку, чтобы замкнуть её',
+  'A shape needs at least 3 corners that enclose an area.': 'Фигуре нужно не менее 3 углов, ограничивающих площадь.',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Задайте высоту над полом, чтобы поднять её: плита навеса над террасой, полка или козырёк.',
 };

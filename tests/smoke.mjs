@@ -2597,6 +2597,58 @@ await staleEditorPage.close();
     check('trace: the tool disappears with the plan', !dockNow.withoutPlan, JSON.stringify(dockNow));
   }
 
+  // Draw shape (tester request, 12 Dec): tap corners, tap the first corner
+  // again to close, and the outline becomes a selected Block that can be
+  // thickened and lifted (a roof slab over a terrace).
+  {
+    const shaped = await dd.evaluate(async () => {
+      const st = window.useDesign.getState();
+      st.setTool('shape');
+      await new Promise((r) => setTimeout(r, 150));
+      const content = document.querySelector('.konvajs-content');
+      const rect = content.getBoundingClientRect();
+      const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      let id = 40;
+      const tap = async (cx, cy) => {
+        const t = new Touch({ identifier: id++, target: content, clientX: cx, clientY: cy, screenX: cx, screenY: cy, pageX: cx, pageY: cy });
+        content.dispatchEvent(new TouchEvent('touchstart', { bubbles: true, cancelable: true, touches: [t], targetTouches: [t], changedTouches: [t] }));
+        content.dispatchEvent(new TouchEvent('touchend', { bubbles: true, cancelable: true, touches: [], targetTouches: [], changedTouches: [t] }));
+        await frame();
+        // Clear of the double-tap window, which finishes a chain on the same spot.
+        await new Promise((r) => setTimeout(r, 350));
+      };
+      const before = window.useDesign.getState().furniture.length;
+      const x0 = rect.left + 70, y0 = rect.top + 110, x1 = rect.left + 230, y1 = rect.top + 200;
+      await tap(x0, y0);
+      await tap(x1, y0);
+      await tap(x1, y1);
+      await tap(x0 + 60, y1 + 40);
+      const draftBeforeClose = window.__draftLen?.() ?? null;
+      await tap(x0, y0);
+      await new Promise((r) => setTimeout(r, 200));
+      const after = window.useDesign.getState();
+      const item = after.furniture[after.furniture.length - 1];
+      return {
+        before, count: after.furniture.length, draftBeforeClose,
+        type: item?.type, corners: item?.outline?.length ?? 0, tool: after.tool,
+        selected: after.selection.kind === 'furniture' && after.selection.id === item?.id,
+        id: item?.id,
+      };
+    });
+    check('draw shape: corners chain like walls', shaped.draftBeforeClose === 4, JSON.stringify(shaped));
+    check('draw shape: tapping the first corner closes it into one Block with that outline',
+      shaped.count === shaped.before + 1 && shaped.type === 'shape_block' && shaped.corners === 4, JSON.stringify(shaped));
+    check('draw shape: the new shape is selected, back on Select', shaped.selected && shaped.tool === 'select', JSON.stringify(shaped));
+    const lifted = await dd.evaluate(async (id) => {
+      const st = window.useDesign.getState();
+      st.updateFurniture(id, { elevation: 260, height: 18 });
+      await new Promise((r) => setTimeout(r, 150));
+      const f = window.useDesign.getState().furniture.find((x) => x.id === id);
+      return { elevation: f?.elevation, height: f?.height, corners: f?.outline?.length };
+    }, shaped.id);
+    check('draw shape: it lifts and thickens and keeps its outline', lifted.elevation === 260 && lifted.height === 18 && lifted.corners === 4, JSON.stringify(lifted));
+  }
+
   await dd.close();
 }
 

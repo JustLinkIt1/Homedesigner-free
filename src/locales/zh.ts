@@ -1315,4 +1315,13 @@ export const ZH: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': '购买正在等待批准。批准后即可解锁 Pro。',
   'Approve your payment to get Pro': '批准付款即可获得 Pro',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play 正在等待你批准这笔付款。如果系统要求你设置 AutoPay，请打开你的 UPI 或银行 App 并在其中批准该请求。付款完成后会立即解锁 Pro。未获批准的订单会在几天后取消，你不会被扣费。',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': '绘制形状',
+  'Shapes': '形状',
+  'Round block': '圆形方块',
+  'Custom shape': '自定义形状',
+  'Length (cm)': '长度 (cm)',
+  'Click corners to draw a shape · click the first point to close it': '点击各个角来绘制形状 · 点击第一个点以闭合',
+  'A shape needs at least 3 corners that enclose an area.': '形状至少需要 3 个围成一块面积的角。',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': '设置离地高度即可将其抬起，用于露台上方的屋顶板、搁板或雨棚。',
 };

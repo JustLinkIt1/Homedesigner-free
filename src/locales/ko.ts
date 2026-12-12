@@ -1315,4 +1315,13 @@ export const KO: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': '구매가 승인을 기다리고 있습니다. 승인되면 Pro가 활성화됩니다.',
   'Approve your payment to get Pro': 'Pro를 받으려면 결제를 승인하세요',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play에서 이 결제의 승인을 기다리고 있습니다. AutoPay 설정을 요청받았다면 UPI 앱이나 은행 앱을 열어 요청을 승인하세요. 결제가 완료되는 즉시 Pro가 활성화됩니다. 승인되지 않은 주문은 며칠 후 취소되며 요금이 청구되지 않습니다.',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': '도형 그리기',
+  'Shapes': '도형',
+  'Round block': '원형 블록',
+  'Custom shape': '사용자 도형',
+  'Length (cm)': '길이 (cm)',
+  'Click corners to draw a shape · click the first point to close it': '모서리를 클릭해 도형을 그리세요 · 첫 점을 클릭하면 닫힙니다',
+  'A shape needs at least 3 corners that enclose an area.': '도형에는 면적을 둘러싸는 모서리가 3개 이상 필요합니다.',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': '바닥에서의 높이를 설정해 들어 올리세요. 테라스 위 지붕 슬래브, 선반, 차양 등에 쓰입니다.',
 };

@@ -3,6 +3,8 @@
 
 export type Shape3D =
   | 'box' // simple block (table top, cabinet)
+  | 'slab' // a user shape: its item.outline (or a rectangle) extruded to its height
+  | 'disc' // a user shape: an ellipse filling width x depth, extruded to its height
   | 'sofa'
   | 'bed'
   | 'chair'
@@ -155,6 +157,7 @@ export const CATALOG_GROUP_ORDER = [
   'Electrical',
   'Decor',
   'Outdoor',
+  'Shapes',
   'Other',
 ] as const;
 
@@ -167,6 +170,7 @@ const DECOR_TYPES = new Set([
 ]);
 
 export function catalogGroupFor(entry: CatalogEntry): CatalogGroup {
+  if (entry.category === 'Shapes') return 'Shapes';
   if (entry.category === 'Outdoor') return 'Outdoor';
   if (entry.category === 'Office') return 'Workspace';
   if (entry.category === 'Lighting') return 'Lighting';
@@ -303,6 +307,13 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'stairs_l', name: 'L-shaped Stairs', category: 'Stairs', width: 240, depth: 320, height: 280, color: '#9aa0a6', shape: 'stairs_l', icon: '🪜' },
   { type: 'stairs_u', name: 'U-shaped Stairs', category: 'Stairs', width: 220, depth: 290, height: 280, color: '#9aa0a6', shape: 'stairs_u', icon: '🪜' },
   { type: 'stairs_spiral', name: 'Spiral Stairs', category: 'Stairs', width: 160, depth: 160, height: 280, color: '#7d848c', shape: 'stairs_spiral', icon: '🌀' },
+  // Shapes: plain blocks the user sizes, thickens and lifts (a roof slab over a
+  // terrace, a plinth, a shelf, a column). Height is the thickness; "Height
+  // above floor" lifts it. Draw shape (tool 'shape') makes any outline.
+  { type: 'shape_block', name: 'Block', category: 'Shapes', width: 200, depth: 200, height: 20, color: '#c9c5bd', shape: 'slab', icon: '⬛',
+    searchTerms: ['shape', 'slab', 'square', 'rectangle', 'box', 'plinth', 'platform', 'roof slab', 'canopy', 'extrude'] },
+  { type: 'shape_round', name: 'Round block', category: 'Shapes', width: 100, depth: 100, height: 20, color: '#c9c5bd', shape: 'disc', icon: '⚪',
+    searchTerms: ['shape', 'circle', 'round', 'disc', 'cylinder', 'column', 'pillar', 'extrude'] },
 
   // Outdoor
   { type: 'patio_table', pro: true, name: 'Bistro Set', category: 'Outdoor', width: 110, depth: 180, height: 90, color: '#8a6f4f', shape: 'table', icon: '🪑' },
@@ -425,13 +436,20 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
 /** Values accepted by the private Model Studio for new furniture. Derive these
  * from the shipped catalogue so the production tool cannot drift into a room
  * category or renderer shape that the app does not already understand. */
+// User shapes are drawn, not modelled: they are no publishing target.
+const publishable = (entry: CatalogEntry) => !entry.opening && entry.category !== 'Shapes';
 export const PUBLISHABLE_CATALOG_CATEGORIES = [
-  ...new Set(FURNITURE_CATALOG.filter((entry) => !entry.opening).map((entry) => entry.category)),
+  ...new Set(FURNITURE_CATALOG.filter(publishable).map((entry) => entry.category)),
 ] as readonly string[];
 
 export const PUBLISHABLE_CATALOG_SHAPES = [
-  ...new Set(FURNITURE_CATALOG.filter((entry) => !entry.opening).map((entry) => entry.shape)),
+  ...new Set(FURNITURE_CATALOG.filter(publishable).map((entry) => entry.shape)),
 ] as readonly Shape3D[];
+
+/** A user shape (Block, Round block or a drawn outline). */
+export function isUserShape(type: string): boolean {
+  return CATALOG_BY_TYPE[type]?.category === 'Shapes';
+}
 
 /** Default wall thickness (cm) — single source for the store default and the
  *  bundled samples, so a future change can't make them diverge. */

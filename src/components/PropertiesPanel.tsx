@@ -8,7 +8,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../store/designStore';
-import { FLOOR_MATERIALS, FLOOR_BY_ID, OUTDOOR_MATERIALS, OUTDOOR_BY_ID, CATALOG_BY_TYPE, FURNITURE_CATALOG } from '../data/furnitureCatalog';
+import { FLOOR_MATERIALS, FLOOR_BY_ID, OUTDOOR_MATERIALS, OUTDOOR_BY_ID, CATALOG_BY_TYPE, FURNITURE_CATALOG, isUserShape } from '../data/furnitureCatalog';
 import { requirePro } from '../lib/pro';
 import { useProStore } from '../store/proStore';
 import { ROOM_STYLES } from '../data/roomStyles';
@@ -969,6 +969,27 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                 <label>{t('Name')}</label>
                 <input type="text" value={t(item.name)} onChange={(e) => s.updateFurniture(item.id, { name: e.target.value })} />
               </div>
+              {isUserShape(item.type) ? (
+                // A shape is sized like a building part, not a piece of
+                // furniture: a roof slab over a terrace can be 10 m long, and
+                // its height is its thickness (the tester's own words).
+                <>
+                  <NumberRow label={t('Length (cm)')} value={item.width} min={10} max={5000} onChange={(v) => s.updateFurniture(item.id, { width: v })} />
+                  <NumberRow label={t('Width (cm)')} value={item.depth} min={10} max={5000} onChange={(v) => s.updateFurniture(item.id, { depth: v })} />
+                  <NumberRow label={t('Thickness (cm)')} value={item.height} min={1} max={2000} onChange={(v) => s.updateFurniture(item.id, { height: v })} />
+                  <NumberRow label={t('Height above floor (cm)')} value={Math.round(item.elevation ?? 0)} min={0} max={3000}
+                    onChange={(v) => s.updateFurniture(item.id, { elevation: v })} />
+                  <div className="prop-row">
+                    <span aria-hidden="true" />
+                    <input type="range" min={0} max={Math.max(300, (s.walls.reduce((m, w) => Math.max(m, w.height), 0) || 270) + 50)} step={5}
+                      aria-label={t('Height above floor (cm)')}
+                      value={Math.round(item.elevation ?? 0)}
+                      onChange={(e) => s.updateFurniture(item.id, { elevation: Number(e.target.value) })} />
+                  </div>
+                  <p className="prop-hint">{t('Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.')}</p>
+                </>
+              ) : (
+              <>
               <NumberRow label={t('Width (cm)')} value={item.width} min={10} max={500} onChange={(v) => s.updateFurniture(item.id, { width: v })} />
               <NumberRow label={t('Depth (cm)')} value={item.depth} min={10} max={500} onChange={(v) => s.updateFurniture(item.id, { depth: v })} />
               <NumberRow label={t('Height (cm)')} value={item.height} min={1} max={300} onChange={(v) => s.updateFurniture(item.id, { height: v })} />
@@ -988,6 +1009,8 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                       onChange={(e) => s.updateFurniture(item.id, { elevation: Number(e.target.value) })} />
                   </div>
                 </>
+              )}
+              </>
               )}
             </div>
             <div className="prop-card">

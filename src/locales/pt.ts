@@ -1380,4 +1380,13 @@ export const PT: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': 'A compra está aguardando aprovação. O Pro será liberado quando for aprovada.',
   'Approve your payment to get Pro': 'Aprove seu pagamento para ter o Pro',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'O Google Play está esperando você aprovar este pagamento. Se pediram para você configurar o AutoPay, abra seu app de UPI ou do banco e aprove a solicitação. O Pro é liberado assim que o pagamento for concluído. Pedidos não aprovados são cancelados após alguns dias e você não é cobrado.',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': 'Desenhar forma',
+  'Shapes': 'Formas',
+  'Round block': 'Bloco redondo',
+  'Custom shape': 'Forma personalizada',
+  'Length (cm)': 'Comprimento (cm)',
+  'Click corners to draw a shape · click the first point to close it': 'Clique nos cantos para desenhar uma forma · clique no primeiro ponto para fechá-la',
+  'A shape needs at least 3 corners that enclose an area.': 'Uma forma precisa de pelo menos 3 cantos que delimitem uma área.',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Defina a altura acima do chão para elevá-la, para uma laje de cobertura sobre um terraço, uma prateleira ou uma marquise.',
 };

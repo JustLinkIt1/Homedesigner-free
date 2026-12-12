@@ -22,6 +22,7 @@ export function isDragDrawTool(tool: string): boolean {
     tool === 'halfWall' ||
     tool === 'fence' ||
     tool === 'room' ||
+    tool === 'shape' ||
     tool === 'kitchen'
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback, useReducer } from 'react';
 import { nextStageSize } from '../../lib/stageSize';
+import { discCm, outlineCm } from '../../lib/shapeOutline';
 import { useShallow } from 'zustand/react/shallow';
 import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Image as KImage } from 'react-konva';
 import Konva from 'konva';
@@ -235,6 +236,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     addKitchenRun: st.addKitchenRun,
     updateBackground: st.updateBackground,
     addFurniture: st.addFurniture,
+    addShape: st.addShape,
     updateFurniture: st.updateFurniture,
     addOpening: st.addOpening,
     updateOpening: st.updateOpening,
@@ -500,7 +502,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLSelectElement) return;
-      const chaining = (tool === 'wall' || tool === 'halfWall' || tool === 'fence') && draft.length > 0;
+      const chaining = (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape') && draft.length > 0;
       if (e.key === 'Escape') {
         if (lengthInput) {
           setLengthInput('');
@@ -661,7 +663,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   const applySnaps = (p: Point, quiet = false): Point => {
     // Wider catch radius on touch so a fingertip reliably grabs endpoints/guides.
     const radius = (IS_COARSE ? 22 : 14) / zoom;
-    if (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen') {
+    if (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || tool === 'room' || tool === 'kitchen') {
       const prev = draft.length > 0 ? draft[draft.length - 1] : null;
       const els = buildSnapElements({ walls, draft, prev, radius, guides: true, underlay: underlayWalls });
       const snap = nearestSnap(els, p);
@@ -686,7 +688,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // corner". Straighten near-axis segments without quantising position, at a
     // tighter tolerance so a genuinely angled wall is left alone.
     if (background && draft.length > 0
-      && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room')) {
+      && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || tool === 'room')) {
       const straight = lockToAngle(draft[draft.length - 1], p, undefined, TRACE_ANGLE_LOCK, wallAngleLock);
       if (straight !== p) {
         snapKindRef.current = 'grid';
@@ -698,7 +700,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       // Square-to-grid angle lock (identical to the 3D drawing): when drawing
       // a chain, pull near-45° segments exactly onto the axis so beginners get
       // straight walls without hunting for the guide line.
-      if ((tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room') && draft.length > 0) {
+      if ((tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || tool === 'room') && draft.length > 0) {
         const locked = lockToAngle(draft[draft.length - 1], p, (pt) => snapToGrid(pt, gridSize), undefined, wallAngleLock);
         snapKindRef.current = 'grid';
         return locked;
@@ -714,7 +716,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // unrelated toggle is off is a bug report waiting to happen. Straighten
     // without quantising position, since the grid is off or being traced over.
     if (wallAngleLock === '90' && draft.length > 0
-      && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room')) {
+      && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || tool === 'room')) {
       const locked = lockToAngle(draft[draft.length - 1], p, undefined, undefined, wallAngleLock);
       if (locked !== p) {
         snapKindRef.current = 'grid';
@@ -958,7 +960,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       return;
     }
     const snapped = applySnaps(p);
-    if (tool === 'wall' || tool === 'halfWall' || tool === 'fence') {
+    // Draw shape: tapping the first corner again closes the outline.
+    if (tool === 'shape' && draft.length >= 3 && dist(snapped, draft[0]) < (IS_COARSE ? 28 : 18) / zoom) {
+      closeShape(draft);
+      return;
+    }
+    if (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape') {
       setDraft((d) => [...d, snapped]);
     } else if (tool === 'kitchen') {
       // Two taps define the run: first sets the start, second tiles cabinets.
@@ -1120,7 +1127,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       lengthFieldRef.current?.focus();
     }
   };
-  const chainingNow = (tool === 'wall' || tool === 'halfWall' || tool === 'fence') && draft.length > 0;
+  const chainingNow = (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape') && draft.length > 0;
   // The field only makes sense while a chain is in progress.
   useEffect(() => {
     if (!chainingNow) setLengthEntry(null);
@@ -1658,12 +1665,32 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isPanning]);
 
+  // Draw shape: the outline becomes a Block with that outline, selected so its
+  // thickness and height above the floor are right there in Properties.
+  const closeShape = (points: Point[]) => {
+    const id = s.addShape(points);
+    if (!id) {
+      toast.info(tr('A shape needs at least 3 corners that enclose an area.'));
+      return;
+    }
+    setDraft([]);
+    setCursor(null);
+    s.setTool('select');
+    s.select({ kind: 'furniture', id });
+  };
+
   const finishDraft = () => {
     // Finishing with a double-click/double-tap necessarily places a point on
     // the FIRST of the two, so the chain arrives here ending in a duplicate and
     // would emit a zero-length wall. Long-standing on desktop too, since
     // onMouseDown commits on press.
     const d = stripDegenerateTail(draft, 1);
+    if (tool === 'shape') {
+      // Fewer than 3 corners: keep them and say why, so nothing drawn is lost.
+      if (d.length >= 3) closeShape(d);
+      else if (d.length > 0) toast.info(tr('A shape needs at least 3 corners that enclose an area.'));
+      return;
+    }
     if ((tool === 'wall' || tool === 'halfWall' || tool === 'fence') && d.length >= 2) {
       const kind = tool === 'fence' ? 'fence' : tool === 'halfWall' ? 'half' : 'wall';
       for (let i = 0; i < d.length - 1; i++) s.addWall(d[i], d[i + 1], kind);
@@ -2068,7 +2095,16 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         onTouchStart={onTouchStart}
         onTouchMove={onTouchMove}
         onTouchEnd={onTouchEnd}
-        onDblClick={() => (tool === 'wall' || tool === 'halfWall' || tool === 'fence') && finishDraft()}
+        onDblClick={() => {
+          if (tool === 'wall' || tool === 'halfWall' || tool === 'fence') finishDraft();
+          // A shape closes on its first corner or Finish; a double-click only
+          // finishes it on one spot, so two quick corners never trip it.
+          else if (tool === 'shape') {
+            const a = draft[draft.length - 2];
+            const b = draft[draft.length - 1];
+            if (draft.length >= 4 && a && b && dist(a, b) < 25 / zoom) finishDraft();
+          }
+        }}
         // Touch had no equivalent of double-click-to-finish: Konva emits
         // `dbltap`, which was never wired, so the pill was the only way out.
         // A common drag workflow starts the next segment at the previous
@@ -2647,6 +2683,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     dashed={(entry?.mountY ?? 0) > 0}
                     height={f.height}
                     mirrored={!!f.mirrored}
+                    shapeOutline={f.outline}
+                    raised={(f.elevation ?? 0) > 0}
                   />
                 </Group>
                 {editing && !multi && draggingFurnId !== f.id && showDimensions && (
@@ -2801,7 +2839,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           )}
 
           {/* Inference guide line (axis / extension / parallel / perpendicular). */}
-          {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room') && snapKind === 'guide' && snapGuide && (
+          {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || tool === 'room') && snapKind === 'guide' && snapGuide && (
             <Line
               points={[
                 snapGuide.x0 - snapGuide.dx * 100000,
@@ -2819,7 +2857,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
 
           {/* Snap indicator while drawing: a point/midpoint lock (magenta), or a
               guide/segment inference (green/blue). */}
-          {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room') && cursor && snapKind !== 'free' && snapKind !== 'grid' && (
+          {(tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'shape' || tool === 'room') && cursor && snapKind !== 'free' && snapKind !== 'grid' && (
             <SnapIndicator at={cursor} kind={snapKind} zoom={zoom} />
           )}
 
@@ -3491,17 +3529,17 @@ function DraftView({
       <Line
         name="draft-rubber"
         points={flat}
-        closed={tool === 'room'}
+        closed={tool === 'room' || tool === 'shape'}
         stroke={C.selection}
         strokeWidth={(tool === 'wall' ? 8 : tool === 'halfWall' ? 6 : tool === 'fence' ? 4 : 2) / zoom}
         lineCap="round"
         opacity={0.7}
         dash={tool === 'room' || tool === 'halfWall' ? [10 / zoom, 6 / zoom] : undefined}
-        fill={tool === 'room' ? 'rgba(76,141,255,0.12)' : undefined}
+        fill={tool === 'room' || tool === 'shape' ? 'rgba(76,141,255,0.12)' : undefined}
       />
       {draft.map((p, i) => (
         <Group key={i}>
-          {tool === 'room' && i === 0 && draft.length >= 3 && (
+          {(tool === 'room' || tool === 'shape') && i === 0 && draft.length >= 3 && (
             <Circle
               x={p.x}
               y={p.y}
@@ -3512,7 +3550,7 @@ function DraftView({
             />
           )}
           <Circle x={p.x} y={p.y} radius={5 / zoom} fill="#fff" stroke={C.selection} strokeWidth={2 / zoom} />
-          {tool === 'room' && i === 0 && draft.length >= 3 && (
+          {(tool === 'room' || tool === 'shape') && i === 0 && draft.length >= 3 && (
             <Text
               x={p.x - 5 / zoom}
               y={p.y - 8 / zoom}
@@ -3614,10 +3652,14 @@ function hexLuma(hex: string): number {
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
   plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
-  height, mirrored = false,
+  height, mirrored = false, shapeOutline, raised = false,
 }: {
   type: string;
   shape: Shape3D;
+  /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
+  shapeOutline?: Point[];
+  /** User shapes lifted off the floor draw dashed, like an overhead slab. */
+  raised?: boolean;
   width: number;
   depth: number;
   color: string;
@@ -3688,6 +3730,23 @@ function FurnitureItemGraphic({
   // Wall units hang over the base run: a dashed outline with only a wash of
   // colour, so the worktop and the sink or hob beneath stay readable.
   const overhead = kitchenUnit && dashed;
+  if (shape === 'slab' || shape === 'disc') {
+    // User shapes: the outline itself (a circle, or the drawn corners), with
+    // no furniture symbol. Lifted off the floor they draw dashed, like any
+    // slab overhead (a roof over a terrace), so the floor beneath reads.
+    const local = shape === 'disc' ? discCm(width, depth) : outlineCm(shapeOutline, width, depth);
+    const common = {
+      fill: plain ? DRAWING_PAPER : color,
+      opacity: raised ? 0.4 : plain ? 0.96 : 0.6,
+      stroke: selected ? selectionColor : symbolColor,
+      strokeWidth: (selected ? 3 : 1.4) / zoom,
+      dash: raised ? [8 / zoom, 5 / zoom] : undefined,
+      perfectDrawEnabled: false,
+    };
+    return local
+      ? <Line points={local.flatMap((p) => [p.x, p.y])} closed {...common} />
+      : <Rect x={-width / 2} y={-depth / 2} width={width} height={depth} {...common} />;
+  }
   if (shape === 'kitchen_corner') {
     // L-shaped corner unit: fill only the L, so the open square in front of
     // the inside corner reads as floor.

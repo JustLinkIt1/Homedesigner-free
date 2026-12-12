@@ -1,7 +1,7 @@
 // Shared drawing-tool definitions, used by both the desktop floating tool dock
 // (ToolDock) and the phone "Build" sheet (BuildSheet) so there is a single
 // source of truth for the build-mode tools and their icons/labels.
-import { MousePointer2, PenTool, PanelTop, Square, DoorOpen, Eraser, Hand, Ruler, CookingPot, Fence, Move } from 'lucide-react';
+import { MousePointer2, PenTool, PanelTop, Square, DoorOpen, Eraser, Hand, Ruler, CookingPot, Fence, Move, Shapes } from 'lucide-react';
 import { FURNITURE_CATALOG } from './furnitureCatalog';
 import type { ToolMode } from '../types';
 
@@ -11,6 +11,7 @@ export const TOOLS: { id: ToolMode; icon: typeof MousePointer2; label: string; n
   { id: 'halfWall', icon: PanelTop, label: 'Draw half wall' },
   { id: 'fence', icon: Fence, label: 'Draw fence' },
   { id: 'room', icon: Square, label: 'Draw room' },
+  { id: 'shape', icon: Shapes, label: 'Draw shape' },
   { id: 'kitchen', icon: CookingPot, label: 'Kitchen run' },
   { id: 'measure', icon: Ruler, label: 'Measure distance' },
   { id: 'erase', icon: Eraser, label: 'Erase' },

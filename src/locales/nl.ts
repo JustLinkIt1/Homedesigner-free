@@ -1315,4 +1315,13 @@ export const NL: Record<string, string> = {
   'The purchase is waiting for approval. Pro will unlock when it is approved.': 'De aankoop wacht op goedkeuring. Pro wordt ontgrendeld zodra die is goedgekeurd.',
   'Approve your payment to get Pro': 'Keur je betaling goed om Pro te krijgen',
   'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play wacht tot je deze betaling goedkeurt. Werd je gevraagd AutoPay in te stellen? Open dan je UPI- of bankapp en keur het verzoek daar goed. Pro wordt ontgrendeld zodra de betaling is gelukt. Bestellingen die niet worden goedgekeurd, worden na een paar dagen geannuleerd en je betaalt niets.',
+  // Shapes (Draw shape tool, Block / Round block), 1.23.0
+  'Draw shape': 'Vorm tekenen',
+  'Shapes': 'Vormen',
+  'Round block': 'Rond blok',
+  'Custom shape': 'Eigen vorm',
+  'Length (cm)': 'Lengte (cm)',
+  'Click corners to draw a shape · click the first point to close it': 'Klik hoeken om een vorm te tekenen · klik het eerste punt om hem te sluiten',
+  'A shape needs at least 3 corners that enclose an area.': 'Een vorm heeft minstens 3 hoeken nodig die een oppervlak omsluiten.',
+  'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Stel de hoogte boven de vloer in om hem op te tillen, voor een dakplaat boven een terras, een plank of een luifel.',
 };

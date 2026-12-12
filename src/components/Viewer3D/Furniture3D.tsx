@@ -24,6 +24,8 @@ import { pointInPolygon } from '../../lib/geometry';
 import { useCameraInside } from './daylightRig';
 import { METAL_RAILING_COLOR } from '../../lib/fence';
 import { clipGeometryBelowY, stairPostHeight } from '../../lib/stairCut';
+import { discCm, outlineCm } from '../../lib/shapeOutline';
+import type { Point } from '../../types';
 
 const M = 0.01; // cm -> m
 /** Battery saver tier has no shadow maps: floor-standing items carry a soft
@@ -236,7 +238,7 @@ export default function Furniture3D({
       )}
       {/* Not in photo renders that ask for the render models: those are path
           traced or shadow mapped, and a painted shadow would double up. */}
-      {FAKE_SHADE && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && (
+      {FAKE_SHADE && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
         <ItemShade
           w={w}
           d={d}
@@ -251,7 +253,7 @@ export default function Furniture3D({
         <ResilientGltfFurniture
           item={item}
           preferRender={preferRenderModel}
-          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
+          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
       )}
       {MODEL_LAMP[item.type] && (
@@ -389,10 +391,34 @@ function FourLegs({
   );
 }
 
+/** A user shape: a plan outline (local metres, plan y = scene z) extruded
+ *  upwards from 0 to h. */
+function ExtrudedOutline({ points, h, color }: { points: Point[]; h: number; color: string }) {
+  const key = points.map((p) => `${p.x.toFixed(4)},${p.y.toFixed(4)}`).join(' ');
+  const geometry = useMemo(() => {
+    // The shape is drawn in x/-y so that laying it flat (-90° about X) puts
+    // plan y on scene +z, the way every other object maps the plan.
+    const shape = new THREE.Shape(points.map((p) => new THREE.Vector2(p.x, -p.y)));
+    const g = new THREE.ExtrudeGeometry(shape, { depth: Math.max(h, 0.001), bevelEnabled: false, curveSegments: 1 });
+    g.rotateX(-Math.PI / 2);
+    g.computeVertexNormals();
+    return g;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, h]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  return (
+    <mesh geometry={geometry} castShadow receiveShadow>
+      <meshStandardMaterial color={color} roughness={0.75} metalness={0.04} />
+    </mesh>
+  );
+}
+
 export function ShapeMesh({
-  shape, w, d, h, color, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0,
+  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0,
 }: {
   shape: Shape3D; w: number; d: number; h: number; color: string;
+  /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
+  outline?: Point[];
   /** Wall-mounted items: how far below the item's base the floor is (m). */
   floorDrop?: number;
   /** Turns otherwise identical garden shapes so two trees never match. */
@@ -1360,6 +1386,13 @@ export function ShapeMesh({
     case 'stairs_u':
     case 'stairs_spiral':
       return <StairMesh shape={shape} w={w} d={d} h={h} color={color} mirrored={mirrored} railing={railing} clipY={clipY} cutY={cutY} />;
+    case 'slab': {
+      // w/d are metres here; the outline helpers work in the same unit.
+      const pts = outlineCm(outline, w, d);
+      return pts ? <ExtrudedOutline points={pts} h={h} color={color} /> : <Box w={w} d={d} h={h} y={h * 0.5} color={color} />;
+    }
+    case 'disc':
+      return <ExtrudedOutline points={discCm(w, d)} h={h} color={color} />;
     default:
       return <Box w={w} d={d} h={h} y={h * 0.5} color={color} />;
   }
