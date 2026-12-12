@@ -10,7 +10,7 @@ import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
-import { activeTier, markStruggled, tierCaps } from '../../lib/perfTier';
+import { activeTier, markStruggled, tierCaps, nextAndroidFrame } from '../../lib/perfTier';
 import { Capacitor } from '@capacitor/core';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
 import { formatLength } from '../../lib/units';
@@ -1038,24 +1038,31 @@ function CaptureBridge({ composerRef, buildFinish }: {
  * Chromium's GPU thread) on budget phones, mostly 4 GB ones in India. While you
  * orbit or walk the view rendered as fast as the phone allowed, which keeps a
  * weak GPU's queue full, so the screen's own frame waits until Android gives
- * up. In the Android app continuous rendering is capped at 30 fps: the canvas
- * stays on 'demand' and this ticks invalidate() instead.
+ * up. Rate-limit the actual draw. A timer calling invalidate() can't enforce
+ * the cap as OrbitControls, wall fades and other components invalidate too.
+ * Positive priority replaces Fiber's automatic render on this canvas only.
+ * Input, damping and animation still update before we decide to draw.
  */
 const CAP_CONTINUOUS_FPS = typeof window !== 'undefined' && Capacitor.getPlatform() === 'android';
-const CAPPED_FPS = 30;
-
-function FrameCap({ active }: { active: boolean }) {
+function AndroidDraw() {
+  const due = useRef(0);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
-    if (!active) return;
-    invalidate();
-    const tick = setInterval(() => {
-      // A hidden app gets no frames at all: nothing to show, and no GPU work.
-      if (typeof document !== 'undefined' && document.hidden) return;
+    const resume = () => { if (!document.hidden) invalidate(); };
+    document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [invalidate]);
+  useFrame(({ gl, scene, camera }) => {
+    if (document.hidden) return;
+    const next = nextAndroidFrame(performance.now(), due.current);
+    if (next === null) {
+      // Even a single tap or a final damping step must reach the screen.
       invalidate();
-    }, 1000 / CAPPED_FPS);
-    return () => clearInterval(tick);
-  }, [active, invalidate]);
+      return;
+    }
+    due.current = next;
+    gl.render(scene, camera);
+  }, 1);
   return null;
 }
 
@@ -1189,6 +1196,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // Touch input state shared between the HTML overlay and the in-Canvas controller.
   const moveRef = useRef({ x: 0, y: 0 });
   const lookRef = useRef({ x: 0, y: 0 });
+  const wakeWalk = useRef<(() => void) | null>(null);
 
   // Decorate popover state (tap a wall/floor to repaint it in place).
   const [paintTap, setPaintTap] = useState<SurfaceTap | null>(null);
@@ -1206,7 +1214,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   const markCompiled = useCallback(() => setCompiledKey(canvasKey), [canvasKey]);
   // Graded device capability (+ user override) instead of a bare touch check, so
   // capable phones keep shadows instead of losing every effect at once.
-  const caps = useMemo(() => tierCaps(activeTier(), IS_TOUCH), []);
+  const caps = useMemo(() => tierCaps(activeTier(), IS_TOUCH || CAP_CONTINUOUS_FPS), []);
   // `lowPower` now means "skip the expensive extras", not "is touch" — a capable
   // phone keeps shadows. Post-processing stays off for any non-`post` tier, and a
   // driver crash (postFailed) disables it permanently for this session.
@@ -1381,10 +1389,12 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   const [interacting, setInteracting] = useState(false);
   const interactEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const beginInteract = () => {
+    if (CAP_CONTINUOUS_FPS) return;
     if (interactEndTimer.current) clearTimeout(interactEndTimer.current);
     setInteracting(true);
   };
   const scheduleInteractEnd = () => {
+    if (CAP_CONTINUOUS_FPS) return;
     if (interactEndTimer.current) clearTimeout(interactEndTimer.current);
     interactEndTimer.current = setTimeout(() => setInteracting(false), 1200);
   };
@@ -1467,7 +1477,9 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Airier interiors: lifted ambient/hemisphere + softened shadows so
           rooms behind walls read bright and clean instead of murky. */}
-      <CameraInsideProbe />
+      {/* An idle walk can sleep after one frame. Check indoor lighting
+          immediately after the camera jumps between orbit and eye level. */}
+      <CameraInsideProbe key={walkMode ? 'walk' : 'orbit'} />
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
       <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
       {/* Sun key light — position, colour and intensity track time of day, so
@@ -1511,9 +1523,9 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       />
       <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={caps.envResolution} gain={rig.envGain} />
 
-      {/* Soft contact shadows ground the furniture & walls realistically
-          (desktop only — they re-render the scene each frame). */}
-      {caps.contactShadows && (
+      {/* ContactShadows renders the scene and four blur passes outside
+          AndroidDraw. Keep the sun map on capable Android devices instead. */}
+      {caps.contactShadows && !CAP_CONTINUOUS_FPS && (
         <ContactShadows
           position={[center[0], 0.015, center[2]]}
           // Sized to the plan, not twice past it: the same 1024 px now covers
@@ -1584,11 +1596,13 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Force solid walls while walking so the real interior is visible. */}
       {/* Not in walk mode: indoors it is out of sight, and it is not walkable ground. */}
-      {CAP_CONTINUOUS_FPS && <FrameCap active={compiled && (walkMode || interacting)} />}
+      {CAP_CONTINUOUS_FPS && <AndroidDraw />}
       {!walkMode && <StreetScene />}
       <DesignScene
         interactive
         dollhouse={walkMode ? false : dollhouse}
+        dollhouseInstant={CAP_CONTINUOUS_FPS && lowPower}
+        transmission={!noPost}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
         // The floor mirror needs a ceiling over it. In the cut-away view there is
         // none, so polished floors mirrored the open sky: seen from low down they
@@ -1636,7 +1650,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       </group>
 
       {walkMode ? (
-        <WalkControls isTouch={IS_TOUCH} moveRef={moveRef} lookRef={lookRef} />
+        <WalkControls isTouch={IS_TOUCH} moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} />
       ) : (
         <OrbitControls
           target={center}
@@ -1697,7 +1711,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         <button className="walk-exit" onClick={() => setWalkMode(false)}>
           ✕ {t3('Exit walk')}
         </button>
-        {IS_TOUCH && <WalkTouchControls moveRef={moveRef} lookRef={lookRef} />}
+        {IS_TOUCH && <WalkTouchControls moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} />}
       </>
     )}
     </div>

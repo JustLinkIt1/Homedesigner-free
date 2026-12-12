@@ -1,4 +1,4 @@
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { useCompileBeforeDraw } from './compileAsync';
@@ -850,6 +850,7 @@ function GlazedLeaf({ x, w, h, outSide, steel = false, bars = steel }: { x: numb
 }
 
 function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: { opening: Opening; thickness: number; len: number; outSide: 1 | -1; exterior?: boolean }) {
+  const { transmission } = useContext(ReflectionsContext);
   const centreCm = o.offset * len; // offset is a 0..1 fraction along the wall
   const cx = centreCm * M;
   const w = o.width * M;
@@ -1014,15 +1015,14 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
             {/* glazing — the leaf itself, not a panel with a hole in it */}
             <mesh position={[0, ph / 2, 0]}>
               <boxGeometry args={[pw - bar * 2, ph - bar * 2, 0.012]} />
-              <meshPhysicalMaterial
-                color="#dff1f8"
-                transparent
-                opacity={0.28}
-                roughness={0.04}
-                metalness={0}
-                transmission={0.9}
-                thickness={0.01}
-              />
+              {/* Even one transmissive pane makes Three render the entire
+                  opaque scene again. On phones the sky sheen below and a
+                  transparent pane give the glass its tint without that pass. */}
+              {transmission ? (
+                <meshPhysicalMaterial color="#dff1f8" transparent opacity={0.28} roughness={0.04} transmission={0.9} thickness={0.01} />
+              ) : (
+                <meshStandardMaterial color="#c0dfec" transparent opacity={0.16} roughness={0.14} depthWrite={false} />
+              )}
             </mesh>
             {exterior && <GlassSheenPlane x={0} y={ph / 2} z={outSide * 0.008} w={pw - bar * 2} h={ph - bar * 2} outSide={outSide} />}
             {bars && <GlazingBars x={0} y={ph / 2} w={pw - bar * 2} h={ph - bar * 2} cols={2} rows={Math.max(2, Math.round(ph / 0.52))} depth={0.03} />}
@@ -2117,6 +2117,7 @@ export default function DesignScene({
   useRenderModels = false,
   stairCut = 'planes',
   reflections = 'glass',
+  transmission = true,
 }: {
   interactive?: boolean;
   dollhouse?: boolean;
@@ -2133,8 +2134,9 @@ export default function DesignScene({
   /** Sky reflections on glass ('glass'), plus the room mirrored in polished
    *  floors ('full', a second scene render). 'off' for the path tracer. */
   reflections?: 'off' | 'glass' | 'full';
+  transmission?: boolean;
 }) {
-  const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full' }), [reflections]);
+  const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full', transmission }), [reflections, transmission]);
   // Subscribe once for the entire scene so a cached/fetched cloud manifest can
   // replace procedural fallbacks even if 3D opened before the request finished.
   const cloudCatalog = useRemoteCatalog();

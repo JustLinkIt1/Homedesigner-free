@@ -261,10 +261,12 @@ function blobTexture(kind: 'rect' | 'disc'): THREE.CanvasTexture {
     for (let x = 0; x < N; x++) {
       const u = Math.abs((x + 0.5) / N - 0.5) * 2; // 0 centre .. 1 edge
       const v = Math.abs((y + 0.5) / N - 0.5) * 2;
-      const a =
-        kind === 'rect'
-          ? smooth((1 - u) / 0.34) * smooth((1 - v) / 0.34)
-          : smooth((1 - Math.hypot(u, v)) / 0.55);
+      // Round the corners and feather out from the contact core. The two
+      // 64 px masks are shared across the scene, including on low-end GPUs.
+      const r = kind === 'rect'
+        ? Math.hypot(Math.max(0, u - 0.52), Math.max(0, v - 0.52)) / 0.48
+        : Math.hypot(u, v);
+      const a = smooth(1 - r) * 0.7 + smooth((1 - r) * 2) * 0.3;
       const i = (y * N + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = 255;
       img.data[i + 3] = Math.round(a * 255);

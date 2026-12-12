@@ -13,8 +13,8 @@ import * as THREE from 'three';
 import { Reflector } from 'three/examples/jsm/objects/Reflector.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-/** What DesignScene's children may draw: glass sheen, and the floor mirror. */
-export const ReflectionsContext = createContext<{ glass: boolean; floors: boolean }>({ glass: true, floors: false });
+/** Shared glass and floor rendering options for every storey. */
+export const ReflectionsContext = createContext({ glass: true, floors: false, transmission: true });
 
 // ---- the sky that glass mirrors ---------------------------------------------
 

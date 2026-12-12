@@ -80,13 +80,13 @@ function resolveCollisions(px: number, pz: number, segs: WalkWallSegment[]): [nu
 }
 
 /** On-screen touch controls. Rendered as an HTML overlay (outside Canvas). */
-export function WalkTouchControls({
-  moveRef,
-  lookRef,
-}: {
+type WalkInput = {
   moveRef: React.MutableRefObject<{ x: number; y: number }>;
   lookRef: React.MutableRefObject<{ x: number; y: number }>;
-}) {
+  wakeRef: React.MutableRefObject<(() => void) | null>;
+};
+
+export function WalkTouchControls({ moveRef, lookRef, wakeRef }: WalkInput) {
   const joyBase = useRef<HTMLDivElement>(null);
   const joyKnob = useRef<HTMLDivElement>(null);
   const joyId = useRef<number | null>(null);
@@ -114,6 +114,7 @@ export function WalkTouchControls({
     }
     if (joyKnob.current) joyKnob.current.style.transform = `translate(${dx}px, ${dy}px)`;
     moveRef.current = { x: dx / JOY_R, y: dy / JOY_R };
+    wakeRef.current?.();
   };
   const onJoyEnd = (e: React.PointerEvent) => {
     if (joyId.current !== e.pointerId) return;
@@ -134,6 +135,7 @@ export function WalkTouchControls({
     const dy = e.clientY - lookLast.current.y;
     lookLast.current = { x: e.clientX, y: e.clientY };
     lookRef.current = { x: lookRef.current.x + dx, y: lookRef.current.y + dy };
+    wakeRef.current?.();
   };
   const onLookEnd = (e: React.PointerEvent) => {
     if (lookId.current !== e.pointerId) return;
@@ -167,12 +169,21 @@ export default function WalkControls({
   isTouch,
   moveRef,
   lookRef,
-}: {
-  isTouch: boolean;
-  moveRef: React.MutableRefObject<{ x: number; y: number }>;
-  lookRef: React.MutableRefObject<{ x: number; y: number }>;
-}) {
-  const { camera, gl } = useThree();
+  wakeRef,
+}: WalkInput & { isTouch: boolean }) {
+  const { camera, gl, invalidate, frameloop } = useThree();
+  // The overlay lives outside Canvas. Wake a sleeping Android walk on input,
+  // then keep requesting frames only while moving or climbing stairs.
+  useEffect(() => {
+    if (frameloop !== 'demand') return;
+    wakeRef.current = invalidate;
+    invalidate();
+    return () => { wakeRef.current = null; };
+  }, [frameloop, invalidate, wakeRef]);
+  useEffect(() => () => {
+    moveRef.current = { x: 0, y: 0 };
+    lookRef.current = { x: 0, y: 0 };
+  }, [moveRef, lookRef]);
   const { center, radius } = useDesignBounds();
   const walls = useDesign((s) => s.walls);
   const openings = useDesign((s) => s.openings);
@@ -247,6 +258,7 @@ export default function WalkControls({
     if (isTouch) return;
     const down = (e: KeyboardEvent) => {
       keys.current[e.code] = true;
+      wakeRef.current?.();
     };
     const up = (e: KeyboardEvent) => {
       keys.current[e.code] = false;
@@ -258,7 +270,7 @@ export default function WalkControls({
       window.removeEventListener('keyup', up);
       keys.current = {};
     };
-  }, [isTouch]);
+  }, [isTouch, wakeRef]);
 
   const forward = useRef(new THREE.Vector3());
   const right = useRef(new THREE.Vector3());
@@ -268,6 +280,7 @@ export default function WalkControls({
     stairCooldown.current = Math.max(0, stairCooldown.current - dt);
 
     if (transition.current) {
+      wakeRef.current?.();
       const current = transition.current;
       current.elapsed += dt;
       const t = Math.min(1, current.elapsed / 0.75);
@@ -311,6 +324,7 @@ export default function WalkControls({
     const running = !isTouch && (keys.current['ShiftLeft'] || keys.current['ShiftRight']);
 
     if (mf !== 0 || ms !== 0) {
+      wakeRef.current?.();
       // Camera-relative directions flattened onto the floor plane.
       camera.getWorldDirection(forward.current);
       forward.current.y = 0;
@@ -367,6 +381,7 @@ export default function WalkControls({
           targetZ: landing.z,
         };
         setActiveFloor(targetFloor.id);
+        wakeRef.current?.();
       }
     }
   });

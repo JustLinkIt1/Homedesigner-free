@@ -9,7 +9,24 @@ const dir = mkdtempSync(join(tmpdir(), 'hd-perf-'));
 try {
   const out = join(dir, 'perf.mjs');
   await build({ entryPoints: ['src/lib/perfTier.ts'], bundle: true, format: 'esm', platform: 'node', outfile: out });
-  const { autoTierForDevice, tierCaps, iosTierForModel } = await import(pathToFileURL(out).href);
+  const { autoTierForDevice, tierCaps, iosTierForModel, nextAndroidFrame } = await import(pathToFileURL(out).href);
+  // Simulate demand invalidations on every display refresh (orbit damping).
+  for (const hz of [60, 90, 120, 144]) {
+    let due = 0;
+    let draws = 0;
+    for (let tick = 0; tick < hz * 10; tick++) {
+      const now = 1000 + tick * 1000 / hz + (tick % 2) * 0.6;
+      const next = nextAndroidFrame(now, due);
+      if (next === null) continue;
+      draws++;
+      due = next;
+    }
+    assert.ok(draws <= 301 && draws >= 240, `${hz} Hz display: ${draws} draws in 10 s`);
+  }
+  const afterPause = nextAndroidFrame(5000, 100);
+  assert.ok(afterPause > 5000, 'a resumed renderer draws immediately');
+  assert.equal(nextAndroidFrame(5016, afterPause), null, 'no burst of catch-up draws');
+  assert.ok(nextAndroidFrame(5034, afterPause) > 5034, 'a deferred last input can be drawn');
   const { WEAK_GPU, GOOD_GPU } = await import(pathToFileURL(out).href);
   const android = (gpu, memory = 8) => autoTierForDevice({ nativeAndroid: true, touch: true, cores: 8, memory, gpu });
   assert.equal(android(''), 'low', 'Android with an unknown GPU stays low');

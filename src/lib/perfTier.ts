@@ -15,6 +15,15 @@
  */
 
 export type PerfTier = 'low' | 'mid' | 'high';
+
+/** Return the next live-view deadline in ms, or null to defer this draw.
+ * Allow 2 ms of vsync jitter. Carry small timing errors forward to avoid
+ * drifting below 30 fps, but never try to catch up after a slow frame. */
+export function nextAndroidFrame(now: number, due: number): number | null {
+  if (now + 2 < due) return null;
+  return Math.max(due, now - 2) + 1000 / 30;
+}
+
 /** What the user picked in Settings. 'auto' defers to detection. */
 export type QualityPref = 'auto' | 'low' | 'mid' | 'high';
 
