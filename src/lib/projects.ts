@@ -279,8 +279,18 @@ export function isEmptyDesign(snap: unknown): boolean {
   return bare(s) && Object.values(s.floorGeom ?? {}).every((g) => !!g && typeof g === 'object' && bare(g));
 }
 
-/** Own projects this device created in this app session (createProject). */
-const createdThisSession = new Set<string>();
+/** Own projects this device created (createProject), kept across restarts
+ *  (1.22.97): Android may kill the app while the file picker is open, and the
+ *  retried import must still find its empty project. Projects synced from
+ *  another device are never in this list. The newest 50 are kept. */
+const CREATED_HERE_KEY = 'homedesigner.projects.createdHere.v1';
+function createdHere(): string[] {
+  const stored = readJSON<string[]>(CREATED_HERE_KEY);
+  return Array.isArray(stored) ? stored.filter((x) => typeof x === 'string') : [];
+}
+function noteCreatedHere(id: string): void {
+  writeJSON(CREATED_HERE_KEY, [...createdHere().filter((x) => x !== id), id].slice(-50));
+}
 
 /** The project a new start (Import a 2D plan, Start from scratch, Start with a
  *  room) may reuse instead of creating a second one (EXEC cycle 662): an import
@@ -292,7 +302,7 @@ const createdThisSession = new Set<string>();
  *  (`live`), so an edit still waiting for its autosave is never thrown away. */
 export function emptyOwnProjectId(live: unknown): string | null {
   const active = getActiveId();
-  if (!active || !createdThisSession.has(active) || sampleIds().includes(active) || isTombstoned(active)) return null;
+  if (!active || !createdHere().includes(active) || sampleIds().includes(active) || isTombstoned(active)) return null;
   if (!listProjects().some((p) => p.id === active)) return null;
   return isEmptyDesign(readJSON(projectKey(active))) && isEmptyDesign(live) ? active : null;
 }
@@ -323,7 +333,7 @@ export function nextProjectNeedsPro(): boolean {
 export function createProject(name = 'Untitled home', opts?: { sample?: boolean }): string {
   const id = uid();
   if (opts?.sample) writeJSON(SAMPLES_KEY, [...sampleIds(), id]);
-  else createdThisSession.add(id);
+  else noteCreatedHere(id);
   writeIndex([{ id, name, updatedAt: Date.now() }, ...listProjects()]);
   setActiveId(id);
   notifyLocalChange();

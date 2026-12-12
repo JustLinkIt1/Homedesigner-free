@@ -1,8 +1,8 @@
 // Google Play's in-app review card, asked for after something went well.
 // The rules live in reviewPolicy.ts; this file only connects them to the
-// device. On the web build both functions do nothing.
+// device: Play on Android, the App Store on iOS (1.22.97). On the web build both functions do nothing.
 import { Capacitor } from '@capacitor/core';
-import { createImportMoment, createReviewPrompt, legacyReviewState } from './reviewPolicy';
+import { createImportMoment, createReviewPrompt, legacyReviewState, reviewPlatformSupported } from './reviewPolicy';
 import { useConfirm } from './ui';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
@@ -12,7 +12,8 @@ const STATE_KEY = 'homedesigner.review.v2';
 const LEGACY_KEY = 'homedesigner.review.lastRequestedAt.v1';
 
 const prompt = createReviewPrompt({
-  android: () => Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android',
+  // `android` is the policy's name for "a store review card exists here": Play or the App Store.
+  android: () => reviewPlatformSupported(Capacitor.isNativePlatform(), Capacitor.getPlatform()),
   now: () => Date.now(),
   read: () => localStorage.getItem(STATE_KEY) ?? legacyReviewState(localStorage.getItem(LEGACY_KEY)),
   write: (value) => {
@@ -27,7 +28,7 @@ const prompt = createReviewPrompt({
   },
 });
 
-/** Play's review card was asked for during this launch (Android only). */
+/** The store's review card was asked for during this launch (Android and iOS). */
 export function reviewAskedThisSession(): boolean {
   return prompt.askedThisSession();
 }

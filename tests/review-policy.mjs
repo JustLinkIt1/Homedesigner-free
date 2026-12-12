@@ -35,14 +35,21 @@ try {
 const {
   REVIEW_COOLDOWN_MS, REVIEW_MAX_REQUESTS, REVIEW_MIN_DAYS, REVIEW_MIN_MOMENTS,
   createImportMoment, createReviewPrompt, legacyReviewState, localDay, parseReviewState, serializeReviewState,
-  shouldRequestReview, withMoment, withOpen, withRequest,
+  shouldRequestReview, withMoment, withOpen, withRequest, reviewPlatformSupported,
 } = mod;
+
 
 let failures = 0;
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` — ${detail}`}`);
   if (!ok) failures += 1;
 };
+
+// 1.22.97 (R18): the store's own review card on the iOS app too; never on the web build.
+check('the Android app may ask (Play)', reviewPlatformSupported(true, 'android'));
+check('the iOS app may ask (App Store)', reviewPlatformSupported(true, 'ios'));
+check('the web build never asks', !reviewPlatformSupported(false, 'web') && !reviewPlatformSupported(false, 'ios'));
+check('an unknown native platform never asks', !reviewPlatformSupported(true, 'electron'));
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Local noon, so adding whole days always lands on the next calendar day.

@@ -144,6 +144,12 @@ export function shouldRequestReview(state: ReviewState, context: ReviewContext):
   return context.now >= state.lastRequestAt && context.now - state.lastRequestAt >= REVIEW_COOLDOWN_MS;
 }
 
+/** Whether this device can show the store's own review card: the Android app
+ *  (Play) or, from 1.22.97, the iOS app (App Store, R18). Never the web build. */
+export function reviewPlatformSupported(isNative: boolean, platform: string): boolean {
+  return isNative && (platform === 'android' || platform === 'ios');
+}
+
 /** Everything the policy needs from the outside world. Any of it may throw. */
 export interface ReviewEnv {
   android(): boolean;

@@ -103,6 +103,18 @@ try {
   projects.setActiveId(synced);
   check('an empty synced project is not reused (its newer copy may still be on the way)', reuseEmptyProject('Imported plan') === false);
 
+  // 1.22.97: an app restart (Android can kill the app while the file picker is open)
+  // must not lose the empty project. A fresh copy of the modules is a fresh launch;
+  // localStorage carries over, as on the phone.
+  const left = projects.createProject('Imported plan');
+  design().newProject();
+  await settle();
+  const relaunch = await import(pathToFileURL(outfile).href + '?relaunch');
+  check('after a restart, the empty project this device created is still reused (no Pro wall)',
+    relaunch.reuseEmptyProject('Imported plan') === true && relaunch.projects.getActiveId() === left);
+  relaunch.projects.setActiveId(synced);
+  check('after a restart, a synced project is still never reused', relaunch.reuseEmptyProject('Imported plan') === false);
+
   // What counts as content.
   check('null (never saved) is empty', projects.isEmptyDesign(null));
   check('an array or other odd shape is not empty (never overwritten)', !projects.isEmptyDesign([]) && !projects.isEmptyDesign('x'));
