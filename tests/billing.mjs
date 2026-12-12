@@ -27,7 +27,9 @@ const entry = join(root, '.billing-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, retryTransient, reachedPlaySheet, notePlaySheet } from '${rootImport}/src/lib/pro.ts';
-export { purchaseFailureMessage } from '${rootImport}/src/store/proStore.ts';
+export { purchaseFailureMessage, pendingPaymentNotice } from '${rootImport}/src/store/proStore.ts';
+export { useConfirm, useToasts } from '${rootImport}/src/lib/ui.ts';
+export { isPendingProPurchase } from '${rootImport}/src/lib/playBilling.ts';
 `);
 
 const out = join(dir, 'bundle.mjs');
@@ -910,6 +912,37 @@ const reset = (isPro) => {
   check('sheet: the store hands the provider an onSheet, and a cancelled sheet still frees the button and leaves Pro locked',
     typeof seen?.onSheet === 'function' && useProStore.getState().busy === false && useProStore.getState().isPro === false);
   useProStore.setState({ upsellOpen: false, upsellTrigger: null, upsellFeature: null });
+}
+
+// A payment the store holds for the buyer's approval (India: UPI AutoPay /
+// card e-mandate) is not a failure. 12 Dec 2026: ₹230 monthly orders sat
+// "pending" in Play Console and were cancelled days later because buyers were
+// only told "Payment is pending", in English, in an error toast.
+{
+  const { useProStore, setProProvider, pendingPaymentNotice, useConfirm, useToasts, isPendingProPurchase } = mod;
+  const play = pendingPaymentNotice('android');
+  check('pending: the Play notice tells the buyer to approve the request in their UPI or bank app',
+    /approve/i.test(play.title) && /UPI or bank app/.test(play.message) && /AutoPay/.test(play.message) && /not charged/.test(play.message));
+  const ios = pendingPaymentNotice('ios');
+  check('pending: iOS keeps its Ask to Buy wording (no UPI)', !/UPI/.test(ios.message) && /approval/.test(ios.message));
+  check('pending: only a PENDING Pro purchase counts',
+    isPendingProPurchase({ products: ['pro_monthly'], purchaseState: 2, purchaseToken: 't', acknowledged: false, purchaseTime: 0 })
+    && !isPendingProPurchase({ products: ['pro_monthly'], purchaseState: 1, purchaseToken: 't', acknowledged: false, purchaseTime: 0 })
+    && !isPendingProPurchase({ products: ['points_100'], purchaseState: 2, purchaseToken: 't', acknowledged: false, purchaseTime: 0 }));
+
+  useToasts.setState({ toasts: [] });
+  useConfirm.setState({ req: null });
+  setProProvider({ ...fakeProvider(), async purchase() {
+    throw Object.assign(new Error('Payment is pending in Google Play. Pro will unlock when payment completes.'), { code: 'PURCHASE_PENDING' });
+  } });
+  useProStore.setState({ isPro: false, busy: false });
+  await useProStore.getState().purchase('monthly');
+  const req = useConfirm.getState().req;
+  check('pending: a pending purchase opens a one-button notice, not an error toast',
+    req?.notice === true && typeof req.message === 'string' && req.message.length > 40
+    && !useToasts.getState().toasts.some((x) => x.kind === 'error'));
+  check('pending: the button is freed and Pro stays locked', useProStore.getState().busy === false && useProStore.getState().isPro === false);
+  useConfirm.getState().answer(true);
 }
 
 rmSync(dir, { recursive: true, force: true });

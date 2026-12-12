@@ -1375,4 +1375,10 @@ export const TR: Record<string, string> = {
   'What’s new': 'Yenilikler',
   'Ideas': 'Fikirler',
   'Tip': 'İpucu',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': 'Tamam',
+  'Waiting for approval': 'Onay bekleniyor',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': 'Satın alma onay bekliyor. Onaylandığında Pro açılacak.',
+  'Approve your payment to get Pro': 'Pro\'yu almak için ödemeni onayla',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play bu ödemeyi onaylamanı bekliyor. Senden AutoPay kurman istendiyse UPI veya banka uygulamanı aç ve isteği orada onayla. Ödeme gerçekleşir gerçekleşmez Pro açılır. Onaylanmayan siparişler birkaç gün sonra iptal edilir ve senden ücret alınmaz.',
 };

@@ -1309,4 +1309,10 @@ export const KO: Record<string, string> = {
   'What’s new': '새 소식',
   'Ideas': '아이디어',
   'Tip': '팁',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': '확인',
+  'Waiting for approval': '승인 대기 중',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': '구매가 승인을 기다리고 있습니다. 승인되면 Pro가 활성화됩니다.',
+  'Approve your payment to get Pro': 'Pro를 받으려면 결제를 승인하세요',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play에서 이 결제의 승인을 기다리고 있습니다. AutoPay 설정을 요청받았다면 UPI 앱이나 은행 앱을 열어 요청을 승인하세요. 결제가 완료되는 즉시 Pro가 활성화됩니다. 승인되지 않은 주문은 며칠 후 취소되며 요금이 청구되지 않습니다.',
 };

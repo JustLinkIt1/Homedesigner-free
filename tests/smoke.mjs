@@ -893,6 +893,12 @@ if (process.env.SMOKE_SKIP_3D) {
   check('3D mounts (no webgl-missing)', !webglMissing);
   // Large triangles clipped at the horizon used to flash through the room
   // floors. Check the actual geometry independently of the test GPU/driver.
+  // The lawn mounts once its textures load, which can trail the canvas on a
+  // busy machine (12 Dec 2026: read too early once, found no mesh). Wait for it.
+  await page.waitForFunction(
+    () => !!window.__r3f?.().scene.getObjectByName('site-lawn'),
+    null, { timeout: 20000 },
+  ).catch(() => {});
   const lawn = await page.evaluate(() => {
     const mesh = window.__r3f?.().scene.getObjectByName('site-lawn');
     return mesh?.geometry.parameters;

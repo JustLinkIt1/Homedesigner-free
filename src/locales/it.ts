@@ -1309,4 +1309,10 @@ export const IT: Record<string, string> = {
   'What’s new': 'Novità',
   'Ideas': 'Idee',
   'Tip': 'Consiglio',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': 'OK',
+  'Waiting for approval': 'In attesa di approvazione',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': 'L\'acquisto è in attesa di approvazione. Pro verrà sbloccato quando sarà approvato.',
+  'Approve your payment to get Pro': 'Approva il pagamento per avere Pro',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play sta aspettando che tu approvi questo pagamento. Se ti è stato chiesto di attivare AutoPay, apri la tua app UPI o della banca e approva la richiesta. Pro si sblocca appena il pagamento va a buon fine. Gli ordini non approvati vengono annullati dopo qualche giorno e non ti viene addebitato nulla.',
 };

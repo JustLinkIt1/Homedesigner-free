@@ -1309,4 +1309,10 @@ export const JA: Record<string, string> = {
   'What’s new': '新着情報',
   'Ideas': 'アイデア',
   'Tip': 'ヒント',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': 'OK',
+  'Waiting for approval': '承認待ち',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': '購入は承認待ちです。承認されると Pro が有効になります。',
+  'Approve your payment to get Pro': '支払いを承認して Pro を手に入れましょう',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play がこの支払いの承認を待っています。AutoPay の設定を求められた場合は、UPI アプリまたは銀行アプリを開いてリクエストを承認してください。支払いが完了するとすぐに Pro が有効になります。承認されなかった注文は数日後にキャンセルされ、料金は請求されません。',
 };

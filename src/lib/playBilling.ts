@@ -55,6 +55,15 @@ export function isCompletedProPurchase(purchase: PlayPurchase | null | undefined
     && typeof purchase.purchaseToken === 'string' && purchase.purchaseToken.length > 0;
 }
 
+/** A Pro purchase Play holds as PENDING: the buyer picked a payment that needs
+ * a further step outside the app. In India that is approving the UPI AutoPay /
+ * card e-mandate request in their UPI or bank app; until they do, Play shows
+ * the order as pending and cancels it a few days later, uncharged. */
+export function isPendingProPurchase(purchase: PlayPurchase | null | undefined): boolean {
+  return purchase?.purchaseState === 2
+    && purchase.products.some((product) => (PLAY_PRO_PRODUCT_IDS as readonly string[]).includes(product));
+}
+
 export async function ownedProPurchases(): Promise<PlayPurchase[]> {
   const { purchases } = await PlayBilling.getPurchases();
   return purchases.filter(isCompletedProPurchase);

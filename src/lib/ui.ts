@@ -83,6 +83,8 @@ interface ConfirmReq {
   message: string;
   confirmLabel: string;
   danger: boolean;
+  /** A message to read, not a choice: only the confirm button is shown. */
+  notice?: boolean;
   resolve: (ok: boolean) => void;
 }
 interface ConfirmState {

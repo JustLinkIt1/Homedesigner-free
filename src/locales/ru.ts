@@ -1309,4 +1309,10 @@ export const RU: Record<string, string> = {
   'What’s new': 'Что нового',
   'Ideas': 'Идеи',
   'Tip': 'Совет',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': 'OK',
+  'Waiting for approval': 'Ожидание подтверждения',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': 'Покупка ожидает подтверждения. Pro откроется, когда она будет подтверждена.',
+  'Approve your payment to get Pro': 'Подтвердите платёж, чтобы получить Pro',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play ждёт, пока вы подтвердите этот платёж. Если вас попросили настроить AutoPay, откройте приложение UPI или банка и подтвердите запрос там. Pro откроется, как только платёж пройдёт. Неподтверждённые заказы отменяются через несколько дней, и деньги не списываются.',
 };

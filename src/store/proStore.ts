@@ -2,13 +2,13 @@
 // snapshots feed undo/persist, and entitlement must never ride along.
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
-import { getProProvider, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID } from '../lib/pro';
+import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID } from '../lib/pro';
 import {
   isValidReferralCode,
   markReferralRedeemed,
   isReferralRedeemed,
 } from '../lib/referral';
-import { toast } from '../lib/ui';
+import { toast, useConfirm } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
@@ -128,6 +128,51 @@ export function purchaseFailureMessage(err: unknown, willResume: boolean): strin
   }
 }
 
+/**
+ * The store is holding a Pro payment for the buyer's approval outside the app.
+ * On Google Play this is mostly India: a subscription needs a UPI AutoPay or
+ * card e-mandate approved in the buyer's UPI or bank app, and an order nobody
+ * approves stays "pending" in Play Console and is cancelled, uncharged, a few
+ * days later (12 Dec 2026: ₹230 monthly orders on 11 and 12 Dec). Buyers were
+ * only told "Payment is pending", in English, as an error toast, so they
+ * never learned there was a step left. Say what the step is, in a dialog that
+ * stays until it is closed.
+ */
+export function pendingPaymentNotice(platform: string): { title: string; message: string } {
+  if (platform === 'ios') {
+    return {
+      title: t('Waiting for approval'),
+      message: t('The purchase is waiting for approval. Pro will unlock when it is approved.'),
+    };
+  }
+  return {
+    title: t('Approve your payment to get Pro'),
+    message: t('Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.'),
+  };
+}
+
+let pendingNoticeOpen = false;
+let pendingReminderShown = false;
+
+function showPendingPaymentNotice(): void {
+  if (pendingNoticeOpen) return;
+  pendingNoticeOpen = true;
+  const { title, message } = pendingPaymentNotice(Capacitor.getPlatform());
+  void useConfirm.getState()
+    .ask({ title, message, confirmLabel: t('OK'), danger: false, notice: true })
+    .finally(() => { pendingNoticeOpen = false; });
+}
+
+/** On app start or resume, while Play still holds an unapproved Pro payment:
+ * remind the buyer once per app session. Android only; silent on any error. */
+async function remindPendingPayment(): Promise<void> {
+  if (pendingReminderShown) return;
+  if (!(await hasPendingPlayProPurchase())) return;
+  if (useProStore.getState().isPro || pendingReminderShown) return;
+  pendingReminderShown = true;
+  showPendingPaymentNotice();
+}
+
 /** How long a checkout that failed offline waits for the connection to return. */
 export const RESUME_WINDOW_MS = 5 * 60_000;
 /** Pause after the device reports a connection, so Play has one too. */
@@ -198,6 +243,7 @@ export const useProStore = create<ProState>((set, get) => ({
       // never lock a paying user out of what they bought.
       set({ isPro: entitled });
       writeCache(entitled);
+      if (!entitled) void remindPendingPayment();
     } catch {
       /* keep cached entitlement */
     }
@@ -246,7 +292,10 @@ export const useProStore = create<ProState>((set, get) => ({
       // Query Play directly on resume so pending purchases and promo redemptions
       // become visible without relying on a stale SDK customer cache.
       const entitled = await provider.isEntitled();
-      if (!entitled) return false;
+      if (!entitled) {
+        void remindPendingPayment();
+        return false;
+      }
       set({ isPro: true, upsellFeature: null, upsellTrigger: null });
       writeCache(true);
       return true;
@@ -284,6 +333,13 @@ export const useProStore = create<ProState>((set, get) => ({
       // spinner the user cannot dismiss is worse than one they can retry.
     }
     set({ busy: false });
+    // The usual reason a sheet never answers: Play is holding the payment for
+    // approval in the buyer's UPI or bank app. Tell them now, while they are
+    // still here, not only on the next app start.
+    if (!unlocked && !get().isPro && (await hasPendingPlayProPurchase())) {
+      pendingReminderShown = true;
+      showPendingPaymentNotice();
+    }
     return unlocked;
   },
 
@@ -339,6 +395,12 @@ export const useProStore = create<ProState>((set, get) => ({
         toast.info("Purchase didn't complete. If you were charged, use Restore purchase.");
       }
     } catch (err) {
+      if (isPendingPurchaseError(err)) {
+        // Not a failure: the store is waiting for the buyer's approval.
+        pendingReminderShown = true;
+        showPendingPaymentNotice();
+        return;
+      }
       // Android only: the Play response code of a failed purchase. A cancel or
       // a pending payment gives null and sends nothing.
       const detail = billingErrorDetail(err);

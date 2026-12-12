@@ -85,9 +85,11 @@ export function ConfirmHost() {
         <h3 id="confirm-title">{body?.title}</h3>
         <p>{body?.message}</p>
         <div className="confirm-foot">
-          <button className="btn" onClick={dismiss}>
-            {t('Cancel')}
-          </button>
+          {!body?.notice && (
+            <button className="btn" onClick={dismiss}>
+              {t('Cancel')}
+            </button>
+          )}
           <button
             className={`btn ${body?.danger ? 'danger-solid' : 'primary'}`}
             onClick={() => answer(true)}

@@ -1309,4 +1309,10 @@ export const ZH: Record<string, string> = {
   'What’s new': '新功能',
   'Ideas': '灵感',
   'Tip': '提示',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': '好',
+  'Waiting for approval': '等待批准',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': '购买正在等待批准。批准后即可解锁 Pro。',
+  'Approve your payment to get Pro': '批准付款即可获得 Pro',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play 正在等待你批准这笔付款。如果系统要求你设置 AutoPay，请打开你的 UPI 或银行 App 并在其中批准该请求。付款完成后会立即解锁 Pro。未获批准的订单会在几天后取消，你不会被扣费。',
 };

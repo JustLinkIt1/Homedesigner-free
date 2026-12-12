@@ -1309,4 +1309,10 @@ export const NL: Record<string, string> = {
   'What’s new': 'Nieuw',
   'Ideas': 'Ideeën',
   'Tip': 'Tip',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': 'OK',
+  'Waiting for approval': 'Wachten op goedkeuring',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': 'De aankoop wacht op goedkeuring. Pro wordt ontgrendeld zodra die is goedgekeurd.',
+  'Approve your payment to get Pro': 'Keur je betaling goed om Pro te krijgen',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play wacht tot je deze betaling goedkeurt. Werd je gevraagd AutoPay in te stellen? Open dan je UPI- of bankapp en keur het verzoek daar goed. Pro wordt ontgrendeld zodra de betaling is gelukt. Bestellingen die niet worden goedgekeurd, worden na een paar dagen geannuleerd en je betaalt niets.',
 };

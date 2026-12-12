@@ -1373,4 +1373,10 @@ export const ES: Record<string, string> = {
   'What’s new': 'Novedades',
   'Ideas': 'Ideas',
   'Tip': 'Consejo',
+  // Pro payment waiting for approval (UPI AutoPay / Ask to Buy), 1.22.99
+  'OK': 'OK',
+  'Waiting for approval': 'Esperando aprobación',
+  'The purchase is waiting for approval. Pro will unlock when it is approved.': 'La compra está esperando aprobación. Pro se desbloqueará cuando se apruebe.',
+  'Approve your payment to get Pro': 'Aprueba tu pago para obtener Pro',
+  'Google Play is waiting for you to approve this payment. If you were asked to set up AutoPay, open your UPI or bank app and approve the request there. Pro unlocks as soon as the payment goes through. Orders that are not approved are cancelled after a few days and you are not charged.': 'Google Play está esperando a que apruebes este pago. Si se te pidió configurar AutoPay, abre tu app de UPI o de tu banco y aprueba la solicitud allí. Pro se desbloquea en cuanto se complete el pago. Los pedidos que no se aprueban se cancelan a los pocos días y no se te cobra nada.',
 };

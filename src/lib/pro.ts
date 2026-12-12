@@ -18,6 +18,7 @@ import {
   PLAY_PRO_PLANS,
   PLAY_PRO_PRODUCT_ID,
   isCompletedProPurchase,
+  isPendingProPurchase,
   ownedProPurchases,
   type PlayProduct,
   type PlayPurchase,
@@ -86,6 +87,25 @@ const PURCHASE_TIMEOUT = 'homedesigner:purchase-timeout';
  * billingErrorDetail) reads only the code, never the message. */
 function codedError(message: string, code: string): Error & { code: string } {
   return Object.assign(new Error(message), { code });
+}
+
+/** The store is holding the payment for a step outside the app (Google Play:
+ * approve AutoPay in a UPI/bank app; App Store: Ask to Buy). Not a failure. */
+export function isPendingPurchaseError(err: unknown): boolean {
+  return errorCode(err) === 'PURCHASE_PENDING';
+}
+
+/** Android only: does Play hold a Pro purchase whose payment is still waiting
+ * for the buyer's approval? False on any other platform or when Play can't be
+ * read, so a failed read never shows a reminder. */
+export async function hasPendingPlayProPurchase(): Promise<boolean> {
+  if (Capacitor.getPlatform() !== 'android') return false;
+  try {
+    const { purchases } = await withTimeout(PlayBilling.getPurchases(), STORE_TIMEOUT_MS, 'getPurchases timed out');
+    return purchases.some(isPendingProPurchase);
+  } catch {
+    return false;
+  }
 }
 
 /** The `code` of a thrown purchase error as a string ('' when it has none). */
