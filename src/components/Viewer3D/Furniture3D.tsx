@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { RoomScope } from '../RoomScope';
+import { snapPiece } from '../../lib/roomPlanner';
+import { tapMedium } from '../../lib/haptics';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { CATALOG_BY_TYPE, type Shape3D } from '../../data/furnitureCatalog';
@@ -83,6 +86,7 @@ export default function Furniture3D({
    *  clipping planes are used (the tracer ignores them). */
   cutY?: number;
 }) {
+  const scope = useContext(RoomScope);
   const w = item.width * M;
   const d = item.depth * M;
   // Modular kitchen units draw through their own parametric renderer.
@@ -129,8 +133,8 @@ export default function Furniture3D({
     // moveLock: objects stay put so the camera can be navigated freely.
     const st = useDesign.getState();
     if (buildToolArmed()) return; // let the tap fall through to the floor
-    if (st.pendingFurnitureType) return; // click may be placing décor on this object
-    if (!draggable || !g || st.walkMode || st.moveLock) return;
+    if (st.pendingFurnitureType || scope?.placing()) return; // click may be placing décor on this object
+    if (!draggable || !g || st.walkMode || (st.moveLock && !scope)) return;
     e.stopPropagation();
     onSelect();
     const wp = new THREE.Vector3();
@@ -152,7 +156,11 @@ export default function Furniture3D({
     if (!e.ray.intersectPlane(st.plane, hit)) return;
     // World position the group origin should take, then into parent space.
     const local = g.parent.worldToLocal(hit.sub(st.grab));
-    g.position.set(local.x, mountY, local.z);
+    if (scope) {
+      const point = snapPiece(scope.geom, item, { x: local.x / M, y: local.z / M });
+      if (!point) return;
+      g.position.set(point.x * M, mountY, point.y * M);
+    } else g.position.set(local.x, mountY, local.z);
     st.moved = true;
     // The orbit view uses frameloop="demand". This transform is an imperative
     // ref mutation, so React Three Fiber cannot know that it needs to draw.
@@ -168,8 +176,12 @@ export default function Furniture3D({
     if (st) e.stopPropagation();
     if (st?.moved && groupRef.current) {
       const p = groupRef.current.position;
+      if (scope) tapMedium();
+      const position = { x: p.x / M, y: p.z / M };
       useDesign.getState().updateFurniture(item.id, {
-        position: { x: p.x / M, y: p.z / M },
+        position,
+        ...(scope && isSurfacePlaceable(entry)
+          ? { elevation: supportElevationAt(position, scope.geom.furniture, item.id) } : {}),
       });
     }
     invalidate();
@@ -189,7 +201,7 @@ export default function Furniture3D({
         <mesh
           position={[0, h / 2, 0]}
           onClick={(e) => {
-            if (buildToolArmed()) return; // tap belongs to the floor beneath
+            if (buildToolArmed() || scope?.placing()) return; // tap belongs to the floor beneath
             const st = useDesign.getState();
             const pending = st.pendingFurnitureType;
             const pendingEntry = pending ? CATALOG_BY_TYPE[pending] : undefined;

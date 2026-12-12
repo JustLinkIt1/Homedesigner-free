@@ -350,6 +350,7 @@ export function renameProject(id: string, name: string): void {
 }
 
 export function deleteProject(id: string): void {
+  if (typeof indexedDB !== 'undefined') void import('./walkPhotos').then(m => m.walkPhotos(id, '*')).catch(() => {});
   const updatedAt = Date.now();
   writeIndex(listProjects().filter((p) => p.id !== id));
   if (sampleIds().includes(id)) writeJSON(SAMPLES_KEY, sampleIds().filter((x) => x !== id));

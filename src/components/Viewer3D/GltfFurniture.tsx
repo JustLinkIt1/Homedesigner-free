@@ -1,4 +1,4 @@
-import { Component, Suspense, useMemo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useMemo, type ReactNode } from 'react';
 import { useCompileBeforeDraw } from './compileAsync';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
@@ -63,7 +63,8 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
   const def = modelDefinition(item.type, preferRender)!;
   const { scene } = useGLTF(def.url);
 
-  const node = useMemo(() => {
+  const { node, owned } = useMemo(() => {
+    const owned: THREE.Material[] = [];
     const clone = scene.clone(true);
     const box = new THREE.Box3().setFromObject(clone);
     const size = new THREE.Vector3();
@@ -81,7 +82,7 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
     const sx = (localWidth * M) / (size.x || 1);
     const sy = (item.height * M) / (size.y || 1);
     const sz = (localDepth * M) / (size.z || 1);
-    if (def.fit === 'stretch') {
+    if (item.resized || def.fit === 'stretch') {
       // Fill width×depth×height independently — for boxy cabinetry whose model
       // is authored at the wrong size, so it reaches true counter/upper height.
       clone.scale.set(sx, sy, sz);
@@ -120,7 +121,8 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
     // without this every rug is the same pink. The border is the same colour,
     // a step darker. A rug left at its catalogue colour keeps the model's look.
     const entry = CATALOG_BY_TYPE[item.type];
-    const rugTint = entry?.shape === 'rug' && item.color && item.color.toLowerCase() !== entry.color.toLowerCase()
+    const rug = entry?.shape === 'rug';
+    const tint = item.tinted || (rug && item.color && item.color.toLowerCase() !== entry.color.toLowerCase())
       ? new THREE.Color(item.color)
       : null;
     clone.traverse((o) => {
@@ -128,19 +130,24 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
       if (m.isMesh) {
         m.castShadow = true;
         m.receiveShadow = true;
-        if (rugTint) {
+        if (tint) {
           const border = /_1$/.test(m.name);
           const paint = (mat: THREE.Material) => {
+            const original = mat as THREE.MeshStandardMaterial;
+            if (!original.color || (!rug && (original.metalness > 0.6 || original.opacity < 0.8))) return mat;
             const next = mat.clone() as THREE.MeshStandardMaterial;
-            if (next.color) next.color.copy(rugTint).multiplyScalar(border ? 0.82 : 1);
+            owned.push(next);
+            next.color.copy(tint).multiplyScalar(rug && border ? 0.82 : 1);
             return next;
           };
           m.material = Array.isArray(m.material) ? m.material.map(paint) : paint(m.material);
         }
       }
     });
-    return clone;
-  }, [scene, item.type, item.color, item.width, item.depth, item.height, def.fit, def.offsetY, def.yaw]);
+    return { node: clone, owned };
+  }, [scene, item.type, item.color, item.width, item.depth, item.height, item.tinted, item.resized, def.fit, def.offsetY, def.yaw]);
+  // The cache owns the original materials and textures. Dispose only our copies.
+  useEffect(() => () => { owned.forEach(material => material.dispose()); }, [owned]);
 
   useCompileBeforeDraw(node, def.url);
 

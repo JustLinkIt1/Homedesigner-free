@@ -1,5 +1,10 @@
 // Japanese locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const JA: Record<string, string> = {
+  'Room planner': '部屋のレイアウト',
+  'Take photo': '写真を撮る',
+  'Saved photos': '保存した写真',
+  'Choose a spot with more space': 'もっと広い場所を選んでください',
+  'Drag or tap the floor to move': 'ドラッグするか床をタップして移動',
   'Free plan': '無料プラン',
   'Checking Pro access…': 'Proアクセスを確認中…',
   'Thanks for supporting HomeDesigner.': 'HomeDesignerへのご支援ありがとうございます。',

@@ -158,6 +158,9 @@ export interface FurnitureItem {
    * surface-snapped objects; omitted/zero keeps normal floor placement. */
   elevation?: number;
   color: string;
+  /** Explicit overrides for models with baked materials and proportional sizing. */
+  tinted?: boolean;
+  resized?: boolean;
   /** Worktop material id (see data/materials.ts) for kitchen units that carry
    *  a worktop. Absent means the default (`DEFAULT_WORKTOP`). */
   worktop?: string;

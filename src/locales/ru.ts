@@ -1,5 +1,10 @@
 // Russian locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const RU: Record<string, string> = {
+  'Room planner': 'Планировка комнаты',
+  'Take photo': 'Сделать фото',
+  'Saved photos': 'Сохранённые фото',
+  'Choose a spot with more space': 'Выберите более просторное место',
+  'Drag or tap the floor to move': 'Перетащите или коснитесь пола для перемещения',
   'Free plan': 'Бесплатный план',
   'Checking Pro access…': 'Проверка доступа Pro…',
   'Thanks for supporting HomeDesigner.': 'Спасибо за поддержку HomeDesigner.',

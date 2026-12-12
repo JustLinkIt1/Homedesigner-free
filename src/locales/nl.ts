@@ -1,5 +1,10 @@
 // Dutch locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const NL: Record<string, string> = {
+  'Room planner': 'Kamer inrichten',
+  'Take photo': 'Foto maken',
+  'Saved photos': 'Opgeslagen foto’s',
+  'Choose a spot with more space': 'Kies een plek met meer ruimte',
+  'Drag or tap the floor to move': 'Sleep of tik op de vloer om te verplaatsen',
   'Free plan': 'Gratis abonnement',
   'Checking Pro access…': 'Pro-toegang controleren…',
   'Thanks for supporting HomeDesigner.': 'Bedankt dat je HomeDesigner steunt.',

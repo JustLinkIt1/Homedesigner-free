@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { isFence } from '../../lib/fence';
 import { sunModel } from '../../lib/sun';
+import { pointInPolygon } from '../../lib/geometry';
+import type { FloorGeom } from '../../types';
 
 /**
  * Shadow stand-ins for the Battery saver tier (no shadow maps, no post), which
@@ -97,6 +99,7 @@ export function SunShade({
   useEffect(() => () => bake.tex.dispose(), [bake]);
 
   const half = radius * 1.5;
+  const shadeFloor = walkMode ? (floors.find(f => f.id === activeFloorId)?.elevation ?? 0) * M : 0;
   const [cx, , cz] = center;
   const [dx, dy, dz] = dir;
 
@@ -129,7 +132,8 @@ export function SunShade({
     const top = Math.max(0, ...visible.map((f) => f.elevation));
     let groundClosed = false;
 
-    for (const f of visible) {
+    // On an upper floor only the interior bake belongs on this plane.
+    for (const f of shadeFloor ? [] : visible) {
       const g = floorGeom[f.id];
       if (!g) continue;
       const base = f.elevation * M;
@@ -203,6 +207,16 @@ export function SunShade({
     out.filter = `blur(${Math.max(1, 0.11 * pxPerM).toFixed(1)}px)`;
     out.drawImage(bake.scratch, 0, 0);
     out.filter = 'none';
+    if (walkMode) {
+      // Reuse the same texture and quad. Tint the shadow mask here so the
+      // same image can also carry warm light through exterior openings.
+      out.globalCompositeOperation = 'source-in';
+      out.fillStyle = SHADE_TINT;
+      out.fillRect(0, 0, N, N);
+      out.globalCompositeOperation = 'source-over';
+      const geom = floorGeom[activeFloorId];
+      if (geom) windowLight(out, geom, px, py, pxPerM, sx, sz);
+    }
     out.globalCompositeOperation = 'destination-in';
     const fade = out.createRadialGradient(N / 2, N / 2, N * 0.34, N / 2, N / 2, N * 0.5);
     fade.addColorStop(0, 'rgba(0,0,0,1)');
@@ -213,17 +227,58 @@ export function SunShade({
 
     bake.tex.needsUpdate = true;
     invalidate();
-  }, [bake, floors, floorGeom, activeFloorId, dollhouse, walkMode, cx, cz, half, dx, dy, dz, invalidate]);
+  }, [bake, floors, floorGeom, activeFloorId, dollhouse, walkMode, shadeFloor, cx, cz, half, dx, dy, dz, invalidate]);
 
   return (
-    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, SHADE_Y, cz]} renderOrder={-1} raycast={NO_RAYCAST}>
+    <mesh rotation={[-Math.PI / 2, 0, 0]} position={[cx, shadeFloor + SHADE_Y, cz]} renderOrder={-1} raycast={NO_RAYCAST}>
       <planeGeometry args={[half * 2, half * 2]} />
-      <meshBasicMaterial map={bake.tex} color={SHADE_TINT} transparent opacity={strength} depthWrite={false} toneMapped={false} />
+      <meshBasicMaterial map={bake.tex} color={walkMode ? '#ffffff' : SHADE_TINT} transparent opacity={strength} depthWrite={false} toneMapped={false} />
     </mesh>
   );
 }
 
 const NO_RAYCAST = () => null;
+
+/** Project the glazing onto its own room's floor along the sun vector.
+ * The room clip stops light leaking across internal walls. This texture is
+ * regenerated on lighting/plan changes, never as the camera moves. */
+function windowLight(ctx: CanvasRenderingContext2D, geom: FloorGeom,
+  px: (x: number) => number, py: (z: number) => number, scale: number, sx: number, sz: number) {
+  const rooms = geom.rooms.filter(r => !r.outdoor && r.points.length >= 3);
+  const walls = new Map(geom.walls.map(w => [w.id, w]));
+  for (const o of geom.openings) {
+    if (o.type !== 'window' && o.style !== 'sliding') continue;
+    const w = walls.get(o.wallId);
+    if (!w) continue;
+    const dx = w.end.x - w.start.x, dz = w.end.y - w.start.y;
+    const len = Math.hypot(dx, dz);
+    if (len < 1) continue;
+    const x = w.start.x + dx * o.offset, z = w.start.y + dz * o.offset;
+    const u = dx / len, v = dz / len;
+    const incidence = u * sz - v * sx;
+    if (Math.abs(incidence) < 0.08) continue;
+    const offset = (w.thickness / 2 + 5) * Math.sign(incidence);
+    const inside = { x: x - v * offset, y: z + u * offset };
+    const outside = { x: x + v * offset, y: z - u * offset };
+    const room = rooms.find(r => pointInPolygon(inside, r.points));
+    if (!room || rooms.some(r => pointInPolygon(outside, r.points))) continue;
+    ctx.save();
+    ctx.beginPath();
+    for (const p of room.points) ctx.lineTo(px(p.x * M), py(p.y * M));
+    ctx.closePath();
+    ctx.clip();
+    ctx.transform(u * scale, v * scale, sx * scale, sz * scale, px(x * M), py(z * M));
+    const width = o.width * M, height = o.height * M;
+    const panes = o.style === 'sliding' ? 2 : Math.max(1, Math.min(8, Math.round(width / 0.68)));
+    ctx.fillStyle = '#ffe5ae';
+    ctx.globalAlpha = Math.min(0.7, Math.abs(incidence) * 1.3);
+    for (let i = 0; i < panes; i++) {
+      ctx.fillRect(-width / 2 + width * i / panes + 0.035, o.sill * M + 0.03,
+        Math.max(0, width / panes - 0.07), Math.max(0, height - 0.06));
+    }
+    ctx.restore();
+  }
+}
 
 /** How deep a cast shadow on the ground is, 0..1: the share of the ground's
  *  light that comes from the key light. Full under a high sun, faint by

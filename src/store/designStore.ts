@@ -21,6 +21,7 @@ import type {
 import { uid, dist, boundsOf, rotatePoint } from '../lib/geometry';
 import { exteriorFaces } from '../lib/exteriorFaces';
 import { withFaceFinish } from '../lib/wallFaces';
+import { paintRoomFace } from '../lib/roomPlanner';
 import { CATALOG_BY_TYPE, DEFAULT_WALL_THICKNESS } from '../data/furnitureCatalog';
 import { findKitchenCorner, kitchenRunUnits, kitchenUpperUnits, type CornerSpot } from '../lib/kitchenRun';
 import { applyFrontColorToAll, applyHandlesToAll, applyWorktopToAll, swapUnit } from '../lib/kitchenUnits';
@@ -163,6 +164,7 @@ interface DesignState extends DesignSnapshot {
   /** Create an enclosed room and its structural walls as one undo step. */
   addRoomWithWalls: (points: Point[]) => void;
   updateRoom: (id: string, patch: Partial<Room>) => void;
+  finishRoom: (id: string, paint: string, styleId?: string) => void;
   /** Apply AI room-name suggestions in one undoable edit. Unknown ids are ignored. */
   renameRooms: (names: { id: string; name: string }[]) => void;
   addFurniture: (
@@ -765,6 +767,18 @@ export const useDesign = create<DesignState>((set, get) => {
         }
         d.rooms = syncAutoRooms(d.rooms, d.walls).rooms;
       });
+    },
+
+    finishRoom: (id, paint, styleId) => {
+      const room = get().rooms.find(r => r.id === id);
+      if (!room) return;
+      const style = styleId && ROOM_STYLE_BY_ID[styleId];
+      commit(d => {
+        if (style) d.rooms = d.rooms.map(r => r.id === id
+          ? { ...r, color: style.roomFill, floorMaterial: style.floorMaterial, texture: undefined } : r);
+        d.walls = d.walls.map(w => paintRoomFace(w, room, paint));
+      });
+      notePathStep(3);
     },
 
     updateRoom: (id, patch) => {

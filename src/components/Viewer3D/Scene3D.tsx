@@ -1,4 +1,5 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { RoomScope } from '../RoomScope';
 import { createPortal } from 'react-dom';
 import { canCompileAsync, compileAsync, setComposited } from './compileAsync';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -17,6 +18,7 @@ import { formatLength } from '../../lib/units';
 import { drawBridge, useDraw } from '../../lib/ui';
 import type { Point } from '../../types';
 import WalkControls, { WalkTouchControls } from './WalkControls';
+import WalkHud, { type WalkBridge } from './WalkHud';
 import * as THREE from 'three';
 import { sceneCapture, sceneSnapshot, sceneView, orbitZoom, orbitFocus, buildReplay } from '../../lib/renderBridge';
 import BuildAnimation from './BuildAnimation';
@@ -216,6 +218,27 @@ const IS_TOUCH =
   typeof window !== 'undefined' &&
   window.matchMedia &&
   window.matchMedia('(pointer: coarse)').matches;
+
+function LawnMaterial({ tint }: { tint: THREE.Color }) {
+  const lawn = useSiteLawn();
+  return <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={tint} roughness={lawn.roughness} />;
+}
+
+function FrameRoom({ center, radius, roomId }: { center: number[]; radius: number; roomId: string }) {
+  const { camera, size, invalidate } = useThree();
+  const controls = useThree(s => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const [x, y, z] = center;
+  // Reframe each room without replacing the canvas or its shaders.
+  useEffect(() => {
+    if (!controls) return;
+    const d = radius * Math.max(1.05, 0.99 * size.height / Math.max(1, size.width));
+    controls.target.set(x, y, z);
+    camera.position.set(x + 0.95 * d, y + d, z + 0.95 * d);
+    controls.update();
+    invalidate();
+  }, [roomId, x, y, z, radius, camera, controls, size.width, size.height, invalidate]);
+  return null;
+}
 
 /** On a portrait phone the bottom fifth of the canvas sits under the tab bar
  *  and the render/view chips, so a model framed on the canvas centre looks low
@@ -1132,10 +1155,14 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
   return null;
 }
 
-export default function Scene3D({ onEditSelection }: { onEditSelection?: () => void } = {}) {
+export default function Scene3D({ onEditSelection, onRender }: {
+  onEditSelection?: () => void;
+  onRender?: (p: import('../../lib/walkPhotos').WalkPhoto) => void;
+} = {}) {
   const { center, radius } = useDesignBounds();
   const composerRef = useRef<any>(null);
-  const dollhouse = useDesign((s) => s.dollhouse);
+  const scope = useContext(RoomScope);
+  const dollhouse = useDesign((s) => s.dollhouse) || !!scope;
   const walkMode = useDesign((s) => s.walkMode);
   // Build-in-3D: when a floor-drawing tool is armed (from the Build sheet),
   // floor taps place draft points instead of opening the paint palette.
@@ -1156,7 +1183,6 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
     draftRef.current = d;
     setDraftState(d);
   };
-  const setWalkMode = useDesign((s) => s.setWalkMode);
   const sunTime = useDesign((s) => s.sunTime);
 
   // Time-of-day sun rig (drives sky + key light + fill so window light and
@@ -1181,7 +1207,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // Grid is a drawing aid, not scenery: show it only when a build tool is armed.
   const gridVisible = !walkMode && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen');
 
-  const lawn = useSiteLawn();
+
   // One palette drives the sky dome, the fog and the sky fill light, so the
   // lawn fades into the horizon and the light always matches the sky.
   const sky = skyPalette(sun.day, sun.moon);
@@ -1197,6 +1223,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   const moveRef = useRef({ x: 0, y: 0 });
   const lookRef = useRef({ x: 0, y: 0 });
   const wakeWalk = useRef<(() => void) | null>(null);
+  const walkBridge = useMemo<WalkBridge>(() => ({ report: null, visit: null }), []);
 
   // Decorate popover state (tap a wall/floor to repaint it in place).
   const [paintTap, setPaintTap] = useState<SurfaceTap | null>(null);
@@ -1224,8 +1251,9 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // sides. Start further back there; pinch still zooms in as far as before.
   const portraitPull = useMemo(() => {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (scope) return aspect < 0.75 ? Math.min(1.65, 0.65 / aspect) : 1;
     return aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1;
-  }, []);
+  }, [scope]);
   const noPost = postFailed || !caps.post;
   useEffect(() => {
     if (walkMode) setPaintTap(null);
@@ -1235,6 +1263,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // buildPlay), again from the toolbar's replay button. `buildRun` re-keys it
   // so a replay starts from the beginning.
   const [autoBuild] = useState(() => {
+    if (scope) return false;
     const geom = Object.values(useDesign.getState().floorGeom);
     return autoBuildDue(getActiveId(), geom.reduce((n, g) => n + (g?.walls.length ?? 0), 0));
   });
@@ -1542,7 +1571,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Battery saver tier: the walls' sun shadows, baked on the CPU into one
           small texture on one quad (no shadow map, no extra pass). */}
-      {!caps.shadows && !caps.contactShadows && (
+      {!scope && !caps.shadows && !caps.contactShadows && (
         // Baked from the plan, not the scene, so it would show the walls'
         // shadows before the walls: held back while the build animation plays.
         <group name="build-hold">
@@ -1576,7 +1605,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         <planeGeometry args={LAWN_GEOMETRY} />
         {/* White, not the grass colour: the texture already carries it, and
             multiplying the two squared the green into a dark, garish lawn. */}
-        <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
+        {scope ? <meshStandardMaterial color="#536477" roughness={1} /> : <LawnMaterial tint={rig.groundTint} />}
       </mesh>
       {/* CAD grid only while actually drawing. It used to render unconditionally,
           which put survey lines across the lawn in every exterior view (and every
@@ -1597,9 +1626,9 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       {/* Force solid walls while walking so the real interior is visible. */}
       {/* Not in walk mode: indoors it is out of sight, and it is not walkable ground. */}
       {CAP_CONTINUOUS_FPS && <AndroidDraw />}
-      {!walkMode && <StreetScene />}
+      {!scope && !walkMode && <StreetScene />}
       <DesignScene
-        interactive
+        interactive={!walkMode}
         dollhouse={walkMode ? false : dollhouse}
         dollhouseInstant={CAP_CONTINUOUS_FPS && lowPower}
         transmission={!noPost}
@@ -1623,8 +1652,8 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
           walking or while a draw tool is armed — both own the tap surface.
           Not touch-gated: this replaces the old ±45° rotate pill, which desktop
           had too, so gating it would have removed rotate from 3D on desktop. */}
-      {!walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
-      {!walkMode && !armedTool() && <HeightHandle3D />}
+      {!scope && !walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
+      {!scope && !walkMode && !armedTool() && <HeightHandle3D />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
@@ -1642,15 +1671,16 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       <CaptureBridge composerRef={composerRef} buildFinish={buildFinish} />
       <RenderedBeacon />
       {!walkMode && <ZoomBridge />}
-      <PortraitLift enabled={!walkMode} />
+      <PortraitLift enabled={!scope && !walkMode} />
+      {scope && <FrameRoom center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
-        {!walkMode && !buildArmed && <FocusAnchor />}
-        {!walkMode && !buildArmed && <WallEndpointHandles />}
+        {!scope && !walkMode && !buildArmed && <FocusAnchor />}
+        {!scope && !walkMode && !buildArmed && <WallEndpointHandles />}
         {buildArmed && draft.length > 0 && <BuildGhost draft={draft} tool={tool} />}
       </group>
 
       {walkMode ? (
-        <WalkControls isTouch={IS_TOUCH} moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} />
+        <WalkControls isTouch={IS_TOUCH} moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} bridge={walkBridge} />
       ) : (
         <OrbitControls
           target={center}
@@ -1703,14 +1733,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
     {/* Walk-mode HUD: hint, exit, and (on touch) on-screen movement controls. */}
     {walkMode && (
       <>
-        <div className="walk-hint">
-          {IS_TOUCH
-            ? t3('Left stick to move · drag the right side to look · Exit to leave')
-            : t3('Click to look · WASD / arrows to move · Shift to run · Esc to exit')}
-        </div>
-        <button className="walk-exit" onClick={() => setWalkMode(false)}>
-          ✕ {t3('Exit walk')}
-        </button>
+        <WalkHud bridge={walkBridge} touch={IS_TOUCH} onRender={onRender} />
         {IS_TOUCH && <WalkTouchControls moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} />}
       </>
     )}

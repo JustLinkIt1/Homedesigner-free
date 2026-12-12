@@ -2693,6 +2693,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     height={f.height}
                     mirrored={!!f.mirrored}
                     shapeOutline={f.outline}
+                    tinted={f.tinted}
                     raised={(f.elevation ?? 0) > 0}
                   />
                 </Group>
@@ -3660,10 +3661,11 @@ function hexLuma(hex: string): number {
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
   plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
-  height, mirrored = false, shapeOutline, raised = false,
+  height, mirrored = false, shapeOutline, raised = false, tinted = false,
 }: {
   type: string;
   shape: Shape3D;
+  tinted?: boolean;
   /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
   shapeOutline?: Point[];
   /** User shapes lifted off the floor draw dashed, like an overhead slab. */
@@ -3723,6 +3725,8 @@ function FurnitureItemGraphic({
           height={dh}
           perfectDrawEnabled={false}
         />
+        {tinted && <Rect x={-dw / 2} y={-dh / 2} width={dw} height={dh} fill={color}
+          cornerRadius={Math.min(dw, dh) * 0.06} opacity={0.65} listening={false} />}
         {outline}
       </>
     );

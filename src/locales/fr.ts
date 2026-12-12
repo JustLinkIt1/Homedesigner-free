@@ -1,5 +1,10 @@
 // French locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const FR: Record<string, string> = {
+  'Room planner': 'Aménager la pièce',
+  'Take photo': 'Prendre une photo',
+  'Saved photos': 'Photos enregistrées',
+  'Choose a spot with more space': 'Choisissez un endroit plus spacieux',
+  'Drag or tap the floor to move': 'Faites glisser ou touchez le sol pour déplacer',
   'Free plan': 'Offre gratuite',
   'Checking Pro access…': 'Vérification de l’accès Pro…',
   'Thanks for supporting HomeDesigner.': 'Merci de soutenir HomeDesigner.',
