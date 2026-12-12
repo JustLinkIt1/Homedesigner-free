@@ -891,6 +891,15 @@ if (process.env.SMOKE_SKIP_3D) {
   await page.waitForTimeout(15000);
   const webglMissing = await page.locator('.webgl-missing').isVisible().catch(() => false);
   check('3D mounts (no webgl-missing)', !webglMissing);
+  // Large triangles clipped at the horizon used to flash through the room
+  // floors. Check the actual geometry independently of the test GPU/driver.
+  const lawn = await page.evaluate(() => {
+    const mesh = window.__r3f?.().scene.getObjectByName('site-lawn');
+    return mesh?.geometry.parameters;
+  });
+  check('3D lawn uses small enough triangles to keep grass under the floors',
+    lawn && lawn.width / lawn.widthSegments <= 75 && lawn.height / lawn.heightSegments <= 75,
+    JSON.stringify(lawn));
   const objectsButton = page.locator('.objects3d-btn');
   check('3D Objects entry point appears', await objectsButton.isVisible().catch(() => false));
   await settleIdle('3D Objects button');

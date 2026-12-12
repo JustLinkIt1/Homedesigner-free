@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { AdaptiveDpr, OrbitControls, Grid, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
-import { daylightRig, StudioEnvironment, useSiteLawn, GROUND_SIZE, useCameraInside, CameraInsideProbe } from './daylightRig';
+import { daylightRig, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY, useCameraInside, CameraInsideProbe } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
@@ -1541,6 +1541,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       {/* Ground + grid */}
       <mesh
         rotation={[-Math.PI / 2, 0, 0]}
+        name="site-lawn"
         position={[center[0], -0.01, center[2]]}
         receiveShadow
         // NB: attached unconditionally — R3F doesn't reliably re-register an
@@ -1560,7 +1561,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
           addDraftPoint({ x: e.point.x / 0.01, y: e.point.z / 0.01 });
         }}
       >
-        <planeGeometry args={[GROUND_SIZE, GROUND_SIZE]} />
+        <planeGeometry args={LAWN_GEOMETRY} />
         {/* White, not the grass colour: the texture already carries it, and
             multiplying the two squared the green into a dark, garish lawn. */}
         <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
