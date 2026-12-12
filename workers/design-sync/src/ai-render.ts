@@ -523,7 +523,11 @@ export async function deliverRender(db: D1Database, keys: string | RenderKeys, j
     source = job.result_url;
   }
   let image: Response;
-  try { image = await fetch(source, { redirect: 'error', signal: AbortSignal.timeout(20_000) }); }
+  // 'manual', not 'error': Workers reject redirect 'error' without the
+  // fetch_redirect_error compatibility flag (every delivery failed until
+  // 1.22.99). A 3xx then arrives as a non-ok response and counts as a failed
+  // attempt below, so a redirect is still never followed.
+  try { image = await fetch(source, { redirect: 'manual', signal: AbortSignal.timeout(20_000) }); }
   catch (error) { return attemptFailed(`fetch: ${errorText(error)}`); }
   if (!image.ok) { await image.body?.cancel().catch(() => undefined); return attemptFailed(`HTTP ${image.status}`); }
   const contentType = image.headers.get('Content-Type')?.split(';')[0] ?? '';

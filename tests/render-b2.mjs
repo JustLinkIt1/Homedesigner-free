@@ -82,6 +82,8 @@ try {
   let elStatus = () => Response.json({ status: 'completed', content_url: 'https://storage.googleapis.com/bucket/out.png' });
   globalThis.fetch = async (url, init = {}) => {
     const href = String(url instanceof Request ? url.url : url);
+    // Like the Workers runtime without the fetch_redirect_error flag.
+    if (init.redirect === 'error') throw new TypeError('Invalid redirect value. Use "follow" or "manual".');
     if (href === 'https://api.elevenlabs.io/v1/flows/image') return el(init);
     if (href.startsWith('https://api.elevenlabs.io/v1/flows/image/')) return elStatus(init);
     if (href.startsWith('https://queue.fal.run/')) { falCalls.push({ href, init }); return fal(init); }
@@ -269,6 +271,17 @@ try {
     await deliverRender(db, 'fal-test', await readRender(db, 't-deliver-free', free.id));
     check(await freeRenderAvailable(db, 't-deliver-free') && sql.prepare("SELECT COUNT(*) AS n FROM point_ledger WHERE subject = 't-deliver-free'").get().n === 0,
       'Undelivered free render restores the allowance');
+
+    // A redirect from the image host is not followed: it is a failed attempt.
+    await paidAccount('t-redirect');
+    const redirected = (await reserveRender(db, 't-redirect', id(), 150)).job;
+    complete('t-redirect', redirected.id);
+    let redirectInit;
+    host = init => { redirectInit = init; return new Response(null, { status: 302, headers: { Location: 'https://example.com/x.jpg' } }); };
+    const redirectResult = await deliverRender(db, 'fal-test', await readRender(db, 't-redirect', redirected.id));
+    check(redirectInit?.redirect === 'manual' && !redirectResult.ok && redirectResult.status === 502
+      && job('t-redirect', redirected.id).delivery_failures === 1 && !job('t-redirect', redirected.id).delivered_at,
+      'Image download asks for manual redirects; a 302 counts as a failed attempt');
 
     // Delivered once: never refunded, even after the link later fails.
     await paidAccount('t-delivered');
