@@ -1390,4 +1390,9 @@ export const TR: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': 'Şekil çizmek için köşelere tıklayın · kapatmak için ilk noktaya tıklayın',
   'A shape needs at least 3 corners that enclose an area.': 'Bir şeklin bir alanı çevreleyen en az 3 köşesi olmalıdır.',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Yükseltmek için zeminden yüksekliği ayarlayın; teras üstü çatı plakası, raf veya saçak için.',
+  'Scan a room with LiDAR': 'LiDAR ile oda tara',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': 'Odada yavaşça dolaşın: duvarlar, kapılar ve pencereler sizin için ölçülür.',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': 'Tarama hiç duvar bulamadı. Her duvara doğrultarak yavaşça yeniden tarayın.',
+  'The scan did not work. Please try again.': 'Tarama çalışmadı. Lütfen tekrar deneyin.',
+  'Room scanned': 'Oda tarandı',
 };

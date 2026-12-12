@@ -1323,4 +1323,9 @@ export const FR: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': 'Cliquez les coins pour dessiner une forme · cliquez le premier point pour la fermer',
   'A shape needs at least 3 corners that enclose an area.': 'Une forme a besoin d’au moins 3 coins qui délimitent une surface.',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Réglez la hauteur au-dessus du sol pour la surélever, pour une dalle de toit au-dessus d’une terrasse, une étagère ou un auvent.',
+  'Scan a room with LiDAR': 'Scanner une pièce avec le LiDAR',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': 'Faites lentement le tour de la pièce : murs, portes et fenêtres sont mesurés pour vous.',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': 'Le scan n\'a trouvé aucun mur. Recommencez lentement en visant chaque mur.',
+  'The scan did not work. Please try again.': 'Le scan n\'a pas fonctionné. Veuillez réessayer.',
+  'Room scanned': 'Pièce scannée',
 };

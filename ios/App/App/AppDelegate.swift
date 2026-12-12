@@ -54,6 +54,11 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
 /// "Apple GPU", so src/lib/perfTier.ts grades 3D quality from the model id
 /// instead (an A12 iPad on medium quality lagged, 11 Dec 2026).
 class HDBridgeViewController: CAPBridgeViewController {
+    /// Plugins that live in the app itself, not in an npm package.
+    override func capacitorDidLoad() {
+        bridge?.registerPluginInstance(RoomScanPlugin())
+    }
+
     override func webViewConfiguration(for instanceConfiguration: InstanceConfiguration) -> WKWebViewConfiguration {
         let config = super.webViewConfiguration(for: instanceConfiguration)
         let model = HDBridgeViewController.modelIdentifier()

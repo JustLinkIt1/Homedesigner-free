@@ -1324,4 +1324,9 @@ export const KO: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': '모서리를 클릭해 도형을 그리세요 · 첫 점을 클릭하면 닫힙니다',
   'A shape needs at least 3 corners that enclose an area.': '도형에는 면적을 둘러싸는 모서리가 3개 이상 필요합니다.',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': '바닥에서의 높이를 설정해 들어 올리세요. 테라스 위 지붕 슬래브, 선반, 차양 등에 쓰입니다.',
+  'Scan a room with LiDAR': 'LiDAR로 방 스캔',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': '방 안을 천천히 걸어 다니세요. 벽, 문, 창문이 자동으로 측정됩니다.',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': '스캔에서 벽을 찾지 못했습니다. 모든 벽을 비추며 천천히 다시 스캔하세요.',
+  'The scan did not work. Please try again.': '스캔에 실패했습니다. 다시 시도해 주세요.',
+  'Room scanned': '방 스캔 완료',
 };

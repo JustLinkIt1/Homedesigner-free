@@ -48,7 +48,7 @@
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>NSCameraUsageDescription</key>
-	<string>HomeDesigner uses the camera when you take a photo of a floor plan or a room to add to your design.</string>
+	<string>HomeDesigner uses the camera when you take a photo of a floor plan or a room, or scan a room with LiDAR to measure its walls, doors and windows.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>HomeDesigner opens your photos when you pick a floor plan or a room picture to add to your design.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

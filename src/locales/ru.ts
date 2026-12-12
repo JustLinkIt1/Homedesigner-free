@@ -1324,4 +1324,9 @@ export const RU: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': 'Нажимайте углы, чтобы нарисовать фигуру · нажмите первую точку, чтобы замкнуть её',
   'A shape needs at least 3 corners that enclose an area.': 'Фигуре нужно не менее 3 углов, ограничивающих площадь.',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Задайте высоту над полом, чтобы поднять её: плита навеса над террасой, полка или козырёк.',
+  'Scan a room with LiDAR': 'Сканировать комнату с LiDAR',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': 'Медленно обойдите комнату: стены, двери и окна будут измерены автоматически.',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': 'Сканирование не нашло стен. Повторите медленно, направляя камеру на каждую стену.',
+  'The scan did not work. Please try again.': 'Сканирование не удалось. Попробуйте ещё раз.',
+  'Room scanned': 'Комната отсканирована',
 };

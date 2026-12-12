@@ -1324,4 +1324,9 @@ export const ZH: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': '点击各个角来绘制形状 · 点击第一个点以闭合',
   'A shape needs at least 3 corners that enclose an area.': '形状至少需要 3 个围成一块面积的角。',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': '设置离地高度即可将其抬起，用于露台上方的屋顶板、搁板或雨棚。',
+  'Scan a room with LiDAR': '用 LiDAR 扫描房间',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': '在房间里慢慢走一圈：墙、门和窗都会自动测量。',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': '扫描没有找到墙。请慢慢重新扫描，并对准每一面墙。',
+  'The scan did not work. Please try again.': '扫描失败，请重试。',
+  'Room scanned': '房间已扫描',
 };

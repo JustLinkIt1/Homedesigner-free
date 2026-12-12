@@ -1324,4 +1324,9 @@ export const NL: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': 'Klik hoeken om een vorm te tekenen · klik het eerste punt om hem te sluiten',
   'A shape needs at least 3 corners that enclose an area.': 'Een vorm heeft minstens 3 hoeken nodig die een oppervlak omsluiten.',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': 'Stel de hoogte boven de vloer in om hem op te tillen, voor een dakplaat boven een terras, een plank of een luifel.',
+  'Scan a room with LiDAR': 'Een kamer scannen met LiDAR',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': 'Loop langzaam door de kamer: muren, deuren en ramen worden voor je opgemeten.',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': 'De scan heeft geen muren gevonden. Scan opnieuw, langzaam, en richt op elke muur.',
+  'The scan did not work. Please try again.': 'De scan is niet gelukt. Probeer het opnieuw.',
+  'Room scanned': 'Kamer gescand',
 };

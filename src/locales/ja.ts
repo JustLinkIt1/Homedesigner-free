@@ -1324,4 +1324,9 @@ export const JA: Record<string, string> = {
   'Click corners to draw a shape · click the first point to close it': '角をクリックして図形を描く · 最初の点をクリックして閉じる',
   'A shape needs at least 3 corners that enclose an area.': '図形には面積を囲む3つ以上の角が必要です。',
   'Set the height above the floor to lift it, for a roof slab over a terrace, a shelf or a canopy.': '床からの高さを設定して持ち上げます。テラスの屋根スラブ、棚、ひさしなどに。',
+  'Scan a room with LiDAR': 'LiDARで部屋をスキャン',
+  'Walk slowly around the room: walls, doors and windows are measured for you.': '部屋をゆっくり歩いてください。壁・ドア・窓が自動で測定されます。',
+  'The scan found no walls. Scan again slowly, pointing at every wall.': '壁が見つかりませんでした。すべての壁にカメラを向けて、ゆっくりもう一度スキャンしてください。',
+  'The scan did not work. Please try again.': 'スキャンできませんでした。もう一度お試しください。',
+  'Room scanned': '部屋をスキャンしました',
 };

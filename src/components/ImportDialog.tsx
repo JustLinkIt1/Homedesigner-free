@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Ruler, UploadCloud, Wand2, SlidersHorizontal, Minus, Plus } from 'lucide-react';
+import { Ruler, UploadCloud, Wand2, SlidersHorizontal, Minus, Plus, ScanLine } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../store/designStore';
 import { useI18n } from '../lib/i18n';
@@ -10,6 +10,8 @@ import { autoThreshold, type PixelSegment } from '../lib/autoTrace';
 import { traceWallsV2, traceWallsAuto } from '../lib/wallTrace';
 import { segmentsToPlan, segmentsToWalls } from '../lib/wallBuilder';
 import { toast } from '../lib/ui';
+import { scanToPlan } from '../lib/roomScan';
+import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
 import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
 import { openFirst3DAfterImport } from '../lib/first3d';
@@ -69,6 +71,14 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const [dxfInfo, setDxfInfo] = useState<{ count: number; unit: number; floors: number; layerAware: boolean; dimensions: number; demolished: number } | null>(null);
 
   const cmPerPx = rendered ? (realWidthM * 100) / rendered.width : 1;
+
+  // LiDAR room scan: iPhone/iPad Pro in the iOS app only (src/lib/roomScan.ts).
+  const [canScan, setCanScan] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void roomScanSupported().then((ok) => { if (live) setCanScan(ok); });
+    return () => { live = false; };
+  }, []);
 
   // Effective binarization threshold: Otsu when in auto mode, else the slider.
   const effThreshold =
@@ -255,6 +265,39 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     onClose();
   };
 
+  const startScan = async () => {
+    setError(null);
+    setStage('busy');
+    try {
+      const scan = await scanRoom();
+      if (!scan) {
+        setStage('pick');
+        return;
+      }
+      const plan = scanToPlan(scan, { thickness: s.defaultWallThickness });
+      if (plan.walls.length === 0) {
+        setError(t('The scan found no walls. Scan again slowly, pointing at every wall.'));
+        setStage('pick');
+        trackEvent('import_result', 'fail');
+        return;
+      }
+      // Like a traced plan, a scanned room replaces the walls on this floor.
+      s.importWalls(plan.walls, true, plan.openings);
+      s.detectRoomsFromWalls();
+      s.requestFit();
+      s.setView(openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d');
+      trackEvent('import_result', 'ok');
+      noteImportDone();
+      toast.success(t('Room scanned'));
+      onClose();
+    } catch (err) {
+      console.error(err);
+      setError(t('The scan did not work. Please try again.'));
+      setStage('pick');
+      trackEvent('import_result', 'fail');
+    }
+  };
+
   const importDxfWalls = () => {
     if (!dxfText) return;
     const res = importDxf(dxfText, {
@@ -331,6 +374,16 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {canScan && (
+                <div style={{ marginTop: 12 }}>
+                  <button className="btn primary" style={{ width: '100%' }} onClick={() => void startScan()}>
+                    <ScanLine className="icon" /> {t('Scan a room with LiDAR')}
+                  </button>
+                  <p className="muted" style={{ marginTop: 6 }}>
+                    {t('Walk slowly around the room: walls, doors and windows are measured for you.')}
+                  </p>
+                </div>
+              )}
               {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               <input
                 ref={fileRef}
