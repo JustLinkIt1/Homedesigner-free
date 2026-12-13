@@ -124,6 +124,16 @@ function struggled(): boolean {
   }
 }
 
+/** Keep the low tier at 1x and smooth geometry in the existing WebGL pass.
+ * Budget for a typical 4-sample color + depth buffer on a phone. Use only
+ * the startup GPU probe, never create a second context to decide this. */
+export function liveSampling(tier: PerfTier, pixels: number, froze = struggled(), gpu = gpuName ?? '') {
+  if (tier !== 'low') return { antialias: true, minScale: 0.5 };
+  const antialias = pixels > 0 && pixels <= 500_000 && !froze && !WEAK_GPU.test(gpu);
+  // OrbitControls triggers regression on every change, even on a fast frame.
+  return { antialias, minScale: antialias ? 0.82 : 0.6 };
+}
+
 /** This device's 3D view froze: Auto uses low from the next launch on. */
 export function markStruggled(): void {
   try {

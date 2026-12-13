@@ -11,7 +11,7 @@ import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
-import { activeTier, markStruggled, tierCaps, nextAndroidFrame } from '../../lib/perfTier';
+import { activeTier, liveSampling, markStruggled, tierCaps, nextAndroidFrame } from '../../lib/perfTier';
 import { Capacitor } from '@capacitor/core';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
 import { formatLength } from '../../lib/units';
@@ -1090,10 +1090,10 @@ function AndroidDraw() {
 }
 
 /**
- * Safety net for the GPU guess (1.22.94): on a phone Auto put above 'low', a
+ * Safety net for the GPU guess: on Android with shadows or MSAA enabled, a
  * gap of 2.5 s between animation frames while the app is on screen means the
  * GPU stalled (the same stall that becomes an ANR at 5 s). The device is then
- * remembered as struggling and Auto gives it 'low' from the next launch on;
+ * remembered as struggling and Auto gives it low without MSAA next time;
  * the canvas's context settings cannot change while it is open.
  */
 const FREEZE_MS = 2500;
@@ -1246,6 +1246,10 @@ export default function Scene3D({ onEditSelection, onRender }: {
   // phone keeps shadows. Post-processing stays off for any non-`post` tier, and a
   // driver crash (postFailed) disables it permanently for this session.
   const lowPower = !caps.shadows;
+  // MSAA is a context attribute. Choose it once, using the full viewport
+  // so switching from room planning to a fullscreen walk stays in budget.
+  const [sampling] = useState(() => liveSampling(caps.tier, window.innerWidth * window.innerHeight));
+  const antialias = sampling.antialias && canvasKey === 0;
   // The 50° field of view is vertical, so a portrait phone sees less than half
   // the width a desktop does and the opening view cropped the house at both
   // sides. Start further back there; pinch still zooms in as far as before.
@@ -1446,7 +1450,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
         scheduleInteractEnd();
       }}
     >
-    {CAP_CONTINUOUS_FPS && caps.tier !== 'low' && compiled && !contextLost && <FreezeWatch />}
+    {CAP_CONTINUOUS_FPS && (!lowPower || antialias) && compiled && !contextLost && <FreezeWatch />}
     {/* Unmounted while the context is lost. three.js keeps drawing against the
         dead context otherwise and throws on its null attributes — the view is
         already blank at that point, so there is nothing to preserve. */}
@@ -1459,16 +1463,10 @@ export default function Scene3D({ onEditSelection, onRender }: {
       flat={!noPost} // when post is dropped, let three apply its own tone mapping
       shadows={caps.softShadows ? 'soft' : caps.shadows}
       frameloop={!compiled ? 'never' : (walkMode || interacting) && !CAP_CONTINUOUS_FPS ? 'always' : 'demand'}
-      // MSAA + a higher DPR ceiling are the real fix for the mobile "jaggies":
-      // the light tier used to ship with antialias off and DPR capped at 1.25,
-      // so every wall/furniture edge stair-stepped. MSAA is cheap on modern
-      // mobile GPUs; AdaptiveDpr still pulls the resolution down (smoothly, not
-      // pixelated) if a frame budget slips, and the heavy costs (post-processing,
-      // real-time shadows) stay gated by lowPower.
       dpr={[1, caps.maxDpr]}
-      performance={{ min: lowPower ? 0.6 : 0.5, debounce: 250 }}
+      performance={{ min: lowPower && !antialias ? 0.6 : sampling.minScale, debounce: 250 }}
       gl={{
-        antialias: !lowPower,
+        antialias,
         preserveDrawingBuffer: false,
         powerPreference: lowPower ? 'low-power' : 'high-performance',
         // Same curve on every tier: the composer applies it when post is on,
@@ -1486,7 +1484,11 @@ export default function Scene3D({ onEditSelection, onRender }: {
       {/* Demand rendering keeps 120 Hz phones from redrawing an idle scene;
           AdaptiveDpr lowers interaction cost further if a frame budget slips. */}
       <ContextLossGuard
-        onLost={() => { setCompiledKey(-1); setContextLost(true); }}
+        onLost={() => {
+          if (CAP_CONTINUOUS_FPS && antialias) markStruggled();
+          setCompiledKey(-1);
+          setContextLost(true);
+        }}
         onRestored={() => setContextLost(false)}
       />
       <AdaptiveDpr pixelated={false} />

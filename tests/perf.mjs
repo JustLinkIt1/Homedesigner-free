@@ -27,7 +27,7 @@ try {
   assert.ok(afterPause > 5000, 'a resumed renderer draws immediately');
   assert.equal(nextAndroidFrame(5016, afterPause), null, 'no burst of catch-up draws');
   assert.ok(nextAndroidFrame(5034, afterPause) > 5034, 'a deferred last input can be drawn');
-  const { WEAK_GPU, GOOD_GPU } = await import(pathToFileURL(out).href);
+  const { WEAK_GPU, GOOD_GPU, liveSampling } = await import(pathToFileURL(out).href);
   const android = (gpu, memory = 8) => autoTierForDevice({ nativeAndroid: true, touch: true, cores: 8, memory, gpu });
   assert.equal(android(''), 'low', 'Android with an unknown GPU stays low');
   assert.equal(autoTierForDevice({ nativeAndroid: true, touch: true, cores: 8, memory: 8 }), 'low', 'Android Auto never guesses GPU capability from CPU/RAM');
@@ -55,6 +55,18 @@ try {
   assert.equal(low.contactShadows, false);
   assert.equal(low.post, false);
   assert.equal(low.maxDpr, 1);
+  const phone = 412 * 860;
+  const smooth = liveSampling('low', phone, false, '');
+  assert.equal(smooth.antialias, true, 'smooth edges on a phone without increasing DPR');
+  assert.ok(smooth.minScale >= 0.8 && smooth.minScale < 1, 'keep orbit readable while still reducing load');
+  for (const fallback of [
+    liveSampling('low', phone, true, 'Adreno (TM) 740'),
+    liveSampling('low', phone, false, 'PowerVR Rogue GE8320'),
+    liveSampling('low', phone, false, 'Mali-G52 MC2'),
+    liveSampling('low', 1024 * 768, false, ''),
+  ]) assert.deepEqual(fallback, { antialias: false, minScale: 0.6 });
+  assert.equal(liveSampling('high', 1920 * 1080).antialias, true);
+  assert.equal(liveSampling('mid', 1024 * 768).antialias, true);
   assert.equal(iosTierForModel('iPad11,6'), 'low', 'iPad 8th gen (A12) is low');
   assert.equal(iosTierForModel('iPad12,1'), 'low', 'iPad 9th gen (A13) is low');
   assert.equal(iosTierForModel('iPad13,18'), 'mid', 'iPad 10th gen (A14) is mid');
