@@ -267,7 +267,10 @@ export function soleOwnProjectId(): string | null {
 /** Whether a stored (or live) design holds nothing a user made: no walls,
  *  rooms, furniture, openings or underlay on any floor. A project that was
  *  never saved (null) is empty too. */
-export function isEmptyDesign(snap: unknown): boolean {
+/** `underlayOk`: a plan image with nothing drawn on it still counts as empty.
+ *  Only an import retry passes it: picking a file puts the image in at once
+ *  (ImportDialog), before tracing ends, and the next import replaces it anyway. */
+export function isEmptyDesign(snap: unknown, opts?: { underlayOk?: boolean }): boolean {
   if (snap === null || snap === undefined) return true;
   if (typeof snap !== 'object' || Array.isArray(snap)) return false;
   const s = snap as {
@@ -275,7 +278,8 @@ export function isEmptyDesign(snap: unknown): boolean {
     floorGeom?: Record<string, { walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown }>;
   };
   const bare = (g: { walls?: unknown[]; rooms?: unknown[]; furniture?: unknown[]; openings?: unknown[]; background?: unknown }) =>
-    !(g.walls?.length) && !(g.rooms?.length) && !(g.furniture?.length) && !(g.openings?.length) && (g.background === null || g.background === undefined);
+    !(g.walls?.length) && !(g.rooms?.length) && !(g.furniture?.length) && !(g.openings?.length)
+    && (!!opts?.underlayOk || g.background === null || g.background === undefined);
   return bare(s) && Object.values(s.floorGeom ?? {}).every((g) => !!g && typeof g === 'object' && bare(g));
 }
 
@@ -300,11 +304,11 @@ function noteCreatedHere(id: string): void {
  *  device (whose newer copy may not have arrived yet) or one the user named
  *  earlier is never reused. It must be empty both as stored and in the editor
  *  (`live`), so an edit still waiting for its autosave is never thrown away. */
-export function emptyOwnProjectId(live: unknown): string | null {
+export function emptyOwnProjectId(live: unknown, opts?: { underlayOk?: boolean }): string | null {
   const active = getActiveId();
   if (!active || !createdHere().includes(active) || sampleIds().includes(active) || isTombstoned(active)) return null;
   if (!listProjects().some((p) => p.id === active)) return null;
-  return isEmptyDesign(readJSON(projectKey(active))) && isEmptyDesign(live) ? active : null;
+  return isEmptyDesign(readJSON(projectKey(active)), opts) && isEmptyDesign(live, opts) ? active : null;
 }
 
 /** Re-stamp a project's card for a replace: new name, now as updatedAt, and no

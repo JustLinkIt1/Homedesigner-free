@@ -34,9 +34,9 @@ export function replaceSoleProject(id: string, name: string): boolean {
  * lost and the one-free-project rule is unchanged. Returns false, changing
  * nothing, when there is no empty own project.
  */
-export function reuseEmptyProject(name: string): boolean {
+export function reuseEmptyProject(name: string, opts?: { underlayOk?: boolean }): boolean {
   const design = useDesign.getState();
-  const id = projects.emptyOwnProjectId(design);
+  const id = projects.emptyOwnProjectId(design, opts);
   if (!id) return false;
   projects.setActiveId(id);
   design.newProject();

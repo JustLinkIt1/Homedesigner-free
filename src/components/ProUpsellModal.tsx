@@ -15,6 +15,7 @@ import { confirmDialog, toast } from '../lib/ui';
 import { trackEvent, trackProWallLater } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
+import { defaultPlanID } from '../lib/defaultPlan';
 import Modal from './Modal';
 
 const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blurb: string }> = {
@@ -228,10 +229,7 @@ export default function ProUpsellModal() {
     if (!showContinue) return;
     setSelectedPlanID((current) => shownPlans.some((plan) => plan.id === current)
       ? current
-      : shownPlans.find((plan) => plan.id === pendingPlanID)?.id ??
-        shownPlans.find((plan) => plan.id === 'yearly')?.id ??
-        shownPlans.find((plan) => plan.id === 'lifetime')?.id ??
-        shownPlans[0]?.id ?? null);
+      : defaultPlanID(shownPlans, pendingPlanID));
   }, [shownPlans, showContinue, pendingPlanID]);
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
   // "Best value" has to be true at the prices the store actually returns.

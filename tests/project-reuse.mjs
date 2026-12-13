@@ -49,7 +49,7 @@ try {
   // empty own project, else the gate (a wall when a second project needs Pro),
   // else a new "Imported plan". Returns what the user met.
   const importTap = () => {
-    if (reuseEmptyProject('Imported plan')) return 'reused';
+    if (reuseEmptyProject('Imported plan', { underlayOk: true })) return 'reused';
     if (projects.nextProjectNeedsPro()) return 'wall';
     projects.createProject('Imported plan');
     design().newProject();
@@ -115,7 +115,24 @@ try {
   relaunch.projects.setActiveId(synced);
   check('after a restart, a synced project is still never reused', relaunch.reuseEmptyProject('Imported plan') === false);
 
+  // 1.23.3: picking a file puts the plan image in at once (ImportDialog), before
+  // tracing ends. Leaving then left an underlay-only project, and the retried
+  // import met the Pro wall (two web installs, 12 Dec). An import retry reuses it;
+  // Start from scratch / with a room never do (they would keep someone's image).
+  const half = projects.createProject('Imported plan');
+  design().newProject();
+  design().setBackground({ src: 'data:image/png;base64,AA==', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 });
+  await settle();
+  check('a new start does not reuse a project holding a plan image', reuseEmptyProject('Untitled home') === false && projects.getActiveId() === half);
+  check('an import retry reuses a project holding only an unfinished import image (no Pro wall)', importTap() === 'reused' && projects.getActiveId() === half);
+  check('...and starts it clean (the old image is gone)', !design().background);
+  design().setBackground({ src: 'data:image/png;base64,AA==', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 });
+  design().importWalls([{ id: 'w1', a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, thickness: 10, height: 250 }], true, []);
+  await settle();
+  check('an image with walls traced on it is real work: the import retry meets the wall', importTap() === 'wall' && design().walls.length === 1);
+
   // What counts as content.
+  check('an underlay alone counts as empty only for an import retry', projects.isEmptyDesign({ walls: [], rooms: [], furniture: [], openings: [], background: { src: 'x' }, floorGeom: {} }, { underlayOk: true }));
   check('null (never saved) is empty', projects.isEmptyDesign(null));
   check('an array or other odd shape is not empty (never overwritten)', !projects.isEmptyDesign([]) && !projects.isEmptyDesign('x'));
   check('an underlay alone is content', !projects.isEmptyDesign({ walls: [], rooms: [], furniture: [], openings: [], background: { src: 'x' }, floorGeom: {} }));
@@ -128,7 +145,7 @@ try {
 // The screen calls the reuse before the gate, for import and for the New ways.
 {
   const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
-  const imp = screen.indexOf("reuseEmptyProject('Imported plan')");
+  const imp = screen.indexOf("reuseEmptyProject('Imported plan', { underlayOk: true })");
   check('import tries the reuse before the projects:import wall', imp > 0 && imp < screen.indexOf("requirePro('projects', 'projects:import')"));
   const blank = screen.indexOf("reuseEmptyProject('Untitled home')");
   check('Start from scratch / with a room try the reuse before the projects:new wall', blank > 0 && blank < screen.indexOf("requirePro('projects', 'projects:new'"));

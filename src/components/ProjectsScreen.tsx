@@ -263,7 +263,7 @@ export default function ProjectsScreen({
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
-        if (!reuseEmptyProject('Imported plan')) { // a retry reuses the empty project (cycle 662)
+        if (!reuseEmptyProject('Imported plan', { underlayOk: true })) { // retry: reuse the empty or image-only project (662, 1.23.3)
           if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
           projects.createProject('Imported plan');
           newProjectAction();
