@@ -307,7 +307,11 @@ function noteCreatedHere(id: string): void {
 export function emptyOwnProjectId(live: unknown, opts?: { underlayOk?: boolean }): string | null {
   const active = getActiveId();
   if (!active || !createdHere().includes(active) || sampleIds().includes(active) || isTombstoned(active)) return null;
-  if (!listProjects().some((p) => p.id === active)) return null;
+  const card = listProjects().find((p) => p.id === active);
+  if (!card) return null;
+  // An image-only project is an unfinished import only while it still carries
+  // the import's own name; one the user renamed is theirs (build-manager review).
+  if (opts?.underlayOk && card.name !== 'Imported plan' && !isEmptyDesign(readJSON(projectKey(active)))) return null;
   return isEmptyDesign(readJSON(projectKey(active)), opts) && isEmptyDesign(live, opts) ? active : null;
 }
 

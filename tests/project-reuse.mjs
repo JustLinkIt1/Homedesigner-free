@@ -127,6 +127,12 @@ try {
   check('an import retry reuses a project holding only an unfinished import image (no Pro wall)', importTap() === 'reused' && projects.getActiveId() === half);
   check('...and starts it clean (the old image is gone)', !design().background);
   design().setBackground({ src: 'data:image/png;base64,AA==', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 });
+  projects.renameProject(half, 'Our flat');
+  await settle();
+  check('an image-only project the user renamed is theirs: the import retry meets the wall', importTap() === 'wall' && !!design().background);
+  projects.renameProject(half, 'Imported plan');
+  check('...under the import name it is reused again', importTap() === 'reused');
+  design().setBackground({ src: 'data:image/png;base64,AA==', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 });
   design().importWalls([{ id: 'w1', a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, thickness: 10, height: 250 }], true, []);
   await settle();
   check('an image with walls traced on it is real work: the import retry meets the wall', importTap() === 'wall' && design().walls.length === 1);
