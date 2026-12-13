@@ -1,0 +1,54 @@
+// Run after npm run build:web to check the assembled app and marketing site.
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+const root = resolve(import.meta.dirname, '../site-dist');
+const origin = 'https://homedesignerapp.com';
+const read = file => readFileSync(resolve(root, file), 'utf8');
+const entries = [...read('sitemap.xml').matchAll(/<loc>(.*?)<\/loc>/g)].map(m => m[1]);
+const urls = new Set(entries);
+assert.equal(urls.size, entries.length, 'duplicate sitemap URL');
+const titles = new Set();
+const descriptions = new Set();
+const pages = new Map();
+for (const url of urls) {
+  const { pathname } = new URL(url);
+  assert.equal(url, origin + pathname);
+  const html = read(pathname.slice(1) + 'index.html');
+  pages.set(url, html);
+  assert(html.includes(`rel="canonical" href="${url}"`), `wrong canonical ${url}`);
+  assert(!/<meta [^>]*noindex/i.test(html), `noindex ${url}`);
+  const title = html.match(/<title>(.+?)<\/title>/)?.[1];
+  const description = html.match(/name="description"\s+content="([^"]+)"/)?.[1];
+  assert(title && !titles.has(title), `missing or duplicate title ${url}`);
+  assert(description && !descriptions.has(description), `missing or duplicate description ${url}`);
+  titles.add(title);
+  descriptions.add(description);
+  for (const [, json] of html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)) JSON.parse(json);
+}
+const linked = new Set();
+for (const [url, html] of pages) {
+  const base = new URL(html.match(/<base href="([^"]+)"/)?.[1] ?? url, url);
+  for (const [, target] of html.matchAll(/rel="alternate" hreflang="[^"]+" href="([^"]+)"/g)) {
+    const reverse = pages.get(target)?.matchAll(/rel="alternate" hreflang="[^"]+" href="([^"]+)"/g);
+    assert(reverse && Array.from(reverse).some(m => m[1] === url), `missing return link ${target} to ${url}`);
+  }
+  for (const [, href] of html.matchAll(/<(?:a|img|script|video)\b[^>]*?\s(?:href|src)="([^"]+)"/g)) {
+    const link = new URL(href.replaceAll('&amp;', '&'), base);
+    if (link.origin !== origin) continue;
+    const dest = link.pathname.slice(1);
+    const file = link.pathname.endsWith('/') ? dest + 'index.html' : dest;
+    assert(existsSync(resolve(root, file)) || existsSync(resolve(root, file + '.html')), `${url} missing ${href}`);
+    if (url !== origin + link.pathname) linked.add(link.pathname);
+  }
+}
+for (const path of ['/bedroom-planner/', '/living-room-layout/', '/dwg-to-3d/']) {
+  assert(linked.has(path) && urls.has(origin + path), `unlisted guide ${path}`);
+}
+const home = pages.get(origin + '/');
+assert.equal(home.match(/utm_campaign=home-hero"/g)?.length, 1);
+for (const path of ['/upload-floor-plan-free/', '/pdf-floor-plan-to-3d/', '/dxf-to-3d/', '/dwg-to-3d/', '/floor-plan-maker/']) {
+  assert(home.split('id="see-it"')[0].includes(`href="${path}"`), `missing hero link ${path}`);
+}
+console.log(`Checked ${urls.size} sitemap pages, metadata, structured data and local links.`);

@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>HomeDesigner: Free Home Designer App, Floor Plan to 3D</title>
-  <meta name="description" content="Floor plan to 3D in your browser or on Android. Import a PDF, image or DXF plan, trace the walls, design in 2D and walk through in 3D. Free to start." />
+  <title>Free 3D Home Design App – Import Floor Plans | HomeDesigner</title>
+  <meta name="description" content="Import a PDF, photo, DXF or DWG floor plan for free. Set the scale, arrange furniture and walk through your home in 3D on Android or the web." />
   <link rel="canonical" href="https://homedesignerapp.com/" />
   <link rel="alternate" hreflang="en" href="https://homedesignerapp.com/" />
   <link rel="alternate" hreflang="de" href="https://homedesignerapp.com/de/" />
@@ -15,14 +15,14 @@
   <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
   <meta property="og:site_name" content="HomeDesigner" />
-  <meta property="og:title" content="HomeDesigner: Free Home Designer App, Floor Plan to 3D" />
-  <meta property="og:description" content="Import your PDF or photo floor plan, let the walls trace themselves, then furnish it and walk through it in 3D. Free on Android and web." />
+  <meta property="og:title" content="Free 3D Home Design App – Import Floor Plans | HomeDesigner" />
+  <meta property="og:description" content="Import a PDF, photo, DXF or DWG floor plan for free. Set the scale, arrange furniture and walk through your home in 3D on Android or the web." />
   <meta property="og:image" content="https://homedesignerapp.com/assets/og-banner.jpg" />
   <meta property="og:image:width" content="1200" />
   <meta property="og:image:height" content="630" />
   <meta property="og:url" content="https://homedesignerapp.com/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://homedesignerapp.com/#org","name":"HomeDesigner","url":"https://homedesignerapp.com/","logo":"https://homedesignerapp.com/assets/icon-512.png"},{"@type":"WebSite","@id":"https://homedesignerapp.com/#site","name":"HomeDesigner","url":"https://homedesignerapp.com/","publisher":{"@id":"https://homedesignerapp.com/#org"}},{"@type":"SoftwareApplication","name":"HomeDesigner","alternateName":"Home Designer","description":"Floor plan maker and 3D home design app with a kitchen planner, AI floor plans and AI renders.","url":"https://homedesignerapp.com/","image":"https://homedesignerapp.com/assets/og-banner.jpg","applicationCategory":"DesignApplication","operatingSystem":"Android, Web","installUrl":"https://play.google.com/store/apps/details?id=com.homedesigner.app","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@id":"https://homedesignerapp.com/#org"}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://homedesignerapp.com/#org","name":"HomeDesigner","url":"https://homedesignerapp.com/","logo":"https://homedesignerapp.com/assets/icon-512.png"},{"@type":"WebSite","@id":"https://homedesignerapp.com/#site","name":"HomeDesigner","url":"https://homedesignerapp.com/","publisher":{"@id":"https://homedesignerapp.com/#org"}},{"@type":"SoftwareApplication","name":"HomeDesigner","alternateName":"Home Designer","description":"Import a PDF, photo, DXF or DWG floor plan for free. Set the scale, arrange furniture and walk through your home in 3D on Android or the web.","url":"https://homedesignerapp.com/","image":"https://homedesignerapp.com/assets/og-banner.jpg","applicationCategory":"DesignApplication","operatingSystem":"Android, Web","installUrl":"https://play.google.com/store/apps/details?id=com.homedesigner.app","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@id":"https://homedesignerapp.com/#org"}}]}</script>
   <meta name="theme-color" content="#0a0d14" />
   <style>
     /* ---------- Brand tokens (mirrors the app) ---------- */
@@ -115,8 +115,6 @@
     }
     .hero .ctas { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; margin-top: 34px; }
     .note { margin-top: 16px; font-size: 13px; color: var(--text-2); }
-    .note .hero-alt { font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
-    .note .hero-alt:hover { color: var(--text); }
     .play-badge-link {
       display: inline-flex; align-items: center; border-radius: 14px;
       transition: transform 0.18s ease, filter 0.18s ease, box-shadow 0.18s ease;
@@ -127,15 +125,6 @@
     }
     .play-badge-link:focus-visible { outline: 3px solid var(--brand-2); outline-offset: 4px; }
     .play-badge { width: 224px; height: auto; }
-    .launch-proof {
-      display: flex; justify-content: center; gap: 10px 18px; flex-wrap: wrap;
-      margin-top: 18px; color: var(--text-2); font-size: 12.5px; font-weight: 650;
-    }
-    .launch-proof span { display: inline-flex; align-items: center; gap: 7px; }
-    .launch-proof span::before {
-      content: ''; width: 6px; height: 6px; border-radius: 50%;
-      background: var(--brand-2); box-shadow: 0 0 12px rgba(61, 139, 255, 0.75);
-    }
 
     /* ---------- Scroll video section ---------- */
     /* A tall scroll runway; the stage stays stuck while scroll progress drives
@@ -371,6 +360,45 @@
       .nav .logo { flex-wrap: wrap; align-content: flex-start; row-gap: 12px; height: 32px; min-width: 32px; overflow: hidden; gap: 8px; font-size: 15px; line-height: 32px; white-space: nowrap; }
       .nav .logo img { flex: none; }
     }
+    header .wrap { max-width:1220px; }
+    .nav .links { gap:16px; margin-left:6px; white-space:nowrap; }
+    .intro { display:grid; grid-template-columns:1fr 1.06fr; gap:4%; text-align:left; align-items:center; }
+    .intro h1 { font-size:clamp(38px,4.35vw,53px); text-wrap:balance; }
+    .intro p.sub { font-size:17px; color:#c2ccdd; margin-top:18px; }
+    .intro .ctas { align-items:center; justify-content:flex-start; margin-top:22px; }
+    .intro .play-badge { width:164px; }
+    .intro .sub a, .formats a, .example a { color:#89baff; text-decoration:underline; text-underline-offset:4px; }
+    .formats { display:flex; flex-wrap:wrap; gap:8px 18px; margin-top:18px; font-size:14px; font-weight:700; }
+    .intro a:hover { color:white; }
+    .example { border-radius:20px; border:1px solid #344360; overflow:hidden; background:var(--surface); box-shadow:0 24px 64px #01081766; }
+    .example figcaption, .example .open-plan { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px; padding:14px 18px; font-size:14px; font-weight:700; }
+    .example .open-plan { color:var(--text-2); font-size:13px; }
+    .example .views { display:flex; padding:3px; border-radius:12px; background:var(--bg); }
+    .views button { font:inherit; font-size:13px; border:0; color:var(--text-2); border-radius:9px; background:none; padding:8px 13px; cursor:pointer; }
+    .views button[aria-pressed=true] { color:white; background:#205fcb; }
+    .example img[hidden] { display:none; }
+    .example img { width:100%; height:auto; aspect-ratio:1100 / 747; object-fit:contain; background:#fff; }
+    .demo-start { display:none; }
+    .film.pending { height:auto; }
+    .film.pending .stage { display:none; }
+    .film.pending .demo-start { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:16px; padding:30px 16px; background:var(--surface); }
+    @media (max-width:940px) {
+      .hero { padding:94px 0 34px; }
+      .intro { max-width:620px; grid-template-columns:1fr; gap:28px; text-align:center; }
+      .intro h1 { font-size:clamp(30px,8.35vw,46px); }
+      .intro .ctas, .formats { justify-content:center; }
+      .intro .hero-badge { margin-bottom:16px; }
+      .intro p.sub { font-size:16px; margin-top:14px; }
+    }
+    @media (max-width:480px) {
+      .intro { padding:0 16px; gap:20px; }
+      .intro .play-badge { width:134px; }
+      .intro .ctas { gap:8px; margin-top:16px; }
+      .intro .btn { font-size:13px; padding:9px 12px; }
+      .example figcaption, .example .open-plan { padding:10px 12px; font-size:12px; }
+      .formats { gap:8px 14px; font-size:13px; }
+    }
+    @media (prefers-reduced-motion:reduce) { html { scroll-behavior:auto; } }
   </style>
   <script type="importmap">{"imports":{"three":"/assets/vendor/three/build/three.module.min.js"}}</script>
 </head>
@@ -399,30 +427,47 @@
   <main id="top">
     <!-- Hero -->
     <section class="hero">
-      <div class="wrap">
-        <a class="hero-badge" href="#import">
-          <span class="dot"></span> Have a plan already? Import PDF, photo, DXF or DWG <span class="chev">→</span>
-        </a>
-        <h1>Import your floor plan.<br /><span class="accent">Walk through it in 3D.</span></h1>
-        <p class="sub">Drop in a PDF, a photo or a CAD file (DXF/DWG) of your plan. HomeDesigner detects the walls, you set the scale with one measurement, and it becomes a 3D home to furnish and walk through. No plan yet? Draw one from scratch. Free on your phone or right here in your browser.</p>
-        <div class="ctas">
-          <a class="play-badge-link" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play">
-            <img class="play-badge" src="./assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" />
+      <div class="wrap intro">
+        <div>
+          <a class="hero-badge" href="/upload-floor-plan-free/">
+            <span class="dot"></span> Upload a floor plan for free <span class="chev">→</span>
           </a>
-          <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Try it in your browser →</a>
+          <h1>Turn your floor plan<br /> <span class="accent">into a 3D home</span></h1>
+          <p class="sub">Upload a PDF, photo, DXF or DWG file, or <a href="/floor-plan-maker/">draw a floor plan from scratch</a>. Set the scale with one measurement, arrange furniture and walk through your home in 3D.</p>
+          <div class="ctas">
+            <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Start designing free →</a>
+            <a class="play-badge-link" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play">
+              <img class="play-badge" src="./assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" />
+            </a>
+          </div>
+          <p class="note">Free on the web and Android. No account needed to start.</p>
+          <nav class="formats" aria-label="Design guides">
+            <a href="/pdf-floor-plan-to-3d/">PDF to 3D</a>
+            <a href="/dxf-to-3d/">Import DXF</a>
+            <a href="/dwg-to-3d/">DWG to 3D</a>
+            <a href="/ai-home-design/">AI floor plans</a>
+          </nav>
         </div>
-        <p class="note"><a class="hero-alt" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Import a plan in your browser →</a></p>
-        <p style="margin-top:20px;font-size:15px;font-weight:700"><a href="/ai-home-design/" style="color:#3d8bff">AI floor plan generator: describe your home, get a plan you can edit →</a></p>
-        <div class="launch-proof" aria-label="Availability">
-          <span>PDF · photo · DXF · DWG</span>
-          <span>Free import, no credits</span>
-          <span>Web app included</span>
-        </div>
+        <figure class="example">
+          <figcaption>3-bedroom house
+            <span class="views" role="group" aria-label="Example view">
+              <button type="button" aria-pressed="false" aria-controls="plan-flat">2D plan</button>
+              <button type="button" aria-pressed="true" aria-controls="plan-model">3D view</button>
+            </span>
+          </figcaption>
+          <img id="plan-flat" hidden loading="lazy" src="/assets/floor-plans/3-bedroom-house-plan-13x9m-plan.webp" width="1100" height="796" alt="2D layout of the 13 m wide, 9 m deep three-bedroom house" />
+          <img id="plan-model" fetchpriority="high" src="/assets/floor-plans/3-bedroom-house-plan-13x9m-3d.webp" width="1100" height="747" alt="The same house furnished in 3D, seen from above" />
+          <div class="open-plan"><a href="/floor-plans/3-bedroom-house-plan-13x9m/">13 m × 9 m</a><a href="/app/?plan=fp3bedhouse13x9&amp;utm_source=website&amp;utm_campaign=home-example">Open editable plan →</a></div>
+        </figure>
       </div>
     </section>
 
     <!-- Scroll-driven film -->
-    <section class="film" id="see-it">
+    <section class="film pending" id="see-it">
+      <div class="demo-start">
+        <strong>See a house take shape in 3D</strong>
+        <button type="button" class="btn primary">▶ Start scroll demo</button>
+      </div>
       <div class="stage">
         <video id="promo" src="./assets/promo.mp4" muted playsinline preload="none"></video>
         <canvas id="house3d" role="img" aria-label="A 3D HomeDesigner sample home: the walls rise from the floor plan, furniture drops in, the camera walks through the rooms and out to the street, and the view becomes an AI render."></canvas>
@@ -672,6 +717,16 @@
   <script>
     document.getElementById('yr').textContent = new Date().getFullYear();
 
+    const views = document.querySelectorAll('.views button');
+    for (const button of views) {
+      button.addEventListener('click', () => {
+        for (const view of views) {
+          view.setAttribute('aria-pressed', String(view === button));
+          document.getElementById(view.getAttribute('aria-controls')).hidden = view !== button;
+        }
+      });
+    }
+
     // ---- Scroll-driven 3D house (video fallback) ----
     // Scroll progress through the tall .film section drives the captions and
     // their rail. assets/house3d.js animates a real sample home exported
@@ -771,22 +826,36 @@
         video.load();
       }
 
-      if (reduced) { loopVideo(); return; }
-      addEventListener('scroll', captions, { passive: true });
-      captions();
-      // Start loading the 3D house when the section gets near the viewport.
-      let started = false;
-      const begin = () => {
-        if (started) return;
-        started = true;
+      function begin() {
         import('./assets/house3d.js')
           .then((m) => m.start(film, document.getElementById('house3d')))
           .then((house) => { window.house3d = house; document.body.classList.add('has-3d'); })
           .catch((err) => { console.warn('3D house unavailable, using the video', err); scrubVideo(); });
-      };
-      new IntersectionObserver((entries, io) => {
-        if (entries.some((e) => e.isIntersecting)) { io.disconnect(); begin(); }
-      }, { rootMargin: '600px 0px' }).observe(film);
+      }
+      function showDemo(manual) {
+        film.classList.remove('pending');
+        if (reduced) {
+          loopVideo();
+          video.play().catch(() => {});
+          return;
+        }
+        addEventListener('scroll', captions, { passive: true });
+        captions();
+        if (manual || !('IntersectionObserver' in window)) { begin(); return; }
+        new IntersectionObserver((entries, io) => {
+          if (entries.some((e) => e.isIntersecting)) { io.disconnect(); begin(); }
+        }, { rootMargin: '80px 0px' }).observe(film);
+      }
+      if (reduced || matchMedia('(max-width: 940px), (pointer: coarse)').matches || navigator.connection?.saveData) {
+        const play = film.querySelector('.demo-start button');
+        if (reduced) play.textContent = '▶ Play video';
+        play.addEventListener('click', () => {
+          showDemo(true);
+          film.scrollIntoView({ behavior: 'instant' });
+        }, { once: true });
+      } else {
+        showDemo(false);
+      }
     })();
   </script>
 </body>

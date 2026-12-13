@@ -27,21 +27,19 @@
 // de-DE, fr-FR and es-ES blocks), so the site and the store use the same words.
 // A translation never says more than the English page it translates.
 
+import { guides, guideContent, topicExample, guideLinks } from './search-guides.mjs';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { FLOOR_PLANS, FLOOR_PLANS_HUB, FLOOR_PLANS_PATH, FLOOR_PLANS_DRAFT, DRAFT_PLACEHOLDER, floorPlanProblems } from './floor-plans-data.mjs';
-import { COMPARE_CHECKED, COMPARE_UPDATED, COMPARE_PATH, OURS, ROWS, RIVALS, rivalPath } from './compare-data.mjs';
+import { COMPARE_CHECKED, COMPARE_PATH, OURS, ROWS, RIVALS, rivalPath } from './compare-data.mjs';
 import { KITCHEN_HUB, KITCHEN_LAYOUTS, KITCHEN_CODES, KITCHEN_UI, KITCHEN_ALT, KITCHEN_LAYOUTS_DRAFT, kitchenLayoutProblems, kitchenLayoutWarnings } from './kitchen-layouts-data.mjs';
 
 const root = resolve(import.meta.dirname, '..');
 const site = resolve(root, 'site');
 const ORIGIN = 'https://homedesignerapp.com';
 const PLAY = 'https://play.google.com/store/apps/details?id=com.homedesigner.app';
-/** Last change to the pages written here and to the home page. */
-const UPDATED = '2026-11-25';
-/** Last change to the pages the sitemap lists but this script does not write. */
-const UPDATED_OTHER = '2026-11-11';
+const COPYRIGHT_YEAR = 2026;
 
 /**
  * The languages, English first (it is also hreflang's x-default).
@@ -1568,7 +1566,7 @@ function footer(code, paths, home = false) {
   const { ui } = LANGS[code];
   return `  <footer>
     <div class="wrap row">
-      <span>© ${UPDATED.slice(0, 4)} HomeDesigner</span>
+      <span>© ${COPYRIGHT_YEAR} HomeDesigner</span>
       <span class="spacer"></span>
       ${topicsIn(code).map((t) => `<a href="${topicPath(t, code)}">${esc(t[code].nav)}</a>`).join('\n      ')}
 ${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n${SOLO_FOOTER_LINKS.map(([path, nav]) => `      <a href="${path}">${esc(nav)}</a>\n`).join('')}      <a href="${COMPARE_PATH}">Compare apps</a>\n` : ''}${home ? kitchenHubLink(code) : ''}      <a href="/buy/">Pro</a>
@@ -1620,11 +1618,11 @@ ${header(code, topic)}
         <p class="sub">${esc(page.sub)}</p>
         <div class="ctas">
           ${playBadge(code, false)}
-          <a class="btn primary" href="/app/">${esc(ui.tryIt)}</a>
+          <a class="btn primary" href="/app/${code === 'en' ? `?utm_source=seo&amp;utm_campaign=${page.slug}` : ''}">${esc(ui.tryIt)}</a>
         </div>
-        <div class="hero-shot">${img(topic.hero, page.heroAlt, false)}</div>
+${code === 'en' ? guideLinks(page.slug) + '\n' : ''}        <div class="hero-shot">${img(topic.hero, page.heroAlt, false)}</div>
       </div>
-    </section>
+    </section>${code === 'en' ? topicExample(page.slug, fpImg) : ''}
 
     <section class="block">
       <div class="wrap">
@@ -1778,14 +1776,14 @@ const UPLOAD_FREE = {
   crumb: 'Upload a floor plan',
   title: 'Floor Plan to 3D Model: Upload a PDF Free | HomeDesigner',
   description:
-    'Upload a floor plan as a PDF, photo or DXF. HomeDesigner traces the walls and shows your home in 3D. Free in your browser, no account needed.',
+    'Upload a PDF, photo, DXF or DWG floor plan. HomeDesigner traces the walls and shows your home in 3D. Free in your browser, no account needed.',
   h1: ['Upload your floor plan free', 'and see it in 3D'],
   intro:
     "Have a floor plan as a PDF, a scan or a photo from your phone? Upload it to HomeDesigner and the walls are traced for you. Set the scale from one length you know, fix any wall with a tap, then walk through your home in 3D. It runs in your browser and on Android, and you don't need an account to start.",
   cta: ['Upload a plan', '/app/?utm_source=seo&utm_campaign=upload-free'],
   howTitle: 'How it works',
   steps: [
-    ['Upload your plan', 'PDF, image (JPG, PNG, phone photo) or DXF.'],
+    ['Upload your plan', 'Choose a PDF, photo or DXF file. In the browser you can also open a DWG.'],
     ['Set the scale', "Enter one real length, such as a wall or the plan's width, and every measurement follows."],
     ['Check the walls', "Auto-trace draws them. Move, delete or redraw any wall that's off."],
     ['Furnish and view in 3D', 'Add doors, windows and furniture, then switch to 3D and walk through.'],
@@ -1819,7 +1817,7 @@ const UPLOAD_FREE = {
   },
   faqTitle: 'Questions',
   faq: [
-    ['Which files work?', 'PDF, common image files (including phone photos) and DXF.'],
+    ['Which files work?', 'PDF, common image files including phone photos, and DXF. You can also import DWG in the browser.'],
     ['Do I need an account?', 'No. Your design is saved on your device. Sign in with Google only if you want to sync across devices.'],
     ["What if the trace isn't perfect?", 'Traced walls are normal walls: select one to move, shorten or delete it, or draw the missing piece.'],
     ['Can I import more than one house?', 'Your first project is free and you can re-import into it. A second project needs Pro.'],
@@ -1875,6 +1873,7 @@ ${header(code, null)}
           ${playBadge(code, false)}
           <a class="btn primary" href="${esc(page.cta[1])}">${esc(page.cta[0])}</a>
         </div>
+        ${guideLinks('upload-floor-plan-free')}
         <div class="compare">
           <figure>${img(pair.before, cap.beforeAlt, false)}<figcaption><b>${esc(cap.beforeCap[0] + colon)}</b> ${esc(cap.beforeCap[1])}</figcaption></figure>
           <figure>${img(pair.after, cap.afterAlt, false)}<figcaption><b>${esc(cap.afterCap[0] + colon)}</b> ${esc(cap.afterCap[1])}</figcaption></figure>
@@ -2444,7 +2443,7 @@ ${footer('en', paths)}
 // The kitchen-layout pages (SEO S2): a hub and five layouts in en/fr/de, data in
 // scripts/kitchen-layouts-data.mjs. Draft (KITCHEN_LAYOUTS_DRAFT=1): pictures may
 // be missing, the pages carry noindex and stay out of the sitemap.
-const KITCHEN_UPDATED = '2026-11-28';
+
 /** French texts get the same non-breaking spaces as the topic pages. */
 const klText = (code, v) => (code === 'fr' ? frenchSpacing(v) : v);
 const klDraft = (html) => (KITCHEN_LAYOUTS_DRAFT ? html.replace('<head>', '<head>\n  <meta name="robots" content="noindex" />') : html);
@@ -2578,6 +2577,7 @@ for (const code of CODES) {
     if (page.rows.length !== topic.shots.length) problems.push(`${topicPath(topic, code)}: ${page.rows.length} rows for ${topic.shots.length} pictures`);
   }
 }
+for (const guide of guides) checkMeta(guide.slug, guide);
 // The /floor-plans/ pages: nothing is written while one is thin, has no
 // pictures or says something it cannot back up (floor-plans-data.mjs).
 problems.push(...floorPlanProblems((src) => existsSync(resolve(site, `.${src}`))));
@@ -2595,7 +2595,31 @@ const write = async (path, html) => {
   await writeFile(resolve(dir, 'index.html'), html);
 };
 
+function renderGuide(page) {
+  const paths = { en: `/${page.slug}/` };
+  const parent = page.slug === 'dwg-to-3d' ? ['Upload a plan', UPLOAD_FREE.path] : ['Room planner', '/room-planner/'];
+  const jsonLd = [fpCrumbs([['HomeDesigner', '/'], parent, [page.name, paths.en]])];
+  return `<!doctype html>
+<html lang="en">
+${head('en', { title: page.title, description: page.description, paths, jsonLd })}
+<body>
+${header('en', null)}
+  <main>
+    ${guideContent(page)}
+${getTheApp('en')}
+  </main>
+${footer('en', paths)}
+</body>
+</html>
+`;
+}
+
 const written = [];
+for (const guide of guides) {
+  const path = `/${guide.slug}/`;
+  await write(path, renderGuide(guide));
+  written.push(path);
+}
 for (const code of CODES) {
   if (LANGS[code].home) {
     await write(homePath(code), renderHome(code));
@@ -2667,30 +2691,31 @@ export const tagPlayLinks = (html, path) =>
 
 // Only pages that should appear in search results. /app/ is listed because
 // people search for an online floor planner and that is the page that is one.
+// No reliable per-page modification history is available at build time.
+// Omit optional lastmod values instead of dating whole groups of pages together.
 const entries = [
-  ['/', '1.0', UPDATED],
-  ...written.map((path) => [path, '0.9', UPDATED]),
-  [UPLOAD_FREE.path, '0.9', UPLOAD_FREE.updated],
-  [EXPORT_FREE.path, '0.9', EXPORT_FREE.updated],
-  [COMPARE_PATH, '0.8', COMPARE_UPDATED],
-  ...RIVALS.map((r) => [rivalPath(r), '0.8', COMPARE_UPDATED]),
-  ...(KITCHEN_LAYOUTS_DRAFT ? [] : kitchenWritten.map((path) => [path, '0.9', KITCHEN_UPDATED])),
-  ['/app/', '0.8', UPDATED_OTHER],
-  ['/buy/', '0.6', UPDATED_OTHER],
-  ['/community/', '0.5', UPDATED_OTHER],
-  ['/terms/', '0.2', UPDATED_OTHER],
-  // Not /delete-account/: Google Play links to it directly, and it is no search
-  // result. Google crawled it and left it out of the index (Search Console, 26 Nov 2026).
+  ['/', '1.0'],
+  ...written.map((path) => [path, '0.9']),
+  [UPLOAD_FREE.path, '0.9'],
+  [EXPORT_FREE.path, '0.9'],
+  [COMPARE_PATH, '0.8'],
+  ...RIVALS.map((r) => [rivalPath(r), '0.8']),
+  ...(KITCHEN_LAYOUTS_DRAFT ? [] : kitchenWritten.map((path) => [path, '0.9'])),
+  ['/app/', '0.8'],
+  ['/buy/', '0.6'],
+  ['/community/', '0.5'],
+  ['/terms/', '0.2'],
+  // /delete-account/ is for Google Play, not search.
 ];
 await writeFile(
   resolve(site, 'sitemap.xml'),
   `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${entries.map(([path, pri, date]) => `  <url><loc>${ORIGIN}${path}</loc><lastmod>${date}</lastmod><priority>${pri}</priority></url>`).join('\n')}
+${entries.map(([path, pri]) => `  <url><loc>${ORIGIN}${path}</loc><priority>${pri}</priority></url>`).join('\n')}
 </urlset>
 `,
 );
 
 console.log(
-  `Wrote ${written.length + 3 + RIVALS.length} pages (1 upload page, 1 export page, ${RIVALS.length + 1} compare pages, ${TOPICS.length} topics in ${CODES.length} languages, ${CODES.length - 1} landing pages, ${FLOOR_PLANS.length + 1} floor-plan pages, ${kitchenWritten.length} kitchen-layout pages${KITCHEN_LAYOUTS_DRAFT ? ' (draft: not in the sitemap)' : ''}) and sitemap.xml (${entries.length} URLs) into site/`,
+  `Wrote ${written.length + 3 + RIVALS.length + kitchenWritten.length} pages including ${guides.length} guides and sitemap.xml (${entries.length} URLs) into site/`,
 );
