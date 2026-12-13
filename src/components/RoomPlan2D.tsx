@@ -1,0 +1,103 @@
+import { useRef, useState, type PointerEvent } from 'react';
+import { FLOOR_BY_ID } from '../data/furnitureCatalog';
+import { FURNITURE_SPRITES, spriteUrl } from '../data/furnitureSprites';
+import { MATERIAL_BY_ID, materialUrl } from '../data/materials';
+import { boundsOf } from '../lib/geometry';
+import { snapPiece } from '../lib/roomPlanner';
+import { selectionTick } from '../lib/haptics';
+import type { FloorGeom, FurnitureItem, Point } from '../types';
+
+export default function RoomPlan2D({ geom, selected, placing, select, place }: {
+  geom: FloorGeom;
+  selected?: FurnitureItem;
+  placing: boolean;
+  select: (id: string) => void;
+  place: (p: Point, moved?: FurnitureItem) => void;
+}) {
+  const room = geom.rooms[0];
+  const { min, max } = boundsOf(room.points);
+  const width = max.x - min.x, height = max.y - min.y;
+  const unit = Math.max(width, height) / 360;
+  const pad = 17 * unit + 8;
+  const floor = FLOOR_BY_ID[room.floorMaterial];
+  const src = room.texture?.src ?? (floor?.texture && materialUrl(floor.texture));
+  const size = room.texture?.scaleCm ?? (floor?.texture && MATERIAL_BY_ID[floor.texture]?.scaleCm) ?? 200;
+  const drag = useRef<{ item?: FurnitureItem; start: Point; pointer: number }>();
+  const [preview, show] = useState<Point>();
+  const lastTick = useRef(0);
+  const locate = (e: PointerEvent<SVGSVGElement>) =>
+    new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());
+  const cancel = () => { drag.current = undefined; show(undefined); };
+  const path = room.points.map(p => p.x + ',' + p.y).join(' ');
+  return <svg className="rp-plan" viewBox={[min.x - pad, min.y - pad, width + pad * 2, height + pad * 2].join(' ')}
+    onPointerDown={e => {
+      if (!e.isPrimary || e.button !== 0) return;
+      const id = (e.target as Element).closest('[data-piece]')?.getAttribute('data-piece');
+      const item = !placing ? geom.furniture.find(f => f.id === id) : undefined;
+      if (item) select(item.id);
+      else if (!(e.target as Element).closest('[data-floor],[data-piece]')) return;
+      drag.current = { item, start: locate(e), pointer: e.pointerId };
+      e.currentTarget.setPointerCapture(e.pointerId);
+    }}
+    onPointerMove={e => {
+      const d = drag.current;
+      if (!d?.item || d.pointer !== e.pointerId) return;
+      const p = locate(e);
+      if (!preview && Math.hypot(p.x - d.start.x, p.y - d.start.y) < unit * 3) return;
+      const pos = snapPiece(geom, d.item, {
+        x: d.item.position.x + p.x - d.start.x, y: d.item.position.y + p.y - d.start.y,
+      });
+      if (!pos || (preview && pos.x === preview.x && pos.y === preview.y)) return;
+      if (preview && e.timeStamp - lastTick.current > 140 &&
+          (Math.abs(pos.x - preview.x) > 8 || Math.abs(pos.y - preview.y) > 8)) {
+        selectionTick();
+        lastTick.current = e.timeStamp;
+      }
+      show(pos);
+    }}
+    onPointerCancel={cancel}
+    onPointerUp={e => {
+      const d = drag.current;
+      if (!d || d.pointer !== e.pointerId) return;
+      if (!d.item) place(locate(e));
+      else if (preview) place(preview, d.item);
+      cancel();
+    }}>
+    <defs>
+      {src && <pattern id="rp-floor" width={size} height={size} patternUnits="userSpaceOnUse">
+        <image href={src} width={size} height={size} preserveAspectRatio="none" />
+      </pattern>}
+      <clipPath id="rp-clip"><polygon points={path} /></clipPath>
+    </defs>
+    <polygon points={path} data-floor="" fill={floor?.color ?? room.color} stroke="#ffffff85" strokeWidth={2 * unit} />
+    {src && <polygon points={path} data-floor="" fill="url(#rp-floor)" />}
+    {geom.walls.map(w => {
+      const dx = w.end.x - w.start.x, dy = w.end.y - w.start.y;
+      const len = Math.hypot(dx, dy);
+      return <g key={w.id} transform={`translate(${w.start.x} ${w.start.y}) rotate(${Math.atan2(dy, dx) * 180 / Math.PI})`}>
+        <path d={'M0 0H' + len} stroke="#263445" strokeWidth={w.thickness + unit * 2} strokeLinecap="square" />
+        <path d={'M0 0H' + len} stroke={w.faceFinishes?.[0]?.color ?? w.color} strokeWidth={w.thickness} strokeLinecap="square" />
+        {geom.openings.filter(o => o.wallId === w.id).map(o =>
+          <rect key={o.id} x={o.offset * len - o.width / 2} y={-w.thickness / 2 - unit} width={o.width} height={w.thickness + unit * 2}
+            fill={o.type === 'door' ? '#f3e5cf' : '#8cd7ff'} stroke="#243449" strokeWidth={unit} />)}
+      </g>;
+    })}
+    {geom.furniture.map(f => {
+      const active = f.id === selected?.id;
+      const p = active && preview ? preview : f.position;
+      const sprite = FURNITURE_SPRITES.has(f.type);
+      return <g key={f.id} data-piece={f.id} transform={`translate(${p.x} ${p.y}) rotate(${f.rotation})`}>
+        <rect x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth} rx={4 * unit}
+          stroke="#19223570" strokeWidth={unit} fill={f.color} fillOpacity={sprite ? 0.3 : 1} />
+        {sprite && <image href={spriteUrl(f.type)} x={-f.width / 2} y={-f.depth / 2}
+          width={f.width} height={f.depth} preserveAspectRatio="none" />}
+        {sprite && f.tinted && <rect x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth}
+          rx={4 * unit} fill={f.color} fillOpacity={0.65} />}
+        {active && <rect x={-f.width / 2 - 3 * unit} y={-f.depth / 2 - 3 * unit} width={f.width + 6 * unit}
+          height={f.depth + 6 * unit} fill="#3878ff26" stroke="#1b65ff" strokeWidth={3 * unit} rx={5 * unit} />}
+      </g>;
+    })}
+    {preview && <path d={`M${min.x} ${preview.y}H${max.x} M${preview.x} ${min.y}V${max.y}`}
+      stroke="white" strokeWidth={1.5 * unit} strokeDasharray={5 * unit} clipPath="url(#rp-clip)" pointerEvents="none" />}
+  </svg>;
+}

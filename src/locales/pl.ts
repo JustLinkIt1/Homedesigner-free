@@ -1,5 +1,10 @@
 // Polish locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const PL: Record<string, string> = {
+  'Room planner': 'Zaplanuj pokój',
+  'Take photo': 'Zrób zdjęcie',
+  'Saved photos': 'Zapisane zdjęcia',
+  'Choose a spot with more space': 'Wybierz miejsce z większą ilością przestrzeni',
+  'Drag or tap the floor to move': 'Przeciągnij lub dotknij podłogi, aby przesunąć',
   'Free plan': 'Plan bezpłatny',
   'Checking Pro access…': 'Sprawdzanie dostępu Pro…',
   'Thanks for supporting HomeDesigner.': 'Dziękujemy za wspieranie HomeDesigner.',

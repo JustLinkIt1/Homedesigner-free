@@ -56,7 +56,7 @@ export function daylightRig(sun: Sun, outdoors: boolean, enclosed = false): Dayl
   // upward-facing floors, which keeps walls bright while cast shadows on the
   // floor stay dark. Colour values above 1 are intentional.
   const lift = enclosed && !outdoors ? 1.55 : 1;
-  const bounce = new THREE.Color('#fff1dc').multiplyScalar((outdoors ? 0.6 : 2 * lift) / hemi);
+  const bounce = new THREE.Color('#fff4e8').multiplyScalar((outdoors ? 0.6 : 2 * lift) / hemi);
   return {
     keyed,
     ambient: (sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed) * (lift > 1 ? 1 + 1.4 * keyed : 1),
@@ -132,7 +132,7 @@ export function StudioEnvironment({ day, envResolution, gain }: { day: number; e
 
 /** Site lawn albedo. Separate from GROUND_DEFAULTS.grass (a drawn lawn area),
  *  so a garden the user lays out still reads against the surrounding ground. */
-const SITE_GRASS = '#526b3c';
+const SITE_GRASS = '#59785b';
 /** Metres. Runs past the camera's far plane, so the lawn always reaches full
  *  fog (the sky's horizon colour) and never ends in a visible edge. */
 const GROUND_SIZE = 2400;

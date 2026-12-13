@@ -15,6 +15,15 @@
  */
 
 export type PerfTier = 'low' | 'mid' | 'high';
+
+/** Return the next live-view deadline in ms, or null to defer this draw.
+ * Allow 2 ms of vsync jitter. Carry small timing errors forward to avoid
+ * drifting below 30 fps, but never try to catch up after a slow frame. */
+export function nextAndroidFrame(now: number, due: number): number | null {
+  if (now + 2 < due) return null;
+  return Math.max(due, now - 2) + 1000 / 30;
+}
+
 /** What the user picked in Settings. 'auto' defers to detection. */
 export type QualityPref = 'auto' | 'low' | 'mid' | 'high';
 
@@ -113,6 +122,16 @@ function struggled(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Keep the low tier at 1x and smooth geometry in the existing WebGL pass.
+ * Budget for a typical 4-sample color + depth buffer on a phone. Use only
+ * the startup GPU probe, never create a second context to decide this. */
+export function liveSampling(tier: PerfTier, pixels: number, froze = struggled(), gpu = gpuName ?? '') {
+  if (tier !== 'low') return { antialias: true, minScale: 0.5 };
+  const antialias = pixels > 0 && pixels <= 500_000 && !froze && !WEAK_GPU.test(gpu);
+  // OrbitControls triggers regression on every change, even on a fast frame.
+  return { antialias, minScale: antialias ? 0.82 : 0.6 };
 }
 
 /** This device's 3D view froze: Auto uses low from the next launch on. */

@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useMemo, useCallback, use
 import { nextStageSize } from '../../lib/stageSize';
 import { discCm, outlineCm } from '../../lib/shapeOutline';
 import { useShallow } from 'zustand/react/shallow';
-import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Image as KImage } from 'react-konva';
+import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Shape, Image as KImage } from 'react-konva';
 import Konva from 'konva';
 import { Check, Ruler } from 'lucide-react';
 import { useDesign } from '../../store/designStore';
@@ -127,8 +127,8 @@ function layoutRoomLabel(points: Point[], nameText: string, zoom: number, units:
   // Never wider than the room itself, so a long name in a narrow room
   // is ellipsised instead of running into the room next door —
   // "Living R" ended up printed across "Kitchen & Dining".
-  const padX = 9 / zoom;
-  const padY = 6 / zoom;
+  const padX = 6 / zoom;
+  const padY = 4 / zoom;
   // Clamp the PLATE, not the text — padding is added after the text is
   // sized, so clamping the text still let the plate itself overrun the
   // room by 2x padX. Measured on the suburban template: 8 of 13 plates
@@ -1879,7 +1879,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // ---- grid ----
   const gridLines = useMemo(() => {
     if (!showGrid) return [];
-    const lines: { pts: number[]; major: boolean }[] = [];
+    // Two paths, regardless of viewport size. Keep separate subpaths so
+    // intersections don't darken and there are no diagonal connectors.
+    const lines: number[][] = [[], []];
     const left = -pan.x / zoom;
     const top = -pan.y / zoom;
     const right = (size.w - pan.x) / zoom;
@@ -1893,11 +1895,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     const startY = Math.floor(top / step) * step;
     for (let x = startX; x <= right; x += step) {
       const major = Math.round(x / step) % 4 === 0;
-      lines.push({ pts: [x, top, x, bottom], major });
+      lines[major ? 1 : 0].push(x, top, x, bottom);
     }
     for (let y = startY; y <= bottom; y += step) {
       const major = Math.round(y / step) % 4 === 0;
-      lines.push({ pts: [left, y, right, y], major });
+      lines[major ? 1 : 0].push(left, y, right, y);
     }
     return lines;
   }, [showGrid, pan, zoom, size, gridSize]);
@@ -2156,12 +2158,19 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
 
           {/* Grid */}
           <Group ref={gridRef}>
-            {gridLines.map((l, i) => (
-              <Line
+            {gridLines.map((segments, i) => (
+              <Shape
                 key={i}
-                points={l.pts}
-                stroke={l.major ? C.gridMajor : C.gridMinor}
-                strokeWidth={(l.major ? 1.4 : 0.8) / zoom}
+                sceneFunc={(ctx, shape) => {
+                  ctx.beginPath();
+                  for (let j = 0; j < segments.length; j += 4) {
+                    ctx.moveTo(segments[j], segments[j + 1]);
+                    ctx.lineTo(segments[j + 2], segments[j + 3]);
+                  }
+                  ctx.strokeShape(shape);
+                }}
+                stroke={i === 1 ? C.gridMajor : C.gridMinor}
+                strokeWidth={(i === 1 ? 1 : 0.7) / zoom}
                 listening={false}
               />
             ))}
@@ -2684,6 +2693,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     height={f.height}
                     mirrored={!!f.mirrored}
                     shapeOutline={f.outline}
+                    tinted={f.tinted}
                     raised={(f.elevation ?? 0) > 0}
                   />
                 </Group>
@@ -2766,8 +2776,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   y={c.y - plateH / 2}
                   width={plateW}
                   height={plateH}
-                  cornerRadius={Math.min(plateH / 2, 10 / zoom)}
-                  fill={C.dimensionPlate}
+                  cornerRadius={Math.min(plateH / 2, 6 / zoom)}
+                  fill={C.roomPlate}
                   stroke={C.dimensionPlateStroke}
                   strokeWidth={0.6 / zoom}
                   listening={false}
@@ -2795,8 +2805,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     align="center"
                     text={areaText}
                     fontSize={areaFs}
-                    fill={C.labelInk}
-                    opacity={0.72}
+                    fill={C.areaInk}
                     wrap="none"
                     ellipsis
                     listening={false}
@@ -3652,10 +3661,11 @@ function hexLuma(hex: string): number {
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
   plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
-  height, mirrored = false, shapeOutline, raised = false,
+  height, mirrored = false, shapeOutline, raised = false, tinted = false,
 }: {
   type: string;
   shape: Shape3D;
+  tinted?: boolean;
   /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
   shapeOutline?: Point[];
   /** User shapes lifted off the floor draw dashed, like an overhead slab. */
@@ -3715,6 +3725,8 @@ function FurnitureItemGraphic({
           height={dh}
           perfectDrawEnabled={false}
         />
+        {tinted && <Rect x={-dw / 2} y={-dh / 2} width={dw} height={dh} fill={color}
+          cornerRadius={Math.min(dw, dh) * 0.06} opacity={0.65} listening={false} />}
         {outline}
       </>
     );

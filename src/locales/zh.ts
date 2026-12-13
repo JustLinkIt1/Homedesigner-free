@@ -1,5 +1,10 @@
 // Chinese (Simplified) locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const ZH: Record<string, string> = {
+  'Room planner': '房间设计',
+  'Take photo': '拍照',
+  'Saved photos': '已保存的照片',
+  'Choose a spot with more space': '请选择更宽敞的位置',
+  'Drag or tap the floor to move': '拖动或轻点地板即可移动',
   'Free plan': '免费方案',
   'Checking Pro access…': '正在检查Pro权限…',
   'Thanks for supporting HomeDesigner.': '感谢您支持HomeDesigner。',

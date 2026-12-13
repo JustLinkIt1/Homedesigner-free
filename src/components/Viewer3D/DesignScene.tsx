@@ -1,4 +1,5 @@
-import { Component, Suspense, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { RoomScope } from '../RoomScope';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { useCompileBeforeDraw } from './compileAsync';
@@ -849,6 +850,7 @@ function GlazedLeaf({ x, w, h, outSide, steel = false, bars = steel }: { x: numb
 }
 
 function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: { opening: Opening; thickness: number; len: number; outSide: 1 | -1; exterior?: boolean }) {
+  const { transmission } = useContext(ReflectionsContext);
   const centreCm = o.offset * len; // offset is a 0..1 fraction along the wall
   const cx = centreCm * M;
   const w = o.width * M;
@@ -1013,15 +1015,14 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
             {/* glazing — the leaf itself, not a panel with a hole in it */}
             <mesh position={[0, ph / 2, 0]}>
               <boxGeometry args={[pw - bar * 2, ph - bar * 2, 0.012]} />
-              <meshPhysicalMaterial
-                color="#dff1f8"
-                transparent
-                opacity={0.28}
-                roughness={0.04}
-                metalness={0}
-                transmission={0.9}
-                thickness={0.01}
-              />
+              {/* Even one transmissive pane makes Three render the entire
+                  opaque scene again. On phones the sky sheen below and a
+                  transparent pane give the glass its tint without that pass. */}
+              {transmission ? (
+                <meshPhysicalMaterial color="#dff1f8" transparent opacity={0.28} roughness={0.04} transmission={0.9} thickness={0.01} />
+              ) : (
+                <meshStandardMaterial color="#c0dfec" transparent opacity={0.16} roughness={0.14} depthWrite={false} />
+              )}
             </mesh>
             {exterior && <GlassSheenPlane x={0} y={ph / 2} z={outSide * 0.008} w={pw - bar * 2} h={ph - bar * 2} outSide={outSide} />}
             {bars && <GlazingBars x={0} y={ph / 2} w={pw - bar * 2} h={ph - bar * 2} cols={2} rows={Math.max(2, Math.round(ph / 0.52))} depth={0.03} />}
@@ -1776,7 +1777,8 @@ function FloorMesh({ room, stairsBelow, onTap, tint }: { room: Room; stairsBelow
       onClick={
         onTap
           ? (e) => {
-              if (e.delta > 4) return; // orbit drag, not a tap              e.stopPropagation();
+              if (e.delta > 4) return; // orbit drag, not a tap
+              e.stopPropagation();
               onTap({
                 kind: 'room',
                 id: room.id,
@@ -1803,9 +1805,16 @@ function FloorMesh({ room, stairsBelow, onTap, tint }: { room: Room; stairsBelow
 }
 
 /** Camera framing derived from every storey in the design. */
+function useVisibleFloors() {
+  const scope = useContext(RoomScope);
+  const floors = useDesign(s => scope?.floors ?? s.floors);
+  const floorGeom = useDesign(s => scope?.floorGeom ?? s.floorGeom);
+  return { floors, floorGeom };
+}
+
 export function useDesignBounds() {
-  const floors = useDesign((s) => s.floors);
-  const floorGeom = useDesign((s) => s.floorGeom);
+  const { floors, floorGeom } = useVisibleFloors();
+  const isolated = !!useContext(RoomScope);
   return useMemo(() => {
     const pts = [];
     let topElevation = 0;
@@ -1827,6 +1836,11 @@ export function useDesignBounds() {
     const { min, max } = boundsOf(pts);
     const cx = ((min.x + max.x) / 2) * M;
     const cz = ((min.y + max.y) / 2) * M;
+    if (isolated) {
+      const span = (max.x - min.x + max.y - min.y) * M / Math.SQRT2;
+      return { center: [cx, wallTop * M * 0.32, cz] as [number, number, number],
+        radius: Math.max(span * 0.79, 1.8 + wallTop * M * 0.65) };
+    }
     // A roof extends the model both ways, and these bounds also drive the fog
     // range and the sun's shadow frustum — miss it and the roof silently clips.
     const roof = roofOf(floors);
@@ -1841,7 +1855,7 @@ export function useDesignBounds() {
     const modelTop = roof ? wallTop * M + rise * M + roof.thickness * M + parapet * M : topElevation * M;
     const r = plan + modelTop * 0.6;
     return { center: [cx, modelTop * 0.5, cz] as [number, number, number], radius: r };
-  }, [floors, floorGeom]);
+  }, [floors, floorGeom, isolated]);
 }
 
 /** Walls + floors + furniture for one storey, positioned at its elevation. */
@@ -1895,6 +1909,7 @@ function FloorContent({
   useRenderModels: boolean;
   stairCut: 'planes' | 'geometry';
 }) {
+  const scope = useContext(RoomScope);
   const selection = useDesign((s) => s.selection);
   const select = useDesign((s) => s.select);
   const polished = useMemo(() => polishedFloors(geom.rooms, stairsBelow), [geom.rooms, stairsBelow]);
@@ -1966,6 +1981,10 @@ function FloorContent({
   // opens the quick paint popover at the tap point.
   const tapSurface = (tap: SurfaceTap) => {
     const localTap = tap.elevation == null ? tap : { ...tap, elevation: Math.max(0, tap.elevation - elevation) };
+    if (scope) {
+      if (localTap.kind === 'room' && localTap.position) scope.place(localTap.position);
+      return;
+    }
     select({ kind: localTap.kind, id: localTap.id, wallFace: localTap.kind === 'wall' ? localTap.wallFace : undefined });
     onSurfaceTap?.(localTap);
   };
@@ -2127,6 +2146,7 @@ export default function DesignScene({
   useRenderModels = false,
   stairCut = 'planes',
   reflections = 'glass',
+  transmission = true,
 }: {
   interactive?: boolean;
   dollhouse?: boolean;
@@ -2143,14 +2163,14 @@ export default function DesignScene({
   /** Sky reflections on glass ('glass'), plus the room mirrored in polished
    *  floors ('full', a second scene render). 'off' for the path tracer. */
   reflections?: 'off' | 'glass' | 'full';
+  transmission?: boolean;
 }) {
-  const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full' }), [reflections]);
+  const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full', transmission }), [reflections, transmission]);
   // Subscribe once for the entire scene so a cached/fetched cloud manifest can
   // replace procedural fallbacks even if 3D opened before the request finished.
   const cloudCatalog = useRemoteCatalog();
   void cloudCatalog.remoteCount;
-  const floors = useDesign((s) => s.floors);
-  const floorGeom = useDesign((s) => s.floorGeom);
+  const { floors, floorGeom } = useVisibleFloors();
   const activeFloorId = useDesign((s) => s.activeFloorId);
   const walkMode = useDesign((s) => s.walkMode);
   const { center } = useDesignBounds();

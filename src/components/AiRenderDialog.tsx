@@ -13,21 +13,22 @@ import { withPointBalanceRefresh } from '../lib/pointPurchases';
 import { applyWatermark } from '../lib/watermark';
 import { useProStore } from '../store/proStore';
 
-export default function AiRenderDialog({ onClose }: { onClose: () => void }) {
+type Props = { onClose: () => void; initialPhoto?: import('../lib/walkPhotos').WalkPhoto };
+export default function AiRenderDialog({ onClose, initialPhoto }: Props) {
   const account = useAuthStore(s => s.account);
-  return <AiRenderSession key={account?.subject ?? 'signed-out'} onClose={onClose} />;
+  return <AiRenderSession key={account?.subject ?? 'signed-out'} initialPhoto={initialPhoto} onClose={onClose} />;
 }
-function AiRenderSession({ onClose }: { onClose: () => void }) {
+function AiRenderSession({ onClose, initialPhoto }: Props) {
   const t = useI18n();
   const account = useAuthStore(s => s.account);
   const signIn = useAuthStore(s => s.signIn);
   const [state, setState] = useState<AiState | null>(null);
   const [points, setPoints] = useState<PointsState | null>(null);
   const [job, setJob] = useState<AiJob | null>(null);
-  const [source, setSource] = useState('');
+  const [source, setSource] = useState(initialPhoto?.image ?? '');
   // What the preview shows, taken with it: the server words the render to match.
-  const view = useRef<'interior' | 'exterior'>('interior');
-  const [showSource, setShowSource] = useState(false);
+  const view = useRef<'interior' | 'exterior'>(initialPhoto?.view ?? 'interior');
+  const [showSource, setShowSource] = useState(!!initialPhoto);
   const [result, setResult] = useState('');
   const [imageRetry, setImageRetry] = useState(0);
   const [error, setError] = useState('');
@@ -60,10 +61,10 @@ function AiRenderSession({ onClose }: { onClose: () => void }) {
   }, []);
   useEffect(() => {
     alive.current = true;
-    try { captureSource(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
+    if (!initialPhoto) try { captureSource(); } catch (e) { setError(e instanceof Error ? e.message : String(e)); }
     if (account) void reload().catch(e => { if (alive.current) setError(e instanceof Error ? e.message : String(e)); });
     return () => { alive.current = false; };
-  }, [account, reload, captureSource]);
+  }, [account, reload, captureSource, initialPhoto]);
   useEffect(() => {
     if (!native || !account || restoredPurchases.current) return;
     restoredPurchases.current = true;
@@ -100,12 +101,13 @@ function AiRenderSession({ onClose }: { onClose: () => void }) {
     void imageDataUrl(job.id).then(url => stamp ? applyWatermark(url) : url)
       .then(url => {
         if (stopped) return;
-        setResult(url); setShowSource(false);
+        setResult(url);
+        if (!initialPhoto || fresh) setShowSource(false);
         if (fresh) { generating.current = ''; notePositiveMoment(); }
       })
       .catch(e => { if (!stopped) setError(e instanceof Error ? e.message : String(e)); });
     return () => { stopped = true; };
-  }, [job?.id, job?.status, job?.watermark, imageRetry]);
+  }, [job?.id, job?.status, job?.watermark, imageRetry, initialPhoto]);
   const run = async (action: () => Promise<void>) => {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError('');
@@ -143,7 +145,7 @@ function AiRenderSession({ onClose }: { onClose: () => void }) {
   return <Modal open onClose={onClose} className="ai-render-dialog" labelledBy="ai-render-title">
     <div className="modal-head" id="ai-render-title"><Sparkles className="icon" /> {t('AI render')}</div>
     <div className="modal-body ai-render-body">
-      <p>{t('Make a photorealistic image from your current 3D view. Your editable plan stays unchanged.')}</p>
+      <p>{source === initialPhoto?.image ? initialPhoto.name : t('Make a photorealistic image from your current 3D view. Your editable plan stays unchanged.')}</p>
       {result && source && <div className="ai-tool-actions">
         <button className="btn" aria-pressed={showSource} onClick={() => setShowSource(true)}>{t('Current 3D view')}</button>
         <button className="btn" aria-pressed={!showSource} onClick={() => setShowSource(false)}>{t('AI-generated render')}</button>

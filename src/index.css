@@ -148,8 +148,7 @@
 
 /* Floating overlay chrome that hardcodes white in the light theme. */
 :root[data-theme='dark'] .photo-dollhouse,
-:root[data-theme='dark'] .photo-hint,
-:root[data-theme='dark'] .walk-hint {
+:root[data-theme='dark'] .photo-hint {
   background: rgba(30, 33, 40, 0.94);
   color: var(--text);
 }
@@ -4216,97 +4215,166 @@ button.brand:hover .brand-name {
 }
 
 /* ---------- Walk mode HUD ---------- */
-.walk-hint {
+.walk-start { display: none; }
+@media (max-width: 880px) {
+  .walk-start {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    min-width: 42px;
+    height: 40px;
+    flex: none;
+    padding: 0 14px;
+    border-radius: var(--r);
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    font-weight: 650;
+    font-size: 13px;
+    box-shadow: 0 3px 12px #07193742;
+  }
+  .walk-start svg { flex: none; color: var(--brand); }
+  .walk-start span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 359px) {
+  .walk-start span { display: none; }
+}
+.app.walking {
+  padding: 0;
+  --walk-control: #fffffff2;
+  --walk-guide: #ffffff50;
+}
+[data-theme='dark'] .app.walking {
+  --walk-control: #e8f1ff;
+  --walk-guide: #d3e6ff55;
+}
+.app.walking > .toolbar,
+.app.walking .mobile-tabs,
+.app.walking .build-sheet,
+.app.walking .body > .sidebar,
+.app.walking .drawer-backdrop { display: none; }
+.walk-top, .walk-places, .walk-map, .walk-hint {
   position: absolute;
-  top: calc(16px + env(safe-area-inset-top));
-  left: 50%;
-  transform: translateX(-50%);
-  background: var(--surface);
-  color: var(--text);
-  padding: 9px 16px;
-  border-radius: 999px;
+  z-index: 9;
+  color: white;
+}
+.walk-top {
+  inset: calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) auto calc(16px + env(safe-area-inset-left));
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  pointer-events: none;
+  gap: 10px;
+}
+.walk-top button, .walk-places, .walk-map, .walk-hint {
+  background: rgba(15, 25, 39, 0.88);
+  color: white;
+  border: 1px solid #ffffff36;
+  box-shadow: 0 4px 15px #101e3529;
+}
+.walk-top button {
+  display: flex;
+  gap: 9px;
+  pointer-events: auto;
+  align-items: center;
   font-size: 13px;
   font-weight: 600;
-  z-index: 8;
-  box-shadow: var(--shadow-md);
+  padding: 0 13px;
 }
-.walk-exit {
-  position: absolute;
-  top: calc(14px + env(safe-area-inset-top));
-  right: 16px;
-  height: 38px;
-  padding: 0 16px;
-  border-radius: var(--r);
-  /* Inverse of the page in both themes (it was white on near-white in dark). */
-  background: var(--text);
-  color: var(--surface);
-  font-weight: 700;
-  font-size: 13px;
-  z-index: 8;
-  box-shadow: var(--shadow-md);
+.walk-room {
+  border-radius: 17px;
+  min-width: 0;
+  height: 56px;
+  text-align: start;
 }
-
-/* Phones: the hint wraps to two or three lines and ran under the Exit walk
-   pill (13 px at 412 px wide). Below the pill instead (pill: top 14 + 38 high). */
-@media (max-width: 600px) {
-  .walk-hint {
-    top: calc(62px + env(safe-area-inset-top));
-    width: max-content; /* lets max-width apply, so the hint fits on two lines */
-    max-width: calc(100% - 32px);
-    text-align: center;
-  }
+.walk-room span { display: grid; min-width: 0; gap: 2px; }
+.walk-room strong, .walk-room small, .walk-places span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.walk-room strong { font-size: 15px; }
+.walk-room small, .walk-places small { color: #c9dbef; font-size: 11px; font-weight: 500; }
+.walk-room svg:first-child { color: #97cbff; }
+.walk-top svg, .walk-places svg { flex: none; }
+.walk-room[aria-expanded=true] svg:last-child { transform: rotate(180deg); }
+.walk-exit { min-height: 44px; max-width: 46%; flex: none; border-radius: 24px; }
+.walk-dismiss { position: absolute; inset: 0; background: #0715233b; z-index: 8; }
+.walk-places {
+  top: calc(80px + env(safe-area-inset-top));
+  left: calc(16px + env(safe-area-inset-left));
+  width: min(320px, calc(100% - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100% - 100px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-radius: 18px;
+  padding: 6px;
+  background: #101c2bf5;
 }
-
-/* On-screen walk controls (touch): a move joystick (bottom-left) and a
-   look pad covering the rest of the screen. The joystick sits above the look
-   pad so a thumb on the stick never gets read as a look-drag. */
-.walk-touch {
-  position: absolute;
-  inset: 0;
+.walk-places button {
+  width: 100%; display: flex; align-items: center; padding: 0 12px; gap: 12px; height: 48px;
+  font-size: 14px; font-weight: 600; color: white; border-radius: 12px; background: transparent;
+}
+.walk-places button:hover { background: #ffffff19; }
+.walk-places button[aria-current=true] { background: #284c78; }
+.walk-places small { margin-inline-start: auto; flex: none; }
+.walk-map {
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  right: calc(22px + env(safe-area-inset-right));
+  width: clamp(86px, 26vw, 122px);
+  padding: 3px;
+  border-radius: 22px;
   z-index: 7;
-  touch-action: none;
+}
+.walk-map svg { width: 100%; display: block; }
+.walk-hint {
+  bottom: calc(168px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 9px 16px;
+  text-align: center;
+  width: max-content;
+  max-width: calc(100% - 48px);
+  border-radius: 16px;
+  font-size: 13px;
+  line-height: 1.4;
+  font-weight: 500;
   pointer-events: none;
+  animation: walk-help 5s both;
 }
-.walk-look {
-  position: absolute;
-  inset: 0;
-  pointer-events: auto;
-  touch-action: none;
-}
+@keyframes walk-help { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.walk-touch, .walk-look { position: absolute; inset: 0; touch-action: none; }
+.walk-touch { z-index: 6; pointer-events: none; }
+.walk-look { pointer-events: auto; }
 .walk-joystick {
   position: absolute;
-  left: calc(24px + env(safe-area-inset-left));
-  bottom: calc(30px + env(safe-area-inset-bottom));
-  width: 132px;
-  height: 132px;
+  left: calc(22px + env(safe-area-inset-left));
+  bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 116px;
+  height: 116px;
   border-radius: 50%;
-  background: rgba(20, 24, 33, 0.28);
-  border: 2px solid rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(2px);
+  background: radial-gradient(circle, #15213342 36%, #101b2c82 70%);
+  border: 1px solid #ffffffa6;
   display: grid;
   place-items: center;
   pointer-events: auto;
   touch-action: none;
-  z-index: 9;
+  z-index: 1;
 }
+.walk-joystick svg { position: absolute; color: white; pointer-events: none; }
 .walk-joystick-knob {
-  width: 58px;
-  height: 58px;
+  width: 44px;
+  height: 44px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-  will-change: transform;
+  background: var(--walk-control);
+  box-shadow: 0 3px 9px #0e162a4a;
   pointer-events: none;
 }
-
-/* Phones: the Build/Objects/Edit bar stays over the canvas in walk mode
-   (about 70 px with its margin); keep the whole joystick ring above it.
-   After the base rule so it wins the cascade. */
-@media (max-width: 600px) {
-  .walk-joystick {
-    bottom: calc(96px + env(safe-area-inset-bottom));
-  }
+@media (max-height: 500px) {
+  .walk-hint { bottom: 25px; max-width: calc(100% - 320px); }
+  .walk-map { width: 90px; }
 }
+@media (prefers-reduced-motion: reduce) {
+  .walk-hint { animation-timing-function: steps(1, end); }
+}
+
 
 /* ---------- First-run coach marks ---------- */
 .coach-scrim {
@@ -7470,3 +7538,44 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   .hs-line5-lbl { font-size: 14px; margin-left: 6px; }
   .hs .ps-nav button { font-size: 11.5px; }
 }
+
+.open-camera,.close-camera,.camera-actions,.camera-count,.walk-frame,.walk-gallery {
+  position:absolute; z-index: 8; color:white;
+}
+.open-camera,.close-camera,.camera-actions button,.walk-gallery button:not(.btn) {
+  display:grid;place-items:center; background:#101a29e8; color:white;
+  border:1px solid #ffffff50; border-radius:50%; width:48px;height:48px; padding:0;
+}
+.open-camera,.close-camera {top:calc(82px + env(safe-area-inset-top));right:calc(17px + env(safe-area-inset-right))}
+.camera-actions {bottom:calc(38px + env(safe-area-inset-bottom));right:calc(24px + env(safe-area-inset-right));display:flex;gap:18px;align-items:center}
+.camera-actions .walk-shutter {width:64px;height:64px;background:white;border:4px solid #142033c9;outline:2px solid white;box-shadow:0 4px 16px #13223955}
+.walk-shutter:active,.walk-shutter:disabled{opacity:.55;transform:scale(.92)}
+.camera-actions .walk-album {border-radius:12px;overflow:hidden;border:2px solid white}
+.walk-album img,.photo-strip img{width:100%;height:100%;object-fit:cover;min-height:0}
+.camera-count {bottom:calc(119px + env(safe-area-inset-bottom));right:24px;padding:6px 12px;border-radius:20px;background:#142033dd;font-size:12px;}
+.walk-frame {inset:calc(88px + env(safe-area-inset-top)) 6% calc(156px + env(safe-area-inset-bottom));pointer-events:none;
+  background:linear-gradient(90deg, transparent 33%,var(--walk-guide) 33% 33.25%,transparent 33.25% 66.66%,var(--walk-guide) 66.66% 66.91%,transparent 66.91%),
+    linear-gradient(transparent 33%,var(--walk-guide) 33% 33.16%,transparent 33.16% 66.66%,var(--walk-guide) 66.66% 66.82%,transparent 66.82%);
+}
+.walk-gallery {inset:0;z-index:12;background:#0e1520;display:grid;grid-template-rows:auto minmax(0,1fr) auto auto;gap:12px;padding:calc(12px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));grid-template-columns:minmax(0,1fr)}
+.walk-gallery>div {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.walk-gallery>img {width:100%;height:100%;object-fit:contain}
+.walk-gallery .photo-strip {overflow-x:auto;justify-content:safe center}
+.walk-gallery .photo-strip button {flex:none;border-radius:8px;overflow:hidden;width:54px;height:66px}
+.walk-gallery .photo-strip button[aria-pressed=true]{border:3px solid #6ab3ff}
+.walk-gallery .btn {justify-self:center;min-width:160px;min-height:44px}
+@media (max-height:490px) {
+  .walk-gallery{grid-template-columns:minmax(0,1fr) min(34%,260px);grid-template-rows:auto minmax(0,1fr) auto}
+  .walk-gallery>img{grid-area:1/1/4/2}
+  .walk-gallery .photo-strip {flex-wrap:wrap;overflow:auto}
+}
+
+
+.room-launch {
+  position:absolute;z-index:5;top:14px;left:14px;display:flex;align-items:center;gap:8px;
+  min-height:42px;padding:0 14px;background:var(--surface);color:var(--text);font-size:13px;
+  border-radius:14px;border:1px solid var(--border);box-shadow:var(--shadow);font-weight:650;
+}
+.room-launch svg {color:var(--brand)}
+@media(max-width: 1024px), (pointer:coarse) {.room-launch {top:64px;left:12px}}
+.floating-floor-switcher.expanded ~ .room-launch {display:none}

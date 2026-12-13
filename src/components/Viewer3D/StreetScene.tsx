@@ -27,6 +27,20 @@ function geometryOf(positions: number[]): THREE.BufferGeometry {
   return g;
 }
 
+/** Bake the shaded base and sunlit tips into the existing hedge vertices.
+ * The top face has its own normals, so it catches the light separately. */
+function hedgeGeometry(positions: number[]) {
+  const g = geometryOf(positions);
+  const root = new THREE.Color('#203c35');
+  const tip = new THREE.Color('#536f49');
+  const colors = new Float32Array(positions.length);
+  for (let i = 0; i < positions.length; i += 3) {
+    (positions[i + 1] > 0 ? tip : root).toArray(colors, i);
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return g;
+}
+
 /** A flat slab of ground with a tiling texture at real scale. */
 function Slab({ kind, color, patch, x, z, w, d, top }: { kind: GroundKind; color: string; patch: number; x: number; z: number; w: number; d: number; top: number }) {
   const map = useMemo(() => {
@@ -91,7 +105,7 @@ function Street({ plan }: { plan: StreetPlan }) {
       pavement: cm(plan.pavement), road: cm(plan.road), far: cm(plan.farPavement), plotMid, edge,
       fence: fenceGeometry(plan.plot[0] * M, plan.plot[1] * M, edge, gaps),
       dashes: geometryOf(dashes),
-      hedges: geometryOf(hedges),
+      hedges: hedgeGeometry(hedges),
     };
   }, [plan]);
   useEffect(() => () => {
@@ -133,7 +147,7 @@ function Street({ plan }: { plan: StreetPlan }) {
         <meshStandardMaterial color="#f1efe9" roughness={0.7} />
       </mesh>
       <mesh geometry={s.hedges} castShadow receiveShadow raycast={noRay}>
-        <meshStandardMaterial color="#2e4c29" roughness={1} />
+        <meshStandardMaterial vertexColors roughness={1} />
       </mesh>
     </group>
   );

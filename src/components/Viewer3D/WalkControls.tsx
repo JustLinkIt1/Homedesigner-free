@@ -1,9 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PointerLockControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
-import { polygonArea, polygonCentroid, pointInPolygon } from '../../lib/geometry';
+import { ChevronUp } from 'lucide-react';
+import { approachVelocity, EYE_HEIGHT, firstRoom, PLAYER_RADIUS, roomView, slideFurniture, WALK_SPEED, walkFov, walkObstacles } from '../../lib/walkView';
+import type { Room } from '../../types';
+import type { WalkBridge } from './WalkHud';
 import {
   buildWalkWallSegments,
   isAtStairEnd,
@@ -25,11 +28,8 @@ import { useDesignBounds, M } from './DesignScene';
  * through walls, and clamped to the building bounds as a safety net.
  */
 
-const EYE_HEIGHT = 1.6; // m
-const WALK_SPEED = 3.0; // m/s
-const RUN_MULT = 2.0;
-const PLAYER_RADIUS = 0.28; // m — keep this far off any wall
-const LOOK_SPEED = 2.4; // rad per full-screen drag
+const RUN_MULT = 1.85;
+const LOOK_SPEED = 1.85;
 
 /** Closest point on segment AB to point P (all in XZ), returned as {x,z,d2}. */
 function closestOnSeg(px: number, pz: number, s: WalkWallSegment) {
@@ -80,13 +80,13 @@ function resolveCollisions(px: number, pz: number, segs: WalkWallSegment[]): [nu
 }
 
 /** On-screen touch controls. Rendered as an HTML overlay (outside Canvas). */
-export function WalkTouchControls({
-  moveRef,
-  lookRef,
-}: {
+type WalkInput = {
   moveRef: React.MutableRefObject<{ x: number; y: number }>;
   lookRef: React.MutableRefObject<{ x: number; y: number }>;
-}) {
+  wakeRef: React.MutableRefObject<(() => void) | null>;
+};
+
+export function WalkTouchControls({ moveRef, lookRef, wakeRef }: WalkInput) {
   const joyBase = useRef<HTMLDivElement>(null);
   const joyKnob = useRef<HTMLDivElement>(null);
   const joyId = useRef<number | null>(null);
@@ -95,7 +95,7 @@ export function WalkTouchControls({
   const lookId = useRef<number | null>(null);
   const lookLast = useRef({ x: 0, y: 0 });
 
-  const JOY_R = 48; // px travel radius
+  const JOY_R = 38; // px travel radius
 
   const onJoyStart = (e: React.PointerEvent) => {
     if (joyId.current !== null) return;
@@ -113,7 +113,9 @@ export function WalkTouchControls({
       dy = (dy / len) * JOY_R;
     }
     if (joyKnob.current) joyKnob.current.style.transform = `translate(${dx}px, ${dy}px)`;
-    moveRef.current = { x: dx / JOY_R, y: dy / JOY_R };
+    const gain = Math.max(0, Math.min(1, (len - 3) / (JOY_R - 3))) / (Math.min(len, JOY_R) || 1);
+    moveRef.current = { x: dx * gain, y: dy * gain };
+    wakeRef.current?.();
   };
   const onJoyEnd = (e: React.PointerEvent) => {
     if (joyId.current !== e.pointerId) return;
@@ -134,6 +136,7 @@ export function WalkTouchControls({
     const dy = e.clientY - lookLast.current.y;
     lookLast.current = { x: e.clientX, y: e.clientY };
     lookRef.current = { x: lookRef.current.x + dx, y: lookRef.current.y + dy };
+    wakeRef.current?.();
   };
   const onLookEnd = (e: React.PointerEvent) => {
     if (lookId.current !== e.pointerId) return;
@@ -149,7 +152,9 @@ export function WalkTouchControls({
         onPointerMove={onJoyMove}
         onPointerUp={onJoyEnd}
         onPointerCancel={onJoyEnd}
+        onLostPointerCapture={onJoyEnd}
       >
+        {[0, 90, 180, 270].map(deg => <ChevronUp key={deg} size={16} style={{ transform: `rotate(${deg}deg) translateY(-45px)` }} />)}
         <div ref={joyKnob} className="walk-joystick-knob" />
       </div>
       <div
@@ -158,6 +163,7 @@ export function WalkTouchControls({
         onPointerMove={onLookMove}
         onPointerUp={onLookEnd}
         onPointerCancel={onLookEnd}
+        onLostPointerCapture={onLookEnd}
       />
     </div>
   );
@@ -167,12 +173,24 @@ export default function WalkControls({
   isTouch,
   moveRef,
   lookRef,
-}: {
-  isTouch: boolean;
-  moveRef: React.MutableRefObject<{ x: number; y: number }>;
-  lookRef: React.MutableRefObject<{ x: number; y: number }>;
-}) {
-  const { camera, gl } = useThree();
+  wakeRef,
+  bridge,
+}: WalkInput & { isTouch: boolean; bridge: WalkBridge }) {
+  const { camera, gl, invalidate, frameloop, size } = useThree();
+  const reduced = useMemo(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches, []);
+  const motion = useRef({ vx: 0, vz: 0, distance: 0, lift: 0 });
+  // The overlay lives outside Canvas. Wake a sleeping Android walk on input,
+  // then keep requesting frames only while moving or climbing stairs.
+  useEffect(() => {
+    if (frameloop !== 'demand') return;
+    wakeRef.current = invalidate;
+    invalidate();
+    return () => { wakeRef.current = null; };
+  }, [frameloop, invalidate, wakeRef]);
+  useEffect(() => () => {
+    moveRef.current = { x: 0, y: 0 };
+    lookRef.current = { x: 0, y: 0 };
+  }, [moveRef, lookRef]);
   const { center, radius } = useDesignBounds();
   const walls = useDesign((s) => s.walls);
   const openings = useDesign((s) => s.openings);
@@ -184,6 +202,7 @@ export default function WalkControls({
 
   // Build padded collision segments from the current walls.
   const segs = useMemo(() => buildWalkWallSegments(walls, openings), [walls, openings]);
+  const obstacles = useMemo(() => walkObstacles(floorGeom[activeFloorId]?.furniture ?? []), [floorGeom, activeFloorId]);
   const orderedFloors = useMemo(() => [...floors].sort((a, b) => a.elevation - b.elevation), [floors]);
   const activeIndex = orderedFloors.findIndex((floor) => floor.id === activeFloorId);
   const activeElevation = (orderedFloors[activeIndex]?.elevation ?? 0) * M;
@@ -201,52 +220,73 @@ export default function WalkControls({
   }>(null);
   const stairCooldown = useRef(0);
 
-  // Spawn inside the LARGEST room at eye height, facing that room's
-  // furniture (falls back to the design centre) — entering walk mode used to
-  // drop the walker at the building centroid, often nose-first into a wall.
+  // Keep the orbit camera intact across a visit. A change of phone orientation
+  // adjusts the lens without moving the visitor back to the starting point.
+  useLayoutEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    const pos = cam.position.clone(), rotation = cam.quaternion.clone();
+    const { fov, near } = cam;
+    cam.near = 0.045;
+    return () => {
+      cam.position.copy(pos);
+      cam.quaternion.copy(rotation);
+      cam.fov = fov;
+      cam.near = near;
+      cam.updateProjectionMatrix();
+    };
+  }, [camera]);
+  useLayoutEffect(() => {
+    const cam = camera as THREE.PerspectiveCamera;
+    cam.fov = walkFov(size.width / Math.max(1, size.height));
+    cam.updateProjectionMatrix();
+    invalidate();
+  }, [camera, size.width, size.height, invalidate]);
+
+  useLayoutEffect(() => {
+    const visit = (room?: Room) => {
+      const pose = room ? roomView(room, segs, obstacles, walls, openings) : { x: center[0], z: center[2], yaw: 0, pitch: -0.15 };
+      camera.position.set(pose.x, activeElevation + EYE_HEIGHT, pose.z);
+      euler.current.set(pose.pitch, pose.yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler.current);
+      transition.current = null;
+      motion.current = { vx: 0, vz: 0, distance: 0, lift: 0 };
+      moveRef.current = { x: 0, y: 0 };
+      lookRef.current = { x: 0, y: 0 };
+      invalidate();
+    };
+    bridge.visit = visit;
+    return () => { bridge.visit = null; };
+  }, [activeElevation, bridge, camera, center, invalidate, lookRef, moveRef, obstacles, segs, walls, openings]);
+
+  useLayoutEffect(() => {
+    bridge.visit?.(firstRoom(useDesign.getState().rooms));
+  }, [bridge, camera]);
+
   useEffect(() => {
-    const st = useDesign.getState();
-    let px = center[0];
-    let pz = center[2];
-    let lookX = center[0];
-    let lookZ = center[2] + 1;
-    const rooms = st.rooms.filter((r) => r.points.length >= 3);
-    if (rooms.length) {
-      const best = rooms.reduce((a, b) =>
-        Math.abs(polygonArea(b.points)) > Math.abs(polygonArea(a.points)) ? b : a,
-      );
-      const c = polygonCentroid(best.points);
-      px = c.x * M;
-      pz = c.y * M;
-      const inside = st.furniture.filter((f) => pointInPolygon(f.position, best.points));
-      if (inside.length) {
-        const k = inside.length;
-        const fc = inside.reduce(
-          (s, f) => ({ x: s.x + f.position.x / k, y: s.y + f.position.y / k }),
-          { x: 0, y: 0 },
-        );
-        lookX = fc.x * M;
-        lookZ = fc.y * M;
-      } else {
-        lookX = center[0];
-        lookZ = center[2];
-      }
-    }
-    const floor = st.floors.find((candidate) => candidate.id === st.activeFloorId);
-    camera.position.set(px, (floor?.elevation ?? 0) * M + EYE_HEIGHT, pz);
-    const dx = lookX - px;
-    const dz = lookZ - pz;
-    // Camera forward is -Z at yaw 0 (YXZ): yaw that points it at the target.
-    euler.current.set(0, dx || dz ? Math.atan2(-dx, -dz) : 0, 0, 'YXZ');
-    camera.quaternion.setFromEuler(euler.current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+    const stop = () => {
+      keys.current = {};
+      moveRef.current = { x: 0, y: 0 };
+      lookRef.current = { x: 0, y: 0 };
+      motion.current.vx = motion.current.vz = 0;
+      invalidate();
+    };
+    window.addEventListener('blur', stop);
+    return () => window.removeEventListener('blur', stop);
+  }, [invalidate, moveRef, lookRef]);
 
   // Desktop keyboard listeners.
   useEffect(() => {
     if (isTouch) return;
     const down = (e: KeyboardEvent) => {
+      if (document.querySelector('[role="dialog"]')) return;
+      if (e.code === 'Escape' && !document.pointerLockElement) {
+        const close = document.querySelector<HTMLButtonElement>('.close-camera');
+        if (close) close.click();
+        else setWalkMode(false);
+        return;
+      }
       keys.current[e.code] = true;
+      wakeRef.current?.();
     };
     const up = (e: KeyboardEvent) => {
       keys.current[e.code] = false;
@@ -258,19 +298,20 @@ export default function WalkControls({
       window.removeEventListener('keyup', up);
       keys.current = {};
     };
-  }, [isTouch]);
+  }, [isTouch, wakeRef, setWalkMode]);
 
   const forward = useRef(new THREE.Vector3());
   const right = useRef(new THREE.Vector3());
 
   useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05); // clamp to avoid tunnelling on stalls
+    const dt = Math.min(delta, 0.075); // clamp to avoid tunnelling on stalls
     stairCooldown.current = Math.max(0, stairCooldown.current - dt);
 
     if (transition.current) {
+      wakeRef.current?.();
       const current = transition.current;
       current.elapsed += dt;
-      const t = Math.min(1, current.elapsed / 0.75);
+      const t = reduced ? 1 : Math.min(1, current.elapsed / 1.3);
       const eased = t * t * (3 - 2 * t);
       camera.position.y = THREE.MathUtils.lerp(current.fromY, current.toY, eased);
       camera.position.x = THREE.MathUtils.lerp(camera.position.x, current.targetX, Math.min(1, dt * 5));
@@ -280,19 +321,28 @@ export default function WalkControls({
         transition.current = null;
         stairCooldown.current = 1.25;
       }
+      bridge.report?.(camera);
       return;
     }
 
     // --- Look (touch only; desktop look is handled by PointerLockControls) ---
     if (isTouch && (lookRef.current.x !== 0 || lookRef.current.y !== 0)) {
-      const w = gl.domElement.clientWidth || 1;
+      const w = Math.min(gl.domElement.clientWidth, gl.domElement.clientHeight) || 1;
       euler.current.setFromQuaternion(camera.quaternion);
-      euler.current.y -= (lookRef.current.x / w) * LOOK_SPEED;
-      euler.current.x -= (lookRef.current.y / w) * LOOK_SPEED;
+      // Consume a short tail of the drag on the next frames. Integrate every
+      // pixel once regardless of the phone's refresh rate.
+      const fraction = reduced ? 1 : 1 - Math.exp(-dt * 36);
+      const look = lookRef.current;
+      const dx = Math.abs(look.x) < 0.4 ? look.x : look.x * fraction;
+      const dy = Math.abs(look.y) < 0.4 ? look.y : look.y * fraction;
+      euler.current.y -= (dx / w) * LOOK_SPEED;
+      euler.current.x -= (dy / w) * LOOK_SPEED * 0.78;
+      look.x -= dx;
+      look.y -= dy;
+      if (look.x || look.y) wakeRef.current?.();
       const lim = Math.PI / 2 - 0.05;
       euler.current.x = Math.max(-lim, Math.min(lim, euler.current.x));
       camera.quaternion.setFromEuler(euler.current);
-      lookRef.current = { x: 0, y: 0 };
     }
 
     // --- Movement input ---
@@ -310,7 +360,10 @@ export default function WalkControls({
     }
     const running = !isTouch && (keys.current['ShiftLeft'] || keys.current['ShiftRight']);
 
-    if (mf !== 0 || ms !== 0) {
+    const m = motion.current;
+    let travelled = 0;
+    if (mf || ms || m.vx || m.vz) {
+      wakeRef.current?.();
       // Camera-relative directions flattened onto the floor plane.
       camera.getWorldDirection(forward.current);
       forward.current.y = 0;
@@ -326,9 +379,11 @@ export default function WalkControls({
         vx /= vl;
         vz /= vl;
       }
-      const speed = WALK_SPEED * (running ? RUN_MULT : 1) * dt;
-      let nx = camera.position.x + vx * speed;
-      let nz = camera.position.z + vz * speed;
+      const speed = WALK_SPEED * (running ? RUN_MULT : 1);
+      m.vx = approachVelocity(m.vx, vx * speed, dt);
+      m.vz = approachVelocity(m.vz, vz * speed, dt);
+      const x = camera.position.x, z = camera.position.z;
+      let [nx, nz] = slideFurniture(x, z, x + m.vx * dt, z + m.vz * dt, obstacles);
 
       // Wall collision, then clamp to building bounds.
       [nx, nz] = resolveCollisions(nx, nz, segs);
@@ -336,13 +391,22 @@ export default function WalkControls({
       nx = Math.max(center[0] - margin, Math.min(center[0] + margin, nx));
       nz = Math.max(center[2] - margin, Math.min(center[2] + margin, nz));
 
+      travelled = Math.hypot(nx - x, nz - z);
       camera.position.x = nx;
       camera.position.z = nz;
     }
 
-    camera.position.y = activeElevation + EYE_HEIGHT;
+    // A very small rise per step, driven by real distance, never by a clock
+    // while standing still or pushing against a wall. No camera roll.
+    m.distance += travelled;
+    const lift = reduced ? 0 : 0.017 * Math.sin(m.distance * 2 * Math.PI / 0.73) * Math.min(1, travelled / (dt || 1));
+    m.lift += (lift - m.lift) * (1 - Math.exp(-18 * dt));
+    if (Math.abs(m.lift) < 0.0004) m.lift = 0;
+    if (m.lift) wakeRef.current?.();
+    camera.position.y = activeElevation + EYE_HEIGHT + m.lift;
+    bridge.report?.(camera);
 
-    if (stairCooldown.current <= 0 && activeIndex >= 0) {
+    if (travelled > 0 && stairCooldown.current <= 0 && activeIndex >= 0) {
       const above = orderedFloors[activeIndex + 1];
       const below = orderedFloors[activeIndex - 1];
       const upwardStair = floorGeom[activeFloorId]?.furniture.find(
@@ -366,20 +430,20 @@ export default function WalkControls({
           targetX: landing.x,
           targetZ: landing.z,
         };
+        m.vx = m.vz = m.lift = 0;
         setActiveFloor(targetFloor.id);
+        wakeRef.current?.();
       }
     }
   });
 
-  // Desktop: pointer-lock look. Exiting the lock (Esc) leaves walk mode.
+  // Release the pointer to use the map or take a photo. A second Esc exits.
   if (!isTouch) {
     return (
       <PointerLockControls
+        selector=".walking .stage-wrap canvas"
         makeDefault
-        onUnlock={() => {
-          // Esc / lost lock → leave walk mode entirely.
-          setWalkMode(false);
-        }}
+        onUnlock={() => { keys.current = {}; }}
       />
     );
   }

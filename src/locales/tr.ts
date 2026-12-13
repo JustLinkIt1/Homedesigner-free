@@ -1,5 +1,10 @@
 // Turkish locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const TR: Record<string, string> = {
+  'Room planner': 'Oda planlayıcı',
+  'Take photo': 'Fotoğraf çek',
+  'Saved photos': 'Kaydedilen fotoğraflar',
+  'Choose a spot with more space': 'Daha geniş bir yer seçin',
+  'Drag or tap the floor to move': 'Taşımak için sürükleyin veya zemine dokunun',
   'Free plan': 'Ücretsiz plan',
   'Checking Pro access…': 'Pro erişimi kontrol ediliyor…',
   'Thanks for supporting HomeDesigner.': 'HomeDesigner desteğiniz için teşekkürler.',

@@ -1,4 +1,5 @@
-import { Component, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Component, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { RoomScope } from '../RoomScope';
 import { createPortal } from 'react-dom';
 import { canCompileAsync, compileAsync, setComposited } from './compileAsync';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
@@ -10,13 +11,14 @@ import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
 import { angleDeg, snapToGrid } from '../../lib/geometry';
-import { activeTier, markStruggled, tierCaps } from '../../lib/perfTier';
+import { activeTier, liveSampling, markStruggled, tierCaps, nextAndroidFrame } from '../../lib/perfTier';
 import { Capacitor } from '@capacitor/core';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
 import { formatLength } from '../../lib/units';
 import { drawBridge, useDraw } from '../../lib/ui';
 import type { Point } from '../../types';
 import WalkControls, { WalkTouchControls } from './WalkControls';
+import WalkHud, { type WalkBridge } from './WalkHud';
 import * as THREE from 'three';
 import { sceneCapture, sceneSnapshot, sceneView, orbitZoom, orbitFocus, buildReplay } from '../../lib/renderBridge';
 import BuildAnimation from './BuildAnimation';
@@ -216,6 +218,27 @@ const IS_TOUCH =
   typeof window !== 'undefined' &&
   window.matchMedia &&
   window.matchMedia('(pointer: coarse)').matches;
+
+function LawnMaterial({ tint }: { tint: THREE.Color }) {
+  const lawn = useSiteLawn();
+  return <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={tint} roughness={lawn.roughness} />;
+}
+
+function FrameRoom({ center, radius, roomId }: { center: number[]; radius: number; roomId: string }) {
+  const { camera, size, invalidate } = useThree();
+  const controls = useThree(s => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const [x, y, z] = center;
+  // Reframe each room without replacing the canvas or its shaders.
+  useEffect(() => {
+    if (!controls) return;
+    const d = radius * Math.max(1.05, 0.99 * size.height / Math.max(1, size.width));
+    controls.target.set(x, y, z);
+    camera.position.set(x + 0.95 * d, y + d, z + 0.95 * d);
+    controls.update();
+    invalidate();
+  }, [roomId, x, y, z, radius, camera, controls, size.width, size.height, invalidate]);
+  return null;
+}
 
 /** On a portrait phone the bottom fifth of the canvas sits under the tab bar
  *  and the render/view chips, so a model framed on the canvas centre looks low
@@ -1038,32 +1061,39 @@ function CaptureBridge({ composerRef, buildFinish }: {
  * Chromium's GPU thread) on budget phones, mostly 4 GB ones in India. While you
  * orbit or walk the view rendered as fast as the phone allowed, which keeps a
  * weak GPU's queue full, so the screen's own frame waits until Android gives
- * up. In the Android app continuous rendering is capped at 30 fps: the canvas
- * stays on 'demand' and this ticks invalidate() instead.
+ * up. Rate-limit the actual draw. A timer calling invalidate() can't enforce
+ * the cap as OrbitControls, wall fades and other components invalidate too.
+ * Positive priority replaces Fiber's automatic render on this canvas only.
+ * Input, damping and animation still update before we decide to draw.
  */
 const CAP_CONTINUOUS_FPS = typeof window !== 'undefined' && Capacitor.getPlatform() === 'android';
-const CAPPED_FPS = 30;
-
-function FrameCap({ active }: { active: boolean }) {
+function AndroidDraw() {
+  const due = useRef(0);
   const invalidate = useThree((s) => s.invalidate);
   useEffect(() => {
-    if (!active) return;
-    invalidate();
-    const tick = setInterval(() => {
-      // A hidden app gets no frames at all: nothing to show, and no GPU work.
-      if (typeof document !== 'undefined' && document.hidden) return;
+    const resume = () => { if (!document.hidden) invalidate(); };
+    document.addEventListener('visibilitychange', resume);
+    return () => document.removeEventListener('visibilitychange', resume);
+  }, [invalidate]);
+  useFrame(({ gl, scene, camera }) => {
+    if (document.hidden) return;
+    const next = nextAndroidFrame(performance.now(), due.current);
+    if (next === null) {
+      // Even a single tap or a final damping step must reach the screen.
       invalidate();
-    }, 1000 / CAPPED_FPS);
-    return () => clearInterval(tick);
-  }, [active, invalidate]);
+      return;
+    }
+    due.current = next;
+    gl.render(scene, camera);
+  }, 1);
   return null;
 }
 
 /**
- * Safety net for the GPU guess (1.22.94): on a phone Auto put above 'low', a
+ * Safety net for the GPU guess: on Android with shadows or MSAA enabled, a
  * gap of 2.5 s between animation frames while the app is on screen means the
  * GPU stalled (the same stall that becomes an ANR at 5 s). The device is then
- * remembered as struggling and Auto gives it 'low' from the next launch on;
+ * remembered as struggling and Auto gives it low without MSAA next time;
  * the canvas's context settings cannot change while it is open.
  */
 const FREEZE_MS = 2500;
@@ -1125,10 +1155,14 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
   return null;
 }
 
-export default function Scene3D({ onEditSelection }: { onEditSelection?: () => void } = {}) {
+export default function Scene3D({ onEditSelection, onRender }: {
+  onEditSelection?: () => void;
+  onRender?: (p: import('../../lib/walkPhotos').WalkPhoto) => void;
+} = {}) {
   const { center, radius } = useDesignBounds();
   const composerRef = useRef<any>(null);
-  const dollhouse = useDesign((s) => s.dollhouse);
+  const scope = useContext(RoomScope);
+  const dollhouse = useDesign((s) => s.dollhouse) || !!scope;
   const walkMode = useDesign((s) => s.walkMode);
   // Build-in-3D: when a floor-drawing tool is armed (from the Build sheet),
   // floor taps place draft points instead of opening the paint palette.
@@ -1149,7 +1183,6 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
     draftRef.current = d;
     setDraftState(d);
   };
-  const setWalkMode = useDesign((s) => s.setWalkMode);
   const sunTime = useDesign((s) => s.sunTime);
 
   // Time-of-day sun rig (drives sky + key light + fill so window light and
@@ -1174,7 +1207,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // Grid is a drawing aid, not scenery: show it only when a build tool is armed.
   const gridVisible = !walkMode && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'kitchen');
 
-  const lawn = useSiteLawn();
+
   // One palette drives the sky dome, the fog and the sky fill light, so the
   // lawn fades into the horizon and the light always matches the sky.
   const sky = skyPalette(sun.day, sun.moon);
@@ -1189,6 +1222,8 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // Touch input state shared between the HTML overlay and the in-Canvas controller.
   const moveRef = useRef({ x: 0, y: 0 });
   const lookRef = useRef({ x: 0, y: 0 });
+  const wakeWalk = useRef<(() => void) | null>(null);
+  const walkBridge = useMemo<WalkBridge>(() => ({ report: null, visit: null }), []);
 
   // Decorate popover state (tap a wall/floor to repaint it in place).
   const [paintTap, setPaintTap] = useState<SurfaceTap | null>(null);
@@ -1206,18 +1241,23 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   const markCompiled = useCallback(() => setCompiledKey(canvasKey), [canvasKey]);
   // Graded device capability (+ user override) instead of a bare touch check, so
   // capable phones keep shadows instead of losing every effect at once.
-  const caps = useMemo(() => tierCaps(activeTier(), IS_TOUCH), []);
+  const caps = useMemo(() => tierCaps(activeTier(), IS_TOUCH || CAP_CONTINUOUS_FPS), []);
   // `lowPower` now means "skip the expensive extras", not "is touch" — a capable
   // phone keeps shadows. Post-processing stays off for any non-`post` tier, and a
   // driver crash (postFailed) disables it permanently for this session.
   const lowPower = !caps.shadows;
+  // MSAA is a context attribute. Choose it once, using the full viewport
+  // so switching from room planning to a fullscreen walk stays in budget.
+  const [sampling] = useState(() => liveSampling(caps.tier, window.innerWidth * window.innerHeight));
+  const antialias = sampling.antialias && canvasKey === 0;
   // The 50° field of view is vertical, so a portrait phone sees less than half
   // the width a desktop does and the opening view cropped the house at both
   // sides. Start further back there; pinch still zooms in as far as before.
   const portraitPull = useMemo(() => {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    if (scope) return aspect < 0.75 ? Math.min(1.65, 0.65 / aspect) : 1;
     return aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1;
-  }, []);
+  }, [scope]);
   const noPost = postFailed || !caps.post;
   useEffect(() => {
     if (walkMode) setPaintTap(null);
@@ -1227,6 +1267,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   // buildPlay), again from the toolbar's replay button. `buildRun` re-keys it
   // so a replay starts from the beginning.
   const [autoBuild] = useState(() => {
+    if (scope) return false;
     const geom = Object.values(useDesign.getState().floorGeom);
     return autoBuildDue(getActiveId(), geom.reduce((n, g) => n + (g?.walls.length ?? 0), 0));
   });
@@ -1381,10 +1422,12 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
   const [interacting, setInteracting] = useState(false);
   const interactEndTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const beginInteract = () => {
+    if (CAP_CONTINUOUS_FPS) return;
     if (interactEndTimer.current) clearTimeout(interactEndTimer.current);
     setInteracting(true);
   };
   const scheduleInteractEnd = () => {
+    if (CAP_CONTINUOUS_FPS) return;
     if (interactEndTimer.current) clearTimeout(interactEndTimer.current);
     interactEndTimer.current = setTimeout(() => setInteracting(false), 1200);
   };
@@ -1407,7 +1450,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         scheduleInteractEnd();
       }}
     >
-    {CAP_CONTINUOUS_FPS && caps.tier !== 'low' && compiled && !contextLost && <FreezeWatch />}
+    {CAP_CONTINUOUS_FPS && (!lowPower || antialias) && compiled && !contextLost && <FreezeWatch />}
     {/* Unmounted while the context is lost. three.js keeps drawing against the
         dead context otherwise and throws on its null attributes — the view is
         already blank at that point, so there is nothing to preserve. */}
@@ -1420,16 +1463,10 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       flat={!noPost} // when post is dropped, let three apply its own tone mapping
       shadows={caps.softShadows ? 'soft' : caps.shadows}
       frameloop={!compiled ? 'never' : (walkMode || interacting) && !CAP_CONTINUOUS_FPS ? 'always' : 'demand'}
-      // MSAA + a higher DPR ceiling are the real fix for the mobile "jaggies":
-      // the light tier used to ship with antialias off and DPR capped at 1.25,
-      // so every wall/furniture edge stair-stepped. MSAA is cheap on modern
-      // mobile GPUs; AdaptiveDpr still pulls the resolution down (smoothly, not
-      // pixelated) if a frame budget slips, and the heavy costs (post-processing,
-      // real-time shadows) stay gated by lowPower.
       dpr={[1, caps.maxDpr]}
-      performance={{ min: lowPower ? 0.6 : 0.5, debounce: 250 }}
+      performance={{ min: lowPower && !antialias ? 0.6 : sampling.minScale, debounce: 250 }}
       gl={{
-        antialias: !lowPower,
+        antialias,
         preserveDrawingBuffer: false,
         powerPreference: lowPower ? 'low-power' : 'high-performance',
         // Same curve on every tier: the composer applies it when post is on,
@@ -1447,7 +1484,11 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       {/* Demand rendering keeps 120 Hz phones from redrawing an idle scene;
           AdaptiveDpr lowers interaction cost further if a frame budget slips. */}
       <ContextLossGuard
-        onLost={() => { setCompiledKey(-1); setContextLost(true); }}
+        onLost={() => {
+          if (CAP_CONTINUOUS_FPS && antialias) markStruggled();
+          setCompiledKey(-1);
+          setContextLost(true);
+        }}
         onRestored={() => setContextLost(false)}
       />
       <AdaptiveDpr pixelated={false} />
@@ -1467,7 +1508,9 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Airier interiors: lifted ambient/hemisphere + softened shadows so
           rooms behind walls read bright and clean instead of murky. */}
-      <CameraInsideProbe />
+      {/* An idle walk can sleep after one frame. Check indoor lighting
+          immediately after the camera jumps between orbit and eye level. */}
+      <CameraInsideProbe key={walkMode ? 'walk' : 'orbit'} />
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
       <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
       {/* Sun key light — position, colour and intensity track time of day, so
@@ -1511,9 +1554,9 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       />
       <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={caps.envResolution} gain={rig.envGain} />
 
-      {/* Soft contact shadows ground the furniture & walls realistically
-          (desktop only — they re-render the scene each frame). */}
-      {caps.contactShadows && (
+      {/* ContactShadows renders the scene and four blur passes outside
+          AndroidDraw. Keep the sun map on capable Android devices instead. */}
+      {caps.contactShadows && !CAP_CONTINUOUS_FPS && (
         <ContactShadows
           position={[center[0], 0.015, center[2]]}
           // Sized to the plan, not twice past it: the same 1024 px now covers
@@ -1530,7 +1573,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Battery saver tier: the walls' sun shadows, baked on the CPU into one
           small texture on one quad (no shadow map, no extra pass). */}
-      {!caps.shadows && !caps.contactShadows && (
+      {!scope && !caps.shadows && !caps.contactShadows && (
         // Baked from the plan, not the scene, so it would show the walls'
         // shadows before the walls: held back while the build animation plays.
         <group name="build-hold">
@@ -1564,7 +1607,7 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
         <planeGeometry args={LAWN_GEOMETRY} />
         {/* White, not the grass colour: the texture already carries it, and
             multiplying the two squared the green into a dark, garish lawn. */}
-        <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
+        {scope ? <meshStandardMaterial color="#536477" roughness={1} /> : <LawnMaterial tint={rig.groundTint} />}
       </mesh>
       {/* CAD grid only while actually drawing. It used to render unconditionally,
           which put survey lines across the lawn in every exterior view (and every
@@ -1584,11 +1627,13 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
 
       {/* Force solid walls while walking so the real interior is visible. */}
       {/* Not in walk mode: indoors it is out of sight, and it is not walkable ground. */}
-      {CAP_CONTINUOUS_FPS && <FrameCap active={compiled && (walkMode || interacting)} />}
-      {!walkMode && <StreetScene />}
+      {CAP_CONTINUOUS_FPS && <AndroidDraw />}
+      {!scope && !walkMode && <StreetScene />}
       <DesignScene
-        interactive
+        interactive={!walkMode}
         dollhouse={walkMode ? false : dollhouse}
+        dollhouseInstant={CAP_CONTINUOUS_FPS && lowPower}
+        transmission={!noPost}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
         // The floor mirror needs a ceiling over it. In the cut-away view there is
         // none, so polished floors mirrored the open sky: seen from low down they
@@ -1609,8 +1654,8 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
           walking or while a draw tool is armed — both own the tap surface.
           Not touch-gated: this replaces the old ±45° rotate pill, which desktop
           had too, so gating it would have removed rotate from 3D on desktop. */}
-      {!walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
-      {!walkMode && !armedTool() && <HeightHandle3D />}
+      {!scope && !walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
+      {!scope && !walkMode && !armedTool() && <HeightHandle3D />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
@@ -1628,15 +1673,16 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
       <CaptureBridge composerRef={composerRef} buildFinish={buildFinish} />
       <RenderedBeacon />
       {!walkMode && <ZoomBridge />}
-      <PortraitLift enabled={!walkMode} />
+      <PortraitLift enabled={!scope && !walkMode} />
+      {scope && <FrameRoom center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
-        {!walkMode && !buildArmed && <FocusAnchor />}
-        {!walkMode && !buildArmed && <WallEndpointHandles />}
+        {!scope && !walkMode && !buildArmed && <FocusAnchor />}
+        {!scope && !walkMode && !buildArmed && <WallEndpointHandles />}
         {buildArmed && draft.length > 0 && <BuildGhost draft={draft} tool={tool} />}
       </group>
 
       {walkMode ? (
-        <WalkControls isTouch={IS_TOUCH} moveRef={moveRef} lookRef={lookRef} />
+        <WalkControls isTouch={IS_TOUCH} moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} bridge={walkBridge} />
       ) : (
         <OrbitControls
           target={center}
@@ -1689,15 +1735,8 @@ export default function Scene3D({ onEditSelection }: { onEditSelection?: () => v
     {/* Walk-mode HUD: hint, exit, and (on touch) on-screen movement controls. */}
     {walkMode && (
       <>
-        <div className="walk-hint">
-          {IS_TOUCH
-            ? t3('Left stick to move · drag the right side to look · Exit to leave')
-            : t3('Click to look · WASD / arrows to move · Shift to run · Esc to exit')}
-        </div>
-        <button className="walk-exit" onClick={() => setWalkMode(false)}>
-          ✕ {t3('Exit walk')}
-        </button>
-        {IS_TOUCH && <WalkTouchControls moveRef={moveRef} lookRef={lookRef} />}
+        <WalkHud bridge={walkBridge} touch={IS_TOUCH} onRender={onRender} />
+        {IS_TOUCH && <WalkTouchControls moveRef={moveRef} lookRef={lookRef} wakeRef={wakeWalk} />}
       </>
     )}
     </div>

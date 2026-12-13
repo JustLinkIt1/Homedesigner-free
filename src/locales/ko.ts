@@ -1,5 +1,10 @@
 // Korean locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const KO: Record<string, string> = {
+  'Room planner': '방 꾸미기',
+  'Take photo': '사진 찍기',
+  'Saved photos': '저장된 사진',
+  'Choose a spot with more space': '더 넓은 공간을 선택하세요',
+  'Drag or tap the floor to move': '드래그하거나 바닥을 탭해 이동하세요',
   'Free plan': '무료 플랜',
   'Checking Pro access…': 'Pro 이용 권한 확인 중…',
   'Thanks for supporting HomeDesigner.': 'HomeDesigner를 지원해 주셔서 감사합니다.',

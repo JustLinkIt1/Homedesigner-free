@@ -107,6 +107,8 @@ export interface CanvasColors {
   /** Crisp outline around the wall body — gives each wall a defined, beveled edge. */
   wallEdge: string;
   labelInk: string;
+  areaInk: string;
+  roomPlate: string;
   furnitureOutline: string;
   dimensionInk: string;
   dimensionText: string;
@@ -119,8 +121,8 @@ export interface CanvasColors {
 }
 
 const LIGHT: CanvasColors = {
-  gridMinor: '#e4e4dd',
-  gridMajor: '#d2d2c9',
+  gridMinor: '#e8e9e7',
+  gridMajor: '#d1d6d8',
   underlayFill: 'rgba(84,96,120,0.2)',
   underlayLine: 'rgba(52,62,84,0.72)',
   underlayHalo: 'rgba(255,255,255,0.55)',
@@ -130,6 +132,8 @@ const LIGHT: CanvasColors = {
   wallBody: '#39414e',
   wallEdge: '#1d232d',
   labelInk: '#0e1014',
+  areaInk: '#405e66',
+  roomPlate: 'rgba(255,255,255,0.94)',
   furnitureOutline: '#00000033',
   dimensionInk: '#7c8493',
   dimensionText: '#3f4753',
@@ -141,8 +145,8 @@ const LIGHT: CanvasColors = {
 };
 
 const DARK: CanvasColors = {
-  gridMinor: '#22252c',
-  gridMajor: '#2c303a',
+  gridMinor: '#1e2129',
+  gridMajor: '#292f39',
   underlayFill: 'rgba(150,162,186,0.2)',
   underlayLine: 'rgba(196,206,226,0.75)',
   underlayHalo: 'rgba(8,11,18,0.5)',
@@ -152,6 +156,8 @@ const DARK: CanvasColors = {
   wallBody: '#aeb5c2',
   wallEdge: '#5b6474',
   labelInk: '#e2e6ed',
+  areaInk: '#b5d8db',
+  roomPlate: 'rgba(21,29,39,0.93)',
   furnitureOutline: '#ffffff2e',
   dimensionInk: '#8b93a1',
   dimensionText: '#e7ebf1',

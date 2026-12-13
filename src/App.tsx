@@ -60,6 +60,7 @@ import { accountsAvailable } from './lib/platform';
 //  - PhotoMode pulls in the GPU path tracer
 const loadScene3D = () => import('./components/Viewer3D/Scene3D');
 const Scene3D = lazy(loadScene3D);
+const RoomPlanner = lazy(() => import('./components/RoomPlanner'));
 const ImportDialog = lazy(() => import('./components/ImportDialog'));
 const PhotoMode = lazy(() => import('./components/Viewer3D/PhotoMode'));
 const AiRenderDialog = lazy(() => import('./components/AiRenderDialog'));
@@ -147,6 +148,8 @@ export default function App() {
   const [showList, setShowList] = useState(false);
   const [photoMode, setPhotoMode] = useState(false);
   const [aiRenderOpen, setAiRenderOpen] = useState(false);
+  const [reference, setReference] = useState<import('./lib/walkPhotos').WalkPhoto>();
+  const closeRender = () => { setAiRenderOpen(false); setReference(undefined); };
   const [aiDesignOpen, setAiDesignOpen] = useState(false);
   const [aiPlanOpen, setAiPlanOpen] = useState(false);
   const [aiChatOpen, setAiChatOpen] = useState(false);
@@ -273,8 +276,13 @@ export default function App() {
   };
 
   // Keep latest UI state for the hardware back-button handler.
-  const stateRef = useRef({ photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings });
-  stateRef.current = { photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings };
+  const rooms = useDesign(s => s.rooms);
+  const plannable = useMemo(() => rooms.filter(r => !r.outdoor && r.points.length >= 3), [rooms]);
+  const [plannerId, setPlannerId] = useState('');
+  const plannerRoom = plannable.find(r => r.id === plannerId);
+  const closePlanner = () => { setPlannerId(''); useDesign.getState().clearSelection(); };
+  const stateRef = useRef({ plannerRoom, photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings });
+  stateRef.current = { plannerRoom, photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings };
 
   // Going home: capture the plan synchronously (the canvas may unmount right
   // after), switch screens immediately so the tap feels instant, and finish
@@ -418,14 +426,18 @@ export default function App() {
         setShowSettings(false);
         return true;
       }
+      if (st.plannerRoom) { closePlanner(); return true; }
+      if (st.aiRenderOpen) { closeRender(); return true; }
       if (st.walkMode) {
+        const close = document.querySelector<HTMLButtonElement>('.close-gallery') ?? document.querySelector<HTMLButtonElement>('.close-camera');
+        if (close) { close.click(); return true; }
         setWalkMode(false);
         return true;
       }
       if (st.aiPlanOpen) { setAiPlanOpen(false); return true; }
       if (st.aiChatOpen) { setAiChatOpen(false); return true; }
       if (st.aiDesignOpen) { setAiDesignOpen(false); return true; }
-      if (st.aiRenderOpen) { setAiRenderOpen(false); return true; }
+
       if (st.photoMode) {
         setPhotoMode(false);
         return true;
@@ -587,9 +599,13 @@ export default function App() {
     );
   }
 
+  if (plannerRoom) return <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}>
+    <RoomPlanner room={plannerRoom} rooms={plannable} choose={setPlannerId} close={closePlanner} webgl={webglOk} />
+  </Suspense>;
+
   return (
     <div
-      className="app"
+      className={walkMode ? 'app walking' : 'app'}
       style={{
         // How far the toast must sit above the bottom edge. A delete raises a
         // 6s Undo toast at 132px, which lands INSIDE the Objects sheet (58vh)
@@ -668,6 +684,7 @@ export default function App() {
           ) : (
             <Suspense fallback={<div className="stage-loading"><span className="spin" /> {t('Loading 3D…')}</div>}>
               <Scene3D
+                onRender={photo => { setReference(photo); setAiRenderOpen(true); }}
                 onEditSelection={() => {
                   setDrawer('props');
                 }}
@@ -1070,6 +1087,10 @@ export default function App() {
                 </div>
               </div>
               <div className="render-actions">
+                {walls.length > 0 && <button className="walk-start" aria-label={t('Walk through')}
+                  onClick={() => { setViewOpen(false); setDrawer(null); setWalkMode(true); }}>
+                  <Footprints size={18} /><span>{t('Walk through')}</span>
+                </button>}
                 <button
                   className={`render-btn objects3d-btn ${tool === 'furniture' ? 'active' : ''}`}
                   onClick={() => {
@@ -1154,7 +1175,17 @@ export default function App() {
               top-left floor pills on phones (tester screenshot, v1.0.53). */}
           {!walkMode && !drawing &&
             !(view === '2d' && (tool === 'wall' || tool === 'halfWall' || tool === 'fence' || tool === 'room' || tool === 'shape' || tool === 'kitchen') && !tipsDismissed) && (
-            <FloorSwitcher variant="floating" />
+            <>
+              <FloorSwitcher variant="floating" />
+              {plannable.length > 0 && !pendingFurnitureType && !drawer && tool === 'select' && (
+                <button className="room-launch" onClick={() => {
+                  const target = plannable.find(r => selection.kind === 'room' && r.id === selection.id) ?? plannable[0];
+                  useDesign.getState().clearSelection();
+                  setViewOpen(false);
+                  setPlannerId(target.id);
+                }}><Sofa size={17} />{t('Room planner')}</button>
+              )}
+            </>
           )}
           {/* Phones: the one standing way into Pro from inside the editor. The
               toolbar scrolls there, so it lives on the canvas corner instead. */}
@@ -1282,7 +1313,7 @@ export default function App() {
           <PhotoMode onClose={() => setPhotoMode(false)} />
         </Suspense>
       )}
-      {aiRenderOpen && <Suspense fallback={null}><AiRenderDialog onClose={() => setAiRenderOpen(false)} /></Suspense>}
+      {aiRenderOpen && <Suspense fallback={null}><AiRenderDialog initialPhoto={reference} onClose={closeRender} /></Suspense>}
       {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} onAiChat={() => { setAiDesignOpen(false); trackEvent('ai_chat_opened', 'card'); setAiChatOpen(true); }} /></Suspense>}
       {aiChatOpen && <Suspense fallback={null}><AiChatDialog onClose={() => setAiChatOpen(false)} /></Suspense>}
       {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
