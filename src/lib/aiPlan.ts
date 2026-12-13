@@ -445,6 +445,8 @@ export function blueprintToSnapshot(
   plan: Blueprint,
   opts: {
     allowPro: boolean;
+    /** An explicit arrangement from the website's local room planner. */
+    groundFurniture?: FurnitureItem[];
     floorName?: (english: string) => string;
     /** Outside wall finish and roof; a plain render and slate when not given. */
     exterior?: { color: string; material?: string };
@@ -472,7 +474,8 @@ export function blueprintToSnapshot(
     floors.push({ id, name: opts.floorName ? opts.floorName(name) : name, elevation: level * STOREY_RISE });
     floorGeom[id] = {
       walls, rooms, openings, background: null,
-      furniture: plan.furnished ? furnishFloor(floor, opts.allowPro, level < plan.floors.length - 1) : [],
+      furniture: level === 0 && opts.groundFurniture ? opts.groundFurniture
+        : plan.furnished ? furnishFloor(floor, opts.allowPro, level < plan.floors.length - 1) : [],
     };
   });
   const ground = floorGeom[floors[0].id];

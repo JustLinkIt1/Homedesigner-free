@@ -692,6 +692,7 @@ export const ZH: Record<string, string> = {
   'Previous page': '上一页',
   'Next page': '下一页',
   'No walls detected — try turning off Auto and lowering Min length, or raise Sensitivity.': '未检测到墙 — 请关闭自动并降低最小长度，或提高灵敏度。',
+  'Try a sample PDF': '试用示例 PDF',
   'Drop a file here': '将文件拖放到此处',
   'or click to browse': '或点击浏览',
   'PDF & images → traced over with auto wall detection.': 'PDF 和图片 → 自动检测墙体并描摹。',

@@ -280,6 +280,19 @@ export default function ProjectsScreen({
     .map((key) => ways.find((w) => w.key === key))
     .filter((w): w is StartWay => !!w);
 
+  // Use the ordinary gated import path for visitors from the file guides.
+  // With existing work, let the user choose before starting another project.
+  const startImport = ways.find(w => w.key === '__import')?.onClick;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('start') !== 'import' || url.searchParams.has('plan') ||
+        url.searchParams.has('buy') || url.hash) return;
+    url.searchParams.delete('start');
+    window.history.replaceState(null, '', url.pathname + url.search);
+    if (projects.listProjects().length) setStartOpen(true);
+    else startImport?.();
+  }, [startImport]);
+
   /** Where a news article's button or "Try it" row leads. */
   const followTarget = (target: FeedTarget) => {
     trackHomeAction(target);

@@ -1,0 +1,2 @@
+# PDF cross-reference offsets must survive Windows checkouts byte for byte.
+/public/*.pdf binary

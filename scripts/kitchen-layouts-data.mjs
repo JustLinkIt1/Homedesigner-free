@@ -9,12 +9,13 @@
 // units"; K3 en drops "dishwasher door,"; K5's free-island text depends on the
 // 3D check (K5_FREE_ISLAND_OK below).
 //
-// The buttons open the empty kitchens in tools/kitchen-layouts/ (made by
+// The secondary buttons open the empty kitchens in tools/kitchen-layouts/ (made by
 // tools/kitchen-layouts/build-kitchen-plans.mjs) at /app/?plan=<id>, ids from
 // tools/kitchen-layouts/ids.json. English pages have a metric and a feet room,
 // separate rooms, never conversions; French and German pages use the metric one.
 // The pictures are /assets/kitchen-layouts/<slug>-3d.webp and <slug>-plan.webp,
-// rendered from tools/kitchen-layouts/render/<slug>.json; their pixel sizes are
+// rendered from tools/kitchen-layouts/render/<slug>.json, which also supplies
+// the app's local #kitchen=<slug> furnished project. Pixel sizes are
 // in tools/kitchen-layouts/image-sizes.json (set them to the real files' sizes
 // when the renders land).
 import { readFileSync } from 'node:fs';
@@ -43,25 +44,28 @@ const SIZES = JSON.parse(readFileSync(resolve(root, 'tools/kitchen-layouts/image
 /** Shared strings (copy B1-B4) and the picture caption (copy note 5). */
 export const KITCHEN_UI = {
   en: {
-    button: 'Open this kitchen size in the editor',
-    under: 'Opens a room of this size. You place the units yourself.',
+    furnished: 'Edit the pictured kitchen',
+    button: 'Empty room',
+    under: 'Start in 3D with the cabinets and appliances in place, or arrange an empty room in 2D.',
     proNote: 'Marked items are Pro. Everything else on this page is free.',
     back: 'All kitchen layouts',
-    caption: 'Example arrangement. The editor opens the empty room.',
+    caption: 'The furnished layout opens with these units in place.',
   },
   fr: {
-    button: "Ouvrir cette taille de cuisine dans l’éditeur",
-    under: 'Ouvre une pièce de cette taille. Vous placez les meubles vous-même.',
+    furnished: 'Modifier la cuisine illustrée',
+    button: 'Pièce vide',
+    under: 'Ouvrez la cuisine équipée en 3D ou aménagez une pièce vide en 2D.',
     proNote: 'Les éléments marqués sont Pro. Tout le reste de cette page est gratuit.',
     back: 'Toutes les implantations de cuisine',
-    caption: "Exemple d’aménagement. L’éditeur ouvre la pièce vide.",
+    caption: 'Retrouvez ces meubles dans la cuisine équipée.',
   },
   de: {
-    button: 'Diese Küchengröße im Editor öffnen',
-    under: 'Öffnet einen Raum in dieser Größe. Die Schränke stellst du selbst.',
+    furnished: 'Abgebildete Küche bearbeiten',
+    button: 'Leerer Raum',
+    under: 'Öffne die eingerichtete Küche in 3D oder plane einen leeren Raum in 2D.',
     proNote: 'Markierte Elemente sind Pro. Alles andere auf dieser Seite ist kostenlos.',
     back: 'Alle Küchenformen',
-    caption: 'Beispiel-Einrichtung. Der Editor öffnet den leeren Raum.',
+    caption: 'Die eingerichtete Küche öffnet sich mit diesen Möbeln.',
   },
 };
 

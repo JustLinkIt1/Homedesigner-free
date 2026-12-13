@@ -758,6 +758,7 @@ export const TR: Record<string, string> = {
   'Previous page': 'Önceki sayfa',
   'Next page': 'Sonraki sayfa',
   'No walls detected — try turning off Auto and lowering Min length, or raise Sensitivity.': 'Duvar algılanamadı — Otomatiği kapatıp Min uzunluğu düşürün veya hassasiyeti artırın.',
+  'Try a sample PDF': 'Örnek PDF dene',
   'Drop a file here': 'Dosyayı buraya bırakın',
   'or click to browse': 'veya göz atmak için tıklayın',
   'PDF & images → traced over with auto wall detection.': 'PDF ve görseller → otomatik duvar algılama ile çizilir.',

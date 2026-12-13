@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { KITCHEN_LAYOUTS, KITCHEN_CODES } from '../scripts/kitchen-layouts-data.mjs';
 
 const root = resolve(import.meta.dirname, '../site-dist');
 const origin = 'https://homedesignerapp.com';
@@ -46,6 +47,20 @@ for (const [url, html] of pages) {
 for (const path of ['/bedroom-planner/', '/living-room-layout/', '/dwg-to-3d/']) {
   assert(linked.has(path) && urls.has(origin + path), `unlisted guide ${path}`);
 }
+for (const path of ['/room-planner/', '/de/raumplaner/', '/fr/amenagement-interieur/', '/es/planificador-de-habitaciones/']) {
+  const html = pages.get(origin + path);
+  assert(html.includes('data-open') && html.includes('/assets/room-starter.js'), `missing planner on ${path}`);
+}
+for (const layout of KITCHEN_LAYOUTS) {
+  for (const language of KITCHEN_CODES) {
+    const { path, buttons } = layout[language];
+    const html = pages.get(origin + path);
+    assert(html.includes('#kitchen=' + layout.slug), `missing furnished kitchen on ${path}`);
+    for (const { href } of buttons) assert(html.includes(href), `missing empty kitchen on ${path}`);
+  }
+}
+assert(read('app/sample-floor-plan.pdf').startsWith('%PDF-'));
+assert(pages.get(origin + '/pdf-floor-plan-to-3d/').includes('/app/sample-floor-plan.pdf'));
 const home = pages.get(origin + '/');
 assert.equal(home.match(/utm_campaign=home-hero"/g)?.length, 1);
 for (const path of ['/upload-floor-plan-free/', '/pdf-floor-plan-to-3d/', '/dxf-to-3d/', '/dwg-to-3d/', '/floor-plan-maker/']) {

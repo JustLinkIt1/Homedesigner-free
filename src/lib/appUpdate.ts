@@ -88,14 +88,10 @@ export function isNewer(candidate: string, current: string): boolean {
   return false;
 }
 
-/** Where `version.json` lives, relative to the running bundle. */
+/** The version file is beside the app entry, outside versioned asset folders.
+ *  Alternate entries (e.g. /community/) set <base href="/app/">. */
 function manifestUrl(): string {
-  // import.meta.url points at the hashed chunk in /assets, so go up one level.
-  try {
-    return new URL('../version.json', import.meta.url).href;
-  } catch {
-    return 'version.json';
-  }
+  return new URL('version.json', document.baseURI).href;
 }
 
 async function checkWeb(): Promise<void> {

@@ -53,7 +53,7 @@ export function guideContent(page) {
         <h1>${page.heading}</h1>
         <p class="sub">${page.intro}</p>
 ${cad ? '' : roomTool(page)}
-        <div class="ctas"><a class="btn primary" href="/app/?utm_source=seo&amp;utm_campaign=${page.slug}">${cad ? 'Open the editor to import DWG' : 'Draw your own room free'} →</a></div>
+        <div class="ctas"><a class="btn primary" href="/app/?utm_source=seo&amp;utm_campaign=${page.slug}${cad ? '&amp;start=import' : ''}">${cad ? 'Open the editor to import DWG' : 'Draw your own room free'} →</a></div>
       </div>
     </section>
     <section class="block band">
@@ -90,6 +90,14 @@ function example(id, title, lead, content) {
 
 export function topicExample(slug, picture) {
   switch (slug) {
+    case 'pdf-floor-plan-to-3d':
+      return example('sample-pdf', 'Try a three-room example',
+        'Use the sample to trace a living room, bedroom and study. The full sheet is 12 m wide including the margins. The long outside wall measures 10 m between corners.',
+        steps([
+          ['Open the sample', 'Open the importer in an empty project and choose Try a sample PDF. The included file loads at the correct scale.'],
+          ['Check the preview', 'Look for the three openings, including the entrance at the bottom left. Check the dividing wall between the bedroom and study.'],
+          ['Trace the walls', 'Confirm the trace, inspect the room boundaries in 2D and switch to 3D. Try adding a sofa along the long living room wall.'],
+        ]) + '<div class="guide-links"><a href="/app/?start=import&amp;utm_source=seo&amp;utm_campaign=pdf-sample">Open the importer →</a><a href="/app/sample-floor-plan.pdf" download>Download the sample PDF</a></div>');
     case 'room-planner':
       return example('bedroom', 'Two layouts for a 12 × 12 ft bedroom',
         'Keep the door and wardrobe fixed. In both plans the 60 × 80 in bed leaves 64 in at the foot. The blue line shows the gap beside the wardrobe.',
@@ -99,7 +107,7 @@ export function topicExample(slug, picture) {
           <div class="guide-links"><a href="/bedroom-planner/">Free bedroom planner</a><a href="/living-room-layout/">Compare living room furniture layouts</a></div>`);
     case 'kitchen-planner':
       return example('kitchens', 'Which kitchen layout fits?',
-        'Each example opens an empty room at the shown size. Use the pictures as a guide while you place the cabinets.',
+        'Edit the furnished metric kitchen in 3D or start with an empty room in feet. The clearance examples use the empty room sizes.',
         `<div class="compare">${[
           ['galley-kitchen', 'Galley', 'Two 24 in deep runs along the long walls leave a 48 in aisle. Try standing at the sink while someone passes behind you.'],
           ['l-shaped-kitchen', 'L-shaped', 'With 24 in deep cabinets on two adjacent walls, the open rectangle is 10 × 8 ft. Try a small table before adding more cabinets.'],
@@ -108,7 +116,7 @@ export function topicExample(slug, picture) {
           const size = layout.en.buttons.find(b => b.label.endsWith('ft'));
           return `<figure>${picture(layout.images.view3d, name + ' kitchen arrangement in 3D')}
             <figcaption><b>${name} · ${size.label}</b><br>${copy}
-              <div class="guide-links"><a href="${size.href}&amp;utm_source=seo&amp;utm_campaign=${key}">Open ${size.label} room →</a><a href="${layout.en.path}">${name} guide</a></div>
+              <div class="guide-links"><a href="/app/?utm_source=seo&amp;utm_campaign=${key}-3d#kitchen=${key}">Edit furnished kitchen · ${layout.en.buttons[0].label} →</a><a href="${size.href}&amp;utm_source=seo&amp;utm_campaign=${key}">Empty ${size.label} room</a><a href="${layout.en.path}">${name} guide</a></div>
             </figcaption></figure>`;
         }).join('')}</div>`);
     case 'floor-plan-maker':

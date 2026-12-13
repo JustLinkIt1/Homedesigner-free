@@ -692,6 +692,7 @@ export const JA: Record<string, string> = {
   'Previous page': '前のページ',
   'Next page': '次のページ',
   'No walls detected — try turning off Auto and lowering Min length, or raise Sensitivity.': '壁が検出されません — 自動をオフにして最小長を下げるか、感度を上げてください。',
+  'Try a sample PDF': 'サンプル PDF を試す',
   'Drop a file here': 'ここにファイルをドロップ',
   'or click to browse': 'またはクリックして選択',
   'PDF & images → traced over with auto wall detection.': 'PDF・画像 → 壁を自動検出してトレース。',

@@ -308,15 +308,18 @@ export default function App() {
   // refresh does not ask again; after a network failure it stays, so a refresh
   // retries. The plan code is loaded on demand: most visits carry no link.
   useEffect(() => {
-    if (!new URLSearchParams(window.location.search).has('plan')) return;
+    const starterHash = /^(#room=|#kitchen=)/.test(window.location.hash) ? window.location.hash : '';
+    if (!starterHash && !new URLSearchParams(window.location.search).has('plan')) return;
     let cancelled = false;
     void (async () => {
       const [{ sharedPlanId, fetchSharedPlan, sharedPlanView }, { blueprintToSnapshot }] = await Promise.all([
         import('./lib/sharedPlan'),
         import('./lib/aiPlan'),
       ]);
-      const id = sharedPlanId(window.location.search);
-      const result = id ? await fetchSharedPlan(id) : ({ ok: false, reason: 'gone' } as const);
+      const starter = starterHash ? (await import('./lib/starterPlan')).starterPlan(starterHash) : null;
+      const id = !starterHash && sharedPlanId(window.location.search);
+      const result = starter ? { ok: true as const, plan: starter.plan }
+        : id ? await fetchSharedPlan(id) : ({ ok: false, reason: 'gone' } as const);
       if (cancelled) return;
       if (!result.ok && result.reason === 'failed') {
         toast.error(translate('Could not load the shared plan. Check your connection and open the link again.'));
@@ -325,7 +328,7 @@ export default function App() {
       const params = new URLSearchParams(window.location.search);
       params.delete('plan');
       const query = params.toString();
-      window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${window.location.hash}`);
+      window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${starterHash ? '' : window.location.hash}`);
       if (!result.ok) {
         toast.error(translate('This plan link has expired or was removed.'));
         return;
@@ -333,8 +336,22 @@ export default function App() {
       const { blueprint, exterior, roof, units: planUnits } = result.plan;
       const pro = useProStore.getState().isPro;
       const design = useDesign.getState();
-      const hasWork = Object.values(design.floorGeom).some((geom) => geom.walls.length || geom.rooms.length || geom.furniture.length);
-      if (projects.listProjects().length === 0 || !projects.getActiveId()) {
+      const snapshot = blueprintToSnapshot(blueprint, {
+        allowPro: pro,
+        floorName: (name) => (name === 'Upper floor 2' ? `${translate('Upper floor')} 2` : translate(name)),
+        exterior, roof, groundFurniture: starter?.furniture,
+      });
+      const active = projects.getActiveId();
+      const empty = starter && projects.emptyOwnProjectId(design);
+      // Only a clearly identified active project may be replaced. Do not
+      // overwrite samples, underlays, or another project selected mid-prompt.
+      if (starter && !pro && projects.nextProjectNeedsPro() && !empty &&
+          (!active || projects.soleOwnProjectId() !== active)) {
+        requirePro('projects', 'projects:new');
+        return;
+      }
+      const hasWork = starter ? !empty : !projects.isEmptyDesign(design);
+      if ((starter && !projects.nextProjectNeedsPro()) || projects.listProjects().length === 0 || !active) {
         projects.createProject(blueprint.title);
       } else if (hasWork) {
         if (pro) {
@@ -346,16 +363,15 @@ export default function App() {
             translate('The shared plan will replace the plan you have now. With Pro it opens as a new project and you keep both.'),
             { confirmLabel: translate('Replace'), danger: true },
           );
-          if (!ok || cancelled) return;
+          if (!ok || cancelled || active !== projects.getActiveId()) return;
         }
       }
-      useDesign.getState().loadSnapshot(blueprintToSnapshot(blueprint, {
-        allowPro: pro,
-        floorName: (name) => (name === 'Upper floor 2' ? `${translate('Upper floor')} 2` : translate(name)),
-        exterior,
-        roof,
-      }));
+      if (starter && active && active === projects.getActiveId()) projects.resetProjectCard(active, blueprint.title);
+      useDesign.getState().loadSnapshot(snapshot);
       useDesign.getState().setDollhouse(false);
+      // Frame single-room website projects on the furniture, with the
+      // room editing controls ready. Done returns to the whole building.
+      if (starter) setPlannerId(snapshot.rooms[0].id);
       // A plan drawn from someone's own measurements says which units they
       // used, so their sizes read the way they wrote them.
       if (planUnits) useDesign.getState().setUnits(planUnits);

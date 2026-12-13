@@ -24,6 +24,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#0a0d14" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/room-starter.css" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HomeDesigner","item":"https://homedesignerapp.com/"},{"@type":"ListItem","position":2,"name":"Room planner","item":"https://homedesignerapp.com/room-planner/"}]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"en","mainEntity":[{"@type":"Question","name":"Is the room planner free?","acceptedAnswer":{"@type":"Answer","text":"Yes. You can draw a room, furnish it and view it in 3D for free, on Android and in the web app. HomeDesigner Pro adds the complete catalog, several storeys, PDF export, watermark-free images and unlimited saved projects."}},{"@type":"Question","name":"Which rooms can I plan?","acceptedAnswer":{"@type":"Answer","text":"Any room. The catalog has furniture for the living room, bedroom, bathroom, kitchen and office, as well as lighting and garden furniture."}},{"@type":"Question","name":"Is the furniture to scale?","acceptedAnswer":{"@type":"Answer","text":"Yes. The room is drawn with real measurements, and every piece of furniture has a real size that you can change, so the layout on screen matches the room."}},{"@type":"Question","name":"Do I need an account?","acceptedAnswer":{"@type":"Answer","text":"No. You can start without an account, and designs are saved on your device. Sign in with Google if you want to sync projects across devices."}}]}</script>
 </head>
@@ -51,13 +52,49 @@
       <div class="wrap">
         <p class="crumbs"><a href="/">HomeDesigner</a> › Room planner</p>
         <h1>Free room planner<br /><span class="accent">to furnish any room to scale</span></h1>
-        <p class="sub">Draw the room with its real measurements, move the furniture around until the layout works, and look at the result in 3D. For a living room, bedroom, bathroom or office.</p>
+        <p class="sub">Draw the room with its real measurements, move the furniture around until the layout works, and look at the result in 3D. For a living room, bedroom, bathroom or office.</p><section class="starter" hidden aria-labelledby="fit-title">
+    <div class="starter-head">
+      <h2 id="fit-title">Will your furniture fit?</h2>
+      <div class="starter-tabs"><button data-kind="bedroom">Bedroom</button><button data-kind="living">Living room</button></div>
+    </div>
+    <div class="starter-body">
+      <div class="starter-board">
+        <svg tabindex="0" role="group" aria-label="Room · Move" aria-describedby="fit-hint" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="starter-options">
+        <div class="starter-line"><strong>Inside dimensions</strong>
+          <select aria-label="Units"><option value="in">in</option><option value="cm">cm</option></select>
+        </div>
+        <fieldset><legend>Room</legend>
+    <label>Width<input type="number" step="any" inputmode="decimal" required data-dim="room-width"></label>
+    <label>Depth<input type="number" step="any" inputmode="decimal" required data-dim="room-depth"></label>
+  </fieldset>
+        <p class="starter-area"><strong data-area></strong> Inside area · The editor measures to wall centres.</p>
+        <div class="starter-line">
+          <select aria-label="Select furniture" class="starter-pick">
+            <option value="bed_double">Bed</option><option value="wardrobe">Wardrobe</option>
+            <option value="sofa">Sofa</option><option value="coffee_table">Table</option><option value="tv_stand">TV unit</option>
+          </select>
+          <button data-rotate>↻ Rotate</button>
+        </div>
+        <fieldset><legend>Furniture</legend>
+    <label>Width<input type="number" step="any" inputmode="decimal" required data-dim="piece-width"></label>
+    <label>Depth<input type="number" step="any" inputmode="decimal" required data-dim="piece-depth"></label>
+  </fieldset>
+        <p id="fit-hint">Drag a piece or select it and use the arrow keys. Blue lines show gaps to the next item or wall.</p>
+        <p data-warning role="status" hidden>Leave space for the door and other pieces.</p>
+        <a class="btn primary" data-open>Open my room in 3D →</a>
+        <button data-reset>Reset</button>
+      </div>
+    </div>
+  </section>
+  <script type="module" src="/assets/room-starter.js"></script>
         <div class="ctas">
           <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Droom-planner%26utm_campaign%3Droom-planner" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play"><img class="play-badge" src="/assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" /></a>
           <a class="btn primary" href="/app/?utm_source=seo&amp;utm_campaign=room-planner">Try it in your browser →</a>
         </div>
 <div class="guide-links"><a href="#bedroom">Compare two 12 × 12 ft bedroom layouts ↓</a></div>
-        <div class="hero-shot"><img src="/assets/interior-3d.webp" alt="A home in 3D seen from above with the roof off, showing a furnished living room, dining area and kitchen" width="981" height="782" /></div>
+        <div class="hero-shot"><img src="/assets/interior-3d.webp" alt="A home in 3D seen from above with the roof off, showing a furnished living room, dining area and kitchen" width="981" height="782" loading="lazy" /></div>
       </div>
     </section>
     <section class="block band guide" id="bedroom">

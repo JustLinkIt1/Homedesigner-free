@@ -3,16 +3,16 @@
 //   node tools/kitchen-layouts/build-kitchen-plans.mjs
 //
 // tools/kitchen-layouts/<slug>-metric.json and <slug>-feet.json are what the
-// "Open this kitchen size" buttons open: one empty kitchen of the example size,
+// "Empty room" buttons open: one empty kitchen of the example size,
 // its walls, one door (`entrance`, so tools/check-plan.mjs passes) and one window, `furnished: false`. Shared plans keep rooms
 // and openings only (tools/share-plan.mjs), so the pictured units are not in
-// them, and the page says so ("You place the units yourself."). English pages
+// them. The primary button opens the furnished local preset instead. English pages
 // have a metric and a feet room (separate rooms, never conversions); fr/de pages
 // use the metric one. The share ids are fixed in ids.json; the SQL is made with
 //   node tools/share-plan.mjs tools/kitchen-layouts/<slug>-metric.json --id <id> --days 3650
 //
 // tools/kitchen-layouts/render/<slug>.json is the metric room WITH the example
-// arrangement, for the 3D and 2D pictures only. Free catalog items only
+// arrangement, for the 3D and 2D pictures and the local preset. Free catalog items only
 // (src/data/furnitureCatalog.ts): kitchen_base_cabinet, kitchen_sink, stove,
 // fridge; the island page's island is base cabinets back to back.
 // `furniture` items use the app's FurnitureItem fields: `type`, centre `x`/`y`

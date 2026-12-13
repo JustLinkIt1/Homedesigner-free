@@ -25,6 +25,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#0a0d14" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/room-starter.css" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HomeDesigner","item":"https://homedesignerapp.com/fr/"},{"@type":"ListItem","position":2,"name":"Aménagement","item":"https://homedesignerapp.com/fr/amenagement-interieur/"}]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"fr","mainEntity":[{"@type":"Question","name":"Le planificateur de pièces est-il gratuit ?","acceptedAnswer":{"@type":"Answer","text":"Oui. Vous pouvez dessiner une pièce, la meubler et la voir en 3D gratuitement, sur Android et dans l’appli web. HomeDesigner Pro ajoute le catalogue complet, plusieurs étages, l’export PDF, des images sans filigrane et un nombre illimité de projets enregistrés."}},{"@type":"Question","name":"Quelles pièces puis-je aménager ?","acceptedAnswer":{"@type":"Answer","text":"Toutes. Le catalogue propose des meubles pour le salon, la chambre, la salle de bain, la cuisine et le bureau, ainsi que des luminaires et du mobilier de jardin."}},{"@type":"Question","name":"Les meubles sont-ils à l’échelle ?","acceptedAnswer":{"@type":"Answer","text":"Oui. La pièce est dessinée avec ses mesures réelles et chaque meuble a une taille réelle que vous pouvez modifier : l’agencement à l’écran correspond donc à la pièce."}},{"@type":"Question","name":"Faut-il créer un compte ?","acceptedAnswer":{"@type":"Answer","text":"Non. Vous pouvez commencer sans compte, et vos projets sont enregistrés sur l’appareil. Connectez-vous avec Google si vous voulez synchroniser vos projets entre vos appareils."}}]}</script>
 </head>
@@ -51,12 +52,48 @@
       <div class="wrap">
         <p class="crumbs"><a href="/fr/">HomeDesigner</a> › Aménagement</p>
         <h1>Planificateur de pièces gratuit<br /><span class="accent">pour aménager chaque pièce à l’échelle</span></h1>
-        <p class="sub">Dessinez la pièce avec ses vraies dimensions, déplacez les meubles jusqu’à trouver le bon agencement, puis regardez le résultat en 3D. Pour un salon, une chambre, une salle de bain ou un bureau.</p>
+        <p class="sub">Dessinez la pièce avec ses vraies dimensions, déplacez les meubles jusqu’à trouver le bon agencement, puis regardez le résultat en 3D. Pour un salon, une chambre, une salle de bain ou un bureau.</p><section class="starter" hidden aria-labelledby="fit-title">
+    <div class="starter-head">
+      <h2 id="fit-title">Vos meubles vont-ils rentrer ?</h2>
+      <div class="starter-tabs"><button data-kind="bedroom">Chambre</button><button data-kind="living">Salon</button></div>
+    </div>
+    <div class="starter-body">
+      <div class="starter-board">
+        <svg tabindex="0" role="group" aria-label="Pièce · Déplacer" aria-describedby="fit-hint" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="starter-options">
+        <div class="starter-line"><strong>Dimensions intérieures</strong>
+          <select aria-label="Unité"><option value="in">po</option><option value="cm">cm</option></select>
+        </div>
+        <fieldset><legend>Pièce</legend>
+    <label>Largeur<input type="number" step="any" inputmode="decimal" required data-dim="room-width"></label>
+    <label>Profondeur<input type="number" step="any" inputmode="decimal" required data-dim="room-depth"></label>
+  </fieldset>
+        <p class="starter-area"><strong data-area></strong> Surface intérieure · L’éditeur mesure jusqu’au milieu des murs.</p>
+        <div class="starter-line">
+          <select aria-label="Choisir un meuble" class="starter-pick">
+            <option value="bed_double">Lit</option><option value="wardrobe">Armoire</option>
+            <option value="sofa">Canapé</option><option value="coffee_table">Table</option><option value="tv_stand">Meuble TV</option>
+          </select>
+          <button data-rotate>↻ Pivoter</button>
+        </div>
+        <fieldset><legend>Meubles</legend>
+    <label>Largeur<input type="number" step="any" inputmode="decimal" required data-dim="piece-width"></label>
+    <label>Profondeur<input type="number" step="any" inputmode="decimal" required data-dim="piece-depth"></label>
+  </fieldset>
+        <p id="fit-hint">Déplacez un meuble en le faisant glisser ou utilisez les flèches du clavier. Les traits bleus indiquent la distance au mur ou au meuble suivant.</p>
+        <p data-warning role="status" hidden>Laissez de la place pour la porte et les autres meubles.</p>
+        <a class="btn primary" data-open>Ouvrir ma pièce en 3D →</a>
+        <button data-reset>Réinitialiser</button>
+      </div>
+    </div>
+  </section>
+  <script type="module" src="/assets/room-starter.js"></script>
         <div class="ctas">
           <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=fr&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dfr-amenagement-interieur%26utm_campaign%3Dfr-amenagement-interieur" target="_blank" rel="noopener" aria-label="Télécharger HomeDesigner sur Google Play"><img class="play-badge" src="/assets/google-play-badge.png" alt="Disponible sur Google Play" width="734" height="219" /></a>
           <a class="btn primary" href="/app/">Essayer dans le navigateur →</a>
         </div>
-        <div class="hero-shot"><img src="/assets/interior-3d.webp" alt="Maison en 3D vue d’en haut, sans toit, avec un salon meublé, un coin repas et une cuisine" width="981" height="782" /></div>
+        <div class="hero-shot"><img src="/assets/interior-3d.webp" alt="Maison en 3D vue d’en haut, sans toit, avec un salon meublé, un coin repas et une cuisine" width="981" height="782" loading="lazy" /></div>
       </div>
     </section>
 

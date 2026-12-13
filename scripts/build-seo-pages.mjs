@@ -28,6 +28,8 @@
 // A translation never says more than the English page it translates.
 
 import { guides, guideContent, topicExample, guideLinks } from './search-guides.mjs';
+import { roomStarter } from './starter-widget.mjs';
+import { build } from 'esbuild';
 import { existsSync } from 'node:fs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
@@ -1445,7 +1447,7 @@ const img = (i, alt, lazy = true) =>
  * that language; every version lists all of them, itself included, and English
  * is x-default.
  */
-function head(code, { title, description, paths, jsonLd }) {
+function head(code, { title, description, paths, jsonLd, interactive }) {
   const lang = LANGS[code];
   const self = ORIGIN + paths[code];
   return `<head>
@@ -1468,7 +1470,7 @@ function head(code, { title, description, paths, jsonLd }) {
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#0a0d14" />
-  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/site.css" />${interactive ? '\n  <link rel="stylesheet" href="/assets/room-starter.css" />' : ''}
   ${ld(jsonLd)}
 </head>`;
 }
@@ -1580,6 +1582,7 @@ ${code === 'en' ? `      <a href="${FLOOR_PLANS_PATH}">${HOUSE_PLANS_NAV}</a>\n$
 }
 
 function renderTopic(topic, code) {
+  const interactive = topic.en.slug === 'room-planner';
   const { ui, colon } = LANGS[code];
   const page = topic[code];
   const paths = Object.fromEntries(CODES.filter((c) => has(topic, c)).map((c) => [c, topicPath(topic, c)]));
@@ -1606,7 +1609,7 @@ function renderTopic(topic, code) {
   ];
   return `<!doctype html>
 <html lang="${code}">
-${head(code, { title: page.title, description: page.description, paths, jsonLd })}
+${head(code, { title: page.title, description: page.description, paths, jsonLd, interactive })}
 <body>
 ${header(code, topic)}
 
@@ -1615,12 +1618,12 @@ ${header(code, topic)}
       <div class="wrap">
         <p class="crumbs"><a href="${homePath(code)}">HomeDesigner</a> › ${esc(page.nav)}</p>
         <h1>${esc(page.h1[0])}<br /><span class="accent">${esc(page.h1[1])}</span></h1>
-        <p class="sub">${esc(page.sub)}</p>
+        <p class="sub">${esc(page.sub)}</p>${interactive ? roomStarter(code) : ''}${topic.en.slug === 'kitchen-planner' && ['de', 'fr'].includes(code) ? furnishedLinks(code) : ''}
         <div class="ctas">
           ${playBadge(code, false)}
-          <a class="btn primary" href="/app/${code === 'en' ? `?utm_source=seo&amp;utm_campaign=${page.slug}` : ''}">${esc(ui.tryIt)}</a>
+          <a class="btn primary" href="/app/${code === 'en' ? `?utm_source=seo&amp;utm_campaign=${page.slug}` : ''}${['pdf-floor-plan-to-3d', 'dxf-to-3d'].includes(page.slug) ? '&amp;start=import' : ''}">${esc(ui.tryIt)}</a>
         </div>
-${code === 'en' ? guideLinks(page.slug) + '\n' : ''}        <div class="hero-shot">${img(topic.hero, page.heroAlt, false)}</div>
+${code === 'en' ? guideLinks(page.slug) + '\n' : ''}        <div class="hero-shot">${img(topic.hero, page.heroAlt, interactive)}</div>
       </div>
     </section>${code === 'en' ? topicExample(page.slug, fpImg) : ''}
 
@@ -1780,7 +1783,7 @@ const UPLOAD_FREE = {
   h1: ['Upload your floor plan free', 'and see it in 3D'],
   intro:
     "Have a floor plan as a PDF, a scan or a photo from your phone? Upload it to HomeDesigner and the walls are traced for you. Set the scale from one length you know, fix any wall with a tap, then walk through your home in 3D. It runs in your browser and on Android, and you don't need an account to start.",
-  cta: ['Upload a plan', '/app/?utm_source=seo&utm_campaign=upload-free'],
+  cta: ['Upload a plan', '/app/?utm_source=seo&utm_campaign=upload-free&start=import'],
   howTitle: 'How it works',
   steps: [
     ['Upload your plan', 'Choose a PDF, photo or DXF file. In the browser you can also open a DWG.'],
@@ -2449,6 +2452,13 @@ const klText = (code, v) => (code === 'fr' ? frenchSpacing(v) : v);
 const klDraft = (html) => (KITCHEN_LAYOUTS_DRAFT ? html.replace('<head>', '<head>\n  <meta name="robots" content="noindex" />') : html);
 const klPaths = (pick) => Object.fromEntries(KITCHEN_CODES.map((c) => [c, pick(c).path]));
 const KITCHEN_TOPIC = TOPICS.find((t) => t.en.slug === 'kitchen-planner');
+function furnishedLinks(code) {
+  const names = code === 'de' ? ['Kleine Küche', 'L-Küche'] : ['Petite cuisine', 'Cuisine en L'];
+  return `<div class="guide-links">${['small-kitchen', 'l-shaped-kitchen'].map((slug, i) => {
+    const size = KITCHEN_LAYOUTS.find(l => l.slug === slug)[code].buttons[0].label;
+    return `<a href="/app/?utm_source=seo&amp;utm_campaign=${slug}-${code}#kitchen=${slug}">${names[i]} · ${size} · 3D →</a>`;
+  }).join('')}</div>`;
+}
 const klPlannerLink = (code) => `<p><a href="${topicPath(KITCHEN_TOPIC, code)}">${esc(KITCHEN_TOPIC[code].nav)}</a></p>`;
 const klCards = (code, layouts) => `<div class="more">
           ${layouts.map((l) => { const p = klText(code, l[code]); return `<a href="${p.path}"><b>${esc(p.title)}</b><span>${esc(p.example)}</span></a>`; }).join('\n          ')}
@@ -2478,7 +2488,8 @@ ${header(code, null)}
         <p class="sub">${esc(page.example)}</p>
         <p class="lead" style="margin-left:auto;margin-right:auto">${esc(page.body)}</p>
         <div class="ctas">
-          ${page.buttons.map((b) => `<a class="btn primary" style="white-space:normal;text-align:center" href="${b.href}">${esc(label(b))}</a>`).join('\n          ')}
+          <a class="btn primary" style="white-space:normal" href="/app/?utm_source=seo&amp;utm_campaign=${layout.slug}-${code}#kitchen=${layout.slug}">${esc(ui.furnished)} · ${esc(page.buttons[0].label)}</a>
+          ${page.buttons.map((b) => `<a class="btn" style="white-space:normal;text-align:center" href="${b.href}">${esc(label(b))}</a>`).join('\n          ')}
         </div>
         <p class="sub">${esc(ui.under)}</p>
 ${page.proNote ? `        <p class="sub">${esc(ui.proNote)}</p>\n` : ''}      </div>
@@ -2614,6 +2625,11 @@ ${footer('en', paths)}
 `;
 }
 
+// Keep the measurement rules identical on the site and in the editor.
+await build({
+  entryPoints: [resolve(root, 'src/lib/starterRoom.ts')],
+  outfile: resolve(site, 'assets/room-layout.js'), format: 'esm', target: 'es2020',
+});
 const written = [];
 for (const guide of guides) {
   const path = `/${guide.slug}/`;

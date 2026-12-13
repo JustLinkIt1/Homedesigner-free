@@ -692,6 +692,7 @@ export const KO: Record<string, string> = {
   'Previous page': '이전 페이지',
   'Next page': '다음 페이지',
   'No walls detected — try turning off Auto and lowering Min length, or raise Sensitivity.': '벽이 감지되지 않음 — 자동을 끄고 최소 길이를 낮추거나 감도를 높이세요.',
+  'Try a sample PDF': '샘플 PDF 사용해 보기',
   'Drop a file here': '여기에 파일을 놓으세요',
   'or click to browse': '또는 클릭하여 찾아보기',
   'PDF & images → traced over with auto wall detection.': 'PDF 및 이미지 → 자동 벽 감지로 트레이스.',

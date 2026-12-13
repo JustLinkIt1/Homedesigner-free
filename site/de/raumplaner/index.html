@@ -25,6 +25,7 @@
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#0a0d14" />
   <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/room-starter.css" />
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HomeDesigner","item":"https://homedesignerapp.com/de/"},{"@type":"ListItem","position":2,"name":"Raumplaner","item":"https://homedesignerapp.com/de/raumplaner/"}]}</script>
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"de","mainEntity":[{"@type":"Question","name":"Ist der Raumplaner kostenlos?","acceptedAnswer":{"@type":"Answer","text":"Ja. Zimmer zeichnen, einrichten und in 3D ansehen ist kostenlos, in der Android-App und in der Web-App. HomeDesigner Pro bietet zusätzlich den kompletten Katalog, mehrere Etagen, PDF-Export, Bilder ohne Wasserzeichen und unbegrenzt viele gespeicherte Projekte."}},{"@type":"Question","name":"Welche Räume kann ich planen?","acceptedAnswer":{"@type":"Answer","text":"Jeden Raum. Der Katalog enthält Möbel für Wohnzimmer, Schlafzimmer, Bad, Küche und Büro sowie Leuchten und Gartenmöbel."}},{"@type":"Question","name":"Sind die Möbel maßstabsgetreu?","acceptedAnswer":{"@type":"Answer","text":"Ja. Der Raum wird mit echten Maßen gezeichnet, und jedes Möbelstück hat eine echte Größe, die du anpassen kannst. Die Aufteilung auf dem Bildschirm entspricht also dem Zimmer."}},{"@type":"Question","name":"Brauche ich ein Konto?","acceptedAnswer":{"@type":"Answer","text":"Nein. Du kannst ohne Konto starten, und deine Entwürfe werden auf dem Gerät gespeichert. Melde dich mit Google an, wenn du Projekte geräteübergreifend synchronisieren möchtest."}}]}</script>
 </head>
@@ -51,12 +52,48 @@
       <div class="wrap">
         <p class="crumbs"><a href="/de/">HomeDesigner</a> › Raumplaner</p>
         <h1>Kostenloser 3D-Raumplaner<br /><span class="accent">und Zimmerplaner</span></h1>
-        <p class="sub">Zeichne das Zimmer mit seinen echten Maßen, schiebe die Möbel, bis die Aufteilung passt, und sieh dir das Ergebnis in 3D an. Für Wohnzimmer, Schlafzimmer, Bad oder Büro.</p>
+        <p class="sub">Zeichne das Zimmer mit seinen echten Maßen, schiebe die Möbel, bis die Aufteilung passt, und sieh dir das Ergebnis in 3D an. Für Wohnzimmer, Schlafzimmer, Bad oder Büro.</p><section class="starter" hidden aria-labelledby="fit-title">
+    <div class="starter-head">
+      <h2 id="fit-title">Passen deine Möbel?</h2>
+      <div class="starter-tabs"><button data-kind="bedroom">Schlafzimmer</button><button data-kind="living">Wohnzimmer</button></div>
+    </div>
+    <div class="starter-body">
+      <div class="starter-board">
+        <svg tabindex="0" role="group" aria-label="Raum · Verschieben" aria-describedby="fit-hint" xmlns="http://www.w3.org/2000/svg"></svg>
+      </div>
+      <div class="starter-options">
+        <div class="starter-line"><strong>Innenmaße</strong>
+          <select aria-label="Einheit"><option value="in">Zoll</option><option value="cm">cm</option></select>
+        </div>
+        <fieldset><legend>Raum</legend>
+    <label>Breite<input type="number" step="any" inputmode="decimal" required data-dim="room-width"></label>
+    <label>Tiefe<input type="number" step="any" inputmode="decimal" required data-dim="room-depth"></label>
+  </fieldset>
+        <p class="starter-area"><strong data-area></strong> Innenfläche · Der Editor misst bis zur Wandmitte.</p>
+        <div class="starter-line">
+          <select aria-label="Möbel auswählen" class="starter-pick">
+            <option value="bed_double">Bett</option><option value="wardrobe">Schrank</option>
+            <option value="sofa">Sofa</option><option value="coffee_table">Tisch</option><option value="tv_stand">TV-Möbel</option>
+          </select>
+          <button data-rotate>↻ Drehen</button>
+        </div>
+        <fieldset><legend>Möbel</legend>
+    <label>Breite<input type="number" step="any" inputmode="decimal" required data-dim="piece-width"></label>
+    <label>Tiefe<input type="number" step="any" inputmode="decimal" required data-dim="piece-depth"></label>
+  </fieldset>
+        <p id="fit-hint">Ziehe ein Möbelstück oder wähle es aus und nutze die Pfeiltasten. Blau zeigt den Abstand zur Wand oder zum nächsten Möbelstück.</p>
+        <p data-warning role="status" hidden>Lass Platz für die Tür und die anderen Möbel.</p>
+        <a class="btn primary" data-open>Mein Zimmer in 3D öffnen →</a>
+        <button data-reset>Zurücksetzen</button>
+      </div>
+    </div>
+  </section>
+  <script type="module" src="/assets/room-starter.js"></script>
         <div class="ctas">
           <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=de&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dde-raumplaner%26utm_campaign%3Dde-raumplaner" target="_blank" rel="noopener" aria-label="HomeDesigner bei Google Play laden"><img class="play-badge" src="/assets/google-play-badge.png" alt="Jetzt bei Google Play" width="734" height="219" /></a>
           <a class="btn primary" href="/app/">Im Browser ausprobieren →</a>
         </div>
-        <div class="hero-shot"><img src="/assets/interior-3d.webp" alt="Ein Haus in 3D von oben ohne Dach, mit eingerichtetem Wohnzimmer, Essbereich und Küche" width="981" height="782" /></div>
+        <div class="hero-shot"><img src="/assets/interior-3d.webp" alt="Ein Haus in 3D von oben ohne Dach, mit eingerichtetem Wohnzimmer, Essbereich und Küche" width="981" height="782" loading="lazy" /></div>
       </div>
     </section>
 

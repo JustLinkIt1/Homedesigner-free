@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Ruler, UploadCloud, Wand2, SlidersHorizontal, Minus, Plus, ScanLine } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../store/designStore';
+import { isEmptyDesign } from '../lib/projects';
 import { useI18n } from '../lib/i18n';
 import { renderPlanFile, isHeic, type RenderedPlan } from '../lib/pdfImport';
 import { importDxf } from '../lib/dxfImport';
@@ -146,7 +147,10 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     }
   };
 
-  const handleFile = async (file: File) => {
+  const sampleRequest = useRef<AbortController | null>(null);
+  useEffect(() => () => sampleRequest.current?.abort(), []);
+
+  const handleFile = async (file: File, sample?: AbortSignal) => {
     setError(null);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -185,6 +189,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         // the catch below names the format (EXEC cycle 77).
         setStage('busy');
         const r = await renderPlanFile(file, 1);
+        if (sample?.aborted) return;
+        if (sample) setRealWidthM(12);
         setPlanFile(file);
         setWidthTyped(false);
         setPageNo(1);
@@ -214,6 +220,22 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
             ? err.message
             : t('Could not read that file.'),
       );
+      setStage('pick');
+    }
+  };
+
+  const trySample = async () => {
+    const request = new AbortController();
+    sampleRequest.current = request;
+    setStage('busy');
+    try {
+      const response = await fetch('./sample-floor-plan.pdf', { signal: request.signal });
+      if (!response.ok) throw new Error();
+      const file = new File([await response.blob()], 'sample-floor-plan.pdf', { type: 'application/pdf' });
+      if (!request.signal.aborted) await handleFile(file, request.signal);
+    } catch {
+      if (request.signal.aborted) return;
+      setError(t('Could not open that home. Check your connection and try again.'));
       setStage('pick');
     }
   };
@@ -374,6 +396,11 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {isEmptyDesign(useDesign.getState()) && (
+                <button className="btn" style={{ width: '100%', marginTop: 12 }} onClick={() => void trySample()}>
+                  {t('Try a sample PDF')} · 12 m
+                </button>
+              )}
               {canScan && (
                 <div style={{ marginTop: 12 }}>
                   <button className="btn primary" style={{ width: '100%' }} onClick={() => void startScan()}>

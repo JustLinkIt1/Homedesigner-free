@@ -94,5 +94,5 @@ export function roomTool(room) {
     </div>
   </div>
   <div class="more">${room.presets.map(([id,name,,copy]) => `<a href="#${id}"><b>${name}</b><span>${copy}</span></a>`).join('')}</div>
-  <script defer src="/assets/room-guide.js"></script>`;
+  <script type="module" src="/assets/room-guide.js"></script>`;
 }

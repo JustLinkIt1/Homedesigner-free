@@ -692,6 +692,7 @@ export const IT: Record<string, string> = {
   'Previous page': 'Pagina precedente',
   'Next page': 'Pagina successiva',
   'No walls detected — try turning off Auto and lowering Min length, or raise Sensitivity.': 'Nessun muro rilevato — disattiva Auto e riduci la lunghezza minima, o aumenta la sensibilità.',
+  'Try a sample PDF': 'Prova un PDF di esempio',
   'Drop a file here': 'Trascina qui un file',
   'or click to browse': 'oppure fai clic per sfogliare',
   'PDF & images → traced over with auto wall detection.': 'PDF e immagini → ricalcati con rilevamento automatico dei muri.',
