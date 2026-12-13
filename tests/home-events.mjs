@@ -150,8 +150,9 @@ try {
     && /if \(await handleRender\(2\)\) void openForumPage\(competitionEntryUrl\(competition\)\)/.test(sub), 'the tap is counted, saves the 3D picture, then opens the Showcase post page (only if saved)');
   check(/onCompetitionHome && \(?[\s\S]{0,200}data-competition-submit/.test(app) && /onClick=\{\(\) => void submitCompetitionEntry\(\)\}/.test(app), 'the button is rendered only behind onCompetitionHome and calls submitCompetitionEntry');
   const scene = readFileSync('src/components/Viewer3D/Scene3D.tsx', 'utf8');
-  check(app.includes('const saved = await capture(scale);') && /return saved;/.test(app) && /const saved = await saveImage\(dataUrl[^
-]*-render\.png`\);\s*if \(saved\) notePositiveMoment\(\);\s*return saved;/.test(scene),
+  check(app.includes('const saved = await capture(scale);') && app.includes('return saved;')
+    && scene.includes('const saved = await saveImage(dataUrl, ') && scene.includes('if (saved) notePositiveMoment();')
+    && /return saved;\s*\};\s*return \(\) => \{\s*sceneCapture\.current = null;/.test(scene),
     'a cancelled save (share sheet closed) returns false, so Submit entry does not open the forum');
   rmSync(dir, { recursive: true, force: true });
 }
