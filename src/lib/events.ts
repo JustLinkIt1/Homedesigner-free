@@ -31,6 +31,11 @@ export type HomeTab = typeof HOME_TABS[number];
 /** Where an article's button or "Try it" row can lead: FeedTarget in src/lib/feed.ts. */
 export const HOME_ACTION_TARGETS = ['templates', 'projects', 'pro', 'template:courtyard', 'template:modern'] as const;
 export type HomeActionTarget = typeof HOME_ACTION_TARGETS[number];
+/** The design competition (1.23.5, EXEC cycle 685): `competition:card` = its
+ * card on Home opened the rules sheet, `competition:home` = the competition home
+ * was opened in the editor (started or reopened). Nothing about the entry. */
+export const HOME_COMPETITION = ['card', 'home'] as const;
+export type HomeCompetition = typeof HOME_COMPETITION[number];
 /** An article id `news:<id>` may carry (after slug); any other id is sent as `news:other`. */
 export const HOME_NEWS_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 /** The fixed `home` details; `news:<id>` is the one patterned detail (HOME_NEWS_ID). */
@@ -38,6 +43,7 @@ export const HOME_DETAILS: readonly string[] = [
   ...HOME_TABS.map((tab) => `tab:${tab}`),
   'news:other',
   ...HOME_ACTION_TARGETS.map((target) => `action:${target}`),
+  ...HOME_COMPETITION.map((what) => `competition:${what}`),
 ];
 /** Whether `detail` may ride on `home`. The worker checks the same. */
 export function isHomeDetail(detail: string): boolean {
@@ -481,6 +487,11 @@ export function trackHomeNews(id: string): void {
 /** An article's button or "Try it" row was tapped. Every tap is sent. */
 export function trackHomeAction(target: HomeActionTarget): void {
   trackEvent('home', `action:${target}`);
+}
+
+/** The competition card was opened, or the competition home. Every open is sent. */
+export function trackHomeCompetition(what: HomeCompetition): void {
+  trackEvent('home', `competition:${what}`);
 }
 
 /** Call once at startup: records the first launch and wires background flushes. */

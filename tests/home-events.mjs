@@ -55,10 +55,11 @@ try {
   const feedTargetList = [...feedSrc.match(/const TARGETS: FeedTarget\[\] = \[([^\]]*)\]/)[1].matchAll(/'([^']+)'/g)].map((m) => m[1]);
   check(HOME_ACTION_TARGETS.join() === feedTargets.join() && feedTargets.join() === feedTargetList.join(), 'action targets are exactly FeedTarget (and the feed cleaner list)');
   check(HOME_DETAILS.join() === ['tab:home', 'tab:templates', 'tab:projects', 'tab:settings', 'news:other',
-    'action:templates', 'action:projects', 'action:pro', 'action:template:courtyard', 'action:template:modern'].join(), 'home has exactly ten fixed details');
+    'action:templates', 'action:projects', 'action:pro', 'action:template:courtyard', 'action:template:modern',
+    'competition:card', 'competition:home'].join(), 'home has exactly twelve fixed details (1.23.5: two competition opens)');
   check(!HOME_DETAILS.some((d) => d.startsWith('path:')), 'no path:<step> detail: the five-step path has no tappable step');
   check(String(HOME_NEWS_ID) === String(/^[a-z0-9][a-z0-9-]{0,39}$/), 'article ids are [a-z0-9][a-z0-9-]{0,39}');
-  check(HOME_DETAILS.every((d) => /^(tab|news|action):[a-z0-9:-]+$/.test(d) && d.length <= 64), 'every fixed detail is lowercase, fixed and passes the worker DETAIL check');
+  check(HOME_DETAILS.every((d) => /^(tab|news|action|competition):[a-z0-9:-]+$/.test(d) && d.length <= 64), 'every fixed detail is lowercase, fixed and passes the worker DETAIL check');
 
   // --- news ids -------------------------------------------------------------
   const feed = JSON.parse(readFileSync('public/feed/v1/en.json', 'utf8'));
@@ -136,6 +137,10 @@ try {
   const homeTab = readFileSync('src/components/home/HomeTab.tsx', 'utf8');
   check(homeTab.includes('const open = () => onArticle(item, feed.lang);') && homeTab.split('onClick={open}').length - 1 === 2, 'both news card kinds open through onArticle');
   check(!/onClick|onPress|role="button"/.test(readFileSync('src/components/home/Path.tsx', 'utf8')), 'Path.tsx has no tappable step (why there is no path detail)');
+  // 1.23.5: the competition card and the competition home count every open (cycle 685).
+  check(screen.includes("onCompetition={() => { trackHomeCompetition('card'); setCompetitionOpen(true); }}"), 'opening the competition card sends home competition:card');
+  const ch = screen.slice(screen.indexOf('const openCompetitionHome'), screen.indexOf('const openCompetitionHome') + 300);
+  check(ch.indexOf("trackHomeCompetition('home')") > 0 && ch.indexOf("trackHomeCompetition('home')") < ch.indexOf('openProject('), 'opening the competition home sends competition:home, for a start and a reopen');
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

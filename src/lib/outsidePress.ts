@@ -19,9 +19,23 @@ export function useOutsidePress(open: boolean, ref: RefObject<HTMLElement | null
     const onDown = (e: PointerEvent) => {
       if (ref.current && !ref.current.contains(e.target as Node)) closeRef.current();
     };
+    // Escape closes it too (1.23.5): screen readers can send a button's click
+    // with no press, which no longer closes the menu (guardedToggle below).
+    const onKey = (e: KeyboardEvent) => {
+      if (isCloseKey(e.key)) closeRef.current();
+    };
     document.addEventListener('pointerdown', onDown);
-    return () => document.removeEventListener('pointerdown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('pointerdown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [open, ref]);
+}
+
+/** Keys that close an open popover. */
+export function isCloseKey(key: string): boolean {
+  return key === 'Escape' || key === 'Esc';
 }
 
 /** Whether the menu button has been pressed again since its menu opened. */

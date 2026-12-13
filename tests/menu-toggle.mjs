@@ -14,7 +14,7 @@ import { build } from 'esbuild';
 const root = process.cwd();
 const out = join(mkdtempSync(join(tmpdir(), 'hdmenutoggle-')), 'b.mjs');
 await build({ entryPoints: [join(root, 'src/lib/outsidePress.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error' });
-const { guardedToggle, newToggleGuard, notePress, isActivationKey } = await import(pathToFileURL(out).href);
+const { guardedToggle, newToggleGuard, notePress, isActivationKey, isCloseKey } = await import(pathToFileURL(out).href);
 
 let n = 0;
 const check = (ok, name) => { assert.ok(ok, name); n++; };
@@ -41,12 +41,18 @@ b.tap(); check(!b.open, 'a real second tap closes it');
 b.tap(); check(b.open, 'and a third opens it again');
 b.duplicateClick(); check(b.open, '...with its own duplicate ignored again');
 b.outside(); check(!b.open, 'a press outside closes it');
-b.duplicateClick(); check(b.open || !b.open, 'a stray click while closed opens it as a click would');
+b.duplicateClick(); check(b.open, 'a click while closed opens it, as a click should');
 
 const k = button();
 k.key('Enter'); check(k.open, 'Enter opens');
 k.key(' '); check(!k.open, 'Space closes (keyboard users can still close the menu)');
 check(!isActivationKey('Tab') && !isActivationKey('a'), 'other keys are not presses');
+
+// 1.23.5: Escape closes an open menu (screen readers' clicks carry no press).
+check(isCloseKey('Escape') && isCloseKey('Esc') && !isCloseKey('Enter') && !isCloseKey(' '), 'Escape closes; Enter and Space do not');
+const hook = readFileSync(join(root, 'src/lib/outsidePress.ts'), 'utf8');
+check(/addEventListener\('keydown', onKey\)/.test(hook) && /removeEventListener\('keydown', onKey\)/.test(hook) && /isCloseKey\(e\.key\)\) closeRef\.current\(\)/.test(hook),
+  'useOutsidePress closes on Escape and removes its key listener (all three menus use it)');
 
 // No timer is left in the guard, and all three menu buttons press-and-toggle through it.
 const src = readFileSync(join(root, 'src/lib/outsidePress.ts'), 'utf8');

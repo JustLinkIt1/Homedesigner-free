@@ -15,7 +15,7 @@ import AccountButton from './AccountButton';
 import * as projects from '../lib/projects';
 import { useProStore } from '../store/proStore';
 import {
-  trackEvent, trackHomeAction, trackHomeNews, trackHomeTab, trackProWallReplace, type ProWallReplaceFrom,
+  trackEvent, trackHomeAction, trackHomeCompetition, trackHomeNews, trackHomeTab, trackProWallReplace, type ProWallReplaceFrom,
 } from '../lib/events';
 import { noteNotAnImport } from '../lib/appReview';
 import { openCommunityForum } from '../lib/communityAccess';
@@ -184,6 +184,7 @@ export default function ProjectsScreen({
   const competitionStarted = !!competitionProject && list.some((p) => p.id === competitionProject);
   const openCompetitionHome = () => {
     if (!competition) return;
+    trackHomeCompetition('home');
     setCompetitionOpen(false);
     if (competitionProject && competitionStarted) { openProject(competitionProject); return; }
     trackEvent('template_chosen', `competition:${competition.id}`, { once: true });
@@ -344,7 +345,7 @@ export default function ProjectsScreen({
             onStart={() => setStartOpen(true)}
             onArticle={(item, lang) => { trackHomeNews(item.id); setArticle({ item, lang }); }}
             competition={competition}
-            onCompetition={() => setCompetitionOpen(true)}
+            onCompetition={() => { trackHomeCompetition('card'); setCompetitionOpen(true); }}
           />
         )}
         {tab === 'templates' && (
