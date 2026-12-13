@@ -51,6 +51,12 @@ for (const path of ['/room-planner/', '/de/raumplaner/', '/fr/amenagement-interi
   const html = pages.get(origin + path);
   assert(html.includes('data-open') && html.includes('/assets/room-starter.js'), `missing planner on ${path}`);
 }
+const kitchenHero = pages.get(origin + '/kitchen-planner/').split('</section>')[0];
+const featuredKitchen = KITCHEN_LAYOUTS.find(layout => kitchenHero.includes(layout.images.view3d.src));
+assert(featuredKitchen, 'show a real starter kitchen in the hero');
+const kitchenLinks = [...kitchenHero.matchAll(/href="(\/app\/[^"]+#kitchen=[^"]+)"/g)].map(match => match[1]);
+assert.equal(kitchenLinks.length, 2, 'link both the kitchen button and preview');
+assert(kitchenLinks.every(link => link.endsWith('#kitchen=' + featuredKitchen.slug)), 'open the kitchen pictured');
 for (const layout of KITCHEN_LAYOUTS) {
   for (const language of KITCHEN_CODES) {
     const { path, buttons } = layout[language];

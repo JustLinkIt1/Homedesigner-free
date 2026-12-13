@@ -598,13 +598,15 @@ const TOPICS = [
     en: {
       slug: 'kitchen-planner',
       nav: 'Kitchen planner',
-      title: 'Free 3D Kitchen Planner — Design Your Kitchen | HomeDesigner',
+      title: 'Free Kitchen Designer & 3D Kitchen Planner | HomeDesigner',
       description:
-        'Plan a fitted kitchen in 3D: cabinets, drawers, built-in oven, hob, fridge, microwave, sink and hood. Choose the worktop and colours. Free on Android and web.',
-      h1: ['Free 3D kitchen planner', 'with built-in appliances'],
-      sub: 'Line up cabinets along the wall, drop in the oven, hob, sink and fridge, pick a worktop, and see your kitchen in 3D before you order a single unit.',
-      heroAlt: 'A white fitted kitchen in 3D with an island, oven tower, built-in microwave, sink and hob',
-      kicker: 'Kitchen design tool',
+        'Use our free kitchen designer online. Open a U-shaped, L-shaped or galley kitchen, resize the cabinets and move appliances in 3D. No download or sign-up.',
+      h1: ['Free kitchen designer', 'See your layout in 3D'],
+      sub: 'Start with a 3 × 3.3 m U-shaped kitchen. Move the fridge, resize the cabinets and check how much space you have between counters. Try it in your browser without signing up.',
+      more: ['Free 3D kitchen planner', 'Edit a U-shaped, L-shaped or galley kitchen with cabinets and appliances already in place.'],
+      starter: 'u-shaped-kitchen',
+      heroAlt: 'U-shaped kitchen with base cabinets along three walls, a sink, a stove and a fridge',
+      kicker: '3D kitchen planner',
       heading: 'Every unit of a fitted kitchen, to scale',
       lead: 'The kitchen planner is part of HomeDesigner, so your kitchen sits inside the real room, with its doors, windows and the dining table next to it.',
       rows: [
@@ -638,7 +640,7 @@ const TOPICS = [
         ['Look at it in 3D', 'Check the layout, then save a picture to take to the showroom.'],
       ],
       faq: [
-        ['Is the kitchen planner free?', 'Yes. You can plan a kitchen and view it in 3D for free in the Android app and the web app. Some catalog items and watermark-free images are part of HomeDesigner Pro.'],
+        ['What can I do with the free 3D kitchen planner?', 'You can edit the example kitchens, resize base cabinets, move the sink, stove and fridge, and view your design in 3D on the web or Android. Specialty units such as the oven tower and watermark-free images require HomeDesigner Pro.'],
         ['Can I plan built-in appliances?', 'Yes. There are units for a built-in oven, an oven tower, induction and gas hobs, an integrated fridge, a built-in microwave, a dishwasher, a sink and an extractor hood.'],
         ['Can I change the worktop material?', 'Yes. Pick from stone, wood, concrete and steel worktops, and apply the choice to the whole kitchen in one step.'],
         ['Can I set my own cabinet widths?', 'Yes. Every unit can be resized, so you can match the sizes your kitchen supplier offers.'],
@@ -1585,6 +1587,12 @@ function renderTopic(topic, code) {
   const interactive = topic.en.slug === 'room-planner';
   const { ui, colon } = LANGS[code];
   const page = topic[code];
+  const kitchen = page.starter && KITCHEN_LAYOUTS.find(layout => layout.slug === page.starter);
+  const start = kitchen ? `#kitchen=${kitchen.slug}` : ['pdf-floor-plan-to-3d', 'dxf-to-3d'].includes(page.slug) ? '&amp;start=import' : '';
+  const appLink = `/app/${code === 'en' ? `?utm_source=seo&amp;utm_campaign=${page.slug}` : ''}${start}`;
+  const preview = kitchen
+    ? `<a href="${appLink}" aria-label="Edit the U-shaped kitchen in 3D">${fpImg(kitchen.images.view3d, page.heroAlt, false)}</a>`
+    : img(topic.hero, page.heroAlt, interactive);
   const paths = Object.fromEntries(CODES.filter((c) => has(topic, c)).map((c) => [c, topicPath(topic, c)]));
   const others = topicsIn(code).filter((t) => t !== topic);
   const jsonLd = [
@@ -1621,9 +1629,9 @@ ${header(code, topic)}
         <p class="sub">${esc(page.sub)}</p>${interactive ? roomStarter(code) : ''}${topic.en.slug === 'kitchen-planner' && ['de', 'fr'].includes(code) ? furnishedLinks(code) : ''}
         <div class="ctas">
           ${playBadge(code, false)}
-          <a class="btn primary" href="/app/${code === 'en' ? `?utm_source=seo&amp;utm_campaign=${page.slug}` : ''}${['pdf-floor-plan-to-3d', 'dxf-to-3d'].includes(page.slug) ? '&amp;start=import' : ''}">${esc(ui.tryIt)}</a>
+          <a class="btn primary" href="${appLink}">${kitchen ? 'Edit this kitchen free →' : esc(ui.tryIt)}</a>
         </div>
-${code === 'en' ? guideLinks(page.slug) + '\n' : ''}        <div class="hero-shot">${img(topic.hero, page.heroAlt, interactive)}</div>
+${code === 'en' ? guideLinks(page.slug) + '\n' : ''}        <div class="hero-shot">${preview}</div>
       </div>
     </section>${code === 'en' ? topicExample(page.slug, fpImg) : ''}
 
