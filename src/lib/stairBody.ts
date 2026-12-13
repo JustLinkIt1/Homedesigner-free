@@ -82,7 +82,7 @@ function prism(axis: 'x' | 'y', profile: P2[], c0: number, c1: number, out: numb
  * `axis`, a profile in (distance along that plan axis, height) and the span
  * across. Exposed for the tests; `stairBodyGeometry` turns them into a mesh.
  */
-export function stairBodyParts(plan: StairPlan): { axis: 'x' | 'y'; profile: P2[]; c0: number; c1: number }[] {
+export function stairBodyParts(plan: StairPlan, supports = true): { axis: 'x' | 'y'; profile: P2[]; c0: number; c1: number }[] {
   if (plan.post || !plan.flights.length) return [];
   const rise = plan.rise;
   const drop = rise + STAIR_WAIST_CM;
@@ -113,7 +113,7 @@ export function stairBodyParts(plan: StairPlan): { axis: 'x' | 'y'; profile: P2[
     if (top - bottom > 0.5) {
       parts.push({ axis: 'x', profile: [[x0, bottom], [x1, bottom], [x1, top], [x0, top]], c0: yA, c1: yB });
     }
-    if (bottom < MIN_POST_CM) continue;
+    if (!supports || bottom < MIN_POST_CM) continue;
     for (const post of plan.posts) {
       if (post.x < x0 || post.x > x1 || post.y < yA || post.y > yB) continue;
       parts.push({
@@ -129,8 +129,8 @@ export function stairBodyParts(plan: StairPlan): { axis: 'x' | 'y'; profile: P2[
 
 /** The stair's concrete as one flat-shaded mesh geometry (metres), or null
  *  when the stair has none (a spiral). */
-export function stairBodyGeometry(plan: StairPlan): THREE.BufferGeometry | null {
-  const parts = stairBodyParts(plan);
+export function stairBodyGeometry(plan: StairPlan, supports = true): THREE.BufferGeometry | null {
+  const parts = stairBodyParts(plan, supports);
   if (!parts.length) return null;
   const positions: number[] = [];
   for (const part of parts) prism(part.axis, part.profile, part.c0, part.c1, positions);

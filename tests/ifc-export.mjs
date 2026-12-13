@@ -650,17 +650,36 @@ const stairItem = (id, type, x, y, extra = {}) => ({ id, type, name: 'Stairs', p
     api.CloseModel(r.model);
   }
   {
-    // Under a flat roof: canopy as thick as the roof; the stair is capped at the
-    // eave by the roof as before (stairCapY unchanged), not by the canopy.
+    // Under a flat roof: canopy as thick as the roof. A stair INSIDE the house
+    // is capped at the eave by the roof, and is not cut out of the canopy.
     const roof = { type: 'flat', pitch: 0, overhang: 15, thickness: 18, parapet: 0, covering: 'tile', coveringScaleCm: 100, color: '#888' };
-    const s = stairItem('c-stair-roof', 'stairs', 200, 700, { width: 90, depth: 150, height: 280 });
+    const s = stairItem('c-stair-roof', 'stairs', 200, 300, { width: 90, depth: 150, height: 320 });
     const r = verify('canopy-roof', project(true, [s], roof), true);
     const [c] = canopyOf(r.model);
     const m = meshInfo(r.model, c);
     check(near(m.max[2], 2.877, 1e-3) && near(m.max[2] - m.min[2], 0.18, 1e-3), `canopy roof: 18 cm thick, top at eave + 18 - 0.3 (z ${m.max[2].toFixed(4)})`);
-    eq(stairCapY(s, { walls, roof }), 2.7, 'canopy roof: stairCapY still the eave');
+    eq(stairCapY(s, { walls, roof }), 2.7, 'canopy roof: a stair inside the house is capped at the eave');
     check(!r.text.includes('IFCARBITRARYPROFILEDEFWITHVOIDS') && canopyOf(r.model).length === 1, 'canopy roof: a stair capped by the roof is not cut out of the canopy (as in 3D)');
     check(near(stairMaxZ(r.model), 2.7, 1e-3), `canopy roof: stair cut at the eave (z ${stairMaxZ(r.model).toFixed(3)})`);
+    api.CloseModel(r.model);
+  }
+  {
+    // 1.23.4: a stair OUTSIDE the house (here on the porch) is not under the
+    // roof, so the roof no longer saws it and its handrail off at the eave. It
+    // rises whole through a gap in the canopy, as it does with no roof at all.
+    const roof = { type: 'flat', pitch: 0, overhang: 15, thickness: 18, parapet: 0, covering: 'tile', coveringScaleCm: 100, color: '#888' };
+    const s = stairItem('c-stair-out', 'stairs', 200, 700, { width: 90, depth: 150, height: 320 });
+    eq(stairCapY(s, { walls, roof }), undefined, 'outside stair: not capped by the roof');
+    const r = verify('canopy-roof-outside', project(true, [s], roof), true);
+    const [c] = canopyOf(r.model);
+    check(r.text.includes('IFCARBITRARYPROFILEDEFWITHVOIDS') && !coversPoint(r.model, c, 2, -7, 2.877), 'outside stair: the canopy is open over it');
+    check(near(stairMaxZ(r.model), 3.2, 1e-3), `outside stair: whole, to its own height (z ${stairMaxZ(r.model).toFixed(3)})`);
+    // Beside the house, a few centimetres into the wall it runs along: still outside.
+    const beside = stairItem('c-stair-beside', 'stairs', 850, 300, { width: 90, depth: 300, height: 280 });
+    eq(stairCapY(beside, { walls, roof }), undefined, 'stair beside the house wall: not capped');
+    // Half in, half out (through the wall line): under the roof.
+    const across = stairItem('c-stair-across', 'stairs', 800, 300, { width: 90, depth: 300, height: 280 });
+    eq(stairCapY(across, { walls, roof }), 2.7, 'stair half inside the house: capped at the eave');
     api.CloseModel(r.model);
   }
   {

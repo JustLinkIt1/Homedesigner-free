@@ -1106,6 +1106,25 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                 </div>
               </div>
             )}
+            {/* The posts a landing stands on (lib/stairBody.ts). A landing that
+                rests on a wall needs none, so they can be switched off. */}
+            {(item.type === 'stairs_l' || item.type === 'stairs_u') && (
+              <div className="prop-card">
+                <div className="prop-label">{t('Supports under the landing')}</div>
+                <div className="swap-chips">
+                  {[true, false].map((on) => (
+                    <button
+                      key={String(on)}
+                      className={`swap-chip ${(item.supports !== false) === on ? 'on' : ''}`}
+                      aria-pressed={(item.supports !== false) === on}
+                      onClick={() => s.updateFurniture(item.id, { supports: on ? undefined : false })}
+                    >
+                      {on ? t('On') : t('Off')}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
             {/* A selected unit swaps to any other unit of its family (base /
                 tall / wall) in place: same slot, facing, colour and worktop. */}
             {swapTargets(item.type).length > 0 && (

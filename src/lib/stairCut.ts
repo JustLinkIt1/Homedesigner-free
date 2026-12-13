@@ -7,7 +7,8 @@
 // a notch when it crosses the room's edge (`stairHoleCut`, `roomOutlineCut`),
 // so the stair always comes up through the floor above (1.23.2; before that a
 // stair across a room line was stopped under the slab). Nothing ever cuts the
-// roof: under a roof the stair stops at the eave.
+// roof: a stair inside the house stops at the eave. A stair outside the house
+// is not under the roof and is drawn whole, handrail included (1.23.4).
 //
 // API for the 3D clip (design manager):
 //   const capY = stairCapY(stair, {
@@ -30,6 +31,8 @@ import { polygonArea } from './geometry';
 import { roofEaveHeight } from './ceilings';
 import { offsetPolygon } from './polygonOffset';
 import { stairOpeningPoints } from './walkNavigation';
+import { roofOutlines } from './roofGeometry';
+import { stairPlanFor, stairToPlan } from './stairs';
 import type { FurnitureItem, Point, Roof, Room, Wall } from '../types';
 
 /** Structural slab thickness between storeys (m). DesignScene draws the slab
@@ -112,14 +115,68 @@ export interface StairCapContext {
  * cut, or undefined for no cut.
  *  - A storey above exists and the stair reaches under one of its rooms: that
  *    room is cut open for it (`stairHoleCut`), so undefined.
- *  - Otherwise, the storey carries a roof: the roof eave (roofEaveHeight).
- *  - Otherwise (open top, nothing above): undefined.
+ *  - Otherwise, the storey carries a roof and the stair stands under it (inside
+ *    the house, `stairUnderRoof`): the roof eave (roofEaveHeight).
+ *  - Otherwise (open top, nothing above, or a stair outside the house):
+ *    undefined. Until 1.23.4 a stair beside the house was cut at the eave too,
+ *    which sawed the handrail off a stair that climbs to a flat roof.
  */
 export function stairCapY(stair: FurnitureItem, ctx: StairCapContext): number | undefined {
   const above = ctx.roomsAbove;
   if (above && above.length && ctx.riseTo != null && stairHoleCutAbove(stair, above)) return undefined;
-  if (ctx.roof) return roofEaveHeight(ctx.walls) * M;
+  if (ctx.roof && stairUnderRoof(stair, ctx.walls)) return roofEaveHeight(ctx.walls) * M;
   return undefined;
+}
+
+/** A stair counts as under the roof when more than this share of its steps
+ *  (by plan area) stands inside the outer wall faces. A stair beside the house
+ *  may sit a few centimetres into the wall it runs along and still be outside. */
+export const STAIR_UNDER_ROOF_SHARE = 0.2;
+
+/** Share (0..1) of the stair's steps, by plan area, inside the house: the
+ *  outline the roof is built on, at the outer wall faces (no overhang). 0 when
+ *  the walls enclose nothing. */
+export function stairShareInside(stair: FurnitureItem, walls: Wall[]): number {
+  const outline = roofOutlines(walls, 0, false)?.wall;
+  if (!outline || outline.length < 3) return 0;
+  const house: [number, number][][] = [outline.map((p) => [p.x, p.y])];
+  let total = 0;
+  let inside = 0;
+  for (const tread of stairPlanFor(stair).treads) {
+    const poly = tread.poly.map((p) => stairToPlan(stair, p));
+    const area = Math.abs(polygonArea(poly));
+    if (area <= 0) continue;
+    total += area;
+    try {
+      const cut = polygonClipping.intersection(house, [poly.map((p) => [p.x, p.y] as [number, number])]);
+      for (const piece of cut) {
+        piece.forEach((r, i) => {
+          const a = Math.abs(polygonArea(r.map(([x, y]) => ({ x, y }))));
+          inside += i === 0 ? a : -a;
+        });
+      }
+    } catch {
+      // A degenerate ring: count the step by its middle instead.
+      const mid = poly.reduce((m, p) => ({ x: m.x + p.x / poly.length, y: m.y + p.y / poly.length }), { x: 0, y: 0 });
+      if (pointInRing(mid, outline)) inside += area;
+    }
+  }
+  return total > 0 ? Math.max(0, Math.min(1, inside / total)) : 0;
+}
+
+/** Does the roof of this storey cover the stair (`STAIR_UNDER_ROOF_SHARE`)? */
+export function stairUnderRoof(stair: FurnitureItem, walls: Wall[]): boolean {
+  return stairShareInside(stair, walls) > STAIR_UNDER_ROOF_SHARE;
+}
+
+function pointInRing(p: Point, ring: Point[]): boolean {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if ((a.y > p.y) !== (b.y > p.y) && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
+  }
+  return hit;
 }
 
 // ---- Canopy cut (HD B1) ---------------------------------------------------------

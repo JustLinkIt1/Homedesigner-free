@@ -172,6 +172,9 @@ export interface FurnitureItem {
   /** Stairs: which sides carry a handrail, as you walk up. Absent means none,
    *  so stairs in older projects look as they did. */
   railing?: 'left' | 'right' | 'both';
+  /** Stairs with a landing (L, U): false leaves out the posts under the
+   *  landing, for a landing carried by a wall. Absent means the posts stand. */
+  supports?: boolean;
   /** A drawn shape (catalog shape 'slab'): its outline as corner points in
    *  -0.5..0.5 of the item's own width/depth, so moving, rotating and resizing
    *  work exactly as for any object. Absent = the plain rectangle. */

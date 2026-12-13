@@ -270,7 +270,7 @@ export default function Furniture3D({
         <ResilientGltfFurniture
           item={item}
           preferRender={preferRenderModel}
-          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} ghost={ghost} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
+          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} supports={item.supports !== false} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} ghost={ghost} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
       )}
       {MODEL_LAMP[item.type] && (
@@ -440,7 +440,7 @@ function ExtrudedOutline({ points, h, color, ghost = false }: { points: Point[];
 const GHOST_OPACITY = 0.18;
 
 export function ShapeMesh({
-  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, clipY, cutY, floorDrop = 0, ghost = false,
+  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, supports = true, clipY, cutY, floorDrop = 0, ghost = false,
 }: {
   shape: Shape3D; w: number; d: number; h: number; color: string;
   /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
@@ -455,6 +455,8 @@ export function ShapeMesh({
   mirrored?: boolean;
   /** Stairs: which sides carry a handrail. */
   railing?: StairRailing;
+  /** Stairs: posts under a landing (on unless switched off). */
+  supports?: boolean;
   /** Stairs: world height (m) to cut the drawing at. */
   clipY?: number;
   /** Stairs: cut the geometry at this height (m, the stair's own frame) instead. */
@@ -1413,7 +1415,7 @@ export function ShapeMesh({
     case 'stairs_l':
     case 'stairs_u':
     case 'stairs_spiral':
-      return <StairMesh shape={shape} w={w} d={d} h={h} color={color} mirrored={mirrored} railing={railing} clipY={clipY} cutY={cutY} />;
+      return <StairMesh shape={shape} w={w} d={d} h={h} color={color} mirrored={mirrored} railing={railing} supports={supports} clipY={clipY} cutY={cutY} />;
     case 'slab': {
       // w/d are metres here; the outline helpers work in the same unit.
       const pts = outlineCm(outline, w, d);
@@ -1520,9 +1522,11 @@ function stairClipPlanes(worldY: number): THREE.Plane[] {
  * spiral's are thin wedges on a central post. Merged into two meshes (the
  * alternating tread colours) whatever the step count.
  */
-function StairMesh({ shape, w, d, h, color, mirrored, railing, clipY, cutY }: {
+function StairMesh({ shape, w, d, h, color, mirrored, railing, supports = true, clipY, cutY }: {
   shape: StairShape; w: number; d: number; h: number; color: string; mirrored: boolean;
   railing?: StairRailing;
+  /** Posts under a landing (lib/stairBody.ts). */
+  supports?: boolean;
   clipY?: number;
   /** Path-traced Photo: cut the geometry at this local height (m) and use no
    *  clipping planes, which three-gpu-pathtracer ignores (lib/stairCut.ts). */
@@ -1565,12 +1569,12 @@ function StairMesh({ shape, w, d, h, color, mirrored, railing, clipY, cutY }: {
       even: cut(merge(parts[0])),
       odd: cut(merge(parts[1])),
       // The concrete that carries the steps and the landing (lib/stairBody.ts).
-      body: cut(stairBodyGeometry(plan)),
+      body: cut(stairBodyGeometry(plan, supports)),
       post: plan.post ? plan.post.radius * M : 0,
       postH: stairPostHeight(plan.steps * rise + 0.9, cutY),
       rail: cut(stairRailGeometry(plan, stairRailsFor(plan, railing), rise)),
     };
-  }, [shape, w, d, h, mirrored, railing, cutY]);
+  }, [shape, w, d, h, mirrored, railing, supports, cutY]);
   useEffect(() => () => { even?.dispose(); odd?.dispose(); body?.dispose(); rail?.dispose(); }, [even, odd, body, rail]);
   return (
     <group>

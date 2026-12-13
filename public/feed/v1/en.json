@@ -2,6 +2,101 @@
  "version": 1,
  "items": [
   {
+   "id": "competition-2026-12",
+   "type": "news",
+   "date": "2026-12-13",
+   "title": "Our first design competition, plus walk-throughs and a room planner",
+   "teaser": "Furnish our competition home and win Pro for life. Also new: a map in walk-through, photos you can turn into AI renders, and a planner for one room at a time.",
+   "image": "news/2026-12-competition-home.webp",
+   "imageKind": "r3d",
+   "alt": "The competition home in the app's 3D view: walls, doors and windows, no furniture",
+   "body": [
+    {
+     "p": "Three things today: our first design competition, a new way to walk through your home, and a planner that shows one room at a time."
+    },
+    {
+     "h": "Design competition: furnish this home, win Pro for life",
+     "icon": "sparkles"
+    },
+    {
+     "p": "We drew a one-storey home with six rooms and put the walls, doors and windows in place. The rest is up to you. The best design wins **HomeDesigner Pro Lifetime**, free."
+    },
+    {
+     "h": "How to enter",
+     "icon": "calendar"
+    },
+    {
+     "list": [
+      "Tap the competition card at the top of **Home** and open the competition home.",
+      "Finish the rooms: floors, wall colours, furniture, lights and decoration.",
+      "Save a picture of your design from the 3D view.",
+      "Tap **Post my entry** and post the picture in the community Showcase by 31 January 2027."
+     ]
+    },
+    {
+     "note": "Entries close at the end of 31 January 2027. One entry per person; if you post more than one, your latest counts. Keep the home's outer walls; everything inside is yours to change. Posting needs a Google sign-in. The full rules are on the competition card."
+    },
+    {
+     "h": "Walk through your home, room by room",
+     "icon": "home"
+    },
+    {
+     "p": "Walk through now shows which room you are in and a small map of the floor. Tap the room name to jump to any other room. On a phone, the **Walk through** button sits at the bottom of the 3D view."
+    },
+    {
+     "p": "Tap the camera to take a photo of what you see. Photos stay on your device, up to 12 per project, and you can send any of them to **AI render**."
+    },
+    {
+     "fig": {
+      "img": "news/2026-12-walk-through.webp",
+      "cap": "Walking through the kitchen of our modern villa sample, with the room name and the floor map",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "A planner for one room",
+     "icon": "layout"
+    },
+    {
+     "p": "The new **Room planner** button opens one room on its own, in 2D or 3D. Add furniture, pick a room style, change the flooring and paint the walls without the rest of the house in the way. Tap the tick to go back to the whole home."
+    },
+    {
+     "fig": {
+      "img": "news/2026-12-room-planner.webp",
+      "cap": "The living room of our modern villa sample in the room planner",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Stairs outside the house",
+     "icon": "ruler"
+    },
+    {
+     "p": "A stair beside a house with a flat roof was cut off at the height of the roof, handrail and all. Stairs outside the house now go all the way up, with the handrail running to the top. L- and U-shaped stairs also have a new switch for the posts under the landing, so you can leave them out."
+    },
+    {
+     "fig": {
+      "img": "news/2026-12-stairs-outside.webp",
+      "cap": "An L-shaped stair up to a flat roof, with the handrail to the top",
+      "kind": "r3d"
+     }
+    },
+    {
+     "h": "Smoother 3D on Android",
+     "icon": "refresh"
+    },
+    {
+     "p": "On Android phones the 3D view does less work for each picture it draws, so it stays smooth for longer. Plans in 2D are easier to read, too, with a lighter grid and clearer room labels."
+    },
+    {
+     "note": "The walk-through, the room planner and the stair changes come with version 1.23.4. If you don't see them yet, update the app."
+    },
+    {
+     "sign": "The HomeDesigner team"
+    }
+   ]
+  },
+  {
    "id": "update-2026-12",
    "type": "update",
    "date": "2026-12-08",

@@ -164,6 +164,16 @@ const FLAT = { type: 'flat', pitch: 0, overhang: 15, thickness: 18, parapet: 94,
   }
   const u = stairPlan('stairs_u', 220, 290, 282);
   check(stairBodyParts(u).length === 5 && near(volume(stairBodyGeometry(u)), partVolume(stairBodyParts(u)), 1e-6), 'U stair: two slabs, the landing and two posts, closed');
+  // 1.23.4: the posts can be switched off (a landing that rests on a wall).
+  // The slabs and the landing stay exactly as they were.
+  for (const [name, plan] of [['L stair', stairPlan('stairs_l', 240, 300, 282)], ['U stair', u]]) {
+    const on = stairBodyParts(plan);
+    const off = stairBodyParts(plan, false);
+    check(off.length === 3 && off.every((part) => part.c1 - part.c0 !== STAIR_POST_CM), `${name}, supports off: two slabs and the landing, no posts (${off.length})`);
+    check(JSON.stringify(off) === JSON.stringify(on.filter((part) => part.c1 - part.c0 !== STAIR_POST_CM)), `${name}, supports off: the rest is unchanged`);
+    check(near(volume(stairBodyGeometry(plan, false)), partVolume(off), 1e-6) && volume(stairBodyGeometry(plan, false)) < volume(stairBodyGeometry(plan)), `${name}, supports off: closed, less concrete`);
+    check(JSON.stringify(stairBodyParts(plan, true)) === JSON.stringify(on), `${name}: supports on is the default`);
+  }
   const spiral = stairPlan('stairs_spiral', 160, 160, 282);
   check(spiral.flights.length === 0 && stairBodyGeometry(spiral) === null, 'spiral stair: hangs off its post, no slab');
   const low = stairPlan('stairs_l', 240, 300, 60);
