@@ -184,6 +184,34 @@ const LANGS = {
 const CODES = Object.keys(LANGS);
 
 /**
+ * Languages that have single landing pages (LANDINGS below) but no topic pages
+ * and no home page. They stay out of LANGS on purpose: everything that loops
+ * over CODES expects a full translation of TOPICS. `htmlLang` is the page's
+ * lang attribute and its own hreflang; `home` is where the logo goes.
+ */
+const LANDING_LOCALES = {
+  'pt-BR': {
+    name: 'Português (Brasil)',
+    hl: 'pt-BR',
+    ogLocale: 'pt_BR',
+    ui: {
+      play: 'Disponível no Google Play',
+      playShort: 'Google Play',
+      playAria: 'Baixar o HomeDesigner no Google Play',
+      openApp: 'Abrir o app web',
+      getTitle: 'Comece a projetar grátis',
+      getText: 'Baixe o HomeDesigner no Google Play ou abra o app web completo no seu navegador.',
+      getButton: 'Abrir o app web →',
+      how: 'Como funciona',
+      privacy: 'Política de privacidade',
+      terms: 'Termos',
+      language: 'Idioma',
+    },
+  },
+};
+const locale = (code) => LANGS[code] ?? LANDING_LOCALES[code];
+
+/**
  * Nav and footer order. The pictures belong to the topic, the words to the
  * language: `shots` pairs up with each language's `rows` by position. `nav` is
  * the short label; `card` is the [title, text, picture alt] of the topic's card
@@ -1428,7 +1456,7 @@ const topicPath = (topic, code) => `${LANGS[code].dir}/${topic[code].slug}/`;
 const has = (topic, code) => !topic.only || topic.only.includes(code);
 /** The topics a language has pages for, in nav order. */
 const topicsIn = (code) => TOPICS.filter((t) => has(t, code));
-const playUrl = (code) => esc(PLAY + (LANGS[code].hl ? `&hl=${LANGS[code].hl}` : ''));
+const playUrl = (code) => esc(PLAY + (locale(code).hl ? `&hl=${locale(code).hl}` : ''));
 /** The first sentence of a paragraph, with its full stop. */
 const firstSentence = (s) => s.split(/(?<=[.!?])\s/)[0];
 
@@ -1448,10 +1476,11 @@ const img = (i, alt, lazy = true) =>
 /**
  * <head> for one page. `paths` maps each language to this page's address in
  * that language; every version lists all of them, itself included, and English
- * is x-default.
+ * is x-default. A page with no English version (a LANDINGS page in another
+ * language) names only itself and gets no x-default.
  */
 function head(code, { title, description, paths, jsonLd, interactive }) {
-  const lang = LANGS[code];
+  const lang = locale(code);
   const self = ORIGIN + paths[code];
   return `<head>
   <meta charset="utf-8" />
@@ -1459,8 +1488,7 @@ function head(code, { title, description, paths, jsonLd, interactive }) {
   <title>${esc(title)}</title>
   <meta name="description" content="${esc(description)}" />
   <link rel="canonical" href="${self}" />
-  ${Object.keys(paths).map((c) => `<link rel="alternate" hreflang="${c}" href="${ORIGIN}${paths[c]}" />`).join('\n  ')}
-  <link rel="alternate" hreflang="x-default" href="${ORIGIN}${paths.en}" />
+  ${Object.keys(paths).map((c) => `<link rel="alternate" hreflang="${c}" href="${ORIGIN}${paths[c]}" />`).join('\n  ')}${paths.en ? `\n  <link rel="alternate" hreflang="x-default" href="${ORIGIN}${paths.en}" />` : ''}
   <link rel="icon" type="image/png" href="/assets/brand-icon.png" />
   <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
   <meta property="og:type" content="website" />
@@ -1537,12 +1565,12 @@ function header(code, current) {
 }
 
 const playBadge = (code, lazy) => {
-  const { ui } = LANGS[code];
+  const { ui } = locale(code);
   return `<a href="${playUrl(code)}" target="_blank" rel="noopener" aria-label="${esc(ui.playAria)}"><img class="play-badge" src="/assets/google-play-badge.png" alt="${esc(ui.play)}" width="734" height="219"${lazy ? ' loading="lazy"' : ''} /></a>`;
 };
 
 function getTheApp(code) {
-  const { ui } = LANGS[code];
+  const { ui } = locale(code);
   return `    <section class="block" style="padding-top:0">
       <div class="wrap">
         <div class="get">
@@ -2581,6 +2609,159 @@ ${footer(code, paths)}
 `;
 }
 
+// ---------------------------------------------------------------------------
+// Single landing pages for a phrase one country types (keywords.md §7, Dec 2026):
+// India searches "house map design" and "ghar ka naksha", Brazil "planta baixa".
+// One layout: intro, two pictures, three steps, what is free, links. `code` is
+// 'en' (the English header and footer) or a LANDING_LOCALES key, which gets a
+// header and footer in its own language with no links to pages that language
+// does not have. Each page is its own canonical and claims no translations.
+// Free means free to use with optional Pro; no prices here.
+const LANDING_PICTURES = [
+  { src: 'plan-2d.webp', w: 1280, h: 823 },
+  { src: 'house-3d.webp', w: 1101, h: 782 },
+];
+const LANDINGS = [
+  {
+    code: 'en',
+    path: '/house-map-design/',
+    campaign: 'house-map-design',
+    crumb: 'House map design',
+    title: 'House Map Design Free: Draw Your Ghar Ka Naksha in 3D | HomeDesigner',
+    description:
+      'Make a house map design for your plot: draw your ghar ka naksha with exact sizes in feet or metres, add furniture and walk through the house in 3D.',
+    h1: ['House map design', 'for your ghar ka naksha, in 3D'],
+    intro: 'Make a house map design for your plot, your ghar ka naksha: draw the floor plan with exact sizes in feet or metres, then walk through the house in 3D.',
+    cta: 'Draw your house map →',
+    pictures: [
+      ['A house map drawn to scale with room names, areas and wall sizes in the HomeDesigner editor', 'The house map', 'Every room with its size and area.'],
+      ['The same house in 3D with furniture, seen from above', 'The same house in 3D', 'Furnished, ready to walk through.'],
+    ],
+    howTitle: 'Make your house map in three steps',
+    steps: [
+      ['Draw or import the plan', 'Draw each wall and type its exact length in feet or metres. If you already have a naksha as a PDF, a photo, or a DXF or DWG file, import it and the walls are traced for you to check.'],
+      ['Add doors, windows and furniture', 'Place doors and windows on the walls, then furnish each room: beds, sofas, the kitchen, the bathroom. Move things around until every room works.'],
+      ['Walk through the house in 3D', 'Switch from the 2D map to 3D and walk from room to room, so you can see the house before anything is built.'],
+    ],
+    freeTitle: 'Free to use, with optional Pro',
+    free: [
+      'HomeDesigner is free to use on Android and in your browser, with an optional Pro upgrade. You can save your house map as a PNG image with a HomeDesigner watermark for free. PDF, DXF and IFC export come with Pro.',
+    ],
+    links: [
+      ['/floor-plan-maker/', 'Free floor plan maker'],
+      ['/upload-floor-plan-free/', 'Upload a floor plan free'],
+    ],
+  },
+  {
+    code: 'pt-BR',
+    path: '/pt/planta-baixa/',
+    campaign: 'planta-baixa',
+    crumb: 'Planta baixa',
+    title: 'Planta baixa de casa grátis: faça sua planta em 3D | HomeDesigner',
+    description:
+      'Faça a planta baixa da sua casa com medidas exatas em metros ou pés, coloque portas, janelas e móveis e passeie pela casa em 3D. No Android e no navegador.',
+    h1: ['Planta baixa de casa', 'do desenho ao 3D'],
+    intro: 'O HomeDesigner é um aplicativo grátis para fazer planta baixa de casa e projetar sua casa em 3D, com planejador de ambientes, tudo em um.',
+    cta: 'Fazer minha planta baixa →',
+    pictures: [
+      ['Planta baixa de uma casa em escala, com nomes dos ambientes, áreas e medidas das paredes no editor do HomeDesigner', 'A planta baixa', 'Cada ambiente com suas medidas e sua área.'],
+      ['A mesma casa em 3D com móveis, vista de cima', 'A mesma casa em 3D', 'Mobiliada, pronta para você passear por ela.'],
+    ],
+    howTitle: 'Sua planta baixa em três passos',
+    steps: [
+      ['Desenhe ou importe a planta', 'Desenhe cada parede e digite o comprimento exato em metros ou pés. Se você já tem a planta em PDF, foto, DXF ou DWG, importe o arquivo e as paredes são traçadas para você conferir.'],
+      ['Coloque portas, janelas e móveis', 'Posicione portas e janelas nas paredes e mobilie cada ambiente: camas, sofás, a cozinha, o banheiro. Mude tudo de lugar até cada ambiente funcionar.'],
+      ['Passeie pela casa em 3D', 'Passe da planta 2D para o 3D e caminhe de um ambiente a outro, para ver a casa antes de a obra começar.'],
+    ],
+    freeTitle: 'Grátis para usar, com Pro opcional',
+    free: [
+      'O HomeDesigner é grátis para usar no Android e no navegador, com um plano Pro opcional. Você pode salvar sua planta baixa como imagem PNG com a marca d’água do HomeDesigner sem pagar. A exportação em PDF, DXF e IFC faz parte do Pro.',
+    ],
+    links: [],
+  },
+];
+
+function renderLanding(page) {
+  const { code } = page;
+  const { ui, name } = locale(code);
+  const english = code === 'en';
+  const paths = { [code]: page.path };
+  const home = english ? homePath(code) : page.path;
+  const appLink = esc(`/app/?utm_source=seo&utm_campaign=${page.campaign}`);
+  const jsonLd = [fpCrumbs(english ? [['HomeDesigner', home], [page.crumb, page.path]] : [[page.crumb, page.path]])];
+  const ownHeader = () => `  <header>
+    <div class="wrap nav">
+      <a class="logo" href="${home}"><img src="/assets/brand-icon.png" alt="" width="32" height="32" />HomeDesigner</a>
+      <nav class="links">
+        <a href="${page.path}" aria-current="page">${esc(page.crumb)}</a>
+        <a href="#how">${esc(ui.how)}</a>
+      </nav>
+      <span class="spacer"></span>
+      <a class="btn" href="${playUrl(code)}" target="_blank" rel="noopener">${esc(ui.playShort)}</a>
+      <a class="btn primary" href="${appLink}">${esc(ui.openApp)}</a>
+    </div>
+  </header>`;
+  const ownFooter = () => `  <footer>
+    <div class="wrap row">
+      <span>© ${COPYRIGHT_YEAR} HomeDesigner</span>
+      <span class="spacer"></span>
+      <a href="${page.path}">${esc(page.crumb)}</a>
+      <a href="/privacy">${esc(ui.privacy)}</a>
+      <a href="/terms/">${esc(ui.terms)}</a>
+    </div>
+    <nav class="wrap langs" aria-label="${esc(ui.language)}">
+      <a href="${page.path}" hreflang="${code}" lang="${code}" aria-current="page">${esc(name)}</a>
+    </nav>
+  </footer>`;
+  return `<!doctype html>
+<html lang="${code}">
+${head(code, { title: page.title, description: page.description, paths, jsonLd })}
+<body>
+${english ? header(code, null) : ownHeader()}
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="crumbs">${english ? `<a href="${home}">HomeDesigner</a> › ${esc(page.crumb)}` : `HomeDesigner › ${esc(page.crumb)}`}</p>
+        <h1>${esc(page.h1[0])}<br /><span class="accent">${esc(page.h1[1])}</span></h1>
+        <p class="sub">${esc(page.intro)}</p>
+        <div class="ctas">
+          ${playBadge(code, false)}
+          <a class="btn primary" href="${appLink}">${esc(page.cta)}</a>
+        </div>
+        <div class="compare">
+          ${page.pictures.map(([alt, b, text], i) => `<figure>${img(LANDING_PICTURES[i], alt, false)}<figcaption><b>${esc(b)}.</b> ${esc(text)}</figcaption></figure>`).join('\n          ')}
+        </div>
+      </div>
+    </section>
+
+    <section class="block band guide" id="how">
+      <div class="wrap">
+        <h2 class="title">${esc(page.howTitle)}</h2>
+        <ol class="steps">
+          ${page.steps.map(([h, p]) => `<li class="step"><h3>${esc(h)}</h3><p>${esc(p)}</p></li>`).join('\n          ')}
+        </ol>
+        <div class="ctas"><a class="btn primary" href="${appLink}">${esc(page.cta)}</a></div>
+      </div>
+    </section>
+
+    <section class="block guide">
+      <div class="wrap">
+        <h2 class="title">${esc(page.freeTitle)}</h2>
+        ${page.free.map((p) => `<p class="lead">${esc(p)}</p>`).join('\n        ')}${page.links.length ? `
+        <div class="guide-links">${page.links.map(([href, label]) => `<a href="${href}">${esc(label)}</a>`).join('')}</div>` : ''}
+      </div>
+    </section>
+
+${getTheApp(code)}
+  </main>
+
+${english ? footer(code, paths) : ownFooter()}
+</body>
+</html>
+`;
+}
+
 // Search results cut a title at about 65 characters and a description at about
 // 160, and a description under 120 wastes the space. Refuse to write a page
 // that would be cut, so a new translation cannot ship one by accident.
@@ -2598,6 +2779,13 @@ for (const code of CODES) {
   }
 }
 for (const guide of guides) checkMeta(guide.slug, guide);
+// The landing pages' titles are given word for word by the keyword research and
+// run past 64 only in the " | HomeDesigner" tail, so the limit is applied to the
+// part before it. Descriptions follow the same rule as everywhere else.
+for (const page of LANDINGS) {
+  checkMeta(page.path, { title: page.title.replace(/ \| HomeDesigner$/, ''), description: page.description });
+  if (!locale(page.code)) problems.push(`${page.path}: no language "${page.code}"`);
+}
 // The /floor-plans/ pages: nothing is written while one is thin, has no
 // pictures or says something it cannot back up (floor-plans-data.mjs).
 problems.push(...floorPlanProblems((src) => existsSync(resolve(site, `.${src}`))));
@@ -2644,6 +2832,10 @@ for (const guide of guides) {
   const path = `/${guide.slug}/`;
   await write(path, renderGuide(guide));
   written.push(path);
+}
+for (const page of LANDINGS) {
+  await write(page.path, renderLanding(page));
+  written.push(page.path);
 }
 for (const code of CODES) {
   if (LANGS[code].home) {
