@@ -24,17 +24,36 @@ export function useOutsidePress(open: boolean, ref: RefObject<HTMLElement | null
   }, [open, ref]);
 }
 
-/** How soon after opening a second click on the same button is treated as a
- * duplicate of the opening tap rather than a request to close. */
-export const REOPEN_GUARD_MS = 400;
+/** Whether the menu button has been pressed again since its menu opened. */
+export interface ToggleGuard { pressedSinceOpen: boolean }
+
+export function newToggleGuard(): ToggleGuard {
+  return { pressedSinceOpen: false };
+}
+
+/** Call from the button's `pointerdown`, and its `keydown` for Enter / Space:
+ *  a real press, which every deliberate tap or key has and a duplicated click
+ *  of the opening tap does not. */
+export function notePress(guard: ToggleGuard): void {
+  guard.pressedSinceOpen = true;
+}
+
+/** `keydown` keys that activate a button (and so close an open menu). */
+export function isActivationKey(key: string): boolean {
+  return key === 'Enter' || key === ' ' || key === 'Spacebar';
+}
 
 /**
- * Toggle for a menu button that ignores a close arriving within
- * REOPEN_GUARD_MS of the open, so one tap delivered twice cannot open and
- * immediately close the menu. Returns the next open state.
+ * Toggle for a menu button. A click on the open menu's button closes it only
+ * if the button was really pressed again since the menu opened; a click with
+ * no press of its own is the opening tap delivered twice and leaves it open.
+ * 1.23.0 used a 400 ms window instead, so a duplicate that arrived late (a slow
+ * phone, iOS delivering a tap's mouse events on its own schedule, a busy test
+ * PC) still closed the menu (13 Dec: smoke red twice on exactly that). How late
+ * the duplicate comes no longer matters. Returns the next open state.
  */
-export function guardedToggle(open: boolean, openedAt: { current: number }, now = performance.now()): boolean {
-  if (open) return now - openedAt.current < REOPEN_GUARD_MS;
-  openedAt.current = now;
+export function guardedToggle(open: boolean, guard: ToggleGuard): boolean {
+  if (open) return !guard.pressedSinceOpen;
+  guard.pressedSinceOpen = false;
   return true;
 }

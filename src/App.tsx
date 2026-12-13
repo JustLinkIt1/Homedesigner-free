@@ -1,5 +1,5 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useOutsidePress, guardedToggle } from './lib/outsidePress';
+import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
 import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette } from 'lucide-react';
 import Toolbar from './components/Toolbar';
@@ -483,9 +483,9 @@ export default function App() {
   useOutsidePress(lightingOpen, lightingRef, () => setLightingOpen(false));
   useOutsidePress(viewOpen, viewRef, () => setViewOpen(false));
   // When each was last opened, so one tap delivered twice cannot close it again.
-  const renderMenuOpenedAt = useRef(0);
-  const lightingOpenedAt = useRef(0);
-  const viewOpenedAt = useRef(0);
+  const renderMenuGuard = useRef(newToggleGuard());
+  const lightingGuard = useRef(newToggleGuard());
+  const viewGuard = useRef(newToggleGuard());
 
   const handleRender = async (scale = renderScale) => {
     if (rendering) return;
@@ -915,7 +915,9 @@ export default function App() {
                     className="toggle"
                     aria-haspopup="menu"
                     aria-expanded={lightingOpen}
-                    onClick={() => setLightingOpen(guardedToggle(lightingOpen, lightingOpenedAt))}
+                    onPointerDown={() => notePress(lightingGuard.current)}
+                    onKeyDown={(e) => { if (isActivationKey(e.key)) notePress(lightingGuard.current); }}
+                    onClick={() => setLightingOpen(guardedToggle(lightingOpen, lightingGuard.current))}
                     data-tip={t('Lighting')} aria-label={t('Lighting')}
                   >
                     {sunTime < 6 || sunTime >= 20 ? (
@@ -969,7 +971,9 @@ export default function App() {
                     className="toggle"
                     aria-haspopup="menu"
                     aria-expanded={viewOpen}
-                    onClick={() => setViewOpen(guardedToggle(viewOpen, viewOpenedAt))}
+                    onPointerDown={() => notePress(viewGuard.current)}
+                    onKeyDown={(e) => { if (isActivationKey(e.key)) notePress(viewGuard.current); }}
+                    onClick={() => setViewOpen(guardedToggle(viewOpen, viewGuard.current))}
                     data-tip={t('View')} aria-label={t('View')}
                   >
                     <House className="icon" style={{ width: 15, height: 15 }} /> {t('View')}
@@ -1083,7 +1087,9 @@ export default function App() {
                 <div className="export-wrap" ref={renderMenuRef}>
                   <button
                     className="render-btn"
-                    onClick={() => setRenderMenuOpen(guardedToggle(renderMenuOpen, renderMenuOpenedAt))}
+                    onPointerDown={() => notePress(renderMenuGuard.current)}
+                    onKeyDown={(e) => { if (isActivationKey(e.key)) notePress(renderMenuGuard.current); }}
+                    onClick={() => setRenderMenuOpen(guardedToggle(renderMenuOpen, renderMenuGuard.current))}
                     disabled={rendering}
                     aria-haspopup="menu"
                     aria-expanded={renderMenuOpen}
