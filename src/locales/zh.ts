@@ -1352,6 +1352,8 @@ export const ZH: Record<string, string> = {
   'Post the picture in the community Showcase by {date}.': '最晚于 {date} 将图片发布到社区的 Showcase 版块。',
   'Continue my competition home': '继续我的大赛住宅',
   'Open the competition home': '打开大赛住宅',
+  'Submit entry': '提交作品',
+  Submit: '提交',
   'Post my entry': '发布我的参赛作品',
   'See the entries': '查看参赛作品',
   'Rules': '规则',

@@ -1418,6 +1418,8 @@ export const TR: Record<string, string> = {
   'Post the picture in the community Showcase by {date}.': 'Görseli {date} tarihine kadar topluluğun Showcase bölümünde paylaşın.',
   'Continue my competition home': 'Yarışma evime devam et',
   'Open the competition home': 'Yarışma evini aç',
+  'Submit entry': 'Tasarımı gönder',
+  Submit: 'Gönder',
   'Post my entry': 'Katılımımı paylaş',
   'See the entries': 'Katılımları gör',
   'Rules': 'Kurallar',

@@ -205,8 +205,8 @@ try {
     const homeInstall = '4d8a2c6e-1b9f-4e37-a5c0-8f3d7b1e2a69';
     const fixed = ['tab:home', 'tab:templates', 'tab:projects', 'tab:settings', 'news:other',
       'action:templates', 'action:projects', 'action:pro', 'action:template:courtyard', 'action:template:modern',
-      'competition:card', 'competition:home'];
-    check(HD_EVENT_NAMES.has('home') && [...HD_EVENT_DETAILS.home].sort().join() === [...fixed].sort().join(), 'home allows exactly the twelve fixed details plus news:<id> (1.23.5: competition card/home)');
+      'competition:card', 'competition:home', 'competition:submit'];
+    check(HD_EVENT_NAMES.has('home') && [...HD_EVENT_DETAILS.home].sort().join() === [...fixed].sort().join(), 'home allows exactly the thirteen fixed details plus news:<id> (competition card/home/submit)');
     for (const detail of [...fixed, 'news:update-2026-12', 'news:styles-2026', `news:a${'b'.repeat(39)}`]) {
       const n = count();
       check((await post({ ...good, install: homeInstall, events: [{ event: 'home', detail }] }, T)).status === 202 && count() === n + 1, `home ${detail} is stored`);

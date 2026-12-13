@@ -1352,6 +1352,8 @@ export const IT: Record<string, string> = {
   'Post the picture in the community Showcase by {date}.': 'Pubblica l’immagine nella sezione Showcase della community entro il {date}.',
   'Continue my competition home': 'Continua la mia casa del concorso',
   'Open the competition home': 'Apri la casa del concorso',
+  'Submit entry': 'Invia il progetto',
+  Submit: 'Invia',
   'Post my entry': 'Pubblica la mia partecipazione',
   'See the entries': 'Guarda le partecipazioni',
   'Rules': 'Regolamento',

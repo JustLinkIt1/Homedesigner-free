@@ -48,7 +48,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'tab:home', 'tab:templates', 'tab:projects', 'tab:settings',
     'news:other',
     'action:templates', 'action:projects', 'action:pro', 'action:template:courtyard', 'action:template:modern',
-    'competition:card', 'competition:home',
+    'competition:card', 'competition:home', 'competition:submit',
   ]),
   ai_points: new Set([
     'short:plan', 'short:chat', 'short:design', 'short:render', 'short:account',

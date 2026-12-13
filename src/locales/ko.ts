@@ -1352,6 +1352,8 @@ export const KO: Record<string, string> = {
   'Post the picture in the community Showcase by {date}.': '{date}까지 커뮤니티의 Showcase에 이미지를 올리세요.',
   'Continue my competition home': '내 공모전 주택 이어서 꾸미기',
   'Open the competition home': '공모전 주택 열기',
+  'Submit entry': '작품 제출',
+  Submit: '제출',
   'Post my entry': '내 응모작 올리기',
   'See the entries': '응모작 보기',
   'Rules': '규칙',

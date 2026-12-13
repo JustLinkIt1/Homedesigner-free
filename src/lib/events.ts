@@ -33,8 +33,9 @@ export const HOME_ACTION_TARGETS = ['templates', 'projects', 'pro', 'template:co
 export type HomeActionTarget = typeof HOME_ACTION_TARGETS[number];
 /** The design competition (1.23.5, EXEC cycle 685): `competition:card` = its
  * card on Home opened the rules sheet, `competition:home` = the competition home
- * was opened in the editor (started or reopened). Nothing about the entry. */
-export const HOME_COMPETITION = ['card', 'home'] as const;
+ * was opened in the editor (started or reopened), `competition:submit` = its
+ * 3D view's Submit entry button was tapped (1.23.6). Nothing about the entry. */
+export const HOME_COMPETITION = ['card', 'home', 'submit'] as const;
 export type HomeCompetition = typeof HOME_COMPETITION[number];
 /** An article id `news:<id>` may carry (after slug); any other id is sent as `news:other`. */
 export const HOME_NEWS_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;

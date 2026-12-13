@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
-import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette } from 'lucide-react';
+import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy } from 'lucide-react';
 import Toolbar from './components/Toolbar';
 import { floorBelowId } from './lib/floorUnderlay';
 import ToolDock from './components/ToolDock';
@@ -51,7 +51,9 @@ import { isWebGLAvailable } from './lib/webgl';
 import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
 import { useI18n, t as translate } from './lib/i18n';
-import { trackEvent } from './lib/events';
+import { trackEvent, trackHomeCompetition } from './lib/events';
+import { useCompetition } from './components/home/Competition';
+import { competitionEntryUrl, competitionProjectId, openForumPage } from './lib/competition';
 import { accountsAvailable } from './lib/platform';
 
 // Heavy modules loaded on demand to keep the 2D-first experience light:
@@ -499,10 +501,11 @@ export default function App() {
   const lightingGuard = useRef(newToggleGuard());
   const viewGuard = useRef(newToggleGuard());
 
-  const handleRender = async (scale = renderScale) => {
-    if (rendering) return;
+  /** Renders and saves the 3D picture; true when it was saved. */
+  const handleRender = async (scale = renderScale): Promise<boolean> => {
+    if (rendering) return false;
     const capture = sceneCapture.current;
-    if (!capture) { toast.error(t('The 3D view is not ready. Try again in a moment.')); return; }
+    if (!capture) { toast.error(t('The 3D view is not ready. Try again in a moment.')); return false; }
     setRenderScale(scale); // remember the last-used quality
     setRendering(true);
     // Let the spinner paint before the synchronous high-res render blocks.
@@ -511,11 +514,26 @@ export default function App() {
       if (capture !== sceneCapture.current) throw new Error(t('The 3D view is not ready. Try again in a moment.'));
       await capture(scale);
       nudgeWatermarkedExport();
+      return true;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('Render failed — try a lower quality'));
+      return false;
     } finally {
       setRendering(false);
     }
+  };
+
+  // The design competition's Submit entry (1.23.6, R20 rec 1): only in the
+  // competition home's 3D view. One tap saves the 3D picture (Standard, the
+  // Render image pipeline) and opens the Showcase new-post page, where the
+  // forum asks for the Google sign-in. No upload from the app.
+  const competition = useCompetition();
+  const onCompetitionHome = !!competition && screen === 'editor' && view === '3d'
+    && projects.getActiveId() === competitionProjectId(competition);
+  const submitCompetitionEntry = async () => {
+    if (!competition) return;
+    trackHomeCompetition('submit');
+    if (await handleRender(2)) void openForumPage(competitionEntryUrl(competition));
   };
 
   const tip = drawing
@@ -1086,7 +1104,7 @@ export default function App() {
                   </label>
                 </div>
               </div>
-              <div className="render-actions">
+              <div className={`render-actions ${onCompetitionHome ? 'has-submit' : ''}`}>
                 {walls.length > 0 && <button className="walk-start" aria-label={t('Walk through')}
                   onClick={() => { setViewOpen(false); setDrawer(null); setWalkMode(true); }}>
                   <Footprints size={18} /><span>{t('Walk through')}</span>
@@ -1154,6 +1172,21 @@ export default function App() {
                     </div>
                   )}
                 </div>
+                {/* The design competition's call to action: only in the
+                    competition home's 3D view. Phones get the short label. */}
+                {onCompetitionHome && (
+                  <button
+                    className="render-btn competition-submit"
+                    data-competition-submit
+                    onClick={() => void submitCompetitionEntry()}
+                    disabled={rendering}
+                    data-tip={t('Submit entry')} aria-label={t('Submit entry')}
+                  >
+                    {rendering ? <span className="spin" /> : <Trophy className="icon" />}
+                    <span className="label-full">{t('Submit entry')}</span>
+                    <span className="label-short">{t('Submit')}</span>
+                  </button>
+                )}
               </div>
               {/* Zoom the orbit camera (matches the 2D plan's zoom buttons). */}
               <div className="zoom-buttons" role="group" aria-label={t('Zoom')}>

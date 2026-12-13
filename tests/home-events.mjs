@@ -56,7 +56,7 @@ try {
   check(HOME_ACTION_TARGETS.join() === feedTargets.join() && feedTargets.join() === feedTargetList.join(), 'action targets are exactly FeedTarget (and the feed cleaner list)');
   check(HOME_DETAILS.join() === ['tab:home', 'tab:templates', 'tab:projects', 'tab:settings', 'news:other',
     'action:templates', 'action:projects', 'action:pro', 'action:template:courtyard', 'action:template:modern',
-    'competition:card', 'competition:home'].join(), 'home has exactly twelve fixed details (1.23.5: two competition opens)');
+    'competition:card', 'competition:home', 'competition:submit'].join(), 'home has exactly thirteen fixed details (1.23.5 card/home, 1.23.6 submit)');
   check(!HOME_DETAILS.some((d) => d.startsWith('path:')), 'no path:<step> detail: the five-step path has no tappable step');
   check(String(HOME_NEWS_ID) === String(/^[a-z0-9][a-z0-9-]{0,39}$/), 'article ids are [a-z0-9][a-z0-9-]{0,39}');
   check(HOME_DETAILS.every((d) => /^(tab|news|action|competition):[a-z0-9:-]+$/.test(d) && d.length <= 64), 'every fixed detail is lowercase, fixed and passes the worker DETAIL check');
@@ -142,6 +142,13 @@ try {
   const ch = screen.slice(screen.indexOf('const openCompetitionHome'), screen.indexOf('const openCompetitionHome') + 300);
   check(ch.indexOf("trackHomeCompetition('home')") > 0 && ch.indexOf("trackHomeCompetition('home')") < ch.indexOf('openProject('), 'opening the competition home sends competition:home, for a start and a reopen');
 } finally {
+  // 1.23.6: Submit entry, only in the competition home's 3D view (R20 rec 1).
+  const app = readFileSync('src/App.tsx', 'utf8');
+  check(/const onCompetitionHome = !!competition && screen === 'editor' && view === '3d'\s*&& projects\.getActiveId\(\) === competitionProjectId\(competition\)/.test(app), 'Submit entry shows only in the competition home, in the editor, in 3D');
+  const sub = app.slice(app.indexOf('const submitCompetitionEntry'), app.indexOf('const submitCompetitionEntry') + 260);
+  check(sub.indexOf("trackHomeCompetition('submit')") > 0 && sub.indexOf("trackHomeCompetition('submit')") < sub.indexOf('handleRender(2)')
+    && /if \(await handleRender\(2\)\) void openForumPage\(competitionEntryUrl\(competition\)\)/.test(sub), 'the tap is counted, saves the 3D picture, then opens the Showcase post page (only if saved)');
+  check(/onCompetitionHome && \(?[\s\S]{0,200}data-competition-submit/.test(app) && /onClick=\{\(\) => void submitCompetitionEntry\(\)\}/.test(app), 'the button is rendered only behind onCompetitionHome and calls submitCompetitionEntry');
   rmSync(dir, { recursive: true, force: true });
 }
 console.log(`home-events: ${checks} checks passed`);

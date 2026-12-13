@@ -2888,6 +2888,36 @@ button.brand:hover .brand-name {
   margin-left: -2px;
   opacity: 0.8;
 }
+/* Design competition: Submit entry, the competition home's call to action in
+   3D. Deep coral (white text 4.8:1) so it stands apart from Render image. */
+.render-btn.competition-submit {
+  flex: none;
+  background: #d23c18;
+  white-space: nowrap;
+}
+.competition-submit .label-short {
+  display: none;
+}
+/* Phones: Walk through, Render image and Submit entry share one 336px row, so
+   Submit takes its short label and Walk through drops to its icon. */
+@media (max-width: 480px) {
+  .competition-submit {
+    padding: 0 12px;
+    gap: 6px;
+  }
+  .competition-submit .label-full {
+    display: none;
+  }
+  .competition-submit .label-short {
+    display: inline;
+  }
+  .render-actions.has-submit .walk-start span {
+    display: none;
+  }
+  .render-actions.has-submit .walk-start {
+    padding: 0;
+  }
+}
 .render-menu button.active {
   color: var(--brand-600);
 }

@@ -1352,6 +1352,8 @@ export const JA: Record<string, string> = {
   'Post the picture in the community Showcase by {date}.': '{date}までに、コミュニティの「Showcase」に画像を投稿します。',
   'Continue my competition home': 'コンテストの家の続きを編集',
   'Open the competition home': 'コンテストの家を開く',
+  'Submit entry': '作品を応募',
+  Submit: '応募',
   'Post my entry': '応募作品を投稿',
   'See the entries': '応募作品を見る',
   'Rules': 'ルール',
