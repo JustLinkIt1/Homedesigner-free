@@ -22,6 +22,7 @@
 .rp-plan {height:100%;width:100%;touch-action:none;display:block}
 .rp-plan [data-piece] {cursor:grab}
 .rp-history {position:absolute;top:12px;left:14px; background:#142235ec; color:white;box-shadow:0 3px 12px #11203430}
+.rp button.rp-drawing {position:absolute;top:12px;right:14px;background:#142235ec;color:white;padding:0 12px;max-width:56%}
 .rp-hint {position:absolute; bottom:10px; left:50%; transform:translateX(-50%); width:max-content;max-width:92%;background:#102338ed;
   color:white;border-radius:20px; font-size:13px;font-weight:600;padding:9px 15px;text-align:center; pointer-events:none}
 .rp footer {padding:10px 14px;display:flex;flex-direction:column;gap:8px;height:196px;justify-content:center;min-width:0}
@@ -35,6 +36,10 @@
 .rp-samples i {width:100%; height:58%;align-self:start}
 .rp-edit {justify-content:center}
 .rp-edit strong {margin-right:auto; font-size:16px}
+.rp-unit {position:relative;display:flex;align-items:center;min-width:0;margin-right:auto}
+.rp-unit svg {flex:none}
+.rp-unit select {height:100%}
+@media(max-width:390px){.rp-edit:has(.rp-unit) {gap:4px}.rp-unit strong{font-size:13px}.rp-edit:has(.rp-unit) button {min-width:34px;padding:2px}}
 .rp-edit button {background:var(--bg)}
 .rp-edit>button:last-child {color:white;background:#296aea}
 .rp-size {flex:1;justify-content:space-between;font-size:13px;font-weight:650}

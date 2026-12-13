@@ -1,5 +1,15 @@
 // Japanese locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const JA: Record<string, string> = {
+  'Corner Wall Cabinet': 'コーナー吊り戸棚',
+  'From left': '左端から',
+  'Above floor': '床から',
+  'Add socket': 'コンセントを追加',
+  'Kitchen drawings': 'キッチン図面',
+  'Top view': '平面図',
+  'Front view': '正面図',
+  'Outlet centres': 'コンセントの中心',
+  'No room detected': '部屋が見つかりません',
+  'Under-cabinet LED': '吊り戸棚下のLED',
   'Room planner': '部屋のレイアウト',
   'Take photo': '写真を撮る',
   'Saved photos': '保存した写真',

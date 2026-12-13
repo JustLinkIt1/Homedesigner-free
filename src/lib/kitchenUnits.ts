@@ -11,7 +11,7 @@ export type UnitKind =
   | 'cabinet' | 'drawers' | 'corner' | 'sink' | 'hob_induction' | 'hob_gas'
   | 'oven' | 'oven_hob' | 'oven_hob_gas' | 'dishwasher' | 'counter' | 'island'
   | 'fridge_tall' | 'oven_tower' | 'larder'
-  | 'wall_cabinet' | 'wall_microwave' | 'hood' | 'open_shelf' | 'open_niche';
+  | 'wall_cabinet' | 'upper_corner' | 'wall_microwave' | 'hood' | 'open_shelf' | 'open_niche';
 export type HandleStyle = 'bar' | 'none';
 
 export interface KitchenUnitDef {
@@ -60,6 +60,7 @@ export const KITCHEN_UNITS: KitchenUnitDef[] = [
   unit('kitchen_oven_tower', 'tall', 'oven_tower', 'Oven Tower'),
   // Wall units: mounted above the worktop through the catalog `mountY`.
   unit('wall_cabinet', 'wall', 'wall_cabinet', 'Cabinet'),
+  unit('kitchen_upper_corner', 'wall', 'upper_corner', 'Corner', { swap: false }),
   unit('kitchen_wall_microwave', 'wall', 'wall_microwave', 'Microwave'),
   unit('kitchen_hood', 'wall', 'hood', 'Hood', { fronts: false }),
   unit('kitchen_open_shelf', 'wall', 'open_shelf', 'Open Shelf', { fronts: false }),
@@ -167,7 +168,7 @@ const GAP = 0.004; // shadow line between neighbouring fronts
 const REVEAL_DEPTH = 0.003;
 const PANEL_T = 0.018;
 /** Height of the base-unit front line; tall units split here so doors line up. */
-const BASE_LINE = 0.86;
+export const BASE_LINE = 0.86;
 
 /** Vertex tone: a multiplier on the item's colour. */
 export const TONE = { front: 1, carcass: 0.84, plinth: 0.1, shadow: 0.05, reveal: 0.22, bracket: 0.12, inside: 0.72 };
@@ -329,7 +330,8 @@ function addFascia(
  * Everything a unit is made of, for a slot `w` x `d` x `h` metres. Fittings
  * are scaled uniformly to the slot, never stretched.
  */
-export function unitLayout(kind: UnitKind, w: number, d: number, h: number, handles: HandleStyle = 'bar'): UnitLayout {
+export function unitLayout(kind: UnitKind, w: number, d: number, h: number, handles: HandleStyle = 'bar', extractor = false): UnitLayout {
+  if (kind === 'upper_corner') return cornerLayout(w, d, h, handles, true);
   const out: UnitLayout = { body: [], handles: [], worktop: [], fittings: [] };
   const zf = d / 2; // front face of the fronts
   const zc = zf - FRONT_T; // carcass front
@@ -366,9 +368,24 @@ export function unitLayout(kind: UnitKind, w: number, d: number, h: number, hand
     return out;
   }
   if (kind === 'wall_cabinet' || kind === 'wall_microwave') {
-    out.body.push(box(xl, xr, 0, h, zb, zc, TONE.carcass));
+    const lip = kind === 'wall_cabinet' && extractor ? Math.min(h * 0.18, 0.04) : 0;
+    out.body.push(box(xl, xr, lip, h, zb, zc, TONE.carcass));
     if (kind === 'wall_cabinet') {
-      addDoors(out, xl, xr, 0, h, doorCount(w), zf, handles, 'bottom');
+      addDoors(out, xl, xr, lip, h, doorCount(w), zf, handles, 'bottom');
+      if (lip) {
+        // Reuse the two merged cabinet meshes for the pull-out fascia,
+        // recessed intake, baffles and control keys. No extra model loads.
+        out.handles.push(box(xl, xr, lip*0.3, lip, zb, zf, 0.95));
+        out.body.push(box(xl, xr, lip*0.08, lip*0.3, zb, zf, 0.24));
+        for (let i=0; i<10; i++) {
+          const z = d*(-0.41+i*0.079);
+          out.handles.push(box(-w*0.43,w*0.43,0,lip*0.08,z,z+d*0.039,0.86));
+        }
+        for (let i=0; i<3; i++) {
+          const x = w*(0.31+i*0.045);
+          out.body.push(box(x,x+w*0.024,lip*0.49,lip*0.79,zf,zf+0.002,0.75));
+        }
+      }
     } else {
       const [mw, mh] = FITTING_SIZE.microwave_front;
       const s = Math.max(0.2, Math.min(w / 0.6, (h - 0.1) / mh, 1.3));
@@ -518,25 +535,27 @@ export function cornerFootprint(w: number, d: number, runDepth: number, mirrored
 const RUN_D = (CATALOG_BY_TYPE['kitchen_base_cabinet']?.depth ?? 60) / 100;
 
 /** Corner unit layout in unit space (metres): side wall at x = -w/2. */
-function cornerLayout(w: number, d: number, h: number, handles: HandleStyle): UnitLayout {
+function cornerLayout(w: number, d: number, h: number, handles: HandleStyle, upper = false): UnitLayout {
   const out: UnitLayout = { body: [], handles: [], worktop: [], fittings: [] };
-  const a = cornerArm(w, d, RUN_D);
+  const a = cornerArm(w, d, upper ? 0.35 : RUN_D);
   const xl = -w / 2, xr = w / 2, zb = -d / 2, zf = d / 2;
   const xi = xl + a; // the side arm's front face
   const zi = zb + a; // the back arm's front face
-  const top = h - WORKTOP_T;
-  const pl = Math.min(PLINTH_H, top * 0.4);
+  const top = upper ? h : h - WORKTOP_T;
+  const pl = upper ? 0 : Math.min(PLINTH_H, top * 0.4);
   const r = PLINTH_RECESS;
   // Plinth, recessed under both fronts.
-  out.body.push(box(xl, xr, 0, pl, zb, zi - FRONT_T - r, TONE.plinth));
-  out.body.push(box(xl, xi - FRONT_T - r, 0, pl, zi - FRONT_T - r, zf, TONE.plinth));
+  if (!upper) {
+    out.body.push(box(xl, xr, 0, pl, zb, zi - FRONT_T - r, TONE.plinth));
+    out.body.push(box(xl, xi - FRONT_T - r, 0, pl, zi - FRONT_T - r, zf, TONE.plinth));
+  }
   // Carcass: the back arm full width, the side arm in front of it.
   out.body.push(box(xl, xr, pl, top, zb, zi - FRONT_T, TONE.carcass));
   out.body.push(box(xl, xi - FRONT_T, pl, top, zi - FRONT_T, zf, TONE.carcass));
   // Two doors meeting at the inside corner (bi-fold): one on each arm.
   const fw = xr - xi;
   if (fw > 0.02) {
-    addFront(out, { x0: xi, x1: xr, y0: pl, y1: top, handle: 'v', side: -1 }, zi, handles);
+    addFront(out, { x0: xi, x1: xr, y0: pl, y1: top, handle: 'v', side: -1, grip: upper ? 'bottom' : 'top' }, zi, handles);
   }
   const fd = zf - zi;
   if (fd > 0.02) {
@@ -550,13 +569,14 @@ function cornerLayout(w: number, d: number, h: number, handles: HandleStyle): Un
     } else {
       const bar = 0.012, off = 0.03, len = Math.min(0.16, top - pl - 0.1);
       const cz = zi + Math.min(0.045, fd / 2);
-      const ya = top - 0.05 - len;
+      const ya = upper ? 0.05 : top - 0.05 - len;
       out.handles.push(box(xi + off - bar, xi + off, ya, ya + len, cz - bar / 2, cz + bar / 2, 1));
       for (const yy of [ya + 0.02, ya + len - 0.02]) {
         out.handles.push(box(xi, xi + off - bar / 2, yy - 0.005, yy + 0.005, cz - 0.005, cz + 0.005, 1));
       }
     }
   }
+  if (upper) return out;
   // Worktop: an L, proud of both fronts, flush where the runs carry on.
   const o = WORKTOP_OVERHANG;
   out.worktop.push(box(xl, xr, top, h, zb, Math.min(zf, zi + o), 1));
@@ -577,9 +597,9 @@ function mirrorLayout(l: UnitLayout): UnitLayout {
 
 /** Layout for any unit, including the corner unit's handedness. */
 export function unitLayoutFor(
-  kind: UnitKind, w: number, d: number, h: number, handles: HandleStyle = 'bar', mirrored = false,
+  kind: UnitKind, w: number, d: number, h: number, handles: HandleStyle = 'bar', mirrored = false, extractor = false,
 ): UnitLayout {
-  if (kind !== 'corner') return unitLayout(kind, w, d, h, handles);
-  const l = cornerLayout(w, d, h, handles);
+  if (kind !== 'corner' && kind !== 'upper_corner') return unitLayout(kind, w, d, h, handles, extractor);
+  const l = cornerLayout(w, d, h, handles, kind === 'upper_corner');
   return mirrored ? mirrorLayout(l) : l;
 }

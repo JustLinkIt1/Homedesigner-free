@@ -1,5 +1,15 @@
 // Dutch locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const NL: Record<string, string> = {
+  'Corner Wall Cabinet': 'Hoekbovenkast',
+  'From left': 'Vanaf links',
+  'Above floor': 'Boven de vloer',
+  'Add socket': 'Stopcontact toevoegen',
+  'Kitchen drawings': 'Keukentekeningen',
+  'Top view': 'Bovenaanzicht',
+  'Front view': 'Vooraanzicht',
+  'Outlet centres': 'Midden stopcontacten',
+  'No room detected': 'Geen ruimte gevonden',
+  'Under-cabinet LED': 'Led onder bovenkast',
   'Room planner': 'Kamer inrichten',
   'Take photo': 'Foto maken',
   'Saved photos': 'Opgeslagen foto’s',

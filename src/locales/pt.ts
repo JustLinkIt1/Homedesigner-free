@@ -1,5 +1,15 @@
 // Portuguese (Brazil) locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const PT: Record<string, string> = {
+  'Corner Wall Cabinet': 'Szafka wisząca narożna',
+  'From left': 'Da esquerda',
+  'Above floor': 'Acima do piso',
+  'Add socket': 'Adicionar tomada',
+  'Kitchen drawings': 'Plantas da cozinha',
+  'Top view': 'Vista superior',
+  'Front view': 'Vista frontal',
+  'Outlet centres': 'Centros das tomadas',
+  'No room detected': 'Nenhum cômodo detectado',
+  'Under-cabinet LED': 'LED sob o armário',
   'Room planner': 'Planejar ambiente',
   'Take photo': 'Tirar foto',
   'Saved photos': 'Fotos salvas',

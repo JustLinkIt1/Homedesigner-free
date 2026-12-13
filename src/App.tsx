@@ -444,6 +444,8 @@ export default function App() {
         setShowSettings(false);
         return true;
       }
+      const closeDrawing = document.querySelector<HTMLButtonElement>('.kd .modal-head button');
+      if (closeDrawing) { closeDrawing.click(); return true; }
       if (st.plannerRoom) { closePlanner(); return true; }
       if (st.aiRenderOpen) { closeRender(); return true; }
       if (st.walkMode) {
@@ -638,6 +640,7 @@ export default function App() {
 
   if (plannerRoom) return <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}>
     <RoomPlanner room={plannerRoom} rooms={plannable} choose={setPlannerId} close={closePlanner} webgl={webglOk} />
+    <ProUpsellModal />
   </Suspense>;
 
   return (

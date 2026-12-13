@@ -47,7 +47,7 @@ export const KITCHEN_UI = {
     furnished: 'Edit the pictured kitchen',
     button: 'Empty room',
     under: 'Start in 3D with the cabinets and appliances in place, or arrange an empty room in 2D.',
-    proNote: 'Marked items are Pro. Everything else on this page is free.',
+    proNote: 'Upper cabinets with LED lighting, a concealed extractor, a dishwasher and an integrated fridge-freezer are included in the example. Adding these units from the catalog requires Pro. Export dimensioned drawings as SVG for free.',
     back: 'All kitchen layouts',
     caption: 'The furnished layout opens with these units in place.',
   },
@@ -55,7 +55,7 @@ export const KITCHEN_UI = {
     furnished: 'Modifier la cuisine illustrée',
     button: 'Pièce vide',
     under: 'Ouvrez la cuisine équipée en 3D ou aménagez une pièce vide en 2D.',
-    proNote: 'Les éléments marqués sont Pro. Tout le reste de cette page est gratuit.',
+    proNote: 'Les meubles hauts avec LED, la hotte, le lave-vaisselle et le réfrigérateur intégrés sont inclus dans cet exemple. Leur ajout depuis le catalogue nécessite Pro. L’export des plans cotés en SVG est gratuit.',
     back: 'Toutes les implantations de cuisine',
     caption: 'Retrouvez ces meubles dans la cuisine équipée.',
   },
@@ -63,7 +63,7 @@ export const KITCHEN_UI = {
     furnished: 'Abgebildete Küche bearbeiten',
     button: 'Leerer Raum',
     under: 'Öffne die eingerichtete Küche in 3D oder plane einen leeren Raum in 2D.',
-    proNote: 'Markierte Elemente sind Pro. Alles andere auf dieser Seite ist kostenlos.',
+    proNote: 'Oberschränke mit LED-Licht, integrierter Dunstabzug, Geschirrspüler und Einbaukühlschrank sind im Beispiel enthalten. Das Hinzufügen aus dem Katalog erfordert Pro. Der SVG-Export der bemaßten Pläne ist kostenlos.',
     back: 'Alle Küchenformen',
     caption: 'Die eingerichtete Küche öffnet sich mit diesen Möbeln.',
   },
@@ -281,8 +281,8 @@ export const KITCHEN_LAYOUTS = LAYOUTS.map((l) => ({
   },
   ...Object.fromEntries(KITCHEN_CODES.map((code) => [code, {
     ...l[code],
-    // "Marked items are Pro" goes on every page whose text names a Pro item.
-    proNote: /\bPro\b/.test(l[code].body),
+    // Every furnished example includes integrated catalog units.
+    proNote: true,
     buttons: l[code].sizes.map(([label, plan]) => ({ label, id: IDS[`${l.slug}-${plan}`], href: `/app/?plan=${IDS[`${l.slug}-${plan}`]}` })),
   }])),
 }));

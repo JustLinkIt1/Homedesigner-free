@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   Undo2,
@@ -47,6 +47,8 @@ import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
 import FloorSwitcher from './FloorSwitcher';
 import { notePathStep } from '../lib/path';
+
+const KitchenDrawings = lazy(() => import('./KitchenDrawings'));
 
 function SavedBadge({ tick }: { tick: number }) {
   const [saving, setSaving] = useState(false);
@@ -118,6 +120,7 @@ export default function Toolbar({
   const t = useI18n();
   const canPlan = useAiCapabilities((caps) => caps.plan_design === true);
   const [exportOpen, setExportOpen] = useState(false);
+  const [drawing, setDrawing] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreRef = useRef<HTMLDivElement>(null);
@@ -216,6 +219,7 @@ export default function Toolbar({
 
   return (
     <div className="toolbar">
+      {drawing && <Suspense fallback={null}><KitchenDrawings close={()=>setDrawing(false)} /></Suspense>}
       <button className="brand" onClick={onHome} data-tip={t('Back to my projects')} aria-label={t('Back to my projects')}>
         <div className="brand-mark">
           <img src={`${import.meta.env.BASE_URL}brand-icon.png`} alt="" width={34} height={34} />
@@ -276,6 +280,9 @@ export default function Toolbar({
                 <button role="menuitem" onClick={() => runExport('pdf')}>
                   <FileText className="icon" /> {t('PDF document')}
                   {!isPro && <span className="pro-tag">PRO</span>}
+                </button>
+                <button role="menuitem" onClick={() => { setExportOpen(false); setDrawing(true); }}>
+                  <Ruler className="icon" /> {t('Kitchen drawings')}
                 </button>
                 <button role="menuitem" onClick={() => runExport('dxf')}>
                   <Ruler className="icon" /> {t('DXF for CAD')}

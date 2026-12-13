@@ -14,8 +14,11 @@ const kitchens = new Map([
   ['galley-kitchen', galley], ['l-shaped-kitchen', corner], ['small-kitchen', small],
   ['u-shaped-kitchen', horseshoe], ['kitchen-island', island],
 ]);
+const includedFittings = new Set(['wall_cabinet', 'dishwasher', 'kitchen_fridge_tall', 'kitchen_upper_corner',
+  'kitchen_wall_microwave', 'kitchen_oven_tower', 'kitchen_hob_induction']);
 
-interface Placement { type: string; x: number; y: number; rotation: number; width?: number; depth?: number }
+type Placement = Pick<FurnitureItem, 'type' | 'rotation'> & { x: number; y: number }
+  & Partial<Pick<FurnitureItem, 'width' | 'depth' | 'height' | 'elevation' | 'underLight' | 'integratedHood' | 'color' | 'worktop' | 'mirrored'>>;
 interface Starter { plan: SharedPlan; furniture: FurnitureItem[] }
 
 // All furniture types come from the local presets. Never import arbitrary
@@ -51,11 +54,17 @@ export function starterPlan(hash: string): Starter | null {
     items = room.pieces.map(p => ({ ...p, x: p.x + inset, y: p.y + inset }));
   }
   const furniture: FurnitureItem[] = [];
-  for (const { type, x, y, rotation, width, depth } of items) {
+  for (const { type, x, y, rotation, width, depth, height, elevation, underLight, integratedHood, worktop, color, mirrored } of items) {
     const entry = CATALOG_BY_TYPE[type];
-    if (!entry || entry.pro) return null;
+    // Only bundled examples include pre-installed Pro units. URL payloads
+    // cannot supply these types or create additional catalog placements.
+    if (!entry || (entry.pro && !(hash.startsWith('#kitchen=') && includedFittings.has(type)))) return null;
     furniture.push({ id: uid(), type, name: entry.name, position: { x, y }, rotation,
-      width: width ?? entry.width, depth: depth ?? entry.depth, height: entry.height, color: entry.color });
+      ...(elevation != null ? { elevation } : {}), ...(underLight ? { underLight } : {}),
+      ...(worktop ? { worktop } : {}),
+      ...(integratedHood ? { integratedHood } : {}),
+      ...(mirrored ? { mirrored } : {}),
+      width: width ?? entry.width, depth: depth ?? entry.depth, height: height ?? entry.height, color: color ?? entry.color });
   }
   return { plan, furniture };
 }

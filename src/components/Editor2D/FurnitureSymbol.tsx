@@ -37,7 +37,8 @@ export default function FurnitureSymbol({
     [shape, width, depth, height, mirrored],
   );
   const cornerPaths = useMemo(
-    () => (shape === 'kitchen_corner' ? cornerSymbolPaths(width, depth, mirrored) : null),
+    () => shape === 'kitchen_upper_corner' ? cornerSymbolPaths(width, depth, mirrored, 1, 0, 0, 35)
+      : shape === 'kitchen_corner' ? cornerSymbolPaths(width, depth, mirrored) : null,
     [shape, width, depth, mirrored],
   );
   const real = stairPaths ?? cornerPaths;

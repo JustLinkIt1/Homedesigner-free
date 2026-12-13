@@ -1,5 +1,15 @@
 // Chinese (Simplified) locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const ZH: Record<string, string> = {
+  'Corner Wall Cabinet': '转角吊柜',
+  'From left': '距左侧',
+  'Above floor': '距地面',
+  'Add socket': '添加插座',
+  'Kitchen drawings': '厨房图纸',
+  'Top view': '俯视图',
+  'Front view': '正视图',
+  'Outlet centres': '插座中心',
+  'No room detected': '未检测到房间',
+  'Under-cabinet LED': '吊柜下方 LED',
   'Room planner': '房间设计',
   'Take photo': '拍照',
   'Saved photos': '已保存的照片',

@@ -4,6 +4,7 @@ import { FURNITURE_SPRITES, spriteUrl } from '../data/furnitureSprites';
 import { MATERIAL_BY_ID, materialUrl } from '../data/materials';
 import { boundsOf } from '../lib/geometry';
 import { snapPiece } from '../lib/roomPlanner';
+import { cornerFootprint } from '../lib/kitchenUnits';
 import { selectionTick } from '../lib/haptics';
 import type { FloorGeom, FurnitureItem, Point } from '../types';
 
@@ -85,10 +86,21 @@ export default function RoomPlan2D({ geom, selected, placing, select, place }: {
     {geom.furniture.map(f => {
       const active = f.id === selected?.id;
       const p = active && preview ? preview : f.position;
-      const sprite = FURNITURE_SPRITES.has(f.type);
+      const socket = f.type === 'elec_socket' || f.type === 'elec_socket_double';
+      const corner = f.type === 'kitchen_upper_corner';
+      const upper = corner || f.type === 'wall_cabinet' || f.type === 'kitchen_wall_microwave';
+      const sprite = !socket && !upper && FURNITURE_SPRITES.has(f.type);
       return <g key={f.id} data-piece={f.id} transform={`translate(${p.x} ${p.y}) rotate(${f.rotation})`}>
+        {corner ? <polygon points={cornerFootprint(f.width,f.depth,35,f.mirrored).map(p=>p.x+','+p.y).join(' ')}
+          fill={f.color} fillOpacity={0.25} stroke={f.underLight?'#cb7c11':'#145e65'} strokeWidth={unit} strokeDasharray="5 3" /> :
         <rect x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth} rx={4 * unit}
-          stroke="#19223570" strokeWidth={unit} fill={f.color} fillOpacity={sprite ? 0.3 : 1} />
+          stroke={socket?'none':upper?'#145e65':'#19223570'} strokeWidth={unit}
+          strokeDasharray={upper?'5 3':undefined} fill={f.color} fillOpacity={socket?0:upper?0.25:sprite?0.3:1} />}
+        {upper && !corner && f.underLight && <path d={`M${-f.width/2+2} ${f.depth/2-2} h${f.width-4}`} stroke="#e5a839" strokeWidth={2} />}
+        {socket && <g stroke="#0c5865" strokeWidth={1.4} pointerEvents="none">
+          <rect x={-10} y={-6} width={20} height={12} rx={2} fill="white" />
+          {(f.type==='elec_socket_double'?[-4.5,4.5]:[0]).map(x=><path key={x} d={`M${x-1.6} -2.5 v5 m3.2 -5 v5`} />)}
+        </g>}
         {sprite && <image href={spriteUrl(f.type)} x={-f.width / 2} y={-f.depth / 2}
           width={f.width} height={f.depth} preserveAspectRatio="none" />}
         {sprite && f.tinted && <rect x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth}

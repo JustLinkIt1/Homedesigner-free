@@ -3759,10 +3759,10 @@ function FurnitureItemGraphic({
       ? <Line points={local.flatMap((p) => [p.x, p.y])} closed {...common} />
       : <Rect x={-width / 2} y={-depth / 2} width={width} height={depth} {...common} />;
   }
-  if (shape === 'kitchen_corner') {
+  if (shape === 'kitchen_corner' || shape === 'kitchen_upper_corner') {
     // L-shaped corner unit: fill only the L, so the open square in front of
     // the inside corner reads as floor.
-    const pts = cornerFootprint(width, depth, CORNER_RUN_DEPTH, mirrored).flatMap((p) => [p.x, p.y]);
+    const pts = cornerFootprint(width, depth, shape === 'kitchen_upper_corner' ? 35 : CORNER_RUN_DEPTH, mirrored).flatMap((p) => [p.x, p.y]);
     return (
       <>
         <Line

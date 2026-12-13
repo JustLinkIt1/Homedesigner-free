@@ -1,5 +1,15 @@
 // Korean locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const KO: Record<string, string> = {
+  'Corner Wall Cabinet': '코너 상부장',
+  'From left': '왼쪽에서',
+  'Above floor': '바닥에서',
+  'Add socket': '콘센트 추가',
+  'Kitchen drawings': '주방 도면',
+  'Top view': '평면도',
+  'Front view': '정면도',
+  'Outlet centres': '콘센트 중심',
+  'No room detected': '방을 찾을 수 없습니다',
+  'Under-cabinet LED': '상부장 하단 LED',
   'Room planner': '방 꾸미기',
   'Take photo': '사진 찍기',
   'Saved photos': '저장된 사진',

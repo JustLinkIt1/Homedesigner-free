@@ -16,14 +16,14 @@ export const CORNER_RUN_DEPTH = 60;
  * front edge along both inside faces, and a pull on each door. Coordinates are
  * centred on the unit; `s`, `ox`, `oy` map them into another box (the icon).
  */
-export function cornerSymbolPaths(w: number, d: number, mirrored = false, s = 1, ox = 0, oy = 0): SymbolPath[] {
+export function cornerSymbolPaths(w: number, d: number, mirrored = false, s = 1, ox = 0, oy = 0, run = CORNER_RUN_DEPTH): SymbolPath[] {
   const sx = mirrored ? -1 : 1;
   const P = (x: number, y: number) => `${(ox + x * sx * s).toFixed(2)},${(oy + y * s).toFixed(2)}`;
-  const a = cornerArm(w, d, CORNER_RUN_DEPTH);
+  const a = cornerArm(w, d, run);
   const xl = -w / 2, xr = w / 2, yb = -d / 2, yf = d / 2;
   const xi = xl + a, yi = yb + a;
   const e = Math.min(8, a * 0.14); // worktop overhang line, inset from the edge
-  const outline = cornerFootprint(w, d, CORNER_RUN_DEPTH)
+  const outline = cornerFootprint(w, d, run)
     .map((p, i) => `${i ? 'L' : 'M'}${P(p.x, p.y)}`).join(' ') + ' Z';
   const pull = Math.min(14, (xr - xi) * 0.35, (yf - yi) * 0.35);
   return [
@@ -282,6 +282,7 @@ export const SYMBOLS: Partial<Record<Shape3D, SymbolPath[]>> = {
   ],
   // L-shaped corner unit at its catalog size (90 x 90), fitted to the box.
   kitchen_corner: cornerSymbolPaths(90, 90, false, 92 / 90, 50, 50),
+  kitchen_upper_corner: cornerSymbolPaths(60, 60, false, 92 / 60, 50, 50, 35),
   // Wall exhaust fan: the square housing, the round grille and three blades.
   exhaust_fan: [
     { d: rect(4, 4, 92, 92, 6) },

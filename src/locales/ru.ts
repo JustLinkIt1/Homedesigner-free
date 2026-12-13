@@ -1,5 +1,15 @@
 // Russian locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const RU: Record<string, string> = {
+  'Corner Wall Cabinet': 'Навесной угловой шкаф',
+  'From left': 'Слева',
+  'Above floor': 'От пола',
+  'Add socket': 'Добавить розетку',
+  'Kitchen drawings': 'Чертежи кухни',
+  'Top view': 'Вид сверху',
+  'Front view': 'Вид спереди',
+  'Outlet centres': 'Центры розеток',
+  'No room detected': 'Комната не найдена',
+  'Under-cabinet LED': 'Подсветка под шкафом',
   'Room planner': 'Планировка комнаты',
   'Take photo': 'Сделать фото',
   'Saved photos': 'Сохранённые фото',

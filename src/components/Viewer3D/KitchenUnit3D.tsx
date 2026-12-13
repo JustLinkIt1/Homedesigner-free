@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import type { FurnitureItem } from '../../types';
 import { MATERIAL_BY_ID, materialUrl, type Material } from '../../data/materials';
 import {
-  FITTING_SIZE, KITCHEN_UNIT_BY_TYPE, layoutKey, unitLayoutFor, worktopId,
+  FITTING_SIZE, KITCHEN_UNIT_BY_TYPE, cornerArm, layoutKey, unitLayoutFor, worktopId,
   type BoxPart, type FittingId, type FittingPart, type UnitLayout,
 } from '../../lib/kitchenUnits';
 
@@ -97,8 +97,9 @@ const built = new Map<string, Built>();
 function buildUnit(item: FurnitureItem, w: number, d: number, h: number): Built {
   const def = KITCHEN_UNIT_BY_TYPE[item.type];
   const handles = item.handles ?? 'bar';
-  const mirrored = def.kind === 'corner' && !!item.mirrored;
-  const key = layoutKey(def.kind, w, d, h, handles, mirrored);
+  const mirrored = (def.kind === 'corner' || def.kind === 'upper_corner') && !!item.mirrored;
+  const extractor = def.kind === 'wall_cabinet' && !!item.integratedHood;
+  const key = layoutKey(def.kind, w, d, h, handles, mirrored) + (extractor ? '|hood' : '');
   const hit = built.get(key);
   if (hit) return hit;
   if (built.size > 160) {
@@ -108,7 +109,7 @@ function buildUnit(item: FurnitureItem, w: number, d: number, h: number): Built 
     }
     built.clear();
   }
-  const layout = unitLayoutFor(def.kind, w, d, h, handles, mirrored);
+  const layout = unitLayoutFor(def.kind, w, d, h, handles, mirrored, extractor);
   const made: Built = {
     layout,
     body: layout.body.length ? boxesGeometry(layout.body) : null,
@@ -292,6 +293,36 @@ function Fitting({ part }: { part: FittingPart }) {
   );
 }
 
+// One shared unlit falloff for the backsplash. No extra light passes, shadow
+// maps or animation loop. The strip and wash follow the cabinet when resized.
+let wash: THREE.DataTexture | undefined;
+function lightWash() {
+  if (!wash) {
+    const data = new Uint8Array(32 * 32 * 4);
+    for (let y = 0; y < 32; y++) for (let x = 0; x < 32; x++) {
+      const edge = Math.min(1, (x + 1) / 4, (32 - x) / 4);
+      data.set([255, 172, 65, Math.round(193 * (y / 31) ** 1.1 * edge)], (y * 32 + x) * 4);
+    }
+    wash = new THREE.DataTexture(data, 32, 32);
+    wash.magFilter = THREE.LinearFilter;
+    wash.needsUpdate = true;
+  }
+  return wash;
+}
+
+function TaskLight({ w, d }: { w: number; d: number }) {
+  return <>
+    <mesh position={[0, -0.009, d * 0.45]}>
+      <boxGeometry args={[w * 0.97, 0.018, 0.028]} />
+      <meshBasicMaterial color="#fff4c9" toneMapped={false} />
+    </mesh>
+    <mesh position={[0, -0.27, -d / 2 + 0.004]} raycast={() => null}>
+      <planeGeometry args={[w, 0.54]} />
+      <meshBasicMaterial map={lightWash()} transparent depthWrite={false} toneMapped={false} />
+    </mesh>
+  </>;
+}
+
 // ---- the unit ---------------------------------------------------------------
 
 export default function KitchenUnit3D({
@@ -302,6 +333,8 @@ export default function KitchenUnit3D({
   w: number; d: number; h: number;
 }) {
   const { layout, body, handles } = buildUnit(item, w, d, h);
+  const arm = item.type === 'kitchen_upper_corner' ? cornerArm(w,d,0.35) : 0;
+  const side = item.mirrored ? 1 : -1;
   const mat = MATERIAL_BY_ID[worktopId(item)];
   const rad = (item.rotation * Math.PI) / 180;
   const px = item.position.x * 0.01;
@@ -326,6 +359,11 @@ export default function KitchenUnit3D({
     <group>
       {body && <mesh geometry={body} material={frontMaterial(item.color)} castShadow receiveShadow />}
       {handles && <mesh geometry={handles} material={handleMaterial()} castShadow />}
+      {(item.type === 'wall_cabinet' || item.type === 'kitchen_wall_microwave') && item.underLight && <TaskLight w={w} d={d} />}
+      {arm>0 && item.underLight && <>
+        <group position={[0,0,(arm-d)/2]}><TaskLight w={w} d={arm}/></group>
+        <group position={[side*(w-arm)/2,0,arm/2]} rotation={[0,-side*Math.PI/2,0]}><TaskLight w={d-arm} d={arm}/></group>
+      </>}
       {worktop && (
         <mesh geometry={worktop} material={worktopMaterialFor(mat)} position={[0, lift, 0]} castShadow receiveShadow />
       )}

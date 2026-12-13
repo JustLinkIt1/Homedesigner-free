@@ -164,6 +164,10 @@ export interface FurnitureItem {
   /** Worktop material id (see data/materials.ts) for kitchen units that carry
    *  a worktop. Absent means the default (`DEFAULT_WORKTOP`). */
   worktop?: string;
+  /** Integrated task lighting on a wall cabinet. */
+  underLight?: boolean;
+  /** Concealed extractor cassette in a wall unit, distinct from a chimney hood. */
+  integratedHood?: boolean;
   /** Kitchen-unit fronts: bar handles (default) or handleless, which draws a
    *  dark shadow gap along the top of each front instead. */
   handles?: 'bar' | 'none';

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Minus, Plus, Redo2, RotateCw, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, Fan, Minus, Plus, Redo2, RotateCw, Trash2, Undo2, X } from 'lucide-react';
 import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
 import { useI18n } from '../lib/i18n';
@@ -18,7 +18,11 @@ import type { FurnitureItem, Point, Room } from '../types';
 import { RoomScope } from './RoomScope';
 import RoomPlan2D from './RoomPlan2D';
 import './roomPlanner.css';
+import { isUnit } from '../lib/kitchenDrawing';
+import { swapTargets } from '../lib/kitchenUnits';
+import { requirePro } from '../lib/pro';
 
+const KitchenDrawings = lazy(() => import('./KitchenDrawings'));
 const Scene3D = lazy(() => import('./Viewer3D/Scene3D'));
 const paints = ['#fcf9ef','#d4c3a9','#c7957b','#a55b46','#e9c2c6','#b7c5ad','#547668','#294453','#68749c','#303136'];
 const tabs = ['Objects', 'Room styles', 'Flooring', 'Wall paint'] as const;
@@ -45,10 +49,12 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
   const [query, search] = useState('');
   const [pending, arm] = useState<CatalogEntry>();
   const [notice, setNotice] = useState('');
+  const [drawing, setDrawing] = useState(false);
   const isPro = useProStore(s => s.isPro);
   const catalog = useRemoteCatalog();
   const geom = useMemo(() => isolateRoom(room, { walls, openings, furniture }), [room, walls, openings, furniture]);
   const selected = selection.kind === 'furniture' ? geom.furniture.find(f => f.id === selection.id) : undefined;
+  const alternatives = selected ? swapTargets(selected.type) : [];
   const store = useDesign.getState();
   const floors = useMemo(() => [{ id: floor, elevation: 0, name: room.name }], [floor, room.name]);
   const floorGeom = useMemo(() => ({ [floor]: geom }), [floor, geom]);
@@ -128,13 +134,31 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
         <button aria-label={t('Undo')} disabled={!undo || undo === before.undo} onClick={store.undo}><Undo2 size={18} /></button>
         <button aria-label={t('Redo')} disabled={!redo || redo === before.redo} onClick={store.redo}><Redo2 size={18} /></button>
       </div>
+      {(geom.furniture.some(f=>isUnit(f.type)) || room.name==='Kitchen') &&
+        <button className="rp-drawing" onClick={()=>setDrawing(true)}>{t('Kitchen drawings')}</button>}
       {(notice || pending || selected) && <div className="rp-hint" role="status">{notice || (pending
         ? t('Tap a floor to place {item}').replace('{item}', t(pending.name)) : t('Drag or tap the floor to move'))}</div>}
     </div>
     <footer>
       {selected ? <>
         <div className="rp-edit">
-          <strong>{t(selected.name)}</strong>
+          {alternatives.length ? <label className="rp-unit">
+            <strong>{t(selected.type === 'wall_cabinet' && selected.integratedHood ? 'Extractor Hood' : selected.name)}</strong>
+            <ChevronDown size={16}/>
+            <select value={selected.type} aria-label={t('Kitchen unit')} onChange={e=>{
+              const type = e.target.value;
+              if (CATALOG_BY_TYPE[type].pro && !requirePro('catalog','catalog:appliance')) return;
+              store.swapFurnitureType(selected.id,type);
+            }}>
+              {alternatives.map(k=><option key={k.type} value={k.type}>
+                {t(CATALOG_BY_TYPE[k.type].name)}{!isPro && selected.type!==k.type && CATALOG_BY_TYPE[k.type].pro?' · PRO':''}
+              </option>)}
+            </select>
+          </label> : <strong>{t(selected.name)}</strong>}
+          {selected.type === 'wall_cabinet' && <button aria-pressed={!!selected.integratedHood} aria-label={t('Extractor Hood')}
+            onClick={()=>store.updateFurniture(selected.id,{integratedHood:!selected.integratedHood})}><Fan size={16}/></button>}
+          {['wall_cabinet','kitchen_upper_corner','kitchen_wall_microwave'].includes(selected.type) && <button aria-pressed={!!selected.underLight} aria-label={t('Under-cabinet LED')}
+            onClick={() => store.updateFurniture(selected.id, { underLight: !selected.underLight })}>LED</button>}
           <button aria-label={t('Rotate 90°')} onClick={() => change({ rotation: (selected.rotation + 90) % 360 })}><RotateCw size={18} /></button>
           <button aria-label={t('Delete object')} onClick={() => { store.deleteById('furniture', selected.id); cancel(); }}><Trash2 size={18} /></button>
           <button aria-label={t('Done')} onClick={cancel}><Check size={20} /></button>
@@ -172,5 +196,6 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
         {tab === 'Wall paint' && palette(color => store.finishRoom(room.id, color))}
       </>}
     </footer>
+    {drawing && <Suspense fallback={null}><KitchenDrawings roomId={room.id} close={()=>setDrawing(false)} /></Suspense>}
   </section>;
 }

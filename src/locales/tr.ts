@@ -1,5 +1,15 @@
 // Turkish locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const TR: Record<string, string> = {
+  'Corner Wall Cabinet': 'Köşe üst dolabı',
+  'From left': 'Soldan',
+  'Above floor': 'Zeminden',
+  'Add socket': 'Priz ekle',
+  'Kitchen drawings': 'Mutfak çizimleri',
+  'Top view': 'Üstten görünüm',
+  'Front view': 'Ön görünüm',
+  'Outlet centres': 'Priz merkezleri',
+  'No room detected': 'Oda bulunamadı',
+  'Under-cabinet LED': 'Dolap altı LED',
   'Room planner': 'Oda planlayıcı',
   'Take photo': 'Fotoğraf çek',
   'Saved photos': 'Kaydedilen fotoğraflar',

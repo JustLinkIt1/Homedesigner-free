@@ -64,7 +64,11 @@ check('every unit type is unique', new Set(KITCHEN_UNITS.map((u) => u.type)).siz
       if (e.mountY != null || u.worktop) bad.push(`${u.type}: tall unit is mounted or has a worktop`);
     } else {
       if (!(e.mountY > 90)) bad.push(`${u.type}: wall unit has no mounting height above the worktop`);
-      if (e.depth > 50 || u.worktop) bad.push(`${u.type}: wall unit is ${e.depth} deep or has a worktop`);
+      // The footprint of a corner spans two walls. Each arm is only 35 cm deep.
+      if (u.kind === 'upper_corner') {
+        if (e.width!==60 || e.depth!==60 || u.worktop || u.swap || app.cornerArm(e.width,e.depth,35)!==35)
+          bad.push('wrong wall corner footprint or family');
+      } else if (e.depth > 50 || u.worktop) bad.push(`${u.type}: wall unit is ${e.depth} deep or has a worktop`);
     }
     if (MODEL_FILE[u.type]) bad.push(`${u.type}: still mapped to a GLB model`);
     if (!SYMBOLS[e.shape]) bad.push(`${u.type}: no plan symbol for shape ${e.shape}`);

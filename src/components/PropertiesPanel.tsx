@@ -1062,7 +1062,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                     <ArrowLeftRight className="icon" /> <span>{t('Flip turn')}</span>
                   </button>
                 )}
-                {item.type === 'kitchen_corner_cabinet' && (
+                {(item.type === 'kitchen_corner_cabinet' || item.type === 'kitchen_upper_corner') && (
                   <button
                     className="wide"
                     onClick={() => s.updateFurniture(item.id, { mirrored: !item.mirrored })}
@@ -1150,6 +1150,18 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                   })}
                 </div>
               </div>
+            )}
+            {item.type === 'wall_cabinet' && (
+              <label className="prop-card">
+                <input type="checkbox" checked={!!item.integratedHood}
+                  onChange={e => s.updateFurniture(item.id, { integratedHood: e.target.checked })} /> {t('Extractor Hood')}
+              </label>
+            )}
+            {['wall_cabinet','kitchen_upper_corner','kitchen_wall_microwave'].includes(item.type) && (
+              <label className="prop-card">
+                <input type="checkbox" checked={!!item.underLight}
+                  onChange={e => s.updateFurniture(item.id, { underLight: e.target.checked })} /> {t('Under-cabinet LED')}
+              </label>
             )}
             {hasFronts(item.type) && (
               <div className="prop-card">

@@ -78,7 +78,7 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
               rotation: (item.rotation + (isStairs(item) ? 180 : 90)) % 360,
             }))}
           />
-          {(stairTurns(item.type) || item.type === 'kitchen_corner_cabinet') && (
+          {(stairTurns(item.type) || item.type === 'kitchen_corner_cabinet' || item.type === 'kitchen_upper_corner') && (
             <DockAction
               icon={ArrowLeftRight}
               label={stairTurns(item.type) ? t('Flip turn') : t('Flip corner')}

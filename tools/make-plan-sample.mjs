@@ -75,7 +75,10 @@ const info = await page.evaluate(async (bp) => {
   st().setActiveFloor(st().floors[0].id);
   // The pictures show the units the plan was measured in.
   st().setUnits(bp.units === 'imperial' ? 'imperial' : 'metric');
-  if (own) for (const f of bp.furniture) st().addFurniture(f.type, { x: f.x, y: f.y }, { rotation: f.rotation ?? 0 });
+  if (own) for (const { type, x, y, rotation, elevation, ...details } of bp.furniture) {
+    const id = st().addFurniture(type, { x, y }, { rotation: rotation ?? 0, elevation });
+    if (Object.keys(details).length) st().updateFurniture(id, details);
+  }
   if (bp.stairs) st().addFurniture('stairs', { x: bp.stairs.x, y: bp.stairs.y }, { rotation: bp.stairs.rotation ?? 0 });
   st().clearSelection?.();
   const s = st();

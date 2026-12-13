@@ -49,6 +49,7 @@ export type Shape3D =
   | 'microwave'
   | 'hood'
   | 'kitchen_corner'
+  | 'kitchen_upper_corner'
   | 'exhaust_fan'
   | 'ac_split'
   | 'ac_outdoor'
@@ -233,6 +234,7 @@ export const FURNITURE_CATALOG: CatalogEntry[] = [
   { type: 'kitchen_drawer_cabinet', pro: true, name: 'Drawer Unit', category: 'Kitchen', width: 55, depth: 60, height: 90, color: '#cfd2d6', shape: 'counter', icon: '🗄️' },
   { type: 'kitchen_corner_cabinet', pro: true, name: 'Corner Cabinet', category: 'Kitchen', width: 90, depth: 90, height: 90, color: '#cfd2d6', shape: 'kitchen_corner', icon: '🗄️', searchTerms: ['L corner unit', 'L-shaped corner', 'corner unit', 'blind corner', 'carousel corner'] },
   { type: 'wall_cabinet', pro: true, name: 'Wall Cabinet', category: 'Kitchen', width: 80, depth: 35, height: 60, color: '#cfd2d6', shape: 'cabinets', icon: '🗄️', mountY: 120 },
+  { type: 'kitchen_upper_corner', pro: true, name: 'Corner Wall Cabinet', category: 'Kitchen', width: 60, depth: 60, height: 60, color: '#cfd2d6', shape: 'kitchen_upper_corner', icon: '🗄️', mountY: 145, searchTerms: ['upper corner cupboard', 'L-shaped wall unit'] },
   { type: 'dishwasher', pro: true, name: 'Dishwasher', category: 'Kitchen', width: 60, depth: 60, height: 90, color: '#cfd2d6', shape: 'dishwasher', icon: '🧼' },
   // Modular kitchen units. Every type listed in lib/kitchenUnits.ts renders
   // through one parametric renderer (KitchenUnit3D): `color` is the fronts,

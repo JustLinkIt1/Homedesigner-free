@@ -1,5 +1,15 @@
 // Polish locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const PL: Record<string, string> = {
+  'Corner Wall Cabinet': 'Armário aéreo de canto',
+  'From left': 'Od lewej',
+  'Above floor': 'Od podłogi',
+  'Add socket': 'Dodaj gniazdko',
+  'Kitchen drawings': 'Rysunki kuchni',
+  'Top view': 'Widok z góry',
+  'Front view': 'Widok z przodu',
+  'Outlet centres': 'Środki gniazdek',
+  'No room detected': 'Nie wykryto pomieszczenia',
+  'Under-cabinet LED': 'LED pod szafką',
   'Room planner': 'Zaplanuj pokój',
   'Take photo': 'Zrób zdjęcie',
   'Saved photos': 'Zapisane zdjęcia',

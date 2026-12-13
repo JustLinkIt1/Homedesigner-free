@@ -44,64 +44,194 @@
   ],
   "furniture": [
     {
-      "type": "fridge",
-      "x": 43,
-      "y": 43,
-      "rotation": 270
+      "type": "kitchen_fridge_tall",
+      "x": 36,
+      "y": 36,
+      "rotation": 270,
+      "color": "#526e66"
     },
     {
       "type": "kitchen_base_cabinet",
-      "x": 38,
-      "y": 105.5,
-      "rotation": 270
+      "x": 36,
+      "y": 93.5,
+      "rotation": 270,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
     },
     {
       "type": "kitchen_sink",
-      "x": 38,
-      "y": 178,
+      "x": 36,
+      "y": 166,
+      "rotation": 270,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "dishwasher",
+      "x": 36,
+      "y": 241,
+      "rotation": 270,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_base_cabinet",
+      "x": 36,
+      "y": 298.5,
+      "rotation": 270,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_base_cabinet",
+      "x": 204,
+      "y": 33.5,
+      "rotation": 90,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_hob_induction",
+      "x": 204,
+      "y": 91,
+      "rotation": 90,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_base_cabinet",
+      "x": 204,
+      "y": 148.5,
+      "rotation": 90,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_base_cabinet",
+      "x": 204,
+      "y": 203.5,
+      "rotation": 90,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_base_cabinet",
+      "x": 204,
+      "y": 258.5,
+      "rotation": 90,
+      "color": "#526e66",
+      "worktop": "marble_calacatta"
+    },
+    {
+      "type": "kitchen_oven_tower",
+      "x": 204,
+      "y": 316,
+      "rotation": 90,
+      "color": "#526e66"
+    },
+    {
+      "type": "wall_cabinet",
+      "width": 55,
+      "elevation": 145,
+      "underLight": true,
+      "x": 23.5,
+      "y": 93.5,
       "rotation": 270
     },
     {
-      "type": "kitchen_base_cabinet",
-      "x": 38,
-      "y": 250.5,
+      "type": "wall_cabinet",
+      "width": 90,
+      "elevation": 145,
+      "underLight": true,
+      "x": 23.5,
+      "y": 166,
       "rotation": 270
     },
     {
-      "type": "kitchen_base_cabinet",
-      "x": 38,
-      "y": 305.5,
+      "type": "wall_cabinet",
+      "width": 60,
+      "elevation": 145,
+      "underLight": true,
+      "x": 23.5,
+      "y": 241,
       "rotation": 270
     },
     {
-      "type": "kitchen_base_cabinet",
-      "x": 202,
-      "y": 35.5,
+      "type": "wall_cabinet",
+      "width": 55,
+      "elevation": 145,
+      "underLight": true,
+      "x": 23.5,
+      "y": 298.5,
+      "rotation": 270
+    },
+    {
+      "type": "elec_socket_double",
+      "elevation": 110.5,
+      "x": 22,
+      "y": 106,
+      "rotation": 270
+    },
+    {
+      "type": "elec_socket_double",
+      "elevation": 110.5,
+      "x": 22,
+      "y": 302,
+      "rotation": 270
+    },
+    {
+      "type": "wall_cabinet",
+      "width": 55,
+      "elevation": 145,
+      "underLight": true,
+      "x": 216.5,
+      "y": 33.5,
       "rotation": 90
     },
     {
-      "type": "stove",
-      "x": 202,
-      "y": 93,
+      "type": "wall_cabinet",
+      "width": 55,
+      "elevation": 145,
+      "underLight": true,
+      "x": 216.5,
+      "y": 148.5,
       "rotation": 90
     },
     {
-      "type": "kitchen_base_cabinet",
-      "x": 202,
-      "y": 150.5,
+      "type": "wall_cabinet",
+      "width": 55,
+      "elevation": 145,
+      "underLight": true,
+      "x": 216.5,
+      "y": 203.5,
       "rotation": 90
     },
     {
-      "type": "kitchen_base_cabinet",
-      "x": 202,
-      "y": 205.5,
+      "type": "wall_cabinet",
+      "width": 55,
+      "elevation": 145,
+      "underLight": true,
+      "x": 216.5,
+      "y": 258.5,
       "rotation": 90
     },
     {
-      "type": "kitchen_base_cabinet",
-      "x": 202,
-      "y": 260.5,
+      "type": "elec_socket_double",
+      "elevation": 110.5,
+      "x": 218,
+      "y": 231,
       "rotation": 90
+    },
+    {
+      "type": "wall_cabinet",
+      "width": 60,
+      "height": 40,
+      "elevation": 165,
+      "integratedHood": true,
+      "underLight": true,
+      "rotation": 90,
+      "x": 216.5,
+      "y": 91
     }
   ]
 }

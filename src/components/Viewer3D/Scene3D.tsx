@@ -227,16 +227,29 @@ function LawnMaterial({ tint }: { tint: THREE.Color }) {
 function FrameRoom({ center, radius, roomId }: { center: number[]; radius: number; roomId: string }) {
   const { camera, size, invalidate } = useThree();
   const controls = useThree(s => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const scope = useContext(RoomScope);
+  // Look across the worktop towards the appliance fronts, rather than at
+  // the back of a tall unit. Sample only on entry so editing never moves the camera.
+  const [kitchenAngle] = useState(() => {
+    const items = scope?.geom.furniture ?? [];
+    const sink = items.find(f=>f.type==='kitchen_sink');
+    const tall = items.find(f=>f.type==='kitchen_oven_tower') ?? items.find(f=>f.type==='kitchen_fridge_tall');
+    if (!sink || !tall) return null;
+    const angle = -sink.rotation*Math.PI/180;
+    const turn = Math.sin((sink.rotation-tall.rotation)*Math.PI/180);
+    return angle + (Math.abs(turn)>0.5 ? Math.sign(turn)*0.46 : 0.18);
+  });
   const [x, y, z] = center;
   // Reframe each room without replacing the canvas or its shaders.
   useEffect(() => {
     if (!controls) return;
     const d = radius * Math.max(1.05, 0.99 * size.height / Math.max(1, size.width));
     controls.target.set(x, y, z);
-    camera.position.set(x + 0.95 * d, y + d, z + 0.95 * d);
+    if (kitchenAngle == null) camera.position.set(x + 0.95 * d, y + d, z + 0.95 * d);
+    else camera.position.set(x + d*Math.sin(kitchenAngle), y + 1.28*d, z + d*Math.cos(kitchenAngle));
     controls.update();
     invalidate();
-  }, [roomId, x, y, z, radius, camera, controls, size.width, size.height, invalidate]);
+  }, [roomId, x, y, z, radius, camera, controls, size.width, size.height, invalidate, kitchenAngle]);
   return null;
 }
 
@@ -1677,7 +1690,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
       <RenderedBeacon />
       {!walkMode && <ZoomBridge />}
       <PortraitLift enabled={!scope && !walkMode} />
-      {scope && <FrameRoom center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
+      {scope && <FrameRoom key={scope.geom.rooms[0].id} center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
         {!scope && !walkMode && !buildArmed && <FocusAnchor />}
         {!scope && !walkMode && !buildArmed && <WallEndpointHandles />}

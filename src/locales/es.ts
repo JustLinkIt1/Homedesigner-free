@@ -1,5 +1,15 @@
 // Spanish locale. Keys are the English source strings (see src/lib/i18n.ts).
 export const ES: Record<string, string> = {
+  'Corner Wall Cabinet': 'Meuble haut d’angle',
+  'From left': 'Desde la izquierda',
+  'Above floor': 'Desde el suelo',
+  'Add socket': 'Añadir enchufe',
+  'Kitchen drawings': 'Planos de cocina',
+  'Top view': 'Vista superior',
+  'Front view': 'Vista frontal',
+  'Outlet centres': 'Centros de enchufes',
+  'No room detected': 'No se detectó una habitación',
+  'Under-cabinet LED': 'LED bajo el armario',
   'Room planner': 'Diseñar habitación',
   'Take photo': 'Hacer una foto',
   'Saved photos': 'Fotos guardadas',
