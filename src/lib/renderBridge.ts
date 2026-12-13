@@ -4,7 +4,8 @@
 
 type CaptureFn = (scale?: number) => Promise<void> | void;
 
-export const sceneCapture: { current: CaptureFn | null } = { current: null };
+/** Renders and saves the 3D picture; resolves true only when it was saved. */
+export const sceneCapture: { current: ((scale?: number) => Promise<boolean>) | null } = { current: null };
 export const photoCapture: { current: CaptureFn | null } = { current: null };
 // AI starts from the current camera, without saving a file or adding a watermark.
 export const sceneSnapshot: { current: (() => string) | null } = { current: null };

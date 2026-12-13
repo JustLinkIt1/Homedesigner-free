@@ -53,7 +53,7 @@ import { buildAnimationAllowed } from './lib/buildPlay';
 import { useI18n, t as translate } from './lib/i18n';
 import { trackEvent, trackHomeCompetition } from './lib/events';
 import { useCompetition } from './components/home/Competition';
-import { competitionEntryUrl, competitionProjectId, openForumPage } from './lib/competition';
+import { competitionEntryUrl, competitionProjectId, competitionStage, openForumPage } from './lib/competition';
 import { accountsAvailable } from './lib/platform';
 
 // Heavy modules loaded on demand to keep the 2D-first experience light:
@@ -512,9 +512,9 @@ export default function App() {
     await new Promise((r) => setTimeout(r, 30));
     try {
       if (capture !== sceneCapture.current) throw new Error(t('The 3D view is not ready. Try again in a moment.'));
-      await capture(scale);
+      const saved = await capture(scale);
       nudgeWatermarkedExport();
-      return true;
+      return saved;
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('Render failed — try a lower quality'));
       return false;
@@ -528,8 +528,11 @@ export default function App() {
   // Render image pipeline) and opens the Showcase new-post page, where the
   // forum asks for the Google sign-in. No upload from the app.
   const competition = useCompetition();
-  const onCompetitionHome = !!competition && screen === 'editor' && view === '3d'
-    && projects.getActiveId() === competitionProjectId(competition);
+  // Entries open only, and only the competition home itself: both ids must exist
+  // (a new user has neither, and null === null must not show it; build-manager review).
+  const competitionHomeId = competition ? competitionProjectId(competition) : null;
+  const onCompetitionHome = !!competition && competitionStage(competition) === 'open' && !!competitionHomeId
+    && screen === 'editor' && view === '3d' && projects.getActiveId() === competitionHomeId;
   const submitCompetitionEntry = async () => {
     if (!competition) return;
     trackHomeCompetition('submit');

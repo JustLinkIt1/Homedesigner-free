@@ -1044,7 +1044,10 @@ function CaptureBridge({ composerRef, buildFinish }: {
       let dataUrl = capture(scale, IS_TOUCH);
       // Free tier ships a small corner ribbon; Pro exports clean.
       if (!useProStore.getState().isPro) dataUrl = await applyWatermark(dataUrl);
-      if (await saveImage(dataUrl, `${slugify(useDesign.getState().projectName)}-render.png`)) notePositiveMoment();
+      // true only when the picture was saved (a cancelled share sheet is false).
+      const saved = await saveImage(dataUrl, `${slugify(useDesign.getState().projectName)}-render.png`);
+      if (saved) notePositiveMoment();
+      return saved;
     };
     return () => {
       sceneCapture.current = null;
