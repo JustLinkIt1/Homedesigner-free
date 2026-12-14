@@ -73,6 +73,9 @@ footer .wrap { max-width: 1200px; }
 .hero h1 { font-size: clamp(34px, 5.6vw, 56px); font-weight: 800; letter-spacing: -0.035em; line-height: 1.1; max-width: 860px; margin: 0 auto; }
 .hero h1 .accent { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
 .hero p.sub { margin: 20px auto 0; max-width: 660px; color: var(--text-2); font-size: clamp(16px, 2.1vw, 18.5px); }
+/* Compare pages: the one-line "Pick them if / pick us if" answer under the H1. */
+.hero p.sub.pick { color: var(--text); }
+.hero p.sub.pick + p.sub { margin-top: 12px; }
 .ctas { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 30px; }
 .play-badge { width: 210px; }
 /* Play and App Store side by side, the same height (Play's height = 210 x 219/734). */

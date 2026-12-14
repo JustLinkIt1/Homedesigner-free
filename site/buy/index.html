@@ -250,11 +250,13 @@
             account onto every device you use: phone, tablet and browser.
           </p>
           <!-- Filled from the live RevenueCat catalogue by the script at the
-               foot of this page. This static markup is the fallback shown when
-               that fetch fails, so the page never claims a price it could not
-               confirm. -->
-          <div class="plans" id="plans" data-loading="1">
-            <div class="plan"><b>Lifetime</b><span>one payment</span></div>
+               foot of this page. This static markup is what the page says without
+               JavaScript and when that fetch fails: the web price, checked
+               against the live catalogue on 14 Dec 2026 (one web plan,
+               pro_lifetime_web_v3, 5.99 EUR). Same markup as the script
+               renders. Change it here when the web price changes. -->
+          <div class="plans" id="plans" data-loading="1" style="grid-template-columns: repeat(1, 1fr)">
+            <div class="plan"><b>Lifetime</b><span class="plan-price">€5.99</span><span>one payment</span></div>
           </div>
           <div class="grow"></div>
           <a class="btn primary big" href="/app/?buy=pro" style="margin-top:20px">

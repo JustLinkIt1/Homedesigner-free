@@ -8,7 +8,11 @@
 //
 // Our side follows the /upload-floor-plan-free/ and /floor-plan-export-free/ pages
 // (no HomeDesigner price: it is shown in the app and on /buy/ in the visitor's
-// currency). Never claim more than those pages do. iOS is not mentioned until it ships.
+// currency). Never claim more than those pages do. The app is on the web, iPhone, iPad
+// and Android; the AI features are on the web and Android only (the iOS app has none).
+//
+// `opener` is the one line under the H1: "Pick <them> if ... Pick HomeDesigner if ...".
+// Its claims about the other app must already be in that app's `them`/`stronger` rows.
 
 export const COMPARE_CHECKED = '9 December 2026';
 export const COMPARE_UPDATED = '2026-12-09';
@@ -19,9 +23,9 @@ export const OURS = {
   free: 'Draw, import and furnish your first project, walk through it in 3D, export a PNG with a small watermark. No credits, no ads, no account needed.',
   upload: 'Free: PDF, image or DXF, walls traced for you. No points used.',
   export: 'PNG free (small watermark). PDF, DXF and IFC with Pro.',
-  ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan and one AI edit after a free Google sign-in; more as one-time point packs.',
+  ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan and one AI edit after a free Google sign-in; more as one-time point packs. On the web and Android.',
   paid: 'Pro: more projects and floors, the full catalog, PDF/DXF/IFC export, no watermark. One-time purchase on the web; monthly, yearly or one-time on Android.',
-  platforms: 'Browser and Android.',
+  platforms: 'Web, iPhone, iPad and Android.',
 };
 
 export const ROWS = [
@@ -41,6 +45,7 @@ export const RIVALS = [
     title: 'Free Planner 5D Alternative: HomeDesigner vs Planner 5D',
     description:
       'Looking for a free Planner 5D alternative? Compare free plans, plan upload, export and prices. HomeDesigner imports your PDF or photo plan for free.',
+    opener: 'Pick Planner 5D if you want a much larger furniture catalog and HD or 4K photo renders on its paid plans. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
     lead: "Planner 5D is a big, polished home design app. If what you need is to get a floor plan into 2D and 3D, furnish it and share it, HomeDesigner does that free, including importing a plan you already have.",
     them: {
       free: 'Free plan: unlimited projects on web and mobile. No monthly credits; credit packs are sold separately.',
@@ -51,7 +56,7 @@ export const RIVALS = [
       platforms: 'Web, iOS, Android, macOS, Windows, visionOS.',
     },
     stronger: [
-      'More platforms, including iPhone, iPad and desktop apps.',
+      'Desktop apps for macOS and Windows, and a visionOS app.',
       'A much larger furniture catalog (8,000+ premium items with Premium).',
       'HD and 4K photo renders and AI room styling on the paid plans.',
     ],
@@ -72,6 +77,7 @@ export const RIVALS = [
     title: 'Free RoomSketcher Alternative: HomeDesigner vs RoomSketcher',
     description:
       'A free RoomSketcher alternative for homeowners: draw or import your floor plan, furnish it and walk through it in 3D. Compare free plans and prices.',
+    opener: 'Pick RoomSketcher if you need professional, branded floor plans for property listings, or want their team to redraw your plan. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
     lead: 'RoomSketcher is built for real-estate floor plans and professional output. For planning your own home, HomeDesigner gives you drawing, plan import and a 3D walk-through without credits.',
     them: {
       free: 'Free plan: 2 credits to get started, 2D and 3D floor plans, 3D snapshots with a watermark, a limited furniture library.',
@@ -103,7 +109,8 @@ export const RIVALS = [
     title: 'Free Floorplanner Alternative: HomeDesigner vs Floorplanner',
     description:
       'Compare HomeDesigner and Floorplanner: free projects, watermarks, export quality and credits. Draw or import your plan and see it in 3D, free.',
-    lead: "Floorplanner is a long-running browser floor planner with a credit system. HomeDesigner is free to draw, import and walk through in 3D, and it's also an Android app.",
+    opener: 'Pick Floorplanner if you want several floors and up to 5 projects on the free plan, or renders up to 8K for credits. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
+    lead: "Floorplanner is a long-running browser floor planner with a credit system. HomeDesigner is free to draw, import and walk through in 3D, and it's also an iPhone, iPad and Android app.",
     them: {
       free: 'Up to 5 free projects, each with up to 3 floors and 3 designs.',
       upload: 'Not listed on its pricing page.',
@@ -118,12 +125,12 @@ export const RIVALS = [
     ],
     different: [
       'Import a PDF, photo or DXF plan and have the walls traced for you.',
-      'An Android app as well as the browser version.',
+      'iPhone, iPad and Android apps as well as the browser version.',
       'No credits: Pro is a one-time purchase on the web.',
     ],
     faq: [
       ['Is Floorplanner free?', 'For casual use: up to 5 projects, with SD images and a watermark. Watermark removal and higher resolutions use credits (5 credits for $8.15 on 9 December 2026).'],
-      ['Can I use HomeDesigner on my phone?', 'Yes, on Android from Google Play, and in any mobile browser.'],
+      ['Can I use HomeDesigner on my phone?', 'Yes: on iPhone and iPad from the App Store, on Android from Google Play, and in any mobile browser.'],
     ],
   },
   {
@@ -133,7 +140,8 @@ export const RIVALS = [
     title: 'Homestyler Alternative: HomeDesigner vs Homestyler',
     description:
       'A simpler Homestyler alternative: draw or import your floor plan, furnish it and walk through it in 3D. Compare free plans, prices and export.',
-    lead: 'Homestyler is a powerful rendering tool with a huge model library. HomeDesigner is simpler: get your plan in, furnish it and walk through it, on the web or on Android.',
+    opener: 'Pick Homestyler if you want photoreal renders, a very large model library and advanced tools for lighting, roofs and stairs. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
+    lead: 'Homestyler is a powerful rendering tool with a huge model library. HomeDesigner is simpler: get your plan in, furnish it and walk through it, on the web, iPhone, iPad or Android.',
     them: {
       free: 'Basic plan: cloud 3D floor planner, unlimited 1K renders, 100,000+ free models and materials.',
       upload: 'Multi-floor DWG import is listed among its advanced features.',
@@ -164,6 +172,7 @@ export const RIVALS = [
     title: 'Maket AI Alternative: HomeDesigner vs Maket',
     description:
       'Compare HomeDesigner and Maket AI: free plan upload, free PNG export, AI floor plans with no subscription, and an Android app. Prices side by side.',
+    opener: 'Pick Maket if you want AI to generate several layout options from one brief. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
     lead: 'Maket generates floor plans with AI from a short brief. HomeDesigner can draw an AI plan too, but you can also draw by hand or import a plan you already have, and the basics stay free.',
     them: {
       free: '30 one-time credits: about one single-floor plan and one render. Free projects can be shared by link but not downloaded.',
@@ -181,7 +190,7 @@ export const RIVALS = [
       'Upload your own plan for free, as often as you like, in your project.',
       'Save your plan as a PNG for free (with a small watermark).',
       'AI with no subscription: free points to start, then one-time point packs.',
-      'An Android app as well as the browser version.',
+      'iPhone, iPad and Android apps as well as the browser version.',
     ],
     faq: [
       ['Is Maket free?', 'It gives 30 one-time credits, enough for about one plan and one render; downloads are for paid plans (Homeowner $20/month on 9 December 2026).'],

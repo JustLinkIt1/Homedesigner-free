@@ -2108,7 +2108,7 @@ const compareList = (items) => `<ul class="points">
         </ul>`;
 const compareCta = (campaign) => ['Open HomeDesigner free', `/app/?utm_source=seo&utm_campaign=${campaign}`];
 
-function comparePage({ title, description, path, crumbs, h1, lead, campaign, body, faq }) {
+function comparePage({ title, description, path, crumbs, h1, opener, lead, campaign, body, faq }) {
   const code = 'en';
   const paths = { en: path };
   const cta = compareCta(campaign);
@@ -2125,7 +2125,8 @@ ${header(code, null)}
     <section class="hero">
       <div class="wrap">
         <p class="crumbs">${crumbs.slice(0, -1).map(([n, p]) => `<a href="${p}">${esc(n)}</a> › `).join('')}${esc(crumbs[crumbs.length - 1][0])}</p>
-        <h1>${esc(h1[0])}<br /><span class="accent">${esc(h1[1])}</span></h1>
+        <h1>${esc(h1[0])}<br /><span class="accent">${esc(h1[1])}</span></h1>${opener ? `
+        <p class="sub pick">${esc(opener)}</p>` : ''}
         <p class="sub">${esc(lead)}</p>
         <div class="ctas">
           ${playBadge(code, false)}
@@ -2208,6 +2209,7 @@ function renderRival(r) {
     path,
     crumbs: [['HomeDesigner', '/'], ['Compare', COMPARE_PATH], [`vs ${r.name}`, path]],
     h1: [`A free ${r.name} alternative`, `HomeDesigner vs ${r.name}`],
+    opener: r.opener,
     lead: r.lead,
     campaign: `vs-${r.key}`,
     body: table,
@@ -2225,6 +2227,7 @@ function renderCompareHub() {
     <section class="block band" id="table">
       <div class="wrap">
         <h2 class="title" id="table-title">Free plans side by side <small>(checked ${esc(COMPARE_CHECKED)})</small></h2>
+        <p class="lead" style="margin-bottom:22px">Most home design apps are free to try and then charge for the parts you need: importing a plan, exporting it, or more credits. Here's what each one includes for free, checked on their own pricing pages.</p>
         <div class="table-scroll" role="region" aria-labelledby="table-title" tabindex="0">
           <table class="price-table">
             <thead>
@@ -2247,7 +2250,8 @@ function renderCompareHub() {
     path: COMPARE_PATH,
     crumbs: [['HomeDesigner', '/'], ['Compare', COMPARE_PATH]],
     h1: ['How HomeDesigner compares', 'with other home design apps'],
-    lead: "Most home design apps are free to try and then charge for the parts you need: importing a plan, exporting it, or more credits. Here's what each one includes for free, checked on their own pricing pages.",
+    // The first line of body text says who we are, word for word (AI-search fix, Dec 2026).
+    lead: 'HomeDesigner (homedesignerapp.com) is a floor plan and 3D home design app for the web, iPhone, iPad and Android: draw or import a floor plan, furnish it and walk through it in 3D, free to start.',
     campaign: 'compare',
     body: table,
     faq: [
