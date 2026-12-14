@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Buy HomeDesigner Pro — unlock every feature</title>
   <link rel="stylesheet" href="/assets/site-menu.css" />
-  <meta name="description" content="Unlock HomeDesigner Pro: unlimited floors and projects, the full furniture catalog, watermark-free renders and PDF plan export. Buy on the web or on Google Play." />
+  <meta name="description" content="Unlock HomeDesigner Pro: unlimited floors and projects, the full furniture catalog, watermark-free renders and PDF plan export. Buy on the web, on Google Play or on the App Store." />
   <link rel="canonical" href="https://homedesignerapp.com/buy/" />
   <link rel="icon" type="image/png" href="../assets/brand-icon.png" />
   <link rel="apple-touch-icon" href="../assets/apple-touch-icon.png" />
@@ -126,6 +126,8 @@
     .play-badge-link { display: inline-block; align-self: center; border-radius: 10px; }
     .play-badge-link:focus-visible { outline: 3px solid var(--brand-2); outline-offset: 4px; }
     .play-badge { width: 210px; height: auto; }
+    /* Same height as the Play badge (210 x 219/734). */
+    .app-store-badge { display: block; height: 63px; width: auto; }
 
     /* Three plans, always on one row. `auto-fit` wrapped the ladder to two
        columns and orphaned Lifetime underneath, which read as a fourth
@@ -281,6 +283,24 @@
           </a>
           <p class="after">Sign in with Google in the app to use Pro on the web too.</p>
         </div>
+
+        <div class="card">
+          <span class="tag">Buy on iPhone or iPad</span>
+          <h2>App Store</h2>
+          <p>
+            Using HomeDesigner on an iPhone or iPad? Buy Pro inside the app and
+            Apple handles the payment with your Apple Account. The App Store
+            shows the plans and prices available in your country, in your own
+            currency.
+          </p>
+          <div class="grow"></div>
+          <a class="play-badge-link" style="margin-top:20px"
+             href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900"
+             target="_blank" rel="noopener" aria-label="Download HomeDesigner on the App Store">
+            <img class="app-store-badge" src="../assets/app-store-badge.svg" alt="Download on the App Store" width="120" height="40" />
+          </a>
+          <p class="after">On another iPhone or iPad with the same Apple Account, tap Restore purchases on the Pro screen.</p>
+        </div>
       </div>
     </section>
 
@@ -328,7 +348,7 @@
           </div>
           <div>
             <h3>Refunds and billing</h3>
-            <p>Web purchases are handled by RevenueCat and Stripe; Android purchases are handled by Google Play. Manage a purchase, or ask for a refund, wherever you bought it.</p>
+            <p>Web purchases are handled by RevenueCat and Stripe; Android purchases are handled by Google Play and iPhone and iPad purchases by Apple. Manage a purchase, or ask for a refund, wherever you bought it.</p>
           </div>
           <div>
             <h3>Is there a free version?</h3>

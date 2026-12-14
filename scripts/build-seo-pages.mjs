@@ -60,6 +60,8 @@ const LANGS = {
       play: 'Get it on Google Play',
       playShort: 'Get it on Google Play',
       playAria: 'Get HomeDesigner on Google Play',
+      appStore: 'Download on the App Store',
+      appStoreAria: 'Download HomeDesigner on the App Store',
       openApp: 'Open web app',
       tryIt: 'Try it in your browser →',
       howKicker: 'How it works',
@@ -68,7 +70,7 @@ const LANGS = {
       faqTitle: 'Good to know',
       more: 'More in HomeDesigner',
       getTitle: 'Start designing for free',
-      getText: 'Get HomeDesigner on Google Play, or open the full web app in your browser. No sign-up needed to start.',
+      getText: 'Get HomeDesigner on the App Store or Google Play, or open the full web app in your browser. No sign-up needed to start.',
       getButton: 'Open the web app →',
       privacy: 'Privacy policy',
       terms: 'Terms',
@@ -85,6 +87,8 @@ const LANGS = {
       play: 'Jetzt bei Google Play',
       playShort: 'Google Play',
       playAria: 'HomeDesigner bei Google Play laden',
+      appStore: 'Laden im App Store',
+      appStoreAria: 'HomeDesigner im App Store laden',
       openApp: 'Web-App öffnen',
       tryIt: 'Im Browser ausprobieren →',
       howKicker: 'So funktioniert’s',
@@ -93,7 +97,7 @@ const LANGS = {
       faqTitle: 'Gut zu wissen',
       more: 'Mehr in HomeDesigner',
       getTitle: 'Jetzt kostenlos planen',
-      getText: 'Lade HomeDesigner bei Google Play oder öffne die vollständige Web-App im Browser. Zum Start ist keine Anmeldung nötig.',
+      getText: 'Lade HomeDesigner im App Store oder bei Google Play oder öffne die vollständige Web-App im Browser. Zum Start ist keine Anmeldung nötig.',
       getButton: 'Web-App öffnen →',
       privacy: 'Datenschutz',
       terms: 'Nutzungsbedingungen',
@@ -120,6 +124,8 @@ const LANGS = {
       play: 'Disponible sur Google Play',
       playShort: 'Google Play',
       playAria: 'Télécharger HomeDesigner sur Google Play',
+      appStore: 'Télécharger dans l’App Store',
+      appStoreAria: 'Télécharger HomeDesigner dans l’App Store',
       openApp: 'Ouvrir l’appli web',
       tryIt: 'Essayer dans le navigateur →',
       howKicker: 'Comment ça marche',
@@ -128,7 +134,7 @@ const LANGS = {
       faqTitle: 'Bon à savoir',
       more: 'À découvrir aussi dans HomeDesigner',
       getTitle: 'Commencez gratuitement',
-      getText: 'Téléchargez HomeDesigner sur Google Play ou ouvrez l’appli web complète dans votre navigateur. Aucune inscription nécessaire pour commencer.',
+      getText: 'Téléchargez HomeDesigner dans l’App Store ou sur Google Play, ou ouvrez l’appli web complète dans votre navigateur. Aucune inscription nécessaire pour commencer.',
       getButton: 'Ouvrir l’appli web →',
       privacy: 'Confidentialité',
       terms: 'Conditions d’utilisation',
@@ -155,6 +161,8 @@ const LANGS = {
       play: 'Disponible en Google Play',
       playShort: 'Google Play',
       playAria: 'Descargar HomeDesigner en Google Play',
+      appStore: 'Descargar en el App Store',
+      appStoreAria: 'Descargar HomeDesigner en el App Store',
       openApp: 'Abrir la app web',
       tryIt: 'Pruébalo en el navegador →',
       howKicker: 'Cómo funciona',
@@ -163,7 +171,7 @@ const LANGS = {
       faqTitle: 'Conviene saberlo',
       more: 'Más en HomeDesigner',
       getTitle: 'Empieza a diseñar gratis',
-      getText: 'Descarga HomeDesigner en Google Play o abre la app web completa en tu navegador. No hace falta registrarse para empezar.',
+      getText: 'Descarga HomeDesigner en el App Store o en Google Play, o abre la app web completa en tu navegador. No hace falta registrarse para empezar.',
       getButton: 'Abrir la app web →',
       privacy: 'Política de privacidad',
       terms: 'Términos',
@@ -200,9 +208,11 @@ const LANDING_LOCALES = {
       play: 'Disponível no Google Play',
       playShort: 'Google Play',
       playAria: 'Baixar o HomeDesigner no Google Play',
+      appStore: 'Baixar na App Store',
+      appStoreAria: 'Baixar o HomeDesigner na App Store',
       openApp: 'Abrir o app web',
       getTitle: 'Comece a projetar grátis',
-      getText: 'Baixe o HomeDesigner no Google Play ou abra o app web completo no seu navegador.',
+      getText: 'Baixe o HomeDesigner na App Store ou no Google Play, ou abra o app web completo no seu navegador.',
       getButton: 'Abrir o app web →',
       how: 'Como funciona',
       privacy: 'Política de privacidade',
@@ -1640,9 +1650,18 @@ function header(code, current) {
   </header>`;
 }
 
+const APP_STORE_BADGES = {
+  en: { src: '/assets/app-store-badge.svg', w: 120 },
+  de: { src: '/assets/app-store-badge-de.svg', w: 120 },
+  fr: { src: '/assets/app-store-badge-fr.svg', w: 127 },
+  es: { src: '/assets/app-store-badge-es.svg', w: 120 },
+  pt: { src: '/assets/app-store-badge-pt.svg', w: 120 },
+};
 const playBadge = (code, lazy) => {
   const { ui, badge = { src: '/assets/google-play-badge.png', w: 734, h: 219 } } = locale(code);
-  return `<a href="${playUrl(code)}" target="_blank" rel="noopener" aria-label="${esc(ui.playAria)}"><img class="play-badge" src="${badge.src}" alt="${esc(ui.play)}" width="${badge.w}" height="${badge.h}"${lazy ? ' loading="lazy"' : ''} /></a>`;
+  // Apple's own badge in the page's language (toolbox.marketingtools.apple.com, black), next to Play (14 Dec 2026).
+  const apple = APP_STORE_BADGES[code.slice(0, 2)] ?? APP_STORE_BADGES.en;
+  return `<span class="stores"><a href="${playUrl(code)}" target="_blank" rel="noopener" aria-label="${esc(ui.playAria)}"><img class="play-badge" src="${badge.src}" alt="${esc(ui.play)}" width="${badge.w}" height="${badge.h}"${lazy ? ' loading="lazy"' : ''} /></a><a href="${APP_STORE}" target="_blank" rel="noopener" aria-label="${esc(ui.appStoreAria)}"><img class="app-store-badge" src="${apple.src}" alt="${esc(ui.appStore)}" width="${apple.w}" height="40"${lazy ? ' loading="lazy"' : ''} /></a></span>`;
 };
 
 function getTheApp(code) {

@@ -75,6 +75,10 @@ footer .wrap { max-width: 1200px; }
 .hero p.sub { margin: 20px auto 0; max-width: 660px; color: var(--text-2); font-size: clamp(16px, 2.1vw, 18.5px); }
 .ctas { display: flex; gap: 14px; justify-content: center; align-items: center; flex-wrap: wrap; margin-top: 30px; }
 .play-badge { width: 210px; }
+/* Play and App Store side by side, the same height (Play's height = 210 x 219/734). */
+.stores { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: center; }
+.app-store-badge { display: block; height: 63px; width: auto; }
+.play-badge { display: block; }
 .hero-shot { margin: 44px auto 0; max-width: 980px; border-radius: 22px; overflow: hidden; border: 1px solid var(--border); box-shadow: 0 40px 90px -40px rgba(13, 99, 248, 0.5); }
 .hero-shot img { width: 100%; }
 
