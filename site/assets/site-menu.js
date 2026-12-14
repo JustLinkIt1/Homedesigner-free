@@ -3,9 +3,9 @@
 (() => {
   const menu = document.querySelector('details.site-menu');
   if (!menu) return;
-  const here = location.pathname.replace(/index\.html$/, '');
+  const here = window.location.pathname.replace(/index\.html$/, '');
   for (const a of menu.querySelectorAll('.site-menu-panel a[href^="/"]')) {
-    const path = new URL(a.href, location.href).pathname;
+    const path = new URL(a.href, window.location.href).pathname;
     if (path === here) a.setAttribute('aria-current', 'page');
   }
   const close = () => { if (menu.open) menu.open = false; };
