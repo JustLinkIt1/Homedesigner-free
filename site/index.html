@@ -22,7 +22,7 @@
   <meta property="og:image:height" content="630" />
   <meta property="og:url" content="https://homedesignerapp.com/" />
   <meta name="twitter:card" content="summary_large_image" />
-  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://homedesignerapp.com/#org","name":"HomeDesigner","url":"https://homedesignerapp.com/","logo":"https://homedesignerapp.com/assets/icon-512.png"},{"@type":"WebSite","@id":"https://homedesignerapp.com/#site","name":"HomeDesigner","url":"https://homedesignerapp.com/","publisher":{"@id":"https://homedesignerapp.com/#org"}},{"@type":"SoftwareApplication","name":"HomeDesigner","alternateName":"Home Designer","description":"Import a PDF, photo, DXF or DWG floor plan for free. Set the scale, arrange furniture and walk through your home in 3D on Android or the web.","url":"https://homedesignerapp.com/","image":"https://homedesignerapp.com/assets/og-banner.jpg","applicationCategory":"DesignApplication","operatingSystem":"Android, Web","installUrl":"https://play.google.com/store/apps/details?id=com.homedesigner.app","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@id":"https://homedesignerapp.com/#org"}}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://homedesignerapp.com/#org","name":"HomeDesigner","url":"https://homedesignerapp.com/","logo":"https://homedesignerapp.com/assets/icon-512.png"},{"@type":"WebSite","@id":"https://homedesignerapp.com/#site","name":"HomeDesigner","url":"https://homedesignerapp.com/","publisher":{"@id":"https://homedesignerapp.com/#org"}},{"@type":"SoftwareApplication","name":"HomeDesigner","alternateName":"Home Designer","description":"Import a PDF, photo, DXF or DWG floor plan for free. Set the scale, arrange furniture and walk through your home in 3D on iPhone, iPad, Android or the web.","url":"https://homedesignerapp.com/","image":"https://homedesignerapp.com/assets/og-banner.jpg","applicationCategory":"DesignApplication","operatingSystem":"Android, iOS, Web","installUrl":"https://play.google.com/store/apps/details?id=com.homedesigner.app","offers":{"@type":"Offer","price":"0","priceCurrency":"EUR"},"publisher":{"@id":"https://homedesignerapp.com/#org"}}]}</script>
   <meta name="theme-color" content="#0a0d14" />
   <style>
     /* ---------- Brand tokens (mirrors the app) ---------- */
@@ -125,6 +125,13 @@
     }
     .play-badge-link:focus-visible { outline: 3px solid var(--brand-2); outline-offset: 4px; }
     .play-badge { width: 224px; height: auto; }
+    /* App Store badge: same height as the Play badge next to it (Play height = width x 219/734). */
+    .app-store-badge { display: block; height: 49px; width: auto; }
+    .get .app-store-badge { height: 75px; }
+    /* Both store badges move as one: Play and App Store stay side by side. */
+    .stores { display: inline-flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+    @media (max-width: 720px) { .get .app-store-badge { height: 67px; } }
+    @media (max-width: 480px) { .intro .app-store-badge { height: 40px; } }
 
     /* ---------- Scroll video section ---------- */
     /* A tall scroll runway; the stage stays stuck while scroll progress drives
@@ -436,11 +443,16 @@
           <p class="sub">Upload a PDF, photo, DXF or DWG file, or <a href="/floor-plan-maker/">draw a floor plan from scratch</a>. Set the scale with one measurement, arrange furniture and walk through your home in 3D.</p>
           <div class="ctas">
             <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Start designing free →</a>
+            <span class="stores">
             <a class="play-badge-link" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play">
               <img class="play-badge" src="./assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" />
             </a>
+            <a class="play-badge-link app-store-link" href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener" aria-label="Download HomeDesigner on the App Store">
+              <img class="app-store-badge" src="./assets/app-store-badge.svg" alt="Download on the App Store" width="120" height="40" />
+            </a>
+            </span>
           </div>
-          <p class="note">Free on the web and Android. No account needed to start.</p>
+          <p class="note">Free on the web, iPhone, iPad and Android. No account needed to start.</p>
           <nav class="formats" aria-label="Design guides">
             <a href="/pdf-floor-plan-to-3d/">PDF to 3D</a>
             <a href="/dxf-to-3d/">Import DXF</a>
@@ -673,10 +685,13 @@
           <img class="mark" src="./assets/brand-icon.png" alt="HomeDesigner app icon" width="84" height="84" />
           <span class="access-badge"><span class="dot"></span> Available worldwide</span>
           <h2>Get HomeDesigner</h2>
-          <p>Download HomeDesigner from Google Play, or start designing immediately in the full web app. Both are free to use.</p>
+          <p>Download HomeDesigner from the App Store or Google Play, or start designing immediately in the full web app. All are free to use.</p>
           <div class="ctas">
             <a class="play-badge-link" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play">
               <img class="play-badge" src="./assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" loading="lazy" />
+            </a>
+            <a class="play-badge-link app-store-link" href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener" aria-label="Download HomeDesigner on the App Store">
+              <img class="app-store-badge" src="./assets/app-store-badge.svg" alt="Download on the App Store" width="120" height="40" loading="lazy" />
             </a>
             <a class="btn" href="./app/">Open the web app →</a>
           </div>
@@ -705,6 +720,7 @@
       <a href="/privacy">Privacy policy</a>
       <a href="/terms/">Terms</a>
       <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome">Google Play</a>
+      <a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900">App Store</a>
       <a href="./app/">Web app</a>
     </div>
     <div class="wrap" style="margin-top:18px;font-size:13.5px">
