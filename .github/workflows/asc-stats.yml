@@ -1,0 +1,41 @@
+# App Store numbers (downloads, impressions, product page views) for HomeDesigner from
+# the App Store Connect Analytics Reports API. The repo is public: the job prints no
+# numbers, it encrypts them to tools/asc-stats/recipient.pem (private key kept off
+# GitHub on the team PC, claude-work/asc-stats/key.pem) and uploads stats.enc.
+# Re-run: push to claude/asc-stats, or "Run workflow" on that branch.
+name: ASC stats
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/asc-stats']
+
+permissions:
+  contents: read
+
+jobs:
+  stats:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: pip install pyjwt[crypto] requests
+      - name: Fetch the reports
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: python tools/asc-stats/asc_stats.py
+      - name: Encrypt
+        run: |
+          tar czf stats.tgz out
+          openssl cms -encrypt -aes256 -binary -outform DER -in stats.tgz -out stats.enc tools/asc-stats/recipient.pem
+          rm -rf out stats.tgz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: asc-stats
+          path: stats.enc
+          retention-days: 7
