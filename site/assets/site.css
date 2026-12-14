@@ -149,11 +149,17 @@ p.lead { color: var(--text-2); font-size: 17px; max-width: 680px; margin-top: 14
 /* Topic cards on the language landing pages: the home page's "explore" cards.
    Narrower minimum than there, so that five cards share one row on a desktop. */
 .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 18px; margin-top: 44px; }
-.feature { background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; transition: transform 0.2s, border-color 0.2s; }
+.feature { display: flex; flex-direction: column; background: var(--surface); border: 1px solid var(--border); border-radius: 20px; overflow: hidden; transition: transform 0.2s, border-color 0.2s; }
 .feature:hover { transform: translateY(-4px); border-color: #31405c; }
 .feature .shot { aspect-ratio: 4 / 3; overflow: hidden; background: var(--surface-2); }
 .feature .shot img { width: 100%; height: 100%; object-fit: cover; }
-.feature .body { padding: 18px 20px 22px; }
+.feature .body { padding: 18px 20px 22px; flex: 1; display: flex; flex-direction: column; }
+/* "Learn more →" at the foot of a card, so the card reads as a link (14 Dec 2026). */
+.feature .go { margin-top: auto; padding-top: 14px; font-size: 14px; font-weight: 700; color: var(--brand-2); }
+.feature .go span { display: inline-block; transition: transform 0.2s; }
+.feature:hover .go span, .feature:focus-visible .go span { transform: translateX(4px); }
+.feature:hover h3 { color: #fff; }
+.feature:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 3px; }
 .feature h3 { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
 .feature p { color: var(--text-2); font-size: 14px; margin-top: 6px; }
 

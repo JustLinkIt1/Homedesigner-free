@@ -835,7 +835,7 @@ const TOPICS = [
       { src: 'phone-4-catalog.webp', w: 720, h: 1560, phone: true },
       { src: 'open-plan.webp', w: 640, h: 640 },
     ],
-    cardImg: { src: 'open-plan.webp', w: 640, h: 640 },
+    cardImg: { src: 'room-planner-3d.webp', w: 1020, h: 765 },
     en: {
       slug: 'room-planner',
       nav: 'Room planner',
@@ -1504,7 +1504,8 @@ function head(code, { title, description, paths, jsonLd, interactive }) {
   <meta property="og:image:height" content="630" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="theme-color" content="#0a0d14" />
-  <link rel="stylesheet" href="/assets/site.css" />${interactive ? '\n  <link rel="stylesheet" href="/assets/room-starter.css" />' : ''}
+  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/site-menu.css" />${interactive ? '\n  <link rel="stylesheet" href="/assets/room-starter.css" />' : ''}
   ${ld(jsonLd)}
 </head>`;
 }
@@ -1551,10 +1552,82 @@ const KITCHEN_HUB_NAV_SHORT = { de: 'Küchenformen' };
 const kitchenHubNav = (code) => KITCHEN_HUB_NAV_SHORT[code] ?? klText(code, KITCHEN_HUB[code]).title.split(':')[0].trim();
 const kitchenHubLink = (code) => (KITCHEN_HUB[code] ? `      <a href="${KITCHEN_HUB[code].path}">${esc(kitchenHubNav(code))}</a>\n` : '');
 
+// The site menu at the left of every header (14 Dec 2026, the Boss: "a hamburger menu top left
+// of the page that makes site navigation easier"). The header links hide under 1011 px, so
+// on phones and small laptops this is the only way round the site. Style and behaviour:
+// site/assets/site-menu.css and site-menu.js. site/index.html and site/buy/index.html carry
+// the English menu by hand: keep them in step with MENU_EN.
+const APP_STORE = 'https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900';
+const MENU_UI = {
+  en: { menu: 'Menu', tools: 'Design tools', home: 'Home', community: 'Community', learnMore: 'Learn more' },
+  de: { menu: 'Menü', tools: 'Planer', home: 'Startseite', community: 'Community', learnMore: 'Mehr erfahren' },
+  fr: { menu: 'Menu', tools: 'Outils', home: 'Accueil', community: 'Communauté', learnMore: 'En savoir plus' },
+  es: { menu: 'Menú', tools: 'Herramientas', home: 'Inicio', community: 'Comunidad', learnMore: 'Más información' },
+  'pt-BR': { menu: 'Menu', tools: 'Ferramentas', home: 'Início', community: 'Comunidade', learnMore: 'Saiba mais' },
+};
+const MENU_EN = [
+  ['Design tools', [
+    ['Floor plan maker', '/floor-plan-maker/'],
+    ['3D home design', '/3d-home-design/'],
+    ['Kitchen planner', '/kitchen-planner/'],
+    ['Room planner', '/room-planner/'],
+    ['Bedroom planner', '/bedroom-planner/'],
+    ['Living room layout', '/living-room-layout/'],
+    ['AI plans and renders', '/ai-home-design/'],
+  ]],
+  ['Plans and ideas', [
+    ['House plans', '/floor-plans/'],
+    ['Kitchen layouts', '/kitchen-layouts/'],
+    ['Compare floor plan apps', '/compare/'],
+  ]],
+  ['Import and export', [
+    ['Upload a floor plan', '/upload-floor-plan-free/'],
+    ['PDF floor plan to 3D', '/pdf-floor-plan-to-3d/'],
+    ['DXF to 3D', '/dxf-to-3d/'],
+    ['DWG to 3D', '/dwg-to-3d/'],
+    ['Export a plan as an image', '/floor-plan-export-free/'],
+  ]],
+];
+/** The menu's link groups in a language: [heading, [[label, href], ...]][]. `own`: a landing page outside LANGS ([label, path]). */
+function menuGroups(code, own) {
+  if (code === 'en') return MENU_EN;
+  const m = MENU_UI[code];
+  if (!LANGS[code]) return [[m.tools, [own]]];
+  const links = [[m.home, homePath(code)], ...topicsIn(code).map((t) => [t[code].nav, topicPath(t, code)])];
+  if (KITCHEN_HUB[code]) links.push([kitchenHubNav(code), KITCHEN_HUB[code].path]);
+  return [[m.tools, links]];
+}
+function siteMenu(code, own) {
+  const { ui, name } = locale(code);
+  const m = MENU_UI[code];
+  const a = ([label, href]) => `<a href="${esc(href)}">${esc(label)}</a>`;
+  const groups = menuGroups(code, own).map(([h, links]) => `
+          <h2>${esc(h)}</h2>
+          ${links.map(a).join('\n          ')}`).join('');
+  const langs = LANGS[code] || code === 'en'
+    ? Object.entries(LANGS).map(([c, l]) => `<a href="${homePath(c)}" hreflang="${c}" lang="${c}">${esc(l.name)}</a>`)
+    : [`<a href="${esc(own[1])}" hreflang="${code}" lang="${code}">${esc(name)}</a>`, `<a href="/" hreflang="en" lang="en">English</a>`];
+  return `<details class="site-menu">
+        <summary aria-label="${esc(m.menu)}" title="${esc(m.menu)}"><svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></summary>
+        <nav class="site-menu-panel" aria-label="${esc(m.menu)}">
+          <a class="site-menu-cta" href="/app/">${esc(ui.openApp)}</a>${groups}
+          <h2>HomeDesigner</h2>
+          ${code === 'en' ? '<a href="/">Home</a>\n          ' : ''}<a href="/buy/">Pro</a>
+          <a href="/community/">${esc(m.community)}</a>
+          <a href="${playUrl(code)}" target="_blank" rel="noopener">Google Play</a>
+          <a href="${APP_STORE}" target="_blank" rel="noopener">App Store</a>
+          <h2>${esc(ui.language)}</h2>
+          <div class="site-menu-langs">${langs.join('')}</div>
+        </nav>
+      </details>
+      <script src="/assets/site-menu.js" defer></script>`;
+}
+
 function header(code, current) {
   const { ui } = LANGS[code];
   return `  <header>
     <div class="wrap nav">
+      ${siteMenu(code)}
       <a class="logo" href="${homePath(code)}"><img src="/assets/brand-icon.png" alt="" width="32" height="32" />HomeDesigner</a>
       <nav class="links">
         ${topicsIn(code).filter((t) => t.inHeader !== false).map((t) => `<a href="${topicPath(t, code)}"${t === current ? ' aria-current="page"' : ''}>${esc(t[code].nav)}</a>`).join('\n        ')}
@@ -1790,7 +1863,7 @@ ${topicsIn(code).map((t) => {
   const [title, text, alt] = t[code].card;
   return `          <a class="feature" href="${topicPath(t, code)}">
             <div class="shot">${img(t.cardImg, alt)}</div>
-            <div class="body"><h3>${esc(title)}</h3><p>${esc(text)}</p></div>
+            <div class="body"><h3>${esc(title)}</h3><p>${esc(text)}</p><span class="go">${esc(MENU_UI[code].learnMore)} <span aria-hidden="true">→</span></span></div>
           </a>`;
 }).join('\n')}
         </div>
@@ -2694,6 +2767,7 @@ function renderLanding(page) {
   const jsonLd = [fpCrumbs(english ? [['HomeDesigner', home], [page.crumb, page.path]] : [[page.crumb, page.path]])];
   const ownHeader = () => `  <header>
     <div class="wrap nav">
+      ${siteMenu(code, [page.crumb, page.path])}
       <a class="logo" href="${home}"><img src="/assets/brand-icon.png" alt="" width="32" height="32" />HomeDesigner</a>
       <nav class="links">
         <a href="${page.path}" aria-current="page">${esc(page.crumb)}</a>
@@ -2851,6 +2925,7 @@ for (const code of CODES) {
   }
 }
 if (SOLO_FOOTER_LINKS.map(([path]) => path).join() !== [UPLOAD_FREE.path, EXPORT_FREE.path].join()) throw new Error('SOLO_FOOTER_LINKS no longer matches UPLOAD_FREE / EXPORT_FREE');
+for (const [, links] of MENU_EN) for (const [label, href] of links) if (!existsSync(resolve(root, 'site', `.${href}index.html`))) throw new Error(`MENU_EN: no page at ${href} (${label})`);
 await write(UPLOAD_FREE.path, renderUploadFree());
 await write(EXPORT_FREE.path, renderExportFree());
 await write(COMPARE_PATH, renderCompareHub());

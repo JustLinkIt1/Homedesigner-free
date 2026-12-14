@@ -4,6 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>Home Designer – Free 3D Home Design App, Import Floor Plans</title>
+  <link rel="stylesheet" href="/assets/site-menu.css" />
   <meta name="description" content="HomeDesigner is a free house designer app: import a PDF, photo or DXF floor plan, design in 2D and walk through it in 3D. On Android or the web." />
   <link rel="canonical" href="https://homedesignerapp.com/" />
   <link rel="alternate" hreflang="en" href="https://homedesignerapp.com/" />
@@ -273,6 +274,7 @@
 
     .features { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 18px; margin-top: 44px; }
     .feature {
+      display: flex; flex-direction: column;
       background: var(--surface); border: 1px solid var(--border); border-radius: 20px;
       overflow: hidden; transition: transform 0.2s, border-color 0.2s;
     }
@@ -281,7 +283,13 @@
     .feature .shot.wide { aspect-ratio: 4 / 3; }
     .feature .shot.wide img { object-position: center; }
     .feature .shot img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-    .feature .body { padding: 18px 20px 22px; }
+    .feature .body { padding: 18px 20px 22px; flex: 1; display: flex; flex-direction: column; }
+    /* "Learn more →" at the foot of a card, so the card reads as a link (14 Dec 2026). Same as site.css. */
+    .feature .go { margin-top: auto; padding-top: 14px; font-size: 14px; font-weight: 700; color: var(--brand-2); }
+    .feature .go span { display: inline-block; transition: transform 0.2s; }
+    .feature:hover .go span, .feature:focus-visible .go span { transform: translateX(4px); }
+    .feature:hover h3 { color: #fff; }
+    .feature:focus-visible { outline: 2px solid var(--brand-2); outline-offset: 3px; }
     .feature h3 { font-size: 17px; font-weight: 800; letter-spacing: -0.02em; }
     .feature p { color: var(--text-2); font-size: 14px; margin-top: 6px; }
     /* "Start from a ready plan": four /floor-plans/ cards. Four across, then two,
@@ -412,6 +420,40 @@
 <body>
   <header>
     <div class="wrap nav">
+      <!-- Site menu: the English menu of scripts/build-seo-pages.mjs (siteMenu, MENU_EN). Keep in step. -->
+      <details class="site-menu">
+        <summary aria-label="Menu" title="Menu"><svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></summary>
+        <nav class="site-menu-panel" aria-label="Menu">
+          <a class="site-menu-cta" href="/app/">Open web app</a>
+          <h2>Design tools</h2>
+          <a href="/floor-plan-maker/">Floor plan maker</a>
+          <a href="/3d-home-design/">3D home design</a>
+          <a href="/kitchen-planner/">Kitchen planner</a>
+          <a href="/room-planner/">Room planner</a>
+          <a href="/bedroom-planner/">Bedroom planner</a>
+          <a href="/living-room-layout/">Living room layout</a>
+          <a href="/ai-home-design/">AI plans and renders</a>
+          <h2>Plans and ideas</h2>
+          <a href="/floor-plans/">House plans</a>
+          <a href="/kitchen-layouts/">Kitchen layouts</a>
+          <a href="/compare/">Compare floor plan apps</a>
+          <h2>Import and export</h2>
+          <a href="/upload-floor-plan-free/">Upload a floor plan</a>
+          <a href="/pdf-floor-plan-to-3d/">PDF floor plan to 3D</a>
+          <a href="/dxf-to-3d/">DXF to 3D</a>
+          <a href="/dwg-to-3d/">DWG to 3D</a>
+          <a href="/floor-plan-export-free/">Export a plan as an image</a>
+          <h2>HomeDesigner</h2>
+          <a href="/">Home</a>
+          <a href="/buy/">Pro</a>
+          <a href="/community/">Community</a>
+          <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener">Google Play</a>
+          <a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener">App Store</a>
+          <h2>Language</h2>
+          <div class="site-menu-langs"><a href="/" hreflang="en" lang="en">English</a><a href="/de/" hreflang="de" lang="de">Deutsch</a><a href="/fr/" hreflang="fr" lang="fr">Français</a><a href="/es/" hreflang="es" lang="es">Español</a></div>
+        </nav>
+      </details>
+      <script src="/assets/site-menu.js" defer></script>
       <a class="logo" href="#top">
         <img src="./assets/brand-icon.png" alt="" width="32" height="32" />
         HomeDesigner
@@ -594,23 +636,23 @@
         <div class="features" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr))">
           <a class="feature" href="/floor-plan-maker/">
             <div class="shot wide"><img src="./assets/plan-2d.webp" width="1280" height="823" alt="A floor plan with room names and dimensions" loading="lazy" /></div>
-            <div class="body"><h3>Floor plan maker</h3><p>Draw house plans to scale, import a PDF or photo, and export the result.</p></div>
+            <div class="body"><h3>Floor plan maker</h3><p>Draw house plans to scale, import a PDF or photo, and export the result.</p><span class="go">Learn more <span aria-hidden="true">→</span></span></div>
           </a>
           <a class="feature" href="/3d-home-design/">
             <div class="shot wide"><img src="./assets/house-3d.webp" width="1101" height="782" alt="A furnished house in 3D" loading="lazy" /></div>
-            <div class="body"><h3>3D home design</h3><p>See every room in 3D, change the light and walk through your home.</p></div>
+            <div class="body"><h3>3D home design</h3><p>See every room in 3D, change the light and walk through your home.</p><span class="go">Learn more <span aria-hidden="true">→</span></span></div>
           </a>
           <a class="feature" href="/kitchen-planner/">
             <div class="shot wide"><img src="./assets/kitchen-island.webp" width="981" height="782" alt="A fitted kitchen with an island in 3D" loading="lazy" /></div>
-            <div class="body"><h3>Kitchen planner</h3><p>Cabinets, drawers, built-in oven, hob, fridge and sink, with your choice of worktop.</p></div>
+            <div class="body"><h3>Kitchen planner</h3><p>Cabinets, drawers, built-in oven, hob, fridge and sink, with your choice of worktop.</p><span class="go">Learn more <span aria-hidden="true">→</span></span></div>
           </a>
           <a class="feature" href="/room-planner/">
-            <div class="shot wide"><img src="./assets/open-plan.webp" width="640" height="640" alt="A furnished open-plan home seen from above" loading="lazy" /></div>
-            <div class="body"><h3>Room planner</h3><p>Furnish a living room, bedroom, bathroom or office to scale and see it in 3D.</p></div>
+            <div class="shot wide"><img src="./assets/room-planner-3d.webp" width="1020" height="765" alt="A furnished living room with a kitchen island and dining table in 3D" loading="lazy" /></div>
+            <div class="body"><h3>Room planner</h3><p>Furnish a living room, bedroom, bathroom or office to scale and see it in 3D.</p><span class="go">Learn more <span aria-hidden="true">→</span></span></div>
           </a>
           <a class="feature" href="/ai-home-design/">
             <div class="shot wide"><img src="./assets/ai-after.webp" width="1264" height="848" alt="A photo-like AI render of a house" loading="lazy" /></div>
-            <div class="body"><h3>AI plans and renders</h3><p>Describe your home to get a floor plan, then turn the 3D view into a photo.</p></div>
+            <div class="body"><h3>AI plans and renders</h3><p>Describe your home to get a floor plan, then turn the 3D view into a photo.</p><span class="go">Learn more <span aria-hidden="true">→</span></span></div>
           </a>
         </div>
       </div>
