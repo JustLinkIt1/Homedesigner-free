@@ -268,6 +268,9 @@ export default function ProjectsScreen({
           if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
           projects.createProject('Imported plan');
           newProjectAction();
+          // Keep the import's name: the store's default would rename the card
+          // on its first autosave (cycle 694).
+          useDesign.getState().setProjectName('Imported plan');
         }
         onOpenEditor();
         onImport();

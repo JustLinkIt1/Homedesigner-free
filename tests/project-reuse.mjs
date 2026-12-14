@@ -53,6 +53,7 @@ try {
     if (projects.nextProjectNeedsPro()) return 'wall';
     projects.createProject('Imported plan');
     design().newProject();
+    design().setProjectName('Imported plan');
     return 'created';
   };
 
@@ -132,6 +133,17 @@ try {
   check('an image-only project the user renamed is theirs: the import retry meets the wall', importTap() === 'wall' && !!design().background);
   projects.renameProject(half, 'Imported plan');
   check('...under the import name it is reused again', importTap() === 'reused');
+  // Cycle 694: before 1.23.8 the import's first autosave renamed the card to the
+  // store default 'Untitled home', so a file picked, the dialog closed and Import
+  // tapped again met the wall (6 web installs, 13-14 Dec). That name is a default
+  // too: the unfinished import must not use up the free project.
+  design().setBackground({ src: 'data:image/png;base64,AA==', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 });
+  design().setProjectName('Untitled home'); // what builds before 1.23.8 left in the store
+  projects.renameProject(half, 'Untitled home');
+  await settle();
+  check('(setup) the card and the stored plan are Untitled home with only an image', projects.listProjects().find((p) => p.id === half)?.name === 'Untitled home' && !!projects.readProject(half)?.background);
+  check('an unfinished import whose card autosaved as Untitled home is reused (no Pro wall)', importTap() === 'reused' && projects.getActiveId() === half && !design().background);
+  check('...and the import keeps its own name in the store, so autosave cannot rename it', design().projectName === 'Imported plan');
   design().setBackground({ src: 'data:image/png;base64,AA==', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 });
   design().importWalls([{ id: 'w1', a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, thickness: 10, height: 250 }], true, []);
   await settle();
@@ -153,6 +165,9 @@ try {
   const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
   const imp = screen.indexOf("reuseEmptyProject('Imported plan', { underlayOk: true })");
   check('import tries the reuse before the projects:import wall', imp > 0 && imp < screen.indexOf("requirePro('projects', 'projects:import')"));
+  const created = screen.indexOf("projects.createProject('Imported plan');");
+  check('a new import sets the store name after newProject (autosave keeps "Imported plan")',
+    created > 0 && screen.indexOf("setProjectName('Imported plan')", created) > screen.indexOf('newProjectAction();', created));
   const blank = screen.indexOf("reuseEmptyProject('Untitled home')");
   check('Start from scratch / with a room try the reuse before the projects:new wall', blank > 0 && blank < screen.indexOf("requirePro('projects', 'projects:new'"));
 }

@@ -304,14 +304,17 @@ function noteCreatedHere(id: string): void {
  *  device (whose newer copy may not have arrived yet) or one the user named
  *  earlier is never reused. It must be empty both as stored and in the editor
  *  (`live`), so an edit still waiting for its autosave is never thrown away. */
+const UNFINISHED_IMPORT_NAMES = ['Imported plan', 'Untitled home'];
 export function emptyOwnProjectId(live: unknown, opts?: { underlayOk?: boolean }): string | null {
   const active = getActiveId();
   if (!active || !createdHere().includes(active) || sampleIds().includes(active) || isTombstoned(active)) return null;
   const card = listProjects().find((p) => p.id === active);
   if (!card) return null;
   // An image-only project is an unfinished import only while it still carries
-  // the import's own name; one the user renamed is theirs (build-manager review).
-  if (opts?.underlayOk && card.name !== 'Imported plan' && !isEmptyDesign(readJSON(projectKey(active)))) return null;
+  // a default name; one the user renamed is theirs (build-manager review).
+  // 'Untitled home' too: before 1.23.8 the import's first autosave renamed its
+  // card to the store's default name, and those retries met the wall (cycle 694).
+  if (opts?.underlayOk && !UNFINISHED_IMPORT_NAMES.includes(card.name) && !isEmptyDesign(readJSON(projectKey(active)))) return null;
   return isEmptyDesign(readJSON(projectKey(active)), opts) && isEmptyDesign(live, opts) ? active : null;
 }
 
