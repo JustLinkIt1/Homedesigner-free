@@ -566,7 +566,7 @@ export function packPriceCents(pack: Pack, isPro: boolean): number {
 
 /** Where the money came from. Namespaces receipt ids so a Play purchase token
  *  and a Stripe session id can never collide on one ledger key. */
-export type PurchaseSource = 'play' | 'stripe';
+export type PurchaseSource = 'play' | 'stripe' | 'apple';
 
 /**
  * Legacy purchase sentinel. Do not use to determine settlement: real balances

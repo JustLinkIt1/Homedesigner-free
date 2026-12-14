@@ -15,7 +15,8 @@ import { openCommunityForum } from '../lib/communityAccess';
 import Modal from './Modal';
 import { OPTIN_TEXT, WORDING_VERSION } from '../lib/emailConsent';
 import { useEmailConsentStore } from '../store/emailConsentStore';
-import { accountsAvailable } from '../lib/platform';
+import { appleSignInAvailable } from '../lib/googleAuth';
+import { SignInButtons } from './SignInButtons';
 
 const THEME_OPTIONS: { id: ThemePref; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'System', icon: Monitor },
@@ -113,7 +114,7 @@ export default function SettingsDialog({
           <Settings className="icon" /> {t('Settings')}
         </div>
         <div className="modal-body settings-body">
-          {accountsAvailable() && <section>
+          <section>
             <h3>{t('Account')}</h3>
             {account ? (
               <div className="account-card">
@@ -152,10 +153,12 @@ export default function SettingsDialog({
               </div>
             ) : (
               <div className="account-signin">
-                <button className="btn google-signin" onClick={() => void signIn()} disabled={authBusy || !authConfigured}>
-                  <GoogleMark />
-                  {authBusy ? t('Signing in…') : t('Sign in with Google')}
-                </button>
+                {appleSignInAvailable() ? <SignInButtons /> : (
+                  <button className="btn google-signin" onClick={() => void signIn()} disabled={authBusy || !authConfigured}>
+                    <GoogleMark />
+                    {authBusy ? t('Signing in…') : t('Sign in with Google')}
+                  </button>
+                )}
                 <small>
                   {authConfigured
                     ? t('Sync plans and Pro access across your devices.')
@@ -163,7 +166,7 @@ export default function SettingsDialog({
                 </small>
               </div>
             )}
-          </section>}
+          </section>
 
           {account ? (
             <section>

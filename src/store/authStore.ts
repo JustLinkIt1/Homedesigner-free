@@ -1,8 +1,10 @@
 import { create } from 'zustand';
 import {
+  appleSignInAvailable,
   hasGoogleSession,
   isGoogleSignInConfigured,
   revenueCatUserId,
+  signInWithApple,
   signInWithGoogle,
   signOutFromGoogle,
   type GoogleAccount,
@@ -112,7 +114,12 @@ interface AuthState {
   /** True when the LAST sign-in also linked the account's purchases, so whether
    *  it already owns Pro is known. The signed-out checkout waits on it. */
   purchasesLinked: boolean;
-  signIn: () => Promise<void>;
+  /** Without a provider: Google everywhere except the iPhone app, which opens
+   *  the chooser (Apple and Google) instead. */
+  signIn: (provider?: 'google' | 'apple') => Promise<void>;
+  /** iPhone app: the "Sign in" sheet with both buttons is showing. */
+  chooserOpen: boolean;
+  closeChooser: () => void;
   signOut: () => Promise<void>;
   /** Deletes the account's cloud data on the server, then signs out here. */
   deleteAccount: () => Promise<boolean>;
@@ -125,6 +132,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   ready: false,
   busy: false,
   purchasesLinked: false,
+  chooserOpen: false,
+  closeChooser: () => set({ chooserOpen: false }),
 
   restoreSession: async () => {
     const cached = readAccount();
@@ -158,14 +167,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signIn: async () => {
+  signIn: async (provider) => {
     if (get().busy || !get().configured) return;
-    set({ busy: true, purchasesLinked: false });
+    if (!provider && appleSignInAvailable()) {
+      set({ chooserOpen: true });
+      return;
+    }
+    const incomplete = provider === 'apple' ? t('Sign-in did not complete.') : t('Google Sign-In did not complete.');
+    set({ busy: true, purchasesLinked: false, chooserOpen: false });
     try {
-      const account = await bounded(signInWithGoogle(), INTERACTIVE_TIMEOUT_MS);
+      const account = await bounded(provider === 'apple' ? signInWithApple() : signInWithGoogle(), INTERACTIVE_TIMEOUT_MS);
       // Null means the picker never came back. Fail the sign-in rather than
       // writing a null account over a perfectly good cached one.
-      if (!account) throw new Error(t('Google Sign-In did not complete.'));
+      if (!account) throw new Error(incomplete);
       writeAccount(account);
       set({ account, ready: true });
       // Email opt-in card: fire-and-forget, once per account, never awaited,
@@ -191,7 +205,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
-      if (!/cancel/i.test(message)) toast.error(message || t('Google Sign-In did not complete.'));
+      if (!/cancel/i.test(message)) toast.error(message || incomplete);
     } finally {
       set({ busy: false });
     }

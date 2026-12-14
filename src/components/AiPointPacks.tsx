@@ -1,10 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Crown } from 'lucide-react';
 import { isNative } from '../lib/native';
-import { PlayBilling } from '../lib/playBilling';
-import { STORE_TIMEOUT_MS, withTimeout } from '../lib/pro';
 import {
-  aiJson, buyPlayPoints, restorePlayPoints,
+  aiJson, buyPlayPoints, restorePlayPoints, storePointPrice,
   type PointPack, type PointsState,
 } from '../lib/aiRender';
 import { useI18n } from '../lib/i18n';
@@ -46,12 +44,7 @@ export default function AiPointPacks({
     let cancelled = false;
     void Promise.all(packs.map(async pack => {
       try {
-        const { product } = await withTimeout(
-          PlayBilling.getProduct({ productId: pack.playProductId }),
-          STORE_TIMEOUT_MS,
-          'Store unavailable',
-        );
-        return [pack.playProductId, product?.priceString ?? ''] as const;
+        return [pack.playProductId, await storePointPrice(pack.playProductId)] as const;
       } catch {
         return [pack.playProductId, ''] as const;
       }

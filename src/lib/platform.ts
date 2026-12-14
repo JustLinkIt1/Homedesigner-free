@@ -9,10 +9,18 @@ export const isAndroidApp = (): boolean => Capacitor.getPlatform() === 'android'
 export const isIosApp = (): boolean => Capacitor.getPlatform() === 'ios';
 
 /**
- * Accounts and everything that needs one (AI tools, AI points, cloud sync,
- * community posting) run on Google sign-in. The first iOS release ships
- * without accounts: Apple requires Sign in with Apple next to Google, and
- * Apple's identity token lasts ten minutes, so it needs a server session
- * first. Until then the iOS app hides sign-in and the AI entry points.
+ * Whether the app may mention that Pro or points can also be bought somewhere
+ * else ("Bought on web? Sign in…"). Apple forbids pointing at other ways to
+ * pay from inside an iOS app; signing in still carries a purchase made
+ * elsewhere over, it just is not advertised there.
  */
-export const accountsAvailable = (): boolean => !isIosApp();
+export const mayMentionOtherStores = (): boolean => !isIosApp();
+
+/**
+ * Sign-in (Google everywhere, plus Sign in with Apple in the iOS app) and
+ * everything that needs it: AI tools, points, cloud sync of plans, community
+ * posting. Since iOS 1.1 the iPhone/iPad app has accounts too, on a 30-day
+ * server session (src/lib/iosSession.ts), so plans move between web, Android
+ * and iOS with the same account.
+ */
+export const accountsAvailable = (): boolean => true;

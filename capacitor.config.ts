@@ -42,11 +42,13 @@ const config: CapacitorConfig = {
       showSpinner: false,
     },
     SocialLogin: {
-      // Keep the native dependency surface small: this release only uses
-      // Google's Android Credential Manager integration.
+      // Keep the native dependency surface small: Android only uses Google's
+      // Credential Manager integration. The iPhone app also needs Sign in with
+      // Apple, so the iOS build syncs with HD_PLATFORM=ios (see
+      // .github/workflows/ios.yml); everything else leaves Apple off.
       providers: {
         google: true,
-        apple: false,
+        apple: process.env.HD_PLATFORM === 'ios',
         facebook: false,
         twitter: false,
       },

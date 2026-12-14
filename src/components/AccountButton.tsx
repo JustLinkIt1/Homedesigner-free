@@ -8,6 +8,8 @@ import { usePointsStore } from '../store/pointsStore';
 import { aiJson, type PointsState } from '../lib/aiRender';
 
 const AccountPointsDialog = lazy(() => import('./AccountPointsDialog'));
+import { appleSignInAvailable } from '../lib/googleAuth';
+import { SignInButtons } from './SignInButtons';
 
 function GoogleMark() {
   return (
@@ -208,14 +210,16 @@ export default function AccountButton({ onAiDesign }: { onAiDesign?: () => void 
             </>
           ) : (
             <>
-              <button
-                className="btn google-signin account-menu-google"
-                onClick={() => { setOpen(false); void signIn(); }}
-                disabled={busy}
-              >
-                <GoogleMark />
-                {busy ? t('Signing in…') : t('Sign in with Google')}
-              </button>
+              {appleSignInAvailable() ? <SignInButtons onPick={() => setOpen(false)} /> : (
+                <button
+                  className="btn google-signin account-menu-google"
+                  onClick={() => { setOpen(false); void signIn(); }}
+                  disabled={busy}
+                >
+                  <GoogleMark />
+                  {busy ? t('Signing in…') : t('Sign in with Google')}
+                </button>
+              )}
               <small className="account-menu-note">
                 {t('Sync plans and Pro access across your devices.')}
               </small>

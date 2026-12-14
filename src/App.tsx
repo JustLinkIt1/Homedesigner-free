@@ -20,6 +20,7 @@ import { nudgeWatermarkedExport } from './lib/watermarkNudge';
 import WelcomeTour from './components/WelcomeTour';
 import ShoppingList from './components/ShoppingList';
 import ProUpsellModal from './components/ProUpsellModal';
+import SignInChooser from './components/SignInButtons';
 import ProjectsScreen from './components/ProjectsScreen';
 import { notePathStep } from './lib/path';
 import { runHomeBack } from './lib/homeBack';
@@ -629,6 +630,7 @@ export default function App() {
           }}
         />
         <ProUpsellModal />
+        <SignInChooser />
         <UpdateBanner />
         <EmailOptinCard />
         <Toaster />
@@ -1162,11 +1164,11 @@ export default function App() {
                   </button>
                   {renderMenuOpen && (
                     <div className="export-menu render-menu" role="menu">
-                      {accountsAvailable() && <button role="menuitem" onClick={() => {
+                      <button role="menuitem" onClick={() => {
                         setRenderMenuOpen(false);
                         // Open to every account: the dialog prices it (watermark or not) and offers Pro.
                         setAiRenderOpen(true);
-                      }}><Sparkles className="icon" /> {t('AI render')}</button>}
+                      }}><Sparkles className="icon" /> {t('AI render')}</button>
                       {/* Photo mode folded in here as the top quality tier —
                           it used to be its own button next to this one. */}
                       <button
