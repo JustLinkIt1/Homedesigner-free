@@ -193,6 +193,8 @@ const LANDING_LOCALES = {
   'pt-BR': {
     name: 'Português (Brasil)',
     hl: 'pt-BR',
+    // Google's own Portuguese badge (play.google.com/intl/en_us/badges, pt-br generic), cropped to the artwork.
+    badge: { src: '/assets/google-play-badge-pt.png', w: 737, h: 219 },
     ogLocale: 'pt_BR',
     ui: {
       play: 'Disponível no Google Play',
@@ -678,10 +680,11 @@ const TOPICS = [
     de: {
       slug: 'kuechenplaner',
       nav: 'Küchenplaner',
-      title: 'Küchenplaner 3D kostenlos — Küche online planen | HomeDesigner',
+      // R22 (Search Console, 13 Dec): the searched phrases first; read 27 Jan.
+      title: '3D-Küchenplaner kostenlos – Küche planen in 3D | HomeDesigner',
       description:
         'Einbauküche in 3D planen: Schränke, Schubladen, Einbaubackofen, Kochfeld, Kühlschrank, Mikrowelle, Spüle und Dunstabzugshaube. Kostenlos für Android und im Web.',
-      h1: ['Kostenloser 3D-Küchenplaner', 'mit Einbaugeräten'],
+      h1: ['Kostenloser 3D-Küchenplaner', 'Küche zuhause planen, mit Einbaugeräten'],
       sub: 'Reihe Schränke an der Wand auf, setze Backofen, Kochfeld, Spüle und Kühlschrank ein, wähle eine Arbeitsplatte und sieh deine Küche in 3D, bevor du auch nur einen Schrank bestellst.',
       heroAlt: 'Weiße Einbauküche in 3D mit Kücheninsel, Backofen-Hochschrank, Einbaumikrowelle, Spüle und Kochfeld',
       kicker: 'Küche planen',
@@ -1565,8 +1568,8 @@ function header(code, current) {
 }
 
 const playBadge = (code, lazy) => {
-  const { ui } = locale(code);
-  return `<a href="${playUrl(code)}" target="_blank" rel="noopener" aria-label="${esc(ui.playAria)}"><img class="play-badge" src="/assets/google-play-badge.png" alt="${esc(ui.play)}" width="734" height="219"${lazy ? ' loading="lazy"' : ''} /></a>`;
+  const { ui, badge = { src: '/assets/google-play-badge.png', w: 734, h: 219 } } = locale(code);
+  return `<a href="${playUrl(code)}" target="_blank" rel="noopener" aria-label="${esc(ui.playAria)}"><img class="play-badge" src="${badge.src}" alt="${esc(ui.play)}" width="${badge.w}" height="${badge.h}"${lazy ? ' loading="lazy"' : ''} /></a>`;
 };
 
 function getTheApp(code) {
