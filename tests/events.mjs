@@ -52,6 +52,15 @@ check(sourceFromReferrer('') === 'organic', 'empty referrer is organic');
 check(sourceFromReferrer('utm_source=google-play&utm_medium=organic') === 'organic', 'Play organic referrer is organic');
 check(sourceFromReferrer('utm_source=google-play&utm_campaign=Spring Sale') === 'google-play:spring-sale', 'source:campaign, slugged');
 check(sourceFromReferrer('utm_source=newsletter') === 'newsletter', 'source alone');
+// Cycle 699: a Google Ads App campaign install reaches Play with a click id and
+// no utm_source. It is "google-ads", and the click id itself is never kept.
+check(sourceFromReferrer('gclid=Cj0KCQiA_test-123') === 'google-ads', 'gclid alone is google-ads');
+check(sourceFromReferrer('gbraid=0AAAAA_test') === 'google-ads', 'gbraid is google-ads');
+check(sourceFromReferrer('wbraid=ClkKCQ_test') === 'google-ads', 'wbraid is google-ads');
+check(sourceFromReferrer('gclid=Cj0KCQiA_test-123&utm_campaign=Wrong Wall US') === 'google-ads:wrong-wall-us', 'gclid with a campaign keeps the campaign');
+check(!sourceFromReferrer('gclid=Cj0KCQiA_test-123').includes('Cj0K'), 'the click id is not in the source');
+check(sourceFromReferrer('utm_source=newsletter&gclid=x') === 'newsletter', 'an explicit utm_source still wins');
+check(sourceFromReferrer('gclid=&utm_medium=organic') === 'organic', 'an empty click id is not an ad click');
 // In-app Play links (src/lib/appInfo.ts playStoreUrl): Play hands back the
 // decoded `referrer` parameter of the store URL.
 for (const campaign of ['pro-wall', 'share']) {

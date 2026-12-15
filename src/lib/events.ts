@@ -244,7 +244,11 @@ function installId(): string | null {
   }
 }
 
-/** Play referrer string -> "utm_source:utm_campaign", or "organic". */
+/** Play referrer string -> "utm_source:utm_campaign", "google-ads", or "organic".
+ *  A Google Ads click reaches Play with a click id (gclid, or gbraid/wbraid)
+ *  and no utm_source, so those installs read as organic until 1.23.9: every
+ *  Android first open of the 1-10 Dec India App campaign did (cycle 699). Only
+ *  the fact of an ad click is kept as "google-ads"; the click id never is. */
 export function sourceFromReferrer(referrer: string): string {
   let params: URLSearchParams;
   try {
@@ -256,6 +260,8 @@ export function sourceFromReferrer(referrer: string): string {
   const campaign = (params.get('utm_campaign') ?? '').trim();
   const medium = (params.get('utm_medium') ?? '').trim().toLowerCase();
   const notSet = (v: string) => !v || /^\(?not set\)?$/i.test(v);
+  const adClick = ['gclid', 'gbraid', 'wbraid'].some((k) => !notSet((params.get(k) ?? '').trim()));
+  if (notSet(src) && adClick) return slug(notSet(campaign) ? 'google-ads' : `google-ads:${campaign}`, 64) || 'google-ads';
   if (notSet(src) || medium === 'organic') return 'organic';
   const joined = notSet(campaign) ? src : `${src}:${campaign}`;
   return slug(joined, 64) || 'organic';
