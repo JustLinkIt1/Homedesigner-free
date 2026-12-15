@@ -34,6 +34,7 @@ import { APP_NAME, APP_TAGLINE } from '../lib/appInfo';
 import { requirePro } from '../lib/pro';
 import { trackEvent } from '../lib/events';
 import { useProStore } from '../store/proStore';
+import { useProEntryPrice } from './useProEntryPrice';
 import { useI18n } from '../lib/i18n';
 import { useAiCapabilities } from '../lib/aiCapabilities';
 import { capturePlanThumbnail } from '../lib/thumb';
@@ -115,6 +116,7 @@ export default function Toolbar({
     undo: st.undo,
   })));
   const isPro = useProStore((st) => st.isPro);
+  const proPrice = useProEntryPrice();
   const account = useAuthStore((st) => st.account);
   const canOpenModelStudio = isModelStudioOwner(account?.email);
   const t = useI18n();
@@ -366,8 +368,8 @@ export default function Toolbar({
         {/* Desktop entry point; phones get the canvas chip in App.tsx, where
             it cannot scroll out of the toolbar. */}
         {!isPro && (
-          <button className="tbtn toolbar-pro" onClick={() => useProStore.getState().openUpsell()} aria-label={t('Unlock Pro')} data-tip={t('Unlock Pro')}>
-            <Crown className="icon" /><span>Pro</span>
+          <button className="tbtn toolbar-pro" onClick={() => useProStore.getState().openUpsell()} aria-label={proPrice ? `${t('Unlock Pro')} — ${proPrice}` : t('Unlock Pro')} data-tip={t('Unlock Pro')}>
+            <Crown className="icon" /><span>{proPrice ? `Pro · ${proPrice}` : 'Pro'}</span>
           </button>
         )}
         {accountsAvailable() && <button className="tbtn toolbar-ai" onClick={onAiDesign} aria-label={t('AI design assistant')} data-tip={t('AI design assistant')}><WandSparkles className="icon" /><span>AI</span></button>}

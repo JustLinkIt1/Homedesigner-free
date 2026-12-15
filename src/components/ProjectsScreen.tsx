@@ -14,6 +14,7 @@ import LanguagePicker from './LanguagePicker';
 import AccountButton from './AccountButton';
 import * as projects from '../lib/projects';
 import { useProStore } from '../store/proStore';
+import { useProEntryPrice } from './useProEntryPrice';
 import {
   trackEvent, trackHomeAction, trackHomeCompetition, trackHomeNews, trackHomeTab, trackProWallDelete, trackProWallReplace, type ProWallReplaceFrom,
 } from '../lib/events';
@@ -78,6 +79,7 @@ export default function ProjectsScreen({
   const t = useI18n();
   const [list, setList] = useState<projects.ProjectMeta[]>(() => projects.listProjects());
   const isPro = useProStore((state) => state.isPro);
+  const proPrice = useProEntryPrice();
   // The projects gate is COUNT-based (`list.length >= 1 && requirePro`), not
   // per-template: your first project is free whichever card you pick. Deriving
   // the badge from the same expression is the only way it cannot lie — a static
@@ -337,12 +339,14 @@ export default function ProjectsScreen({
         <div className="ps-head-actions">
           {!isPro && (
             <button
-              className="hs-pro-btn ps-pro-btn"
-              aria-label={t('Unlock Pro')}
+              className={`hs-pro-btn ps-pro-btn${proPrice ? ' has-price' : ''}`}
+              aria-label={proPrice ? `${t('Unlock Pro')} — ${proPrice}` : t('Unlock Pro')}
               onClick={() => useProStore.getState().openUpsell()}
             >
               <Crown className="icon" />
-              <span>Pro</span>
+              {/* Narrow phones stack the price under "Pro" (index.css), so the
+                  app name beside it never has to give way. */}
+              <span>{proPrice ? <>Pro<span className="pro-entry-sep"> · </span><span className="pro-entry-price">{proPrice}</span></> : 'Pro'}</span>
             </button>
           )}
           <AccountButton />

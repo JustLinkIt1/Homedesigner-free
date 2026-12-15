@@ -26,7 +26,7 @@ writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
 export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans } from '${rootImport}/src/lib/pro.ts';
-export { wallPlans, isSignedOutPlanWall, continueWithPlan, signInFromWall } from '${rootImport}/src/lib/webCheckout.ts';
+export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall } from '${rootImport}/src/lib/webCheckout.ts';
 export { flush, trackEvent, PRO_CHECKOUT_STAGES } from '${rootImport}/src/lib/events.ts';
 `);
 
@@ -134,7 +134,7 @@ try {
 }
 const {
   useProStore, useAuthStore, setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue,
-  loadSignedOutWebPlans, wallPlans, isSignedOutPlanWall, continueWithPlan, signInFromWall, flush, trackEvent, PRO_CHECKOUT_STAGES,
+  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, flush, trackEvent, PRO_CHECKOUT_STAGES,
 } = mod;
 
 let failures = 0;
@@ -345,6 +345,28 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
     modal.includes('shownPlans.length === 1 && (!signedIn || checkoutHandoff)') && modal.includes('shownPlans.length > 1')
     && modal.includes('showContinue && selectedPlan') && modal.includes('!showSingleSignedOutPlan && ('));
   check('zero plans keeps the plain sign-in button', wallPlans({ ...input, signedOutPlans: [] }).length === 0);
+
+  // Pro entry buttons (toolbar, canvas chip, home screen): "Pro · <price>" on
+  // the web only, and today's plain "Pro" whenever there is no single price.
+  const entry = { native: false, webBilling: true, signedIn: false, plans: [], signedOutPlans: one };
+  check('entry button: one web plan loaded -> its formatted price', entryPriceLabel(entry) === one[0].priceLabel && /69[.,]99/.test(entryPriceLabel(entry)));
+  check('entry button: no price loaded (offline / fetch failed) -> unchanged button', entryPriceLabel({ ...entry, signedOutPlans: [] }) === null);
+  check('entry button: several plans on sale -> unchanged button', entryPriceLabel({ ...entry, signedOutPlans: [...one, { ...one[0], id: 'yearly' }] }) === null);
+  check('entry button: Android/iOS -> unchanged, even with a plan', entryPriceLabel({ ...entry, native: true, plans: one }) === null);
+  check('entry button: web without a billing key -> unchanged', entryPriceLabel({ ...entry, webBilling: false, plans: one }) === null);
+  check('entry button: blank price string -> unchanged', entryPriceLabel({ ...entry, signedOutPlans: [{ ...one[0], priceLabel: ' ' }] }) === null);
+  check('entry button: signed in reads the account ladder', entryPriceLabel({ ...entry, signedIn: true, signedOutPlans: [], plans: one }) === one[0].priceLabel
+    && entryPriceLabel({ ...entry, signedIn: true }) === null);
+  const hook = readFileSync(join(root, 'src/components/useProEntryPrice.ts'), 'utf8');
+  check('entry button hook is web-only and loads lazily, once', /!native && isWebBillingConfigured\(\)/.test(hook)
+    && /useEffect\(/.test(hook) && /entryLoadStarted/.test(hook) && /loadSignedOutPlans\(\)/.test(hook) && !/trackEvent|trackPro/.test(hook));
+  for (const [file, cls] of [['src/components/Toolbar.tsx', 'toolbar-pro'], ['src/App.tsx', 'pro-chip'], ['src/components/ProjectsScreen.tsx', 'ps-pro-btn']]) {
+    const src = readFileSync(join(root, file), 'utf8');
+    const at = src.indexOf(cls);
+    const button = src.slice(at, src.indexOf('</button>', at));
+    check(`${cls}: plain "Pro" + "Unlock Pro" when there is no price`, src.includes('useProEntryPrice()')
+      && button.includes(": t('Unlock Pro')") && button.includes(": 'Pro'"));
+  }
 
   rc.configs.length = 0; rc.purchases.length = 0; rc.owned = false; rc.next = 'pay';
   setProProvider(new WebRevenueCatProvider());

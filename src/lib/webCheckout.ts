@@ -33,6 +33,18 @@ export function wallPlans(i: WallPlanInput): ProPlan[] {
   return i.signedOutPlans;
 }
 
+/** The price the web Pro entry buttons (toolbar, canvas chip, home screen)
+ * show beside "Pro": the one plan the wall would sell, read from the same
+ * ladder as the sheet. Null — the button stays the plain "Pro" — on Android and
+ * iOS, without web billing, before the prices load (or when they cannot), and
+ * when more than one plan is on sale, where one price would not tell the truth. */
+export function entryPriceLabel(i: Omit<WallPlanInput, 'handoff'>): string | null {
+  if (i.native || !i.webBilling) return null;
+  const plans = wallPlans({ ...i, handoff: false });
+  if (plans.length !== 1) return null;
+  return plans[0].priceLabel?.trim() || null;
+}
+
 /** Signed-out web sheet that is selling plans: the under-button line shows. */
 export function isSignedOutPlanWall(i: Pick<WallPlanInput, 'native' | 'webBilling' | 'signedIn'>): boolean {
   return !i.native && i.webBilling && !i.signedIn;

@@ -28,6 +28,7 @@ import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
 import MobileMaterialStrip from './components/MobileMaterialStrip';
 import { useProStore } from './store/proStore';
+import { useProEntryPrice } from './components/useProEntryPrice';
 import { usePointsStore } from './store/pointsStore';
 import { useAuthStore } from './store/authStore';
 import { requirePro } from './lib/pro';
@@ -143,6 +144,7 @@ export default function App() {
       : null,
   );
   const isPro = useProStore((st) => st.isPro);
+  const proPrice = useProEntryPrice();
   const [showImport, setShowImport] = useState(false);
   const [showAbout, setShowAbout] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
@@ -1248,8 +1250,8 @@ export default function App() {
           {/* Phones: the one standing way into Pro from inside the editor. The
               toolbar scrolls there, so it lives on the canvas corner instead. */}
           {!isPro && !walkMode && !drawing && !nudge3d && (
-            <button className="pro-chip" onClick={() => useProStore.getState().openUpsell()} aria-label={t('Unlock Pro')}>
-              <Crown className="icon" /> <span>Pro</span>
+            <button className="pro-chip" onClick={() => useProStore.getState().openUpsell()} aria-label={proPrice ? `${t('Unlock Pro')} — ${proPrice}` : t('Unlock Pro')}>
+              <Crown className="icon" /> <span>{proPrice ? `Pro · ${proPrice}` : 'Pro'}</span>
             </button>
           )}
         </div>

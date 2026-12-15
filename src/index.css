@@ -7286,6 +7286,19 @@ input[type='checkbox']:disabled {
 .hs-pro-btn { display: inline-flex; align-items: center; gap: 6px; height: var(--tap); padding: 0 14px; border-radius: 999px;
   background: var(--grad-pro); color: var(--pro-ink); font-weight: 780; font-size: 15px; }
 .hs-pro-btn .icon { width: 18px; height: 18px; }
+/* Web: "Pro · €5.99" (useProEntryPrice). Never wraps or shrinks; on a narrow
+   phone the price moves under "Pro" instead, keeping the button about as wide
+   as the plain one, so the app name and the account button keep their room. */
+.hs-pro-btn { white-space: nowrap; flex-shrink: 0; }
+@media (max-width: 400px) {
+  .hs-pro-btn.has-price { padding: 0 13px 0 12px; }
+  .hs-pro-btn.has-price > span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+  .hs-pro-btn.has-price .pro-entry-sep { display: none; }
+  .hs-pro-btn.has-price .pro-entry-price { font-size: 11.5px; font-weight: 720; opacity: 0.82; }
+}
+.pro-chip, .toolbar-pro { white-space: nowrap; flex-shrink: 0; }
+/* Last resort for a long price string: the name ellipsises, it is never overdrawn. */
+.hs-brand > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs .account-btn { width: var(--tap); height: var(--tap); border-radius: 12px; background: var(--surface); }
 .hs .ps-settings-btn .icon, .hs .ps-community-btn .icon { width: 16px; height: 16px; }
 
