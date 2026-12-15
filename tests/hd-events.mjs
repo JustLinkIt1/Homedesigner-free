@@ -158,6 +158,7 @@ try {
     'buy_tap', // old apps (before part 58)
     ...wallFrom.map((f) => `buy_tap:${f.toLowerCase()}`), 'buy_tap:other',
     'replace:projects:new', 'replace:projects:import',
+    'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
     ...[-3, -2, -1, 0, 2, 3, 4, 5, 6, 7, 8, 12].map((n) => `billing_error:${n}`),
     ...['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].map((s) => `billing_error:${s}`),
     ...['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
@@ -171,11 +172,11 @@ try {
     ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
   ];
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 121 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 127 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 121 details are more than one install may send in a day (60): use three.
+    // 127 details are more than one install may send in a day (60): use three.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {

@@ -93,13 +93,15 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-// EXEC cycle 606: the exit is on the projects:new wall only. On import it would empty
-// the old plan before a file is chosen, so a cancelled import would lose it.
+// EXEC cycle 606 kept the exit off the import wall (a cancelled import would lose
+// the old plan). The Boss's order of 15 Dec (1.23.10) puts it there too: it empties
+// the plan only after the plain "it can't be undone" confirm, so nothing is lost unasked.
 {
   const { readFileSync } = await import('node:fs');
   const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
-  check('the import wall offers no replace exit (a cancelled import must not lose the plan)',
-    screen.includes("requirePro('projects', 'projects:import'))") && !screen.includes("replaceExit('projects:import'"));
+  check('the import wall offers the delete exit too, and imports after it (1.23.10)',
+    screen.includes("requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))"));
+  check('a confirmed delete is counted on web and Android (1.23.10)', screen.includes("trackProWallDelete('delete_confirm', from)"));
   check('the new-project wall still offers the replace exit', screen.includes("replaceExit('projects:new'"));
 }
 if (failures) { console.error(`\n${failures} check(s) failed`); process.exit(1); }

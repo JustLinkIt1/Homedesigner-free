@@ -89,6 +89,10 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'buy_tap:voicetour', 'buy_tap:aiplans', 'buy_tap:direct', 'buy_tap:other',
     // The wall's free "Replace my current project" exit, confirmed (part 59).
     'replace:projects:new', 'replace:projects:import',
+    // 1.23.10: the free "Delete <name> and start a new one" choice, by stage and wall (web and Android).
+    'delete_shown:projects:new', 'delete_shown:projects:import',
+    'delete_tap:projects:new', 'delete_tap:projects:import',
+    'delete_confirm:projects:new', 'delete_confirm:projects:import',
     // The buy tap reached the Play purchase sheet, by wall (1.22.85). The same
     // whatever the outcome: never a purchase, cancel, pending payment or product.
     'sheet:projects:new', 'sheet:projects:import', 'sheet:projects:sample', 'sheet:projects:duplicate',

@@ -152,6 +152,10 @@ export const PRO_WALL_FROM = [
 /** The walls that offer the free "Replace my current project" exit (part 59). */
 export const PRO_WALL_REPLACE_FROM = ['projects:new', 'projects:import'] as const;
 export type ProWallReplaceFrom = (typeof PRO_WALL_REPLACE_FROM)[number];
+/** The free "Delete <name> and start a new one" choice on those walls (1.23.10,
+ *  the Boss's order of 15 Dec): offered, tapped, confirmed. */
+export const PRO_WALL_DELETE_STAGES = ['delete_shown', 'delete_tap', 'delete_confirm'] as const;
+export type ProWallDeleteStage = (typeof PRO_WALL_DELETE_STAGES)[number];
 /** The only details `pro_wall_action` may carry. */
 export const PRO_WALL_ACTIONS: readonly string[] = [
   'buy_tap', // old apps (before part 58) send the buy tap without its wall
@@ -165,6 +169,8 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   'later:other',
   // The wall's free "Replace my current project" exit, confirmed (part 59).
   ...PRO_WALL_REPLACE_FROM.map((from) => `replace:${from}`),
+  // The free delete choice, by stage and wall (1.23.10), on web and Android.
+  ...PRO_WALL_DELETE_STAGES.flatMap((stage) => PRO_WALL_REPLACE_FROM.map((from) => `${stage}:${from}`)),
   // The buy tap reached the Play purchase sheet (1.22.85), by wall. Never the
   // outcome: see reachedPlaySheet in src/lib/pro.ts.
   ...PRO_WALL_FROM.map((from) => `sheet:${from}`),
@@ -444,6 +450,13 @@ export function trackProWallSheet(from: string): void {
  * so the sheet's button must not send it too (part 59). */
 export function trackProWallReplace(from: ProWallReplaceFrom): void {
   trackProWallAction(`replace:${from}`);
+}
+
+/** One step of the free "Delete <name> and start a new one" choice on the
+ * Pro wall `from` (1.23.10). Unlike the other wall actions this is sent on the
+ * web too: the read needs both platforms (EXEC, 15 Dec). Never the name. */
+export function trackProWallDelete(stage: ProWallDeleteStage, from: ProWallReplaceFrom): void {
+  trackEvent('pro_wall_action', `${stage}:${from}`);
 }
 
 /** "Maybe later" tapped on the Pro wall `from` (the value pro_wall_shown sent).

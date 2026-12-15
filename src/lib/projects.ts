@@ -264,6 +264,12 @@ export function soleOwnProjectId(): string | null {
   return own.length === 1 ? own[0].id : null;
 }
 
+/** The name of that one own project (the wall's delete choice names it), or null. */
+export function soleOwnProjectName(): string | null {
+  const id = soleOwnProjectId();
+  return id ? listProjects().find((p) => p.id === id)?.name ?? null : null;
+}
+
 /** Whether a stored (or live) design holds nothing a user made: no walls,
  *  rooms, furniture, openings or underlay on any floor. A project that was
  *  never saved (null) is empty too. */

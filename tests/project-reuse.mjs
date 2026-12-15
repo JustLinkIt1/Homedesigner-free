@@ -164,7 +164,7 @@ try {
 {
   const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
   const imp = screen.indexOf("reuseEmptyProject('Imported plan', { underlayOk: true })");
-  check('import tries the reuse before the projects:import wall', imp > 0 && imp < screen.indexOf("requirePro('projects', 'projects:import')"));
+  check('import tries the reuse before the projects:import wall', imp > 0 && imp < screen.indexOf("requirePro('projects', 'projects:import'"));
   const created = screen.indexOf("projects.createProject('Imported plan');");
   check('a new import sets the store name after newProject (autosave keeps "Imported plan")',
     created > 0 && screen.indexOf("setProjectName('Imported plan')", created) > screen.indexOf('newProjectAction();', created));
