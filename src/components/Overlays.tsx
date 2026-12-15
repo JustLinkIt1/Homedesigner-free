@@ -30,16 +30,20 @@ export function Toaster() {
             <m.div
               key={t.id}
               layout
-              className={`toast ${t.kind}`}
+              className={t.notice ? `toast ${t.kind} notice` : `toast ${t.kind}`}
               role="status"
               initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.16 } }}
               transition={{ type: 'spring', stiffness: 520, damping: 34, mass: 0.7 }}
-              onMouseEnter={() => pause(t.id)}
-              onMouseLeave={() => resume(t.id)}
-              onTouchStart={() => pause(t.id)}
-              onTouchEnd={() => resume(t.id)}
+              // A notice is click-through and always leaves on its own timer.
+              // Holding it open under a resting pointer is what kept "This is
+              // now your free project" over the selection dock for good: the
+              // pointer was already there when it appeared, so no leave came.
+              onMouseEnter={t.notice ? undefined : () => pause(t.id)}
+              onMouseLeave={t.notice ? undefined : () => resume(t.id)}
+              onTouchStart={t.notice ? undefined : () => pause(t.id)}
+              onTouchEnd={t.notice ? undefined : () => resume(t.id)}
             >
               <Icon className="icon" />
               <span>{t.message}</span>

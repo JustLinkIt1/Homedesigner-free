@@ -14,11 +14,15 @@ export interface Toast {
   message: string;
   kind: ToastKind;
   actions?: ToastAction[];
+  /** A message to read, not to act on: it lets taps through to the editor
+   *  under it (only its X catches them) and sits clear of the phone's
+   *  selection dock. */
+  notice?: boolean;
 }
 
 interface ToastState {
   toasts: Toast[];
-  push: (message: string, kind?: ToastKind, actions?: ToastAction | ToastAction[], ttl?: number) => void;
+  push: (message: string, kind?: ToastKind, actions?: ToastAction | ToastAction[], ttl?: number, notice?: boolean) => void;
   dismiss: (id: string) => void;
   /** Freeze/restart a toast's auto-dismiss (e.g. while a finger rests on it). */
   pause: (id: string) => void;
@@ -46,10 +50,10 @@ export const useToasts = create<ToastState>((set) => {
   };
   return {
     toasts: [],
-    push: (message, kind = 'info', actions, ttl) => {
+    push: (message, kind = 'info', actions, ttl, notice) => {
       const id = Math.random().toString(36).slice(2);
       const normalized = actions ? (Array.isArray(actions) ? actions : [actions]) : undefined;
-      set((s) => ({ toasts: [...s.toasts, { id, message, kind, actions: normalized }] }));
+      set((s) => ({ toasts: [...s.toasts, { id, message, kind, actions: normalized, notice }] }));
       arm(id, ttl ?? (normalized?.length ? ACTION_TTL : TTL));
     },
     dismiss: (id) => {
@@ -78,8 +82,9 @@ export const toast = {
   actions: (m: string, actions: ToastAction[], kind: ToastKind = 'info') =>
     useToasts.getState().push(m, kind, actions),
   /** A plain notice that stays long enough to read (12 s; its X puts it away
-   *  sooner). 1.23.10: "This is now your free project". */
-  notice: (m: string) => useToasts.getState().push(m, 'info', undefined, NOTICE_TTL),
+   *  sooner) and never takes a tap meant for the editor: it is click-through
+   *  apart from its X. 1.23.10: "This is now your free project". */
+  notice: (m: string) => useToasts.getState().push(m, 'info', undefined, NOTICE_TTL, true),
 };
 
 // ---------- Confirm dialog ----------

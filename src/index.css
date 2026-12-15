@@ -5639,6 +5639,30 @@ button.brand:hover .brand-name {
   background: rgba(255, 255, 255, 0.12);
   color: #fff;
 }
+/* A notice (toast.notice) is read, not used: taps go through it to the editor
+   under it, and only its X takes them. */
+.toast.notice {
+  pointer-events: none;
+}
+.toast.notice button {
+  pointer-events: auto;
+}
+@media (max-width: 880px) {
+  /* On a phone it also stands clear of the controls: above the selection dock
+     (76px + 58px tall), above the paint strip when that is up (its top is at
+     about 243px), and left of the
+     zoom buttons. Other toasts up at the same time ride along, higher. */
+  .toaster:has(.toast.notice) {
+    bottom: calc(max(var(--toast-lift, 0px), 142px) + env(safe-area-inset-bottom));
+    left: calc(12px + env(safe-area-inset-left));
+    transform: none;
+    align-items: flex-start;
+    max-width: calc(100vw - 96px);
+  }
+  body:has(.mobile-material-strip) .toaster:has(.toast.notice) {
+    bottom: calc(max(var(--toast-lift, 0px), 252px) + env(safe-area-inset-bottom));
+  }
+}
 @media (max-width: 520px) {
   .toast {
     flex-wrap: wrap;
