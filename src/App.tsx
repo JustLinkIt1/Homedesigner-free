@@ -426,7 +426,8 @@ export default function App() {
       }
       if (useProStore.getState().upsellOpen) {
         const { upsellTrigger, upsellFeature } = useProStore.getState();
-        trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
+        // Pro may have arrived with the sheet still flagged open but hidden: no close then.
+        if (!useProStore.getState().isPro) trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
         useProStore.getState().closeUpsell();
         return true;
       }

@@ -408,7 +408,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     const modalSrc = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
     check(/const closeWall = \(\) => \{\s*if \(confirmingReplace\.current\) return;\s*trackProWallClose\(upsellTrigger \?\? upsellFeature \?\? 'direct'\);\s*closeUpsell\(\);/.test(modalSrc), 'backdrop/Escape close sends close:<wall> (not while the delete confirm is up)');
     const appSrc = readFileSync('src/App.tsx', 'utf8');
-    check(/trackProWallClose\(upsellTrigger \?\? upsellFeature \?\? 'direct'\);\s*useProStore\.getState\(\)\.closeUpsell\(\);/.test(appSrc), 'Android back on the wall sends close:<wall>');
+    check(/if \(!useProStore\.getState\(\)\.isPro\) trackProWallClose\(upsellTrigger \?\? upsellFeature \?\? 'direct'\);\s*useProStore\.getState\(\)\.closeUpsell\(\);/.test(appSrc), 'Android back on the wall sends close:<wall>, not after Pro arrived');
     check(/export function trackProWallBuyTap\(from: string\): void \{\s*trackProWallAction\(`buy_tap:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as buy_tap:other');
     check(/export function trackProWallSheet\(from: string\): void \{\s*trackProWallAction\(`sheet:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as sheet:other, through the native-only trackProWallAction');
     check(/export function trackProWallReplace\(from: ProWallReplaceFrom\): void \{\s*trackProWallAction\(`replace:\$\{from\}`\);/.test(ev), 'replace:<wall> is typed to the two replace walls');
