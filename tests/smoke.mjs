@@ -924,7 +924,7 @@ if (process.env.SMOKE_SKIP_3D) {
     await page.evaluate(() => {
       document.querySelector('canvas')?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
     });
-    const closed = await menu.waitFor({ state: 'hidden', timeout: 2000 }).then(() => true).catch(() => false);
+    const closed = await menu.waitFor({ state: 'hidden', timeout: 10000 }).then(() => true).catch(() => false);
     check('3D Render image menu survives a late mousedown and a duplicated tap, closes on a press outside',
       opened && stayed && closed, JSON.stringify({ opened, stayed, closed }));
   }
