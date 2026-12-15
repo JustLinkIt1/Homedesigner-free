@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { accountsAvailable } from '../lib/platform';
 import {
-  Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles,
+  Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles, Trash2,
 } from 'lucide-react';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
@@ -11,8 +11,9 @@ import { proBundlePlans } from '../lib/pointPackCounts';
 import { useAuthStore } from '../store/authStore';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
-import { confirmDialog, toast } from '../lib/ui';
-import { trackEvent, trackProWallLater } from '../lib/events';
+import { choiceDialog, toast } from '../lib/ui';
+import * as projects from '../lib/projects';
+import { trackEvent, trackProWallDelete, trackProWallLater, PRO_WALL_REPLACE_FROM, type ProWallReplaceFrom } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
@@ -123,6 +124,9 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
+/** A project name short enough for a button label (the confirm shows it whole). */
+const shortName = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
+
 export default function ProUpsellModal() {
   const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
   const account = useAuthStore((s) => s.account);
@@ -136,6 +140,16 @@ export default function ProUpsellModal() {
   // and Escape reaches both dialogs: it must answer the confirm only, so that
   // "Cancel" always lands back on the wall.
   const confirmingReplace = useRef(false);
+  // The wall whose delete choice is showing, or null when it isn't offered.
+  const deleteFrom: ProWallReplaceFrom | null =
+    upsellOpen && upsellReplace && (PRO_WALL_REPLACE_FROM as readonly string[]).includes(upsellTrigger ?? '')
+      ? (upsellTrigger as ProWallReplaceFrom) : null;
+  // The project the delete button names. Read when the wall opens, not per render.
+  const soleName = useMemo(() => (deleteFrom ? projects.soleOwnProjectName() : null), [deleteFrom]);
+  // Once each time the wall opens with the delete button on it.
+  useEffect(() => {
+    if (deleteFrom) trackProWallDelete('delete_shown', deleteFrom);
+  }, [deleteFrom]);
   const closeWall = () => {
     if (!confirmingReplace.current) closeUpsell();
   };
@@ -144,21 +158,31 @@ export default function ProUpsellModal() {
     const replace = upsellReplace;
     if (!replace || confirmingReplace.current) return;
     confirmingReplace.current = true;
-    let ok: boolean;
+    if (deleteFrom) trackProWallDelete('delete_tap', deleteFrom);
+    // 1.23.10 (the Boss, 15 Dec: "be honest"): the confirm says what happens in
+    // plain words, names the project, and offers the free picture export first.
+    const name = soleName;
+    let choice: 'confirm' | 'alt' | 'cancel';
     try {
-      ok = await confirmDialog(
-        t('Replace the current design?'),
-        t('The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.'),
-        { confirmLabel: t('Replace'), danger: true },
+      choice = await choiceDialog(
+        name ? t('Delete "{name}"?').replace('{name}', name) : t('Delete my project?'),
+        name ? t('This deletes "{name}". It can\'t be undone.').replace('{name}', name) : t('This deletes your project. It can\'t be undone.'),
+        { confirmLabel: t('Delete and start new'), altLabel: t('Open it to save a picture first'), danger: true },
       );
     } finally {
       confirmingReplace.current = false;
     }
     // The wall may have closed another way while the confirm was up (Pro arrived,
     // web checkout): then the exit no longer applies, and nothing is emptied.
-    if (!ok || useProStore.getState().upsellReplace !== replace) return;
-    // No event from here, and not the "Maybe later" path: the replace function
-    // reports `replace:<wall>` itself.
+    if (choice === 'cancel' || useProStore.getState().upsellReplace !== replace) return;
+    if (choice === 'alt') {
+      // Nothing is deleted: the wall closes and the project opens as it is.
+      closeUpsell();
+      replace.openFirst?.();
+      return;
+    }
+    // The only path that deletes: the explicit "Delete and start new". No event
+    // from here: the replace function reports `delete_confirm:<wall>` itself.
     closeUpsell();
     replace();
   };
@@ -435,6 +459,18 @@ export default function ProUpsellModal() {
               </p>
             </>
           )}
+          {deleteFrom && (
+            // The free way on, as large as the buy button but plainly not it:
+            // an outlined button, no gradient. It names what it deletes.
+            <button className="btn pro-delete" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
+              <Trash2 className="icon" />
+              <span>
+                {soleName
+                  ? t('Delete "{name}" and start a new one').replace('{name}', shortName(soleName))
+                  : t('Delete my project and start a new one')}
+              </span>
+            </button>
+          )}
           {(native || (webBilling && account)) && (
             <button className="pro-restore" onClick={restore} disabled={actionBusy}>
               {t('Restore purchase')}
@@ -461,11 +497,7 @@ export default function ProUpsellModal() {
           >
             {t('Maybe later')}
           </button>
-          {upsellReplace && (
-            <button className="pro-replace" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
-              {t('Replace my current project')}
-            </button>
-          )}
+
         </div>
       </>
     </Modal>

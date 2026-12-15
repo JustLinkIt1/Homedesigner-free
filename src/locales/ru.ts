@@ -1376,4 +1376,15 @@ export const RU: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Чтобы опубликовать работу, нужно войти через Google. Работы видны всем, и мы можем показывать их в приложении и на наших страницах.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Покупать ничего не нужно. Приз нельзя обменять на деньги. Google и Apple не спонсируют этот конкурс и не имеют к нему отношения.',
   'Competition home': 'Конкурсный дом',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': 'Удалить «{name}» и начать новый',
+  'Delete my project and start a new one': 'Удалить мой проект и начать новый',
+  'Delete "{name}"?': 'Удалить «{name}»?',
+  'This deletes "{name}". It can\'t be undone.': '«{name}» будет удалён. Это нельзя отменить.',
+  'Delete my project?': 'Удалить мой проект?',
+  'This deletes your project. It can\'t be undone.': 'Ваш проект будет удалён. Это нельзя отменить.',
+  'Delete and start new': 'Удалить и начать новый',
+  'Open it to save a picture first': 'Сначала открыть и сохранить картинку',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Теперь это ваш бесплатный проект. Чтобы позже начать собственный план, удалите этот проект или оформите Pro.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Бесплатно хранится один проект. Удалите его, чтобы начать новый, или оформите Pro, чтобы хранить больше.',
 };

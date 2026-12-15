@@ -1441,4 +1441,15 @@ export const PT: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Para publicar, é preciso iniciar sessão com o Google. As participações são públicas e podemos mostrá-las na app e nas nossas páginas.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Não é necessária qualquer compra. O prémio não pode ser trocado por dinheiro. A Google e a Apple não patrocinam este concurso nem têm qualquer participação nele.',
   'Competition home': 'Casa do concurso',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': 'Excluir “{name}” e começar um novo',
+  'Delete my project and start a new one': 'Excluir meu projeto e começar um novo',
+  'Delete "{name}"?': 'Excluir “{name}”?',
+  'This deletes "{name}". It can\'t be undone.': 'Isso exclui “{name}”. Não dá para desfazer.',
+  'Delete my project?': 'Excluir meu projeto?',
+  'This deletes your project. It can\'t be undone.': 'Isso exclui seu projeto. Não dá para desfazer.',
+  'Delete and start new': 'Excluir e começar um novo',
+  'Open it to save a picture first': 'Abrir primeiro para salvar uma imagem',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Este agora é seu projeto gratuito. Para começar sua própria planta depois, exclua este ou obtenha o Pro.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'A versão gratuita guarda um projeto. Exclua-o para começar um novo ou obtenha o Pro para ter mais.',
 };

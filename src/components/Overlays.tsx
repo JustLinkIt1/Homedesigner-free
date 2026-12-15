@@ -84,19 +84,35 @@ export function ConfirmHost() {
       <>
         <h3 id="confirm-title">{body?.title}</h3>
         <p>{body?.message}</p>
-        <div className="confirm-foot">
-          {!body?.notice && (
-            <button className="btn" onClick={dismiss}>
+        {body?.altLabel ? (
+          // Three choices: stacked full-width, the harmless one first, the
+          // delete below it, Cancel last. Nothing here is pre-selected.
+          <div className="confirm-foot is-stack">
+            <button className="btn" data-choice="alt" onClick={() => answer('alt')}>
+              {body.altLabel}
+            </button>
+            <button className={`btn ${body.danger ? 'danger-solid' : 'primary'}`} data-choice="confirm" onClick={() => answer(true)}>
+              {body.confirmLabel}
+            </button>
+            <button className="btn confirm-cancel" data-choice="cancel" onClick={dismiss}>
               {t('Cancel')}
             </button>
-          )}
-          <button
-            className={`btn ${body?.danger ? 'danger-solid' : 'primary'}`}
-            onClick={() => answer(true)}
-          >
-            {body?.confirmLabel}
-          </button>
-        </div>
+          </div>
+        ) : (
+          <div className="confirm-foot">
+            {!body?.notice && (
+              <button className="btn" onClick={dismiss}>
+                {t('Cancel')}
+              </button>
+            )}
+            <button
+              className={`btn ${body?.danger ? 'danger-solid' : 'primary'}`}
+              onClick={() => answer(true)}
+            >
+              {body?.confirmLabel}
+            </button>
+          </div>
+        )}
       </>
     </Modal>
   );

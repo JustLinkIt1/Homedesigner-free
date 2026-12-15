@@ -151,7 +151,7 @@ export default function ProjectsTab({
             <h2>{t('Start a new project')}</h2>
             {gated && <span className="hs-chip is-pro"><Crown className="icon" />Pro</span>}
           </div>
-          {gated && <p className="hs-small hs-newnote">{t('Without Pro you keep one home of your own. Templates are always open.')}</p>}
+          {gated && <p className="hs-small hs-newnote">{t('Free keeps one project. Delete it to start a new one, or get Pro for more.')}</p>}
           {wayButtons}
         </>
       )}

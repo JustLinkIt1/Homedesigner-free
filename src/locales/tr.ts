@@ -1442,4 +1442,15 @@ export const TR: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Paylaşım yapmak için Google ile giriş yapmanız gerekir. Katılımlar herkese açıktır; bunları uygulamada ve sayfalarımızda gösterebiliriz.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Satın alma gerekmez. Ödül paraya çevrilemez. Google ve Apple bu yarışmanın sponsoru değildir ve yarışmayla hiçbir ilgileri yoktur.',
   'Competition home': 'Yarışma evi',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': '“{name}” projesini sil ve yenisine başla',
+  'Delete my project and start a new one': 'Projemi sil ve yenisine başla',
+  'Delete "{name}"?': '“{name}” silinsin mi?',
+  'This deletes "{name}". It can\'t be undone.': '“{name}” silinir. Bu geri alınamaz.',
+  'Delete my project?': 'Projem silinsin mi?',
+  'This deletes your project. It can\'t be undone.': 'Projeniz silinir. Bu geri alınamaz.',
+  'Delete and start new': 'Sil ve yenisine başla',
+  'Open it to save a picture first': 'Önce açıp bir resim kaydet',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Bu artık ücretsiz projeniz. Daha sonra kendi planınıza başlamak için bunu silin veya Pro alın.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Ücretsiz sürüm bir proje saklar. Yenisine başlamak için onu silin veya daha fazlası için Pro alın.',
 };

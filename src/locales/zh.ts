@@ -1376,4 +1376,15 @@ export const ZH: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': '发布作品需要使用 Google 登录。参赛作品是公开的，我们可能会在应用和我们的页面上展示。',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': '无需购买任何东西。奖品不能兑换成现金。Google 和 Apple 不是本次大赛的赞助方，也与本次大赛无关。',
   'Competition home': '大赛住宅',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': '删除“{name}”并新建一个',
+  'Delete my project and start a new one': '删除我的项目并新建一个',
+  'Delete "{name}"?': '删除“{name}”？',
+  'This deletes "{name}". It can\'t be undone.': '这会删除“{name}”，且无法撤销。',
+  'Delete my project?': '删除我的项目？',
+  'This deletes your project. It can\'t be undone.': '这会删除您的项目，且无法撤销。',
+  'Delete and start new': '删除并新建',
+  'Open it to save a picture first': '先打开它保存一张图片',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': '这现在是您的免费项目。以后想开始自己的平面图，请删除此项目或购买 Pro。',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': '免费版只保留一个项目。删除它即可新建，或购买 Pro 保留更多。',
 };

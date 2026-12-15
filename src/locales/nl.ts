@@ -1376,4 +1376,15 @@ export const NL: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Om te plaatsen moet je inloggen met Google. Inzendingen zijn openbaar en we mogen ze in de app en op onze pagina’s laten zien.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Je hoeft niets te kopen. De prijs kan niet worden ingewisseld voor geld. Google en Apple sponsoren deze wedstrijd niet en hebben er niets mee te maken.',
   'Competition home': 'Wedstrijdhuis',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': '‘{name}’ verwijderen en een nieuw beginnen',
+  'Delete my project and start a new one': 'Mijn project verwijderen en een nieuw beginnen',
+  'Delete "{name}"?': '‘{name}’ verwijderen?',
+  'This deletes "{name}". It can\'t be undone.': 'Hiermee verwijder je ‘{name}’. Dit kan niet ongedaan worden gemaakt.',
+  'Delete my project?': 'Mijn project verwijderen?',
+  'This deletes your project. It can\'t be undone.': 'Hiermee verwijder je je project. Dit kan niet ongedaan worden gemaakt.',
+  'Delete and start new': 'Verwijderen en opnieuw beginnen',
+  'Open it to save a picture first': 'Eerst openen om een afbeelding op te slaan',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Dit is nu je gratis project. Wil je later een eigen plattegrond beginnen, verwijder dan dit project of neem Pro.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Gratis bewaart één project. Verwijder het om een nieuw te beginnen, of neem Pro voor meer.',
 };

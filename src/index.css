@@ -3415,22 +3415,44 @@ button.brand:hover .brand-name {
 .pro-later:hover {
   color: var(--text);
 }
-/* The free exit of the "new project" / "import" walls: a quiet text button
-   under "Maybe later", set apart by a hairline so it is not read as part of
-   the purchase. Never as loud as the buy button above. */
-.pro-replace {
-  margin-top: 4px;
-  padding: 10px 6px 4px;
-  border-top: 1px solid var(--border);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-2);
-  text-wrap: balance;
-}
-.pro-replace:hover {
+/* The free way on from the "new project" / "import" walls (1.23.10): the same
+   box as .pro-buy (width, min-height, radius, type size) so it is a real second
+   choice, but outlined and flat so it is never taken for the Pro button. */
+.btn.pro-delete {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: auto;
+  min-height: 50px;
+  padding: 10px 16px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.25;
+  border-radius: 14px;
+  background: var(--surface);
+  border: 1.5px solid var(--border-strong, var(--border));
   color: var(--text);
+  text-align: center;
+  text-wrap: balance;
+  white-space: normal;
+  box-shadow: none;
 }
-.pro-replace:disabled {
+.btn.pro-delete .icon {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--text-2);
+}
+.btn.pro-delete span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.btn.pro-delete:hover:not(:disabled) {
+  background: var(--surface-2, var(--surface));
+  border-color: var(--text-2);
+}
+.btn.pro-delete:disabled {
   opacity: 0.5;
 }
 .pro-restore .icon {
@@ -5654,6 +5676,28 @@ button.brand:hover .brand-name {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
+}
+/* Three choices (1.23.10): stacked, each as wide as the dialog, so long labels
+   wrap inside their button at 360 px instead of pushing it off the edge. */
+.confirm-foot.is-stack {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.confirm-foot.is-stack .btn {
+  height: auto;
+  min-height: 46px;
+  padding: 10px 14px;
+  justify-content: center;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.25;
+}
+.confirm-foot.is-stack .confirm-cancel {
+  min-height: 40px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--text-2);
 }
 .btn.danger-solid {
   background: var(--danger);

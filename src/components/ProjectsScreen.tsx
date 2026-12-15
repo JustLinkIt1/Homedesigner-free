@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { requirePro } from '../lib/pro';
+import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
 import { useI18n } from '../lib/i18n';
@@ -145,7 +145,7 @@ export default function ProjectsScreen({
   const replaceExit = (from: ProWallReplaceFrom, name: string, after: () => void) => {
     const id = projects.soleOwnProjectId();
     if (!id) return undefined;
-    return () => {
+    const exit: ReplaceExit = () => {
       if (!replaceSoleProject(id, name)) return;
       // Android only. Sent here, not by the sheet's button: one event per confirm.
       trackProWallReplace(from);
@@ -154,6 +154,10 @@ export default function ProjectsScreen({
       onOpenEditor();
       after();
     };
+    // 1.23.10: the confirm's "Open it to save a picture first". Deletes nothing:
+    // the project opens as it is, where the free PNG/SVG export is.
+    exit.openFirst = () => openProject(id);
+    return exit;
   };
 
   const newProject = (then?: () => void) => {

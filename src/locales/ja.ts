@@ -1376,4 +1376,15 @@ export const JA: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': '投稿には Google でのログインが必要です。応募作品は公開され、アプリや当社のページで紹介することがあります。',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': '購入の必要はありません。賞品を現金に換えることはできません。Google と Apple はこのコンテストのスポンサーではなく、一切関与していません。',
   'Competition home': 'コンテストの家',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': '「{name}」を削除して新しく始める',
+  'Delete my project and start a new one': '自分のプロジェクトを削除して新しく始める',
+  'Delete "{name}"?': '「{name}」を削除しますか？',
+  'This deletes "{name}". It can\'t be undone.': '「{name}」を削除します。元に戻すことはできません。',
+  'Delete my project?': 'プロジェクトを削除しますか？',
+  'This deletes your project. It can\'t be undone.': 'あなたのプロジェクトを削除します。元に戻すことはできません。',
+  'Delete and start new': '削除して新しく始める',
+  'Open it to save a picture first': '先に開いて画像を保存する',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'これがあなたの無料プロジェクトになりました。あとで自分の図面を新しく始めるには、これを削除するかProを入手してください。',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': '無料版で保存できるプロジェクトは1つです。新しく始めるには削除するか、Proで数を増やせます。',
 };

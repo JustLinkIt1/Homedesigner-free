@@ -1375,4 +1375,15 @@ export const DE: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Zum Posten brauchst du eine Google-Anmeldung. Beiträge sind öffentlich, und wir dürfen sie in der App und auf unseren Seiten zeigen.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Kein Kauf nötig. Der Preis kann nicht gegen Geld getauscht werden. Google und Apple sponsern diesen Wettbewerb nicht und haben nichts damit zu tun.',
   'Competition home': 'Wettbewerbshaus',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': '„{name}“ löschen und neu beginnen',
+  'Delete my project and start a new one': 'Mein Projekt löschen und neu beginnen',
+  'Delete "{name}"?': '„{name}“ löschen?',
+  'This deletes "{name}". It can\'t be undone.': 'Damit wird „{name}“ gelöscht. Das lässt sich nicht rückgängig machen.',
+  'Delete my project?': 'Mein Projekt löschen?',
+  'This deletes your project. It can\'t be undone.': 'Damit wird dein Projekt gelöscht. Das lässt sich nicht rückgängig machen.',
+  'Delete and start new': 'Löschen und neu beginnen',
+  'Open it to save a picture first': 'Erst öffnen und ein Bild speichern',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Das ist jetzt dein kostenloses Projekt. Um später einen eigenen Plan zu beginnen, lösche dieses oder hol dir Pro.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Kostenlos gibt es ein Projekt. Lösche es, um ein neues zu beginnen, oder hol dir Pro für mehr.',
 };

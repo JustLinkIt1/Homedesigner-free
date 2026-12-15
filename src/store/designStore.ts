@@ -482,7 +482,13 @@ const writeSnap = (snap: DesignSnapshot, id?: string) => {
     const pid = id ?? projects.getActiveId();
     if (pid && projects.isSample(pid) && projects.noteSampleSave(pid, sampleContentKey(snap))) {
       const pro = useProStore.getState();
-      if (!pro.isPro && projects.countOwnProjects() > 1) pro.openUpsell('projects', 'projects:sample');
+      if (!pro.isPro) {
+        const own = projects.countOwnProjects();
+        if (own > 1) pro.openUpsell('projects', 'projects:sample');
+        // 1.23.10 (the Boss, 15 Dec: "be honest"): the sample just became the one
+        // free project. Say so once, plainly, when it happens.
+        else if (own === 1) toast.notice(t('This is now your free project. To start your own plan later, delete this one or get Pro.'));
+      }
     }
   }
   if (result === 'deleted') {

@@ -18,7 +18,7 @@ export interface Toast {
 
 interface ToastState {
   toasts: Toast[];
-  push: (message: string, kind?: ToastKind, actions?: ToastAction | ToastAction[]) => void;
+  push: (message: string, kind?: ToastKind, actions?: ToastAction | ToastAction[], ttl?: number) => void;
   dismiss: (id: string) => void;
   /** Freeze/restart a toast's auto-dismiss (e.g. while a finger rests on it). */
   pause: (id: string) => void;
@@ -28,6 +28,8 @@ interface ToastState {
 // Toasts with an action (Undo) get a longer window so it's reachable.
 const TTL = 3400;
 const ACTION_TTL = 6000;
+// A notice the user has to read once (two sentences): long enough to read twice.
+const NOTICE_TTL = 12000;
 const timers = new Map<string, ReturnType<typeof setTimeout>>();
 
 export const useToasts = create<ToastState>((set) => {
@@ -44,11 +46,11 @@ export const useToasts = create<ToastState>((set) => {
   };
   return {
     toasts: [],
-    push: (message, kind = 'info', actions) => {
+    push: (message, kind = 'info', actions, ttl) => {
       const id = Math.random().toString(36).slice(2);
       const normalized = actions ? (Array.isArray(actions) ? actions : [actions]) : undefined;
       set((s) => ({ toasts: [...s.toasts, { id, message, kind, actions: normalized }] }));
-      arm(id, normalized?.length ? ACTION_TTL : TTL);
+      arm(id, ttl ?? (normalized?.length ? ACTION_TTL : TTL));
     },
     dismiss: (id) => {
       const t = timers.get(id);
@@ -75,6 +77,9 @@ export const toast = {
   /** Toast with multiple concise actions (e.g. "Undo" and "Place another"). */
   actions: (m: string, actions: ToastAction[], kind: ToastKind = 'info') =>
     useToasts.getState().push(m, kind, actions),
+  /** A plain notice that stays long enough to read (12 s; its X puts it away
+   *  sooner). 1.23.10: "This is now your free project". */
+  notice: (m: string) => useToasts.getState().push(m, 'info', undefined, NOTICE_TTL),
 };
 
 // ---------- Confirm dialog ----------
@@ -85,18 +90,23 @@ interface ConfirmReq {
   danger: boolean;
   /** A message to read, not a choice: only the confirm button is shown. */
   notice?: boolean;
-  resolve: (ok: boolean) => void;
+  /** A third, harmless choice shown between confirm and Cancel (1.23.10: "Open
+   *  it to save a picture first"). The dialog then stacks its buttons. */
+  altLabel?: string;
+  resolve: (answer: ConfirmAnswer) => void;
 }
+/** true = the confirm button, 'alt' = the third choice, false = Cancel / dismissed. */
+export type ConfirmAnswer = boolean | 'alt';
 interface ConfirmState {
   req: ConfirmReq | null;
-  ask: (r: Omit<ConfirmReq, 'resolve'>) => Promise<boolean>;
-  answer: (ok: boolean) => void;
+  ask: (r: Omit<ConfirmReq, 'resolve'>) => Promise<ConfirmAnswer>;
+  answer: (ok: ConfirmAnswer) => void;
 }
 
 export const useConfirm = create<ConfirmState>((set, get) => ({
   req: null,
   ask: (r) =>
-    new Promise<boolean>((resolve) => {
+    new Promise<ConfirmAnswer>((resolve) => {
       set({ req: { ...r, resolve } });
     }),
   answer: (ok) => {
@@ -156,5 +166,22 @@ export function confirmDialog(
     message,
     confirmLabel: opts?.confirmLabel ?? 'Confirm',
     danger: opts?.danger ?? false,
-  });
+  }).then((a) => a === true);
+}
+
+/** A confirm with a third, harmless way out. Resolves 'confirm' only on the
+ *  confirm button, 'alt' on the third choice, 'cancel' on Cancel, Escape or a
+ *  tap outside. */
+export function choiceDialog(
+  title: string,
+  message: string,
+  opts: { confirmLabel: string; altLabel: string; danger?: boolean },
+): Promise<'confirm' | 'alt' | 'cancel'> {
+  return useConfirm.getState().ask({
+    title,
+    message,
+    confirmLabel: opts.confirmLabel,
+    altLabel: opts.altLabel,
+    danger: opts.danger ?? false,
+  }).then((a) => (a === true ? 'confirm' : a === 'alt' ? 'alt' : 'cancel'));
 }

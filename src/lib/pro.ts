@@ -1389,6 +1389,10 @@ export function setProProvider(p: ProProvider): void {
   provider = p;
 }
 
+/** The wall's free delete exit. `openFirst` (1.23.10) opens that same project in
+ *  the editor instead, untouched, so the user can save a picture before deleting. */
+export type ReplaceExit = (() => void) & { openFirst?: () => void };
+
 /**
  * One-line feature gate. Returns true when the user may proceed; otherwise
  * opens the upsell for `feature` and returns false. `trigger` (optional) names
@@ -1397,7 +1401,7 @@ export function setProProvider(p: ProProvider): void {
  * only); the sheet calls it after its own confirm step. Reads the store
  * synchronously so call sites need no async plumbing.
  */
-export function requirePro(feature: ProFeature, trigger?: ProTrigger, onReplace?: () => void): boolean {
+export function requirePro(feature: ProFeature, trigger?: ProTrigger, onReplace?: ReplaceExit): boolean {
   const st = useProStore.getState();
   if (st.isPro) return true;
   st.openUpsell(feature, trigger, onReplace);

@@ -2,7 +2,7 @@
 // snapshots feed undo/persist, and entitlement must never ride along.
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
-import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID } from '../lib/pro';
+import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
 import {
   isValidReferralCode,
   markReferralRedeemed,
@@ -80,7 +80,7 @@ interface ProState {
   /** Part 59 (EXEC cycle 603): when set, the wall also offers a free "Replace my
    *  current project" exit that runs this after the user confirms. Only the
    *  projects:new and projects:import walls set it. */
-  upsellReplace: (() => void) | null;
+  upsellReplace: ReplaceExit | null;
   refresh: () => Promise<void>;
   /** Web only. Loads (once per page, retried after a failure) the signed-out
    *  price ladder. Never throws; leaves `signedOutPlans` empty on failure. */
@@ -103,7 +103,7 @@ interface ProState {
   unlinkAccount: () => Promise<void>;
   redeemCode: (code: string) => boolean;
   /** Omit the feature for a direct "buy Pro" entry with no feature framing. */
-  openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: (() => void) | null) => void;
+  openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: ReplaceExit | null) => void;
   closeUpsell: () => void;
 }
 

@@ -1376,4 +1376,15 @@ export const KO: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': '게시하려면 Google 로그인이 필요합니다. 응모작은 공개되며, 앱과 저희 페이지에 소개될 수 있습니다.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': '구매는 필요하지 않습니다. 상품은 현금으로 바꿀 수 없습니다. Google과 Apple은 이 공모전을 후원하지 않으며 공모전과 아무 관련이 없습니다.',
   'Competition home': '공모전 주택',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': '“{name}” 삭제하고 새로 시작',
+  'Delete my project and start a new one': '내 프로젝트를 삭제하고 새로 시작',
+  'Delete "{name}"?': '“{name}”을(를) 삭제할까요?',
+  'This deletes "{name}". It can\'t be undone.': '“{name}”이(가) 삭제됩니다. 되돌릴 수 없습니다.',
+  'Delete my project?': '내 프로젝트를 삭제할까요?',
+  'This deletes your project. It can\'t be undone.': '내 프로젝트가 삭제됩니다. 되돌릴 수 없습니다.',
+  'Delete and start new': '삭제하고 새로 시작',
+  'Open it to save a picture first': '먼저 열어서 이미지로 저장',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': '이제 이것이 무료 프로젝트입니다. 나중에 내 도면을 새로 시작하려면 이 프로젝트를 삭제하거나 Pro를 구매하세요.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': '무료는 프로젝트 하나만 보관합니다. 새로 시작하려면 삭제하거나, Pro로 더 많이 보관하세요.',
 };

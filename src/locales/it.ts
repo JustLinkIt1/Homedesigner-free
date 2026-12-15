@@ -1376,4 +1376,15 @@ export const IT: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Per pubblicare serve l’accesso con Google. Le partecipazioni sono pubbliche e potremmo mostrarle nell’app e sulle nostre pagine.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Non è richiesto alcun acquisto. Il premio non può essere convertito in denaro. Google e Apple non sponsorizzano questo concorso e non vi hanno alcun ruolo.',
   'Competition home': 'Casa del concorso',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': 'Elimina «{name}» e iniziane uno nuovo',
+  'Delete my project and start a new one': 'Elimina il mio progetto e iniziane uno nuovo',
+  'Delete "{name}"?': 'Eliminare «{name}»?',
+  'This deletes "{name}". It can\'t be undone.': 'Questo elimina «{name}». Non si può annullare.',
+  'Delete my project?': 'Eliminare il mio progetto?',
+  'This deletes your project. It can\'t be undone.': 'Questo elimina il tuo progetto. Non si può annullare.',
+  'Delete and start new': 'Elimina e ricomincia',
+  'Open it to save a picture first': 'Aprilo prima per salvare un’immagine',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Questo è ora il tuo progetto gratuito. Per iniziare una tua planimetria più avanti, elimina questo o passa a Pro.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'La versione gratuita tiene un solo progetto. Eliminalo per iniziarne uno nuovo, oppure passa a Pro per averne di più.',
 };

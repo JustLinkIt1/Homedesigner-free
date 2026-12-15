@@ -1375,4 +1375,15 @@ export const FR: Record<string, string> = {
   'Posting needs a Google sign-in. Entries are public, and we may show them in the app and on our pages.': 'Pour publier, il faut se connecter avec Google. Les participations sont publiques et nous pouvons les montrer dans l’application et sur nos pages.',
   'No purchase is needed. The prize cannot be swapped for money. Google and Apple do not sponsor this competition and have no part in it.': 'Aucun achat n’est nécessaire. Le prix ne peut pas être échangé contre de l’argent. Google et Apple ne parrainent pas ce concours et n’y prennent aucune part.',
   'Competition home': 'Maison du concours',
+  // 1.23.10: the free delete choice on the project walls, said plainly (the Boss, 15 Dec).
+  'Delete "{name}" and start a new one': 'Supprimer « {name} » et en commencer un nouveau',
+  'Delete my project and start a new one': 'Supprimer mon projet et en commencer un nouveau',
+  'Delete "{name}"?': 'Supprimer « {name} » ?',
+  'This deletes "{name}". It can\'t be undone.': 'Cela supprime « {name} ». Cette action est irréversible.',
+  'Delete my project?': 'Supprimer mon projet ?',
+  'This deletes your project. It can\'t be undone.': 'Cela supprime votre projet. Cette action est irréversible.',
+  'Delete and start new': 'Supprimer et recommencer',
+  'Open it to save a picture first': 'L’ouvrir d’abord pour enregistrer une image',
+  'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Ceci est maintenant votre projet gratuit. Pour commencer votre propre plan plus tard, supprimez celui-ci ou passez à Pro.',
+  'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'La version gratuite garde un seul projet. Supprimez-le pour en commencer un nouveau, ou passez à Pro pour en avoir plus.',
 };
