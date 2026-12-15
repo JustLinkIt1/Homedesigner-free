@@ -337,10 +337,10 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
   check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:3:blocked,billing_error:3:api_v3,billing_error:3:store_old,billing_error:3:signed_out,billing_error:3:country,billing_error:3:no_service,billing_error:3:busy,billing_error:3:empty,billing_error:3:other,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
-    ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', 'replace:projects:new', 'replace:projects:import',
+    ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
     ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
-    'pro_wall_action has exactly the 127 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10)');
+    'pro_wall_action has exactly the 157 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701)');
   check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> covers the same 30 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
@@ -379,14 +379,21 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_wall_action');
   for (let i = 0; i < 4; i++) await flush(); // 20 per request
   const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
-  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 127 details (slugged to lowercase) and drops anything else');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 157 details (slugged to lowercase) and drops anything else');
   check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
+  // Web: later and close are sent (EXEC cycle 701); an unknown wall is `other`.
+  sent.length = 0;
+  mod.trackProWallLater('projects:new');
+  mod.trackProWallLater('somethingNew');
+  mod.trackProWallClose('3d_exit');
+  mod.trackProWallClose('somethingNew');
+  await flush();
+  check(sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action').map((e) => e.detail).join() === 'later:projects:new,later:other,close:3d_exit,close:other',
+    'web sends later:<wall> and close:<wall>, unknown walls as other');
   // Web: trackProWallAction is a no-op (the web keeps pro_checkout).
   sent.length = 0;
   trackProWallAction('buy_tap');
   trackProWallAction('billing_error:6');
-  mod.trackProWallLater('projects:new');
-  mod.trackProWallLater('somethingNew');
   mod.trackProWallBuyTap('projects:new');
   mod.trackProWallReplace('projects:import');
   mod.trackProWallSheet('projects:new');
@@ -396,7 +403,12 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   {
     const ev = readFileSync('src/lib/events.ts', 'utf8');
     check(/function proWallSlug\(from: string\): string \{\s*return \(PRO_WALL_FROM as readonly string\[\]\)\.includes\(from\) \? from : 'other';/.test(ev), 'an unknown wall is slugged to other');
-    check(/export function trackProWallLater\(from: string\): void \{\s*trackProWallAction\(`later:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as later:other');
+    check(/export function trackProWallLater\(from: string\): void \{\s*trackEvent\('pro_wall_action', `later:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as later:other, on web too');
+    check(/export function trackProWallClose\(from: string\): void \{\s*trackEvent\('pro_wall_action', `close:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as close:other, on web too');
+    const modalSrc = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
+    check(/const closeWall = \(\) => \{\s*if \(confirmingReplace\.current\) return;\s*trackProWallClose\(upsellTrigger \?\? upsellFeature \?\? 'direct'\);\s*closeUpsell\(\);/.test(modalSrc), 'backdrop/Escape close sends close:<wall> (not while the delete confirm is up)');
+    const appSrc = readFileSync('src/App.tsx', 'utf8');
+    check(/trackProWallClose\(upsellTrigger \?\? upsellFeature \?\? 'direct'\);\s*useProStore\.getState\(\)\.closeUpsell\(\);/.test(appSrc), 'Android back on the wall sends close:<wall>');
     check(/export function trackProWallBuyTap\(from: string\): void \{\s*trackProWallAction\(`buy_tap:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as buy_tap:other');
     check(/export function trackProWallSheet\(from: string\): void \{\s*trackProWallAction\(`sheet:\$\{proWallSlug\(from\)\}`\);/.test(ev), 'an unknown wall is sent as sheet:other, through the native-only trackProWallAction');
     check(/export function trackProWallReplace\(from: ProWallReplaceFrom\): void \{\s*trackProWallAction\(`replace:\$\{from\}`\);/.test(ev), 'replace:<wall> is typed to the two replace walls');

@@ -13,7 +13,7 @@ import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
 import { choiceDialog, toast } from '../lib/ui';
 import * as projects from '../lib/projects';
-import { trackEvent, trackProWallDelete, trackProWallLater, PRO_WALL_REPLACE_FROM, type ProWallReplaceFrom } from '../lib/events';
+import { trackEvent, trackProWallDelete, trackProWallLater, trackProWallClose, PRO_WALL_REPLACE_FROM, type ProWallReplaceFrom } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
@@ -151,7 +151,9 @@ export default function ProUpsellModal() {
     if (deleteFrom) trackProWallDelete('delete_shown', deleteFrom);
   }, [deleteFrom]);
   const closeWall = () => {
-    if (!confirmingReplace.current) closeUpsell();
+    if (confirmingReplace.current) return;
+    trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
+    closeUpsell();
   };
   const replaceCurrent = async () => {
     // Capture first: closing the wall clears the store field.
@@ -490,7 +492,7 @@ export default function ProUpsellModal() {
           <button
             className="pro-later"
             onClick={() => {
-              // Android only (a no-op on web): which wall was left, never a plan or price.
+              // Which wall was left (web and Android), never a plan or price.
               trackProWallLater(upsellTrigger ?? upsellFeature ?? 'direct');
               closeUpsell();
             }}

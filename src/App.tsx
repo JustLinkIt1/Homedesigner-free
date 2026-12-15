@@ -51,7 +51,7 @@ import { isWebGLAvailable } from './lib/webgl';
 import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
 import { useI18n, t as translate } from './lib/i18n';
-import { trackEvent, trackHomeCompetition } from './lib/events';
+import { trackEvent, trackHomeCompetition, trackProWallClose } from './lib/events';
 import { useCompetition } from './components/home/Competition';
 import { competitionEntryUrl, competitionProjectId, competitionStage, openForumPage } from './lib/competition';
 import { accountsAvailable } from './lib/platform';
@@ -425,6 +425,8 @@ export default function App() {
         return true;
       }
       if (useProStore.getState().upsellOpen) {
+        const { upsellTrigger, upsellFeature } = useProStore.getState();
+        trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
         useProStore.getState().closeUpsell();
         return true;
       }

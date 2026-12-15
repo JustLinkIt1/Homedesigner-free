@@ -78,6 +78,14 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit', 'later:feed',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
     'later:voicetour', 'later:aiplans', 'later:direct', 'later:other',
+    // The wall closed without a choice (backdrop or Escape), by wall (EXEC cycle 701, web and Android).
+    'close:projects:new', 'close:projects:import', 'close:projects:sample', 'close:projects:duplicate',
+    'close:multifloor:add', 'close:multifloor:clone', 'close:multifloor:aiplan',
+    'close:pdfexport:pdf', 'close:pdfexport:dxf', 'close:pdfexport:ifc',
+    'close:catalog:item', 'close:catalog:opening', 'close:catalog:appliance', 'close:catalog:uppers', 'close:catalog:corner',
+    'close:cleanexport:saved', 'close:cleanexport:render', 'close:aiplans:short', 'close:3d_exit', 'close:feed',
+    'close:multifloor', 'close:pdfexport', 'close:catalog', 'close:projects', 'close:airender', 'close:cleanexport',
+    'close:voicetour', 'close:aiplans', 'close:direct', 'close:other',
     // The buy tap, by the wall it came from (part 58); plain 'buy_tap' above
     // stays for apps from before it.
     'buy_tap:projects:new', 'buy_tap:projects:import', 'buy_tap:projects:sample', 'buy_tap:projects:duplicate',

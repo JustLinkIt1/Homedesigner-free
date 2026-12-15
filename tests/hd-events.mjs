@@ -166,17 +166,19 @@ try {
       'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
       'direct'].map((f) => `later:${f.toLowerCase()}`),
     'later:other',
+    // EXEC cycle 701: the wall closed without a choice, by wall.
+    ...wallFrom.map((f) => `close:${f.toLowerCase()}`), 'close:other',
     // 1.22.85: the buy tap reached the Play sheet, by wall; never the outcome.
     ...wallFrom.map((f) => `sheet:${f.toLowerCase()}`), 'sheet:other',
     // 1.22.86: code 3 (BILLING_UNAVAILABLE) with a fixed reason picked on the phone (blocked, api_v3: 1.22.95).
     ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
   ];
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 127 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 157 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 127 details are more than one install may send in a day (60): use three.
+    // 157 details are more than one install may send in a day (60): use three.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {

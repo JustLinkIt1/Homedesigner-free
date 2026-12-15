@@ -167,6 +167,9 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
   'later:other',
+  // The wall closed without a choice: backdrop or Escape (web close logging, EXEC cycle 701).
+  ...PRO_WALL_FROM.map((from) => `close:${from}`),
+  'close:other',
   // The wall's free "Replace my current project" exit, confirmed (part 59).
   ...PRO_WALL_REPLACE_FROM.map((from) => `replace:${from}`),
   // The free delete choice, by stage and wall (1.23.10), on web and Android.
@@ -460,9 +463,15 @@ export function trackProWallDelete(stage: ProWallDeleteStage, from: ProWallRepla
 }
 
 /** "Maybe later" tapped on the Pro wall `from` (the value pro_wall_shown sent).
- * Android only. A wall not in PRO_WALL_FROM is sent as `later:other`. */
+ * Web and Android (web since EXEC cycle 701). An unknown wall is `later:other`. */
 export function trackProWallLater(from: string): void {
-  trackProWallAction(`later:${proWallSlug(from)}`);
+  trackEvent('pro_wall_action', `later:${proWallSlug(from)}`);
+}
+
+/** The Pro wall `from` closed without a choice (backdrop tap or Escape).
+ * Web and Android (EXEC cycle 701). An unknown wall is `close:other`. */
+export function trackProWallClose(from: string): void {
+  trackEvent('pro_wall_action', `close:${proWallSlug(from)}`);
 }
 
 /** One step of Photo mode (path-traced vs raster), on web and Android. */
