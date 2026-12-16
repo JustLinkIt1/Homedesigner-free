@@ -351,8 +351,8 @@ export const IT: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Aggiungi piani superiori e scantinati, passa tra loro e vedi tutta la casa impilata in 3D.',
   'Export print-ready PDFs': 'Esporta PDF pronti per la stampa',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Trasforma la tua pianta in un documento PDF con titolo — ideale per costruttori, proprietari e permessi.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Trasforma la tua pianta in un documento PDF con titolo — ideale per costruttori e proprietari.',
   'Unlock the full catalog': 'Sblocca l’intero catalogo',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Ogni mobile e complemento, inclusi i modelli 3D premium.',
@@ -1254,6 +1254,7 @@ export const IT: Record<string, string> = {
   'Same as fascia': 'Come la fascia',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Sei offline. Connettiti a Internet e il pagamento di Google Play si aprirà da solo.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Impossibile raggiungere Google Play. Controlla la connessione e tocca di nuovo. Non ti è stato addebitato nulla.',
+  'Connecting to Google Play…': 'Connessione a Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play non può elaborare acquisti su questo dispositivo in questo momento. Apri il Play Store, controlla di aver effettuato l’accesso e che sia aggiornato, poi riprova.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'La tua app Play Store è troppo vecchia per questo acquisto. Aggiorna il Play Store e riprova.',
   'Pro includes {plans} AI plans': 'Pro include {plans} progetti IA',

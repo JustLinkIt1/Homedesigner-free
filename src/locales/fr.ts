@@ -351,8 +351,8 @@ export const FR: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Ajoutez des étages et des sous-sols, passez de l’un à l’autre et voyez toute la maison empilée en 3D.',
   'Export print-ready PDFs': 'Exportez des PDF prêts à imprimer',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Transformez votre plan en document PDF titré — idéal pour les artisans, propriétaires et permis.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Transformez votre plan en document PDF titré — idéal pour les artisans et les propriétaires.',
   'Unlock the full catalog': 'Débloquez tout le catalogue',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Tous les meubles et équipements, y compris les modèles 3D premium.',
@@ -1253,6 +1253,7 @@ export const FR: Record<string, string> = {
   'Same as fascia': 'Comme le bandeau',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Vous êtes hors ligne. Connectez-vous à Internet et le paiement Google Play s’ouvrira tout seul.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Impossible de joindre Google Play. Vérifiez votre connexion et appuyez de nouveau. Vous n’avez pas été débité.',
+  'Connecting to Google Play…': 'Connexion à Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play ne peut pas traiter d’achat sur cet appareil pour le moment. Ouvrez le Play Store, vérifiez que vous êtes connecté et qu’il est à jour, puis réessayez.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Votre application Play Store est trop ancienne pour cet achat. Mettez le Play Store à jour, puis réessayez.',
   'Pro includes {plans} AI plans': 'Pro inclut {plans} plans IA',

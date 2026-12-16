@@ -351,8 +351,8 @@ export const NL: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Voeg bovenverdiepingen en kelders toe, wissel ertussen en zie het hele huis gestapeld in 3D.',
   'Export print-ready PDFs': 'Exporteer drukklare pdf’s',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Maak van je plan een pdf-document met titel — ideaal voor aannemers, verhuurders en vergunningen.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Maak van je plan een pdf-document met titel — ideaal voor aannemers en verhuurders.',
   'Unlock the full catalog': 'Ontgrendel de volledige catalogus',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Elk meubelstuk en armatuur, inclusief de premium 3D-modellen.',
@@ -1254,6 +1254,7 @@ export const NL: Record<string, string> = {
   'Same as fascia': 'Zoals de dakrand',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Je bent offline. Maak verbinding met internet, dan opent het afrekenen van Google Play vanzelf.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play is niet bereikbaar. Controleer je verbinding en tik opnieuw. Er is niets afgeschreven.',
+  'Connecting to Google Play…': 'Verbinden met Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play kan op dit apparaat nu geen aankopen verwerken. Open de Play Store, controleer of je bent ingelogd en of de app is bijgewerkt, en probeer het opnieuw.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Je Play Store-app is te oud voor deze aankoop. Werk de Play Store bij en probeer het opnieuw.',
   'Pro includes {plans} AI plans': 'Pro bevat {plans} AI-ontwerpen',

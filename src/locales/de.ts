@@ -351,8 +351,8 @@ export const DE: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Füge Obergeschosse und Keller hinzu, wechsle zwischen ihnen und sieh das ganze Haus gestapelt in 3D.',
   'Export print-ready PDFs': 'Druckfertige PDFs exportieren',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Verwandle deinen Plan in ein betiteltes PDF-Dokument — ideal für Handwerker, Vermieter und Genehmigungen.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Verwandle deinen Plan in ein betiteltes PDF-Dokument — ideal für Handwerker und Vermieter.',
   'Unlock the full catalog': 'Schalte den ganzen Katalog frei',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Jedes Möbelstück und Ausstattungselement, inklusive der Premium-3D-Modelle.',
@@ -1253,6 +1253,7 @@ export const DE: Record<string, string> = {
   'Same as fascia': 'Wie der Dachrand',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Du bist offline. Verbinde dich mit dem Internet, dann öffnet sich die Google-Play-Kasse von selbst.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play ist nicht erreichbar. Prüfe deine Verbindung und tippe noch einmal. Es wurde nichts abgebucht.',
+  'Connecting to Google Play…': 'Verbindung zu Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play kann auf diesem Gerät gerade keine Käufe abwickeln. Öffne den Play Store, prüfe, ob du angemeldet bist und ob er aktuell ist, und versuche es dann noch einmal.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Deine Play-Store-App ist für diesen Kauf zu alt. Aktualisiere den Play Store und versuche es dann noch einmal.',
   'Pro includes {plans} AI plans': 'Pro enthält {plans} KI-Pläne',

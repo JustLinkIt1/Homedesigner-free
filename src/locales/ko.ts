@@ -351,8 +351,8 @@ export const KO: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     '위층과 지하를 추가하고 전환하며, 집 전체를 3D로 쌓아 확인하세요.',
   'Export print-ready PDFs': '인쇄용 PDF 내보내기',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    '도면을 제목이 있는 PDF 문서로 변환 — 시공업체, 임대인, 허가에 적합합니다.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    '도면을 제목이 있는 PDF 문서로 변환 — 시공업체와 임대인에게 적합합니다.',
   'Unlock the full catalog': '전체 카탈로그 잠금 해제',
   'Every furniture piece and fixture, including the premium 3D models.':
     '프리미엄 3D 모델을 포함한 모든 가구와 설비.',
@@ -1254,6 +1254,7 @@ export const KO: Record<string, string> = {
   'Same as fascia': '처마 돌림과 동일',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': '오프라인 상태입니다. 인터넷에 연결하면 Google Play 결제 화면이 자동으로 열립니다.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play에 연결할 수 없습니다. 연결을 확인하고 다시 눌러 주세요. 결제되지 않았습니다.',
+  'Connecting to Google Play…': 'Google Play에 연결 중…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': '지금은 이 기기에서 Google Play 구매를 진행할 수 없습니다. Play 스토어를 열어 로그인 상태와 최신 버전인지 확인한 뒤 다시 시도해 주세요.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play 스토어 앱이 오래되어 이 구매를 진행할 수 없습니다. Play 스토어를 업데이트한 뒤 다시 시도해 주세요.',
   'Pro includes {plans} AI plans': 'Pro에는 AI 도면 {plans}개가 포함됩니다',

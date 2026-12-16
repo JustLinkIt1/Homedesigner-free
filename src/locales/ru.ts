@@ -345,8 +345,8 @@ export const RU: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Добавляйте верхние этажи и подвалы, переключайтесь между ними и смотрите весь дом в 3D.',
   'Export print-ready PDFs': 'Экспорт PDF, готовых к печати',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Превратите план в PDF-документ с заголовком — идеально для строителей, арендодателей и разрешений.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Превратите план в PDF-документ с заголовком — идеально для строителей и арендодателей.',
   'Unlock the full catalog': 'Откройте весь каталог',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Вся мебель и оборудование, включая премиум-модели 3D.',
@@ -1254,6 +1254,7 @@ export const RU: Record<string, string> = {
   'Same as fascia': 'Как лобовая доска',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Нет подключения. Подключитесь к интернету, и оплата Google Play откроется сама.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Не удалось связаться с Google Play. Проверьте подключение и нажмите ещё раз. Деньги не списаны.',
+  'Connecting to Google Play…': 'Подключение к Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play сейчас не может оформить покупку на этом устройстве. Откройте Play Маркет, проверьте, что вы вошли в аккаунт и что приложение обновлено, затем попробуйте снова.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Ваше приложение Play Маркет слишком старое для этой покупки. Обновите Play Маркет и попробуйте снова.',
   'Pro includes {plans} AI plans': 'В Pro входит {plans} ИИ-планов',

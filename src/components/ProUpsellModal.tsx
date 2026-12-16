@@ -49,7 +49,7 @@ const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blur
   pdfExport: {
     icon: FileText,
     title: 'Export print-ready PDFs',
-    blurb: 'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.',
+    blurb: 'Turn your plan into a titled PDF document — ideal for builders and landlords.',
   },
   catalog: {
     icon: Sofa,
@@ -76,7 +76,7 @@ export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: st
   'multiFloor:add': { title: 'Add another floor', blurb: 'Add upper floors or a basement, switch between them, and see the whole home stacked in 3D.' },
   'multiFloor:clone': { title: 'Copy this floor up or down', blurb: 'Start the next storey from this one instead of drawing it again.' },
   'multiFloor:aiPlan': { title: 'Plan a home with more than one floor', blurb: 'With Pro, the AI plan lays out every storey. Your answers so far are saved.' },
-  'pdfExport:pdf': { title: 'Export this plan as a PDF', blurb: 'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.' },
+  'pdfExport:pdf': { title: 'Export this plan as a PDF', blurb: 'A titled, print-ready PDF for builders and landlords. PNG export stays free.' },
   'pdfExport:ifc': { title: 'Export this plan as IFC', blurb: 'Open your plan in BIM software. PNG export stays free.' },
   'pdfExport:dxf': { title: 'Export this plan as DXF', blurb: 'Open your plan in CAD software. PNG export stays free.' },
   'catalog:item': { title: 'Place this piece', blurb: 'It\'s one of the premium 3D models. Pro unlocks every furniture piece and fixture in the catalog.' },
