@@ -14,6 +14,10 @@ export const ASK_MAX_BODY = 48 * 1024;
 export const ASK_MAX_QUESTION = 2000;
 export const ASK_MAX_TURNS = 10;
 export const ASK_MAX_TURN_CHARS = 6000;
+/** Claude calls a UTC day may make (EXEC 16 Dec: about $4.50/day at most).
+ *  Counted in R2 (owner/ask-count/<day>.json), no new table. A lost update
+ *  between two parallel asks can let one extra through; the owner is one person. */
+export const ASK_DAILY_CAP = 30;
 
 export interface AskTurn { role: 'user' | 'assistant'; text: string }
 
@@ -88,8 +92,20 @@ export async function ownerAsk(
   }
   const parsed = parseAskBody(raw);
   if (typeof parsed === 'string') return { status: 400, body: { error: parsed } };
-  const dashboard = await buildOwnerDashboard(deps);
   const now = deps.now ?? Date.now();
+  const countKey = `owner/ask-count/${new Date(now).toISOString().slice(0, 10)}.json`;
+  let used = 0;
+  try {
+    const stored = await deps.bucket.get(countKey);
+    const n = stored ? Number((JSON.parse(await stored.text()) as { n?: unknown }).n) : 0;
+    used = Number.isFinite(n) && n > 0 ? Math.floor(n) : 0;
+  } catch { used = 0; }
+  if (used >= ASK_DAILY_CAP) {
+    return { status: 429, body: { error: `That's the ${ASK_DAILY_CAP} questions for today. Ask again after midnight UTC.` } };
+  }
+  // Counted before Claude is called, so a failed call still counts.
+  await deps.bucket.put(countKey, JSON.stringify({ n: used + 1 }));
+  const dashboard = await buildOwnerDashboard(deps);
   const system = ownerAskSystem(dashboard, new Date(now).toISOString().slice(0, 16).replace('T', ' '));
   try {
     const answer = await deps.ask(system, [...parsed.history, { role: 'user', text: parsed.question }]);

@@ -203,6 +203,21 @@ try {
   check(ar.status === 503, 'ask: no Claude key is a clear 503 for the owner');
   ar = await ask(ownerHeaders, { question: 'hi' }, { ask: async () => { throw new Error('Claude is busy right now.'); } });
   check(ar.status === 502 && ar.body.error === 'Claude is busy right now.', 'ask: Claude failure message reaches the owner');
+  {
+    const day = new Date(NOW).toISOString().slice(0, 10);
+    const before = askCalls.length;
+    store.set(`owner/ask-count/${day}.json`, JSON.stringify({ n: 29 }));
+    ar = await ask(ownerHeaders, { question: 'thirtieth' });
+    check(ar.status === 200 && askCalls.length === before + 1, 'ask: the 30th question of the day is answered');
+    ar = await ask(ownerHeaders, { question: 'thirty-first' });
+    check(ar.status === 429 && askCalls.length === before + 1, 'ask: the 31st question of the day is refused with 429, Claude not called');
+    check(await ask(await bearer({ email: 'stranger@example.com', email_verified: true }), { question: 'hi' }) === null, 'ask: a stranger still gets 404 when the cap is hit');
+    ar = await ask(ownerHeaders, { question: 'next day' }, { now: NOW + 86_400_000 });
+    check(ar.status === 200, 'ask: the cap resets the next UTC day');
+    store.set(`owner/ask-count/${day}.json`, 'garbage');
+    ar = await ask(ownerHeaders, { question: 'bad counter' });
+    check(ar.status === 200, 'ask: an unreadable counter does not lock the owner out');
+  }
 
   console.log(`owner dashboard: ${checks} checks passed`);
 } finally {
