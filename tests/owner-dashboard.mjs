@@ -21,7 +21,9 @@ const transpile = (name) => {
 try {
   transpile('stripe');
   transpile('owner');
+  transpile('owner-ask');
   const owner = await import(pathToFileURL(join(dir, 'owner.mjs')).href);
+  const ownerAskMod = await import(pathToFileURL(join(dir, 'owner-ask.mjs')).href);
   // jose resolves from workers/design-sync/node_modules, the same copy the Worker bundles.
   const { generateKeyPair, SignJWT, jwtVerify } = await import(pathToFileURL(join(process.cwd(), 'workers/design-sync/node_modules/jose/dist/webapi/index.js')).href);
 
@@ -72,6 +74,7 @@ try {
   add(5, 'editor_opened', null, 'ios', NOW - 2 * DAY);
   add(6, 'app_first_open', null, 'seo:blog', Date.UTC(2026, 11, 10, 12)); // before the web funnel window
   add(7, 'editor_opened', null, 'google-play', NOW - 20 * DAY); // outside 14 days
+  add(8, 'app_first_open', null, 'web-dev', NOW - 650); // local development: never counted
   add(1, 'pro_wall_action', 'delete_shown:projects:new', 'google-play', NOW - 500);
   add(1, 'pro_wall_action', 'delete_tap:projects:new', 'google-play', NOW - 400);
   add(1, 'pro_wall_action', 'delete_confirm:projects:import', 'google-play', NOW - 300);
@@ -109,7 +112,9 @@ try {
   check(t.dailyActive[11].ios === 1 && t.dailyActive.reduce((s, d) => s + d.android + d.web + d.ios, 0) === 7, 'iPhone counted, 20-day-old row excluded');
   const fo = t.dailyFirstOpens[13];
   check(fo.android === 2 && fo.web === 1 && fo.googleAds === 1, 'first opens by platform with google-ads count');
-  check(t.webSince11Dec.firstOpens === 2 && t.webSince11Dec.reachedCheckout === 1, 'web first opens since 11 Dec and checkout openers');
+  check(t.webSince11Dec.firstOpens === 1 && t.webSince11Dec.reachedCheckout === 1, 'web first opens since 11 Dec and checkout openers');
+  const yesterday = t.dailyFirstOpens[12];
+  check(yesterday.android === 1 && yesterday.web === 0, "a 'website:*' source is an Android install from a site link, not a web user");
   check(t.last7.proWallShown['projects:new'] === 1, 'pro walls by detail');
   check(t.last7.deleteChoice.shown === 1 && t.last7.deleteChoice.tap === 1 && t.last7.deleteChoice.confirm === 1, 'delete shown/tap/confirm');
   check(t.last7.imports.ok === 1 && t.last7.imports.fail === 1, 'imports ok/fail, last 7 days only');
@@ -164,6 +169,40 @@ try {
   check(block.includes("const notFound = () => json(request, { error: 'Not found' }, 404);"), 'same 404 body as an unknown route');
   check(!/\b40[13]\b|429|503|Unauthorized|Forbidden/.test(block.replace(/404/g, '')), 'no other status or auth hint from the owner routes');
   check(index.includes("return json(request, { error: 'Not found' }, 404);"), 'unknown-route 404 unchanged');
+
+  // --- Ask: same gate, the dashboard reaches Claude, input limits.
+  const askCalls = [];
+  const fakeAsk = async (system, messages) => { askCalls.push({ system, messages }); return 'Raise nothing yet.'; };
+  const ask = async (headers, payload, opts = {}) => ownerAskMod.ownerAsk(
+    new Request('https://x/v1/owner/ask', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: typeof payload === 'string' ? payload : JSON.stringify(payload) }),
+    { authenticate, ownerEmails: OWNER_EMAILS, db, bucket, now: NOW, ask: fakeAsk, ...opts });
+  const ownerHeaders = await bearer({ email: OWNER, email_verified: true });
+  check(await ask({}, { question: 'hi' }) === null, 'ask: no token is not found');
+  check(await ask(await bearer({ email: 'stranger@example.com', email_verified: true }), { question: 'hi' }) === null, 'ask: stranger is not found');
+  check(await ask(await bearer({ email: OWNER, email_verified: false }), { question: 'hi' }) === null, 'ask: unverified owner email is not found');
+  check(askCalls.length === 0, 'ask: Claude is never called for a non-owner');
+  let ar = await ask(ownerHeaders, { question: '  How are ads doing?  ', history: [
+    { role: 'assistant', text: 'dropped: a conversation starts with the owner' },
+    { role: 'user', text: 'First question' }, { role: 'assistant', text: 'First answer' },
+    { role: 'user', text: 'dropped: unanswered' }, { role: 'robot', text: 'dropped: bad role' },
+  ] });
+  check(ar.status === 200 && ar.body.answer === 'Raise nothing yet.', 'ask: owner gets the answer');
+  const call = askCalls[0];
+  check(call.messages.map((m) => m.role).join() === 'user,assistant,user' && call.messages[2].text === 'How are ads doing?', 'ask: history cleaned, alternating, question last');
+  check(call.system.includes('"dailyActive"') && call.system.includes('HomeDesigner') && call.system.includes('2026-12-16'), 'ask: dashboard data and date in the system prompt');
+  check(!/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/.test(call.system), 'ask: no install id reaches Claude');
+  ar = await ask(ownerHeaders, { question: 'x'.repeat(2001) });
+  check(ar.status === 400 && askCalls.length === 1, 'ask: over-long question refused before Claude');
+  ar = await ask(ownerHeaders, { question: '   ' });
+  check(ar.status === 400, 'ask: empty question refused');
+  ar = await ask(ownerHeaders, 'not json');
+  check(ar.status === 400, 'ask: bad body refused');
+  ar = await ask(ownerHeaders, { question: 'x', history: [{ role: 'user', text: 'y'.repeat(60_000) }] });
+  check(ar.status === 413, 'ask: oversized body refused');
+  ar = await ask(ownerHeaders, { question: 'hi' }, { ask: null });
+  check(ar.status === 503, 'ask: no Claude key is a clear 503 for the owner');
+  ar = await ask(ownerHeaders, { question: 'hi' }, { ask: async () => { throw new Error('Claude is busy right now.'); } });
+  check(ar.status === 502 && ar.body.error === 'Claude is busy right now.', 'ask: Claude failure message reaches the owner');
 
   console.log(`owner dashboard: ${checks} checks passed`);
 } finally {

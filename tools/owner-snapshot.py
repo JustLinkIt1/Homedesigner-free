@@ -22,7 +22,11 @@ still go):
           store_performance country report (listing visitors, acquisitions,
           conversion) and, if the account can read it, the sales report (purchase
           count and charged amount per day and currency, purchases by country).
-  ads     TODO: no Google Ads credentials on this PC yet; always null.
+  ads     Google Ads, read-only, through the google-ads-mcp tool environment the team's
+          Ads tools already use (same service account login; GOOGLE_ADS_PY overrides the
+          interpreter path): spend, clicks, impressions and conversions per UTC day for
+          the last 30 days, plus totals per campaign. In this account every conversion
+          is the HomeDesigner Android install action. Money in the account currency.
 
 Upload secret: the file named by --secret-file or OWNER_SNAPSHOT_SECRET_FILE
 (default %USERPROFILE%\\.secrets\\hd-owner-snapshot-secret.txt). The same value
@@ -240,6 +244,88 @@ def play_totals(since):
     }
 
 
+# ---- Google Ads -------------------------------------------------------------
+ADS_CUSTOMER = '3612076078'
+ADS_PROJECT = 'homedesigner-502819'
+ADS_SA_KEY = os.path.join(SECRETS, 'homedesigner-play-sa.json')
+# Runs inside the google-ads-mcp environment (it has the google-ads library and the login).
+# Read-only: GoogleAdsService.search only answers questions. Prints one JSON object.
+ADS_QUERY_SCRIPT = r"""
+import json, sys
+req = json.loads(sys.stdin.read())
+try:
+    from ads_mcp import utils
+    client = utils.get_googleads_client()
+    svc = client.get_service('GoogleAdsService')
+    def rows(query):
+        # The same call shape as the google-ads-mcp search tool (search_stream + this parameter).
+        for batch in svc.search_stream(customer_id=req['customer'], query=query + ' PARAMETERS omit_unselected_resource_names=true'):
+            yield from batch.results
+    cur = 'EUR'
+    for r in rows('SELECT customer.currency_code FROM customer'):
+        cur = r.customer.currency_code or cur
+    q = ("SELECT segments.date, campaign.name, metrics.cost_micros, metrics.clicks, "
+         "metrics.impressions, metrics.conversions FROM campaign "
+         "WHERE segments.date BETWEEN '%s' AND '%s' AND metrics.impressions > 0" % (req['since'], req['until']))
+    out = [[r.segments.date, r.campaign.name, r.metrics.cost_micros, r.metrics.clicks,
+            r.metrics.impressions, r.metrics.conversions] for r in rows(q)]
+    print(json.dumps({'currency': cur, 'rows': out}))
+except Exception as exc:
+    try:
+        from google.ads.googleads.errors import GoogleAdsException
+        if isinstance(exc, GoogleAdsException):
+            exc = RuntimeError('; '.join(e.message for e in exc.failure.errors)[:200])
+    except Exception:
+        pass
+    print(json.dumps({'error': '%s: %s' % (type(exc).__name__, str(exc)[:200])}))
+"""
+
+
+def ads_python():
+    override = os.environ.get('GOOGLE_ADS_PY')
+    if override:
+        return override
+    appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
+    return os.path.join(appdata, 'uv', 'tools', 'google-ads-mcp', 'Scripts', 'python.exe')
+
+
+def ads_totals(since):
+    import subprocess
+    py = ads_python()
+    if not os.path.exists(py):
+        raise RuntimeError('google-ads-mcp tool environment not found (set GOOGLE_ADS_PY)')
+    since_day = dt.datetime.fromtimestamp(since, dt.timezone.utc).date().isoformat()
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('ANTHROPIC', 'CLAUDE'))}
+    env.update(GOOGLE_APPLICATION_CREDENTIALS=ADS_SA_KEY, GOOGLE_CLOUD_PROJECT=ADS_PROJECT, PYTHONIOENCODING='utf-8')
+    p = subprocess.run([py, '-c', ADS_QUERY_SCRIPT], input=json.dumps({'customer': ADS_CUSTOMER, 'since': since_day, 'until': dt.datetime.now(dt.timezone.utc).date().isoformat()}),
+                       capture_output=True, text=True, encoding='utf-8', timeout=180, env=env)
+    lines = [ln for ln in (p.stdout or '').splitlines() if ln.startswith('{')]
+    if not lines:
+        raise RuntimeError('Google Ads query gave no answer (exit %d)' % p.returncode)
+    out = json.loads(lines[-1])
+    if out.get('error'):
+        raise RuntimeError(out['error'])
+    days = defaultdict(lambda: {'cost': 0.0, 'clicks': 0, 'impressions': 0, 'conversions': 0.0})
+    campaigns = defaultdict(lambda: {'cost': 0.0, 'conversions': 0.0})
+    for date, name, cost_micros, clicks, impressions, conversions in out['rows']:
+        d = days[date]
+        d['cost'] += cost_micros / 1e6
+        d['clicks'] += int(clicks)
+        d['impressions'] += int(impressions)
+        d['conversions'] += float(conversions)
+        c = campaigns[name]
+        c['cost'] += cost_micros / 1e6
+        c['conversions'] += float(conversions)
+    return {
+        'currency': out.get('currency') or 'EUR',
+        'unit': 'account currency; conversions = the HomeDesigner Android install action',
+        'days': [dict(date=d, cost=round(v['cost'], 2), clicks=v['clicks'], impressions=v['impressions'],
+                      conversions=round(v['conversions'], 1)) for d, v in sorted(days.items())],
+        'campaigns': [dict(name=n, cost=round(v['cost'], 2), conversions=round(v['conversions'], 1))
+                      for n, v in sorted(campaigns.items(), key=lambda kv: -kv[1]['cost'])],
+    }
+
+
 # ---- Snapshot --------------------------------------------------------------
 def forbidden_keys(value, path=''):
     if isinstance(value, dict):
@@ -255,12 +341,11 @@ def forbidden_keys(value, path=''):
 def build_snapshot():
     since = time.time() - DAYS * 86400
     snapshot = {'generatedAt': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'days': DAYS}
-    for name, fn in (('stripe', stripe_totals), ('play', play_totals)):
+    for name, fn in (('stripe', stripe_totals), ('play', play_totals), ('ads', ads_totals)):
         try:
             snapshot[name] = fn(since)
         except Exception as exc:  # one source failing must not stop the others
             snapshot[name] = {'error': safe_error(exc)}
-    snapshot['ads'] = None  # TODO: Google Ads spend/clicks once Ads API credentials exist on this PC.
     return snapshot
 
 

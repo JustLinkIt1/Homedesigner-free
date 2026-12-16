@@ -19,6 +19,11 @@ const ModelStudio = React.lazy(() => import('./model-studio/ModelStudio'));
 // explicitly did not want it in — and would put user-generated content into the
 // Play data-safety declaration. On native this chunk is never requested.
 const CommunityApp = React.lazy(() => import('./community/CommunityApp'));
+// The owner's dashboard (sales and usage). Lazy and web-only like the forum:
+// it never ships inside the store apps, and the worker shows its data only to
+// the owner's Google account. Reached at /app/?owner (a query, not a hash,
+// because the web sign-in redirect keeps path + query only).
+const OwnerDashboard = React.lazy(() => import('./owner/OwnerDashboard'));
 
 // Complete OAuth before mounting the full editor. This is normally handled by
 // the provider popup itself; the fallback covers browsers that turn the popup
@@ -27,6 +32,15 @@ const completedGooglePopup = finishStrandedGooglePopup();
 const communityRequested =
   !Capacitor.isNativePlatform() &&
   (window.location.pathname === '/community' || window.location.pathname.startsWith('/community/'));
+const ownerRequested =
+  !Capacitor.isNativePlatform() && new URLSearchParams(window.location.search).has('owner');
+if (ownerRequested) {
+  // Private screen: keep it out of search results even if a link leaks.
+  const robots = document.createElement('meta');
+  robots.name = 'robots';
+  robots.content = 'noindex, nofollow';
+  document.head.appendChild(robots);
+}
 const modelStudioRequested =
   new URLSearchParams(window.location.search).get('studio') === 'models' ||
   window.location.pathname.startsWith('/app/model-studio');
@@ -139,7 +153,7 @@ if (!completedGooglePopup) {
         <LazyMotion features={domMax} strict>
           <MotionConfig reducedMotion="user">
             <React.Suspense fallback={null}>
-              {communityRequested ? <CommunityApp /> : modelStudioRequested ? <ModelStudio /> : <App />}
+              {ownerRequested ? <OwnerDashboard /> : communityRequested ? <CommunityApp /> : modelStudioRequested ? <ModelStudio /> : <App />}
             </React.Suspense>
           </MotionConfig>
         </LazyMotion>

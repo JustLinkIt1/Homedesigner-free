@@ -34,11 +34,15 @@ const FORBIDDEN_KEY = /install|email|order|buyer|customer/i;
 
 const DAY_MS = 86_400_000;
 
-/** Platform of an event row, from the `source` the app sent. */
-const PLATFORM_SQL = `CASE WHEN source = 'ios' THEN 'ios'
-  WHEN source = 'web' OR source LIKE 'website:%' OR source LIKE 'seo:%' THEN 'web'
-  ELSE 'android' END`;
-const WEB_SQL = `(source = 'web' OR source LIKE 'website:%' OR source LIKE 'seo:%')`;
+/** Platform of an event row, from the session `source` the app sent
+ *  (src/lib/events.ts readSource): the web always sends 'web' (its landing tag
+ *  rides on app_first_open's detail), iOS sends 'ios', and Android sends its Play
+ *  install referrer, which includes the site's own links ('website:*', 'seo:*'):
+ *  those are Android installs that came from the website, not web users.
+ *  Local development ('web-dev') is left out of every count. */
+const PLATFORM_SQL = `CASE WHEN source = 'ios' THEN 'ios' WHEN source = 'web' THEN 'web' ELSE 'android' END`;
+const WEB_SQL = `(source = 'web')`;
+const NOT_DEV_SQL = `(source IS NULL OR source <> 'web-dev')`;
 
 /** True only for a verified email listed in OWNER_EMAILS. Default deny. */
 export function isOwner(identity: OwnerIdentity | null, ownerEmails: string | undefined): boolean {
@@ -84,11 +88,12 @@ export async function ownerTelemetry(db: D1Database, now: number) {
 
   const [actives, firstOpens, funnel, details] = await Promise.all([
     db.prepare(`SELECT day, ${PLATFORM_SQL} AS platform, COUNT(DISTINCT install) AS n
-      FROM hd_events WHERE day >= ? AND created_at >= ? GROUP BY day, platform`)
+      FROM hd_events WHERE day >= ? AND created_at >= ? AND ${NOT_DEV_SQL} GROUP BY day, platform`)
       .bind(firstDay, since14).all<DayRow>(),
     db.prepare(`SELECT day, ${PLATFORM_SQL} AS platform, COUNT(DISTINCT install) AS n,
       COUNT(DISTINCT CASE WHEN source LIKE 'google-ads%' THEN install END) AS ads
-      FROM hd_events WHERE event = 'app_first_open' AND day >= ? AND created_at >= ? GROUP BY day, platform`)
+      FROM hd_events WHERE event = 'app_first_open' AND day >= ? AND created_at >= ? AND ${NOT_DEV_SQL}
+      GROUP BY day, platform`)
       .bind(firstDay, since14).all<DayRow>(),
     db.prepare(`SELECT COUNT(DISTINCT f.install) AS opens, COUNT(DISTINCT c.install) AS checkouts
       FROM hd_events f LEFT JOIN hd_events c ON c.install = f.install AND c.event = 'pro_checkout'
@@ -140,33 +145,42 @@ export async function readOwnerSnapshot(bucket: R2Bucket): Promise<{ asOf: strin
   }
 }
 
+export interface OwnerDeps {
+  authenticate: (request: Request) => Promise<OwnerIdentity>;
+  ownerEmails: string | undefined;
+  db: D1Database;
+  bucket: R2Bucket;
+  now?: number;
+}
+
+/** True only for a verified Google token whose verified email is in OWNER_EMAILS. */
+export async function requestIsOwner(request: Request, deps: Pick<OwnerDeps, 'authenticate' | 'ownerEmails'>): Promise<boolean> {
+  // No owners configured: skip token verification entirely.
+  if (!(deps.ownerEmails ?? '').trim()) return false;
+  let identity: OwnerIdentity;
+  try {
+    identity = await deps.authenticate(request);
+  } catch {
+    return false;
+  }
+  return isOwner(identity, deps.ownerEmails);
+}
+
+/** The dashboard body: live usage from hd_events plus the latest PC snapshot. */
+export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' | 'now'>): Promise<Record<string, unknown>> {
+  const now = deps.now ?? Date.now();
+  const [telemetry, snapshot] = await Promise.all([ownerTelemetry(deps.db, now), readOwnerSnapshot(deps.bucket)]);
+  return { generatedAt: new Date(now).toISOString(), telemetry, snapshot };
+}
+
 /**
  * The dashboard body, or null when the caller is not the owner (the route then
  * answers the unknown-route 404). `authenticate` is index.ts's Google ID-token
  * check; any throw from it is a non-owner.
  */
-export async function ownerDashboard(
-  request: Request,
-  deps: {
-    authenticate: (request: Request) => Promise<OwnerIdentity>;
-    ownerEmails: string | undefined;
-    db: D1Database;
-    bucket: R2Bucket;
-    now?: number;
-  },
-): Promise<Record<string, unknown> | null> {
-  // No owners configured: skip token verification entirely.
-  if (!(deps.ownerEmails ?? '').trim()) return null;
-  let identity: OwnerIdentity;
-  try {
-    identity = await deps.authenticate(request);
-  } catch {
-    return null;
-  }
-  if (!isOwner(identity, deps.ownerEmails)) return null;
-  const now = deps.now ?? Date.now();
-  const [telemetry, snapshot] = await Promise.all([ownerTelemetry(deps.db, now), readOwnerSnapshot(deps.bucket)]);
-  return { generatedAt: new Date(now).toISOString(), telemetry, snapshot };
+export async function ownerDashboard(request: Request, deps: OwnerDeps): Promise<Record<string, unknown> | null> {
+  if (!(await requestIsOwner(request, deps))) return null;
+  return buildOwnerDashboard(deps);
 }
 
 async function hmacHex(secret: string, message: Uint8Array<ArrayBuffer>): Promise<string> {
@@ -176,7 +190,7 @@ async function hmacHex(secret: string, message: Uint8Array<ArrayBuffer>): Promis
 }
 
 /** Reads at most `max` bytes; null if the body is larger. */
-async function boundedBytes(request: Request, max: number): Promise<Uint8Array | null> {
+export async function boundedBytes(request: Request, max: number): Promise<Uint8Array | null> {
   const declared = Number(request.headers.get('Content-Length') ?? '0');
   if (Number.isFinite(declared) && declared > max) return null;
   if (!request.body) return new Uint8Array(0);
