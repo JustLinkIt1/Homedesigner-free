@@ -128,7 +128,7 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
 const shortName = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
 
 export default function ProUpsellModal() {
-  const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
+  const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
   const account = useAuthStore((s) => s.account);
   const authBusy = useAuthStore((s) => s.busy);
   const signIn = useAuthStore((s) => s.signIn);
@@ -229,6 +229,9 @@ export default function ProUpsellModal() {
   // on auth, buying and restoring wait on the Pro store.
   // A signed-out Continue tap stays busy through sign-in AND the checkout that follows.
   const actionBusy = checkoutHandoff || (needsAccount ? authBusy : busy);
+  // Android (1.23.11): the buy tap's first try to reach Google Play failed and
+  // the app is trying again before any sheet; say so instead of a bare spinner.
+  const connectingLabel = actionBusy && connecting ? t('Connecting to Google Play…') : null;
   // Signed-out web shows the real prices before sign-in. They come from the
   // public catalogue and are only ever read; if they cannot load, `shownPlans`
   // stays empty and the wall is today's plain "Sign in with Google" button.
@@ -428,7 +431,7 @@ export default function ProUpsellModal() {
           ) : !showSingleSignedOutPlan && (
             <button className="btn primary pro-buy" onClick={() => onPrimaryAction()} disabled={actionBusy}>
               {actionBusy ? (
-                <span className="spin" />
+                connectingLabel ? <><span className="spin" />{connectingLabel}</> : <span className="spin" />
               ) : (
                 <>
                   <Sparkles className="icon" />
@@ -446,7 +449,7 @@ export default function ProUpsellModal() {
               >
                 {actionBusy ? <span className="spin" /> : <Sparkles className="icon" />}
                 {actionBusy
-                  ? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
+                  ? connectingLabel ?? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
                   : t('Continue with {plan} — {price}').replace('{plan}', t(selectedPlan.label)).replace('{price}', selectedPlan.priceLabel)}
               </button>
               {signedOutWall && (

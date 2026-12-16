@@ -336,13 +336,39 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   }
   check(billingErrorDetail(coded('9')) === 'billing_error:other' && billingErrorDetail(coded('99')) === 'billing_error:other'
     && billingErrorDetail(coded('-4')) === 'billing_error:other', 'codes Play does not define -> other');
+  // 1.23.11: a network-type failure names its step (connect, query, launch),
+  // read from the plugin's message; from the open sheet, or with no step, the
+  // plain code as before. Never Play's text.
+  {
+    const at = (op, n, debug = 'Network error jane.doe@gmail.com') => coded(String(n), `${op} failed (Play ${n} ${debug})`);
+    for (const n of [12, -1, 2, -3]) {
+      check(billingErrorDetail(at('Store connection', n)) === `billing_error:${n}:connect`, `code ${n} at connect -> billing_error:${n}:connect`);
+      check(billingErrorDetail(at('Product query', n)) === `billing_error:${n}:query`, `code ${n} at the product query -> :query`);
+      check(billingErrorDetail(at('Purchase launch', n)) === `billing_error:${n}:launch`, `code ${n} at launch -> :launch`);
+      check(billingErrorDetail(at('Purchase', n)) === `billing_error:${n}`, `code ${n} from the open sheet stays plain`);
+      check(billingErrorDetail(coded(String(n), 'no plugin step')) === `billing_error:${n}`, `code ${n} without a step stays plain`);
+    }
+    check(billingErrorDetail(coded(12, 'Product query failed (Play 12 x)')) === 'billing_error:12:query', 'a numeric 12 gets its stage too');
+    for (const n of [4, 5, 6, 7, 8, -2, 0]) {
+      check(billingErrorDetail(at('Product query', n)) === `billing_error:${n}`, `code ${n} is not network-type: no stage`);
+    }
+    check(billingErrorDetail(at('Store connection', 3, 'blocked')) === 'billing_error:3:blocked', 'code 3 keeps its reason, not a stage');
+    check(billingErrorDetail(coded('STORE_TIMEOUT', 'Timed out loading the Google Play product.')) === 'billing_error:store_timeout:query',
+      'our own product lookup timeout is the query step');
+    check(billingErrorDetail(coded('PURCHASE_TIMEOUT', 'Purchase launch failed (Play 12 x)')) === 'billing_error:timeout', 'a sheet timeout never gets a stage');
+    for (const c of ['12', '-1', '2', '-3', 'store_timeout']) for (const s of ['connect', 'query', 'launch']) {
+      check(PRO_WALL_ACTIONS.includes(`billing_error:${c}:${s}`), `allowlist has billing_error:${c}:${s}`);
+    }
+  }
   // Named codes from the plugin and src/lib/pro.ts.
   const named = {
     PURCHASE_IN_PROGRESS: 'in_progress', PRODUCT_NOT_FOUND: 'no_product', PLAN_NOT_SOLD: 'no_product',
     OFFER_NOT_FOUND: 'no_offer', PURCHASE_MISSING: 'no_purchase', PURCHASE_TIMEOUT: 'timeout', STORE_TIMEOUT: 'store_timeout',
   };
   for (const [code, slug] of Object.entries(named)) {
-    check(billingErrorDetail(coded(code, 'some message')) === `billing_error:${slug}`, `${code} -> billing_error:${slug}`);
+    // STORE_TIMEOUT is only our product lookup timing out: the query step (1.23.11).
+    const want = code === 'STORE_TIMEOUT' ? 'billing_error:store_timeout:query' : `billing_error:${slug}`;
+    check(billingErrorDetail(coded(code, 'some message')) === want, `${code} -> ${want}`);
   }
   // Unknown -> other; the message never leaks into the detail.
   check(billingErrorDetail(new Error('productId is required')) === 'billing_error:other', 'an error without a code -> other');
@@ -354,10 +380,11 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
   check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:3:blocked,billing_error:3:api_v3,billing_error:3:store_old,billing_error:3:signed_out,billing_error:3:country,billing_error:3:no_service,billing_error:3:busy,billing_error:3:empty,billing_error:3:other,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
+    ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
     ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
-    'pro_wall_action has exactly the 157 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701)');
+    'pro_wall_action has exactly the 172 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11)');
   check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> covers the same 30 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
@@ -445,7 +472,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   // A checkout the app reopens by itself after an offline failure (1.22.83) is the same tap, so it is not sent again.
   check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
   // 1.22.85: the provider's onSheet sends sheet:<same wall as buy_tap>, also for a resumed checkout (a real sheet).
-  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*\}\)/.test(body)
+  // 1.23.11: onRetrying (the "Connecting to Google Play…" label) follows it and sends nothing.
+  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*(\/\/[^\n]*\s*)?onRetrying: \(\) => \{ if \(get\(\)\.busy\) set\(\{ connecting: true \}\); \},\s*\}\)/.test(body)
     && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
 }

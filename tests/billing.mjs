@@ -26,7 +26,7 @@ const dir = mkdtempSync(join(tmpdir(), 'hdbilling-'));
 const entry = join(root, '.billing-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
-export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, retryTransient, reachedPlaySheet, notePlaySheet } from '${rootImport}/src/lib/pro.ts';
+export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, retryTransient, reachedPlaySheet, notePlaySheet, PLAY_RETRY_DELAYS_MS, PLAY_RETRY_BUDGET_MS } from '${rootImport}/src/lib/pro.ts';
 export { purchaseFailureMessage, pendingPaymentNotice } from '${rootImport}/src/store/proStore.ts';
 export { useConfirm, useToasts } from '${rootImport}/src/lib/ui.ts';
 export { isPendingProPurchase } from '${rootImport}/src/lib/playBilling.ts';
@@ -309,7 +309,7 @@ const reset = (isPro) => {
   const proProvider = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
   check('native checkout bypasses offerings and package lookup end to end',
     proProvider.includes('new DirectPlayProvider()') &&
-      proProvider.includes('PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType })') &&
+      proProvider.includes('PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType, preferCache: opts.preferCache })') &&
       proProvider.includes('PlayBilling.purchase({ productId: plan.productId, productType: plan.productType })'));
 
   // Monthly and Yearly were live in Play Console for months while the app
@@ -779,7 +779,7 @@ const reset = (isPro) => {
     let calls = 0;
     let thrown = null;
     await retryTransient(async () => { calls++; throw playError('Product query', 12); }, isTransientPlayError, noSleep).catch((e) => { thrown = e; });
-    check('retry: after the third failure the Play error itself is thrown', calls === 3 && thrown?.code === '12');
+    check('retry: after the last (fifth, 1.23.11) failure the Play error itself is thrown', calls === 5 && thrown?.code === '12');
   }
   {
     let calls = 0;
@@ -803,7 +803,72 @@ const reset = (isPro) => {
     const src = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
     check('retry: the purchase call retries only failures before the sheet',
       /const failedBeforeSheet[\s\S]{0,260}stage === 'connect' \|\| stage === 'query' \|\| stage === 'launch'/.test(src)
-      && /PlayBilling\.purchase\([^)]*\),\s*PURCHASE_TIMEOUT_MS,\s*PURCHASE_TIMEOUT,\s*\), failedBeforeSheet\)/.test(src));
+      && /PlayBilling\.purchase\([^)]*\),\s*PURCHASE_TIMEOUT_MS,\s*PURCHASE_TIMEOUT,\s*\), failedBeforeSheet, retry\)/.test(src));
+  }
+  // 1.23.11: longer tries before the sheet, one budget per tap, a "connecting" signal.
+  {
+    const { PLAY_RETRY_DELAYS_MS, PLAY_RETRY_BUDGET_MS } = mod;
+    check('retry 1.23.11: waits of 0.7, 1.5, 3 and 4 s within an 11 s budget',
+      PLAY_RETRY_DELAYS_MS.join() === '700,1500,3000,4000' && PLAY_RETRY_BUDGET_MS === 11_000);
+    // A fake clock: each failed try takes 400 ms, each wait the time it says.
+    let t = 0;
+    const waits = [];
+    let calls = 0;
+    let retries = 0;
+    const value = await retryTransient(async () => { calls++; t += 400; if (calls < 5) throw playError('Store connection', 12); return 'sheet'; },
+      isTransientPlayError, { sleep: async (ms) => { waits.push(ms); t += ms; }, now: () => t, onRetry: () => { retries++; } });
+    check('retry 1.23.11: five tries in all, with the four waits in order', value === 'sheet' && calls === 5 && waits.join() === '700,1500,3000,4000');
+    check('retry 1.23.11: onRetry is called before each wait, never for the first try', retries === 4);
+    let quick = 0;
+    await retryTransient(async () => { quick++; throw playError('Product query', 12); }, isTransientPlayError,
+      { sleep: async () => {}, onRetry: () => { throw new Error('ui broke'); } }).catch(() => {});
+    check('retry 1.23.11: an onRetry that throws does not change the tries', quick === 5);
+    // A shared start: the tap's lookup already used 10.5 s, so the purchase call is not repeated.
+    let late = 0;
+    await retryTransient(async () => { late++; throw playError('Store connection', 12); }, isTransientPlayError,
+      { sleep: async () => {}, now: () => 10_500, started: 0 }).catch(() => {});
+    check('retry 1.23.11: a budget started earlier is honoured (one budget per buy tap)', late === 1);
+    let noRetry = 0;
+    await retryTransient(async () => { throw playError('Purchase', 12); },
+      (err) => isTransientPlayError(err) && ['connect', 'query', 'launch'].includes(playFailureStage(err)),
+      { sleep: async () => {}, onRetry: () => { noRetry++; } }).catch(() => {});
+    check('retry 1.23.11: no "connecting" signal for a failure from the open sheet', noRetry === 0);
+
+    const src = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
+    check('retry 1.23.11: the lookup and the purchase call share the tap\'s budget and its onRetrying',
+      /const retry = \{ onRetry: opts\.onRetrying, started: Date\.now\(\) \};/.test(src)
+      && /\}\), isTransientPlayError, retry\);/.test(src));
+    check('cache 1.23.11: the buy tap\'s lookup asks for cached details; the wall\'s price lookup does not',
+      src.includes('this.planProduct(plan, { preferCache: true })') && src.includes('this.planProduct(plan).catch((error) =>')
+      && src.includes('preferCache: opts.preferCache'));
+
+    const plugin = readFileSync(join(root, 'android/app/src/main/java/com/homedesigner/app/PlayBillingPlugin.java'), 'utf8');
+    const purchaseBody = plugin.slice(plugin.indexOf('public void purchase(PluginCall call)'), plugin.indexOf('private void queryAndLaunch('));
+    check('plugin 1.23.11: auto service reconnection is on', /\.enableAutoServiceReconnection\(\)\s*\.build\(\)/.test(plugin));
+    check('plugin 1.23.11: details are cached for 30 min, by type and product', plugin.includes('DETAILS_MAX_AGE_MS = 30L * 60L * 1000L')
+      && plugin.includes('return billingType(productType) + ":" + productId;') && plugin.includes('cacheDetails(key, products.get(0));'));
+    check('plugin 1.23.11: purchase launches with cached details and looks up only without them',
+      /ProductDetails cached = cachedDetails\(key\);\s*if \(cached != null\) \{[\s\S]{0,160}launchPurchase\(call, generation, productId, productType, obfuscatedAccountId, cached, true\);\s*return;\s*\}\s*queryAndLaunch\(/.test(purchaseBody));
+    check('plugin 1.23.11: getProduct answers from the cache only when asked to',
+      /if \(Boolean\.TRUE\.equals\(call\.getBoolean\("preferCache", false\)\)\) \{\s*ProductDetails cached = cachedDetails/.test(plugin));
+    const launchBody = plugin.slice(plugin.indexOf('private void launchPurchase('), plugin.indexOf('private void relaunchWithFreshDetails('));
+    check('plugin 1.23.11: a stale-looking launch with cached details frees the call before one fresh lookup, posted behind Play\'s own callback',
+      /\} else if \(fromCache && mayBeStaleDetails\(code\)\) \{\s*forgetDetails\(key\);[\s\S]{0,420}if \(!clearCurrentPurchase\(call, generation\)\) return;[\s\S]{0,200}new Handler\(Looper\.getMainLooper\(\)\)\.post\(/.test(launchBody)
+      && /relaunchWithFreshDetails[\s\S]{0,800}queryAndLaunch\(call, generation, productId, productType, obfuscatedAccountId\)/.test(plugin.slice(plugin.indexOf('private void relaunchWithFreshDetails('))));
+    check('plugin 1.23.11: the fresh launch is never from the cache, so there is at most one extra lookup',
+      plugin.includes('details -> launchPurchase(call, generation, productId, productType, obfuscatedAccountId, details, false)')
+      && (plugin.match(/, true\);/g) || []).length === 1);
+    check('plugin 1.23.11: a network-type launch failure is not treated as stale (the JS side retries it)',
+      /mayBeStaleDetails\(int code\) \{\s*return code == BillingClient\.BillingResponseCode\.ITEM_UNAVAILABLE\s*\|\| code == BillingClient\.BillingResponseCode\.DEVELOPER_ERROR\s*\|\| code == BillingClient\.BillingResponseCode\.ERROR;/.test(plugin));
+    check('plugin 1.23.11: onPurchasesUpdated (entitlement path) is unchanged',
+      plugin.includes('Purchase purchase = findPurchase(purchases, requestedProduct);')
+      && plugin.includes('call.resolve(new JSObject().put("purchase", purchaseJson(purchase)));'));
+
+    const modal = readFileSync(join(root, 'src/components/ProUpsellModal.tsx'), 'utf8');
+    check('wall 1.23.11: the buy buttons say "Connecting to Google Play…" while the store retries',
+      modal.includes("const connectingLabel = actionBusy && connecting ? t('Connecting to Google Play…') : null;")
+      && modal.includes('connectingLabel ? <><span className="spin" />{connectingLabel}</> : <span className="spin" />')
+      && modal.includes("? connectingLabel ?? t('Processing {plan}"));
   }
 
   const net = purchaseFailureMessage(playError('Product query', 12), false);
@@ -818,6 +883,20 @@ const reset = (isPro) => {
   check('messages: any other error keeps its own text', purchaseFailureMessage(playError('Purchase', 7), false) === null
     && purchaseFailureMessage(new Error('Purchase cancelled.'), false) === null);
 
+  // 1.23.11: the store shows "connecting" while the provider retries, and clears it after.
+  {
+    let during = null;
+    const retrying = { ...fakeProvider(), async purchase(_plan, opts) { opts.onRetrying?.(); during = useProStore.getState().connecting; throw playError('Store connection', 12); } };
+    setProProvider(retrying);
+    useProStore.setState({ isPro: false, busy: false, connecting: false, upsellOpen: true });
+    await useProStore.getState().purchase('lifetime');
+    check('store 1.23.11: connecting is true while the provider retries before the sheet', during === true);
+    check('store 1.23.11: connecting and busy are cleared when the purchase ends', useProStore.getState().connecting === false && useProStore.getState().busy === false);
+    let plain = null;
+    setProProvider({ ...fakeProvider(), async purchase() { plain = useProStore.getState().connecting; return false; } });
+    await useProStore.getState().purchase('lifetime');
+    check('store 1.23.11: a purchase without retries never shows connecting', plain === false && useProStore.getState().connecting === false);
+  }
   // The store: a failing provider must free the button and never throw.
   const failing = { ...fakeProvider(), async purchase() { throw playError('Product query', 12); } };
   setProProvider(failing);

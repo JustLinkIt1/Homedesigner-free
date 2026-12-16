@@ -69,6 +69,11 @@ interface ProState {
    *  both finished, so the sheet does not flicker between its two layouts. */
   checkoutHandoff: boolean;
   busy: boolean;
+  /** Android only (1.23.11): true while a buy tap's first try to reach Google
+   *  Play failed and the provider is trying again before any Play sheet, so
+   *  the button can say "Connecting to Google Play…". Only ever true while
+   *  `busy` is. */
+  connecting: boolean;
   upsellFeature: ProFeature | null;
   /** Which specific wall opened the sheet (null for a direct open or a wall
    *  with no trigger key). Read it for a pro_wall_shown event. */
@@ -215,6 +220,7 @@ export const useProStore = create<ProState>((set, get) => ({
   pendingPlanID: null,
   checkoutHandoff: false,
   busy: false,
+  connecting: false,
   upsellFeature: null,
   upsellTrigger: null,
   upsellOpen: false,
@@ -332,7 +338,7 @@ export const useProStore = create<ProState>((set, get) => ({
       // Offline or store unreachable. Freeing the button is still right: a
       // spinner the user cannot dismiss is worse than one they can retry.
     }
-    set({ busy: false });
+    set({ busy: false, connecting: false });
     // The usual reason a sheet never answers: Play is holding the payment for
     // approval in the buyer's UPI or bank app. Tell them now, while they are
     // still here, not only on the next app start.
@@ -377,6 +383,8 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
+        // A try before the sheet failed and is being repeated (1.23.11).
+        onRetrying: () => { if (get().busy) set({ connecting: true }); },
       });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and
@@ -419,7 +427,7 @@ export const useProStore = create<ProState>((set, get) => ({
       }
     } finally {
       clearTimeout(slow);
-      set({ busy: false });
+      set({ busy: false, connecting: false });
     }
   },
 

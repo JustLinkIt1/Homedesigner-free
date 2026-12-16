@@ -40,8 +40,10 @@ export interface PlayPurchase {
 
 interface PlayBillingPlugin {
   connect(): Promise<{ ready: boolean }>;
-  /** `productType` defaults to a one-time product. */
-  getProduct(options: { productId: string; productType?: PlayProductType }): Promise<{ product: PlayProduct | null }>;
+  /** `productType` defaults to a one-time product. `preferCache` (1.23.11):
+   * answer from details the plugin got from Play in the last 30 min, if any,
+   * without a network lookup; plugins before 1.23.11 ignore it. */
+  getProduct(options: { productId: string; productType?: PlayProductType; preferCache?: boolean }): Promise<{ product: PlayProduct | null }>;
   purchase(options: { productId: string; productType?: PlayProductType; obfuscatedAccountId?: string }): Promise<{ purchase: PlayPurchase | null }>;
   getPurchases(): Promise<{ purchases: PlayPurchase[] }>;
   resetPurchaseFlow(): Promise<void>;

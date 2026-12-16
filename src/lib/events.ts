@@ -11,6 +11,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { APP_VERSION } from './appInfo';
 import { initFirst3D } from './first3d';
+import { playFailureStage } from './playFailure';
 
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
@@ -136,6 +137,14 @@ export function playUnavailableReason(message: unknown): PlayUnavailableReason {
   return 'other';
 }
 export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'] as const;
+/** The network-type failures (1.23.11): Play 12 NETWORK_ERROR, -1
+ * SERVICE_DISCONNECTED, 2 SERVICE_UNAVAILABLE, -3 SERVICE_TIMEOUT, and our own
+ * product lookup that timed out. These carry the step they failed at, read by
+ * playFailureStage, so the numbers say whether connecting, the product lookup
+ * or the launch of the sheet failed. Plain billing_error:<code> stays valid
+ * for older apps and for a failure from the open sheet ('purchase' stage). */
+export const PLAY_NETWORK_ERROR_CODES = ['12', '-1', '2', '-3', 'store_timeout'] as const;
+export const PLAY_NETWORK_ERROR_STAGES = ['connect', 'query', 'launch'] as const;
 /** Every value `pro_wall_shown` can carry (ProUpsellModal: trigger ?? feature ??
  * 'direct'): each ProTrigger, each ProFeature and 'direct'. A "Maybe later" tap
  * sends `later:<one of these>` (EXEC cycle 418). tests/events.mjs keeps this in
@@ -165,6 +174,8 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // Code 3 with its reason (1.22.86); plain billing_error:3 stays for older apps.
   ...PLAY_UNAVAILABLE_REASONS.map((reason) => `billing_error:3:${reason}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+  // A network-type failure with the step it failed at (1.23.11).
+  ...PLAY_NETWORK_ERROR_CODES.flatMap((code) => PLAY_NETWORK_ERROR_STAGES.map((stage) => `billing_error:${code}:${stage}`)),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
   'later:other',
   // The wall closed without a choice: backdrop or Escape (web close logging, EXEC cycle 701).
@@ -185,8 +196,9 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
  * nothing may be sent: a user cancel (code USER_CANCELED or 1, or a message
  * that says cancel) or a pending payment. Reads the error's `code`; the message
  * is used only for the cancel test and, for code 3 (BILLING_UNAVAILABLE, 1.22.86),
- * to pick one of PLAY_UNAVAILABLE_REASONS on the phone. No text from Play or the
- * product ever leaves the device.
+ * to pick one of PLAY_UNAVAILABLE_REASONS on the phone, and for a network-type
+ * failure (1.23.11) to name the step, one of PLAY_NETWORK_ERROR_STAGES. No text
+ * from Play or the product ever leaves the device.
  */
 export function billingErrorDetail(err: unknown): string | null {
   const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
@@ -197,10 +209,21 @@ export function billingErrorDetail(err: unknown): string | null {
   if (/^-?\d+$/.test(code)) {
     const n = Number(code);
     if (n === 3) return `billing_error:3:${playUnavailableReason(message)}`;
-    return (PLAY_BILLING_ERROR_CODES as readonly number[]).includes(n) ? `billing_error:${n}` : 'billing_error:other';
+    if (!(PLAY_BILLING_ERROR_CODES as readonly number[]).includes(n)) return 'billing_error:other';
+    return withNetworkStage(`billing_error:${n}`, String(n), err);
   }
   const slug = Object.prototype.hasOwnProperty.call(BILLING_ERROR_SLUG_BY_CODE, code) ? BILLING_ERROR_SLUG_BY_CODE[code] : 'other';
-  return `billing_error:${slug}`;
+  return withNetworkStage(`billing_error:${slug}`, slug, err);
+}
+
+/** `detail` plus `:<stage>` for a network-type failure before the Play sheet;
+ * `detail` alone otherwise. STORE_TIMEOUT is only ever set on the product
+ * lookup before the sheet (src/lib/pro.ts), whose own timeout message names no
+ * plugin step, so it is the 'query' step. */
+function withNetworkStage(detail: string, key: string, err: unknown): string {
+  if (!(PLAY_NETWORK_ERROR_CODES as readonly string[]).includes(key)) return detail;
+  const stage = playFailureStage(err) ?? (key === 'store_timeout' ? 'query' : null);
+  return stage && (PLAY_NETWORK_ERROR_STAGES as readonly string[]).includes(stage) ? `${detail}:${stage}` : detail;
 }
 
 const BASE = (import.meta.env.VITE_CLOUD_SYNC_URL ?? '').replace(/\/$/, '');

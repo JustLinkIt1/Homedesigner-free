@@ -69,6 +69,13 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:3:blocked', 'billing_error:3:api_v3', // 1.22.95+ (R15, EXEC cycle 664)
     'billing_error:3:store_old', 'billing_error:3:signed_out', 'billing_error:3:country', 'billing_error:3:no_service',
     'billing_error:3:busy', 'billing_error:3:empty', 'billing_error:3:other',
+    // A network-type failure with the step it failed at (1.23.11): connect,
+    // the product lookup or the sheet's launch. The plain codes stay for older apps.
+    'billing_error:12:connect', 'billing_error:12:query', 'billing_error:12:launch',
+    'billing_error:-1:connect', 'billing_error:-1:query', 'billing_error:-1:launch',
+    'billing_error:2:connect', 'billing_error:2:query', 'billing_error:2:launch',
+    'billing_error:-3:connect', 'billing_error:-3:query', 'billing_error:-3:launch',
+    'billing_error:store_timeout:connect', 'billing_error:store_timeout:query', 'billing_error:store_timeout:launch',
     // "Maybe later" on the wall, by the wall's trigger (EXEC cycle 418); lowercase,
     // because the app slugs every detail to lowercase before sending.
     'later:projects:new', 'later:projects:import', 'later:projects:sample', 'later:projects:duplicate',
