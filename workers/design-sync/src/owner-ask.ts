@@ -94,7 +94,7 @@ export async function ownerAsk(
   if (typeof parsed === 'string') return { status: 400, body: { error: parsed } };
   const now = deps.now ?? Date.now();
   const countKey = `owner/ask-count/${new Date(now).toISOString().slice(0, 10)}.json`;
-  let used = 0;
+  let used: number;
   try {
     const stored = await deps.bucket.get(countKey);
     const n = stored ? Number((JSON.parse(await stored.text()) as { n?: unknown }).n) : 0;
