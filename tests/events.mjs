@@ -104,6 +104,19 @@ check(mod.webLanding('', 'https://www.reddit.com/r/SideProject/comments/abc/', '
 check(mod.webLanding('', 'https://homedesignerapp.com/floor-plans/', 'homedesignerapp.com') === undefined, 'our own landing pages are not a source');
 check(mod.webLanding('?plan=kl1', '', 'homedesignerapp.com') === undefined, 'no tag and no referrer reports nothing');
 check(mod.webLanding('?utm_source=Bad Value!&utm_campaign=x y', '', 'h') === 'bad-value-:x-y', 'tags are slugged to the worker detail charset');
+check(mod.webLanding('?ref=G2', '', 'homedesignerapp.com') === 'ref:g2', 'a ?ref= directory link reports ref:<name>');
+check(mod.webLanding('?utm_source=youtube&ref=g2', '', 'homedesignerapp.com') === 'youtube', 'a utm tag beats ?ref=');
+{
+  const now = 1_800_000_000_000;
+  const rec = (s, r, age) => JSON.stringify({ s, r, t: now - age });
+  check(mod.siteLanding('homedesignerapp.com', rec('utm_source=youtube&utm_campaign=promo-v3', '', 1000), now) === 'youtube:promo-v3', 'the site arrival tag is read back');
+  check(mod.siteLanding('homedesignerapp.com', rec('ref=capterra', '', 1000), now) === 'ref:capterra', 'a site ?ref= arrival is read back');
+  check(mod.siteLanding('homedesignerapp.com', rec('', 'https://www.g2.com/', 1000), now) === 'ref:g2.com', 'a site referrer host is read back');
+  check(mod.siteLanding('homedesignerapp.com', rec('gclid=1', '', 1000), now) === 'google-ads', 'an ad click on the site reads google-ads');
+  check(mod.siteLanding('homedesignerapp.com', rec('utm_source=youtube', '', 31 * 86_400_000), now) === undefined, 'an arrival older than 30 days is ignored');
+  check(mod.siteLanding('homedesignerapp.com', rec('utm_source=youtube', '', -5000), now) === undefined, 'a future timestamp is ignored');
+  check(mod.siteLanding('homedesignerapp.com', 'not json', now) === undefined && mod.siteLanding('homedesignerapp.com', null, now) === undefined, 'bad or missing records report nothing');
+}
 const names = body.events.map((e) => e.event);
 check(names.join() === 'app_first_open,template_chosen,editor_opened,view_3d_opened,import_result,pro_wall_shown,pro_wall_shown,export,export,export,export', 'once-per-session steps fire once; import/pro wall/export are not deduped');
 check(body.events.slice(-4).map((e) => e.detail).join() === 'png,pdf,dxf,ifc', 'export carries its kind as the detail');

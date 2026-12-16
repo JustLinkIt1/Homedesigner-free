@@ -294,14 +294,41 @@ export function webSourceFor(dev: boolean, host: string): string {
  * host of a referrer is kept, never its path.
  */
 export function webLanding(search: string, referrer: string, ownHost: string): string | undefined {
-  const tagged = sourceFromReferrer(search.replace(/^\?/, ''));
+  const query = search.replace(/^\?/, '');
+  const tagged = sourceFromReferrer(query);
   if (tagged !== 'organic') return tagged;
+  // `?ref=g2` (directory and partner links): "ref:g2".
+  try {
+    const ref = (new URLSearchParams(query).get('ref') ?? '').trim();
+    if (ref) return slug(`ref:${ref}`, 64) || undefined;
+  } catch { /* bad query */ }
   try {
     const host = new URL(referrer).hostname.toLowerCase().replace(/^www\./, '');
     const own = ownHost.toLowerCase().replace(/^www\./, '');
     if (host && host !== own) return slug(`ref:${host}`, 64) || undefined;
   } catch { /* no or bad referrer */ }
   return undefined;
+}
+
+const SITE_LANDING_KEY = 'homedesigner.landing.v1';
+const SITE_LANDING_MAX_AGE_MS = 30 * 86_400_000;
+
+/**
+ * Where the visitor first reached the website (stored by site/assets/site-menu.js:
+ * only the tag fields and the other site's host, for 30 days). It wins over the
+ * app link's own tag, which is the site button's ("website:home-hero"), because
+ * the arrival is what YouTube, directory and email reads need (EXEC cycle 710).
+ */
+export function siteLanding(ownHost: string, raw?: string | null, now = Date.now()): string | undefined {
+  try {
+    const stored = raw === undefined ? localStorage.getItem(SITE_LANDING_KEY) : raw;
+    if (!stored) return undefined;
+    const v = JSON.parse(stored) as { s?: unknown; r?: unknown; t?: unknown };
+    if (typeof v?.t !== 'number' || !(now - v.t >= 0 && now - v.t < SITE_LANDING_MAX_AGE_MS)) return undefined;
+    return webLanding(typeof v.s === 'string' ? v.s : '', typeof v.r === 'string' ? v.r : '', ownHost);
+  } catch {
+    return undefined;
+  }
 }
 
 function readSource(): Promise<string> {
@@ -539,7 +566,9 @@ export function initEvents(): void {
     if (first) {
       let landing: string | undefined;
       try {
-        if (!Capacitor.isNativePlatform()) landing = webLanding(location.search, document.referrer, location.hostname);
+        if (!Capacitor.isNativePlatform()) {
+          landing = siteLanding(location.hostname) ?? webLanding(location.search, document.referrer, location.hostname);
+        }
       } catch { /* ignore */ }
       trackEvent('app_first_open', landing);
     }
