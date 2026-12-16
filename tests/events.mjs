@@ -115,6 +115,10 @@ check(mod.webLanding('?utm_source=youtube&ref=g2', '', 'homedesignerapp.com') ==
   check(mod.siteLanding('homedesignerapp.com', rec('gclid=1', '', 1000), now) === 'google-ads', 'an ad click on the site reads google-ads');
   check(mod.siteLanding('homedesignerapp.com', rec('utm_source=youtube', '', 31 * 86_400_000), now) === undefined, 'an arrival older than 30 days is ignored');
   check(mod.siteLanding('homedesignerapp.com', rec('utm_source=youtube', '', -5000), now) === undefined, 'a future timestamp is ignored');
+  check(mod.firstOpenLanding('website:home-hero', 'youtube:promo-v3') === 'youtube:promo-v3', 'the site arrival beats the site button tag');
+  check(mod.firstOpenLanding('seo:floor-plans', undefined) === 'seo:floor-plans', 'with no arrival the button tag stays');
+  check(mod.firstOpenLanding('youtube', 'ref:reddit.com') === 'youtube', 'an outside tag on the app link beats an older site arrival');
+  check(mod.firstOpenLanding(undefined, 'ref:g2') === 'ref:g2' && mod.firstOpenLanding(undefined, undefined) === undefined, 'an untagged app open takes the site arrival');
   check(mod.siteLanding('homedesignerapp.com', 'not json', now) === undefined && mod.siteLanding('homedesignerapp.com', null, now) === undefined, 'bad or missing records report nothing');
 }
 const names = body.events.map((e) => e.event);

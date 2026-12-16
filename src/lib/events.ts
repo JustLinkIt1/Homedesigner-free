@@ -331,6 +331,14 @@ export function siteLanding(ownHost: string, raw?: string | null, now = Date.now
   }
 }
 
+/** The app link's own landing wins when it names an outside source; the
+ *  site's buttons (`website:*`, `seo:*`) and an untagged open give way to where
+ *  the visitor reached the site. */
+export function firstOpenLanding(app: string | undefined, site: string | undefined): string | undefined {
+  if (app && !/^(website|seo)(:|$)/.test(app)) return app;
+  return site ?? app;
+}
+
 function readSource(): Promise<string> {
   if (!sourcePromise) {
     sourcePromise = (async () => {
@@ -567,7 +575,7 @@ export function initEvents(): void {
       let landing: string | undefined;
       try {
         if (!Capacitor.isNativePlatform()) {
-          landing = siteLanding(location.hostname) ?? webLanding(location.search, document.referrer, location.hostname);
+          landing = firstOpenLanding(webLanding(location.search, document.referrer, location.hostname), siteLanding(location.hostname));
         }
       } catch { /* ignore */ }
       trackEvent('app_first_open', landing);

@@ -9,8 +9,10 @@
 (() => {
   try {
     const KEY = 'homedesigner.landing.v1';
-    const old = JSON.parse(window.localStorage.getItem(KEY) || 'null');
-    if (old && Date.now() - old.t < 30 * 864e5) return;
+    let old = null;
+    try { old = JSON.parse(window.localStorage.getItem(KEY) || 'null'); } catch { /* bad record: replaced */ }
+    const age = old && typeof old.t === 'number' ? Date.now() - old.t : -1;
+    if (age >= 0 && age < 30 * 864e5) return;
     const p = new window.URLSearchParams(window.location.search);
     const keep = new window.URLSearchParams();
     for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'ref']) {
