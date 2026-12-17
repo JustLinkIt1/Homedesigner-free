@@ -240,9 +240,9 @@ const TOPICS = [
     en: {
       slug: 'floor-plan-maker',
       nav: 'Floor plans',
-      title: 'Free Floor Plan Maker — Draw House Plans Online | HomeDesigner',
+      title: 'Free Floor Plan Maker & Creator — Draw to Scale | HomeDesigner',
       description:
-        'Draw a floor plan to scale in minutes. Type exact lengths, add doors and windows, import a PDF or photo, and see it in 3D. Free on Android and in your browser.',
+        'Floor plan creator: draw a house plan to scale. Type exact lengths, add doors and windows, import a PDF or photo, and see it in 3D. Free on Android and web.',
       h1: ['Free floor plan maker', 'for house plans to scale'],
       sub: 'Sketch walls with your finger or mouse, type the exact length, and HomeDesigner works out the rooms and their areas. No drawing experience needed.',
       heroAlt: 'A furnished house floor plan with room names, areas and dimensions in the HomeDesigner editor',
@@ -278,7 +278,7 @@ const TOPICS = [
         ['Furnish and check in 3D', 'Place furniture to scale, then walk through the result.'],
       ],
       faq: [
-        ['Is the floor plan maker free?', 'Yes. You can draw, furnish and view plans in 3D for free, on Android and in the web app. HomeDesigner Pro adds several storeys, the complete catalog, PDF export, watermark-free images and unlimited saved projects.'],
+        ['Is the floor plan maker free?', 'Yes. You can draw, furnish and view plans in 3D for free, on Android and in the web app. HomeDesigner Pro adds several storeys, the complete catalog, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
         ['Can I draw a floor plan to scale?', 'Yes. Every wall has a real length. Type the measurement you want, or drag and read the live dimension. Areas are calculated for each room.'],
         ['Can I use it on a computer?', 'Yes. The web app runs in the browser with nothing to install, and it is the same editor as the Android app.'],
         ['Can I turn an existing plan into an editable one?', 'Yes. Import a PDF, image or DXF, set the scale from one measurement, and trace the walls. Clean drawings can be traced automatically.'],
@@ -849,9 +849,9 @@ const TOPICS = [
     en: {
       slug: 'room-planner',
       nav: 'Room planner',
-      title: 'Free Room Planner — Design & Furnish a Room in 3D | HomeDesigner',
+      title: 'Free Room Planner — Room Design in 2D & 3D | HomeDesigner',
       description:
-        'Plan a living room, bedroom, bathroom or office to scale. Draw the room, add furniture, pick floors and wall colours, and see it in 3D. Free on Android and web.',
+        'Room design app to plan a living room, bedroom, bathroom or office to scale. Draw the room, add furniture, pick floors and wall colours, see it in 3D. Free.',
       h1: ['Free room planner', 'to furnish any room to scale'],
       sub: 'Draw the room with its real measurements, move the furniture around until the layout works, and look at the result in 3D. For a living room, bedroom, bathroom or office.',
       heroAlt: 'A home in 3D seen from above with the roof off, showing a furnished living room, dining area and kitchen',
@@ -887,7 +887,7 @@ const TOPICS = [
         ['Look at it in 3D', 'Walk through the room and save a picture of the view.'],
       ],
       faq: [
-        ['Is the room planner free?', 'Yes. You can draw a room, furnish it and view it in 3D for free, on Android and in the web app. HomeDesigner Pro adds the complete catalog, several storeys, PDF export, watermark-free images and unlimited saved projects.'],
+        ['Is the room planner free?', 'Yes. You can draw a room, furnish it and view it in 3D for free, on Android and in the web app. HomeDesigner Pro adds the complete catalog, several storeys, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
         ['Which rooms can I plan?', 'Any room. The catalog has furniture for the living room, bedroom, bathroom, kitchen and office, as well as lighting and garden furniture.'],
         ['Is the furniture to scale?', 'Yes. The room is drawn with real measurements, and every piece of furniture has a real size that you can change, so the layout on screen matches the room.'],
         ['Do I need an account?', 'No. You can start without an account, and designs are saved on your device. Sign in with Google if you want to sync projects across devices.'],
@@ -1458,6 +1458,69 @@ const frenchSpacing = (v) => {
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, frenchSpacing(x)]));
   return v;
 };
+/**
+ * /house-design/ (EXEC, 16 Dec 2026): an English-only page in the topic layout, built
+ * like /3d-home-design/. It is not in TOPICS, so it is in no header, footer or menu;
+ * its card shows only in the "More in HomeDesigner" list of the pages in `moreOn`.
+ */
+const HOUSE_DESIGN = {
+  only: ['en'],
+  moreOn: ['floor-plan-maker', '3d-home-design'],
+  hero: { src: 'house-3d.webp', w: 1101, h: 782 },
+  shots: [
+    { src: 'plan-2d.webp', w: 1280, h: 823 },
+    { src: 'phone-3-view3d.webp', w: 720, h: 1560, phone: true },
+  ],
+  en: {
+    slug: 'house-design',
+    nav: 'House design',
+    more: ['House design app', 'Plan the whole house: draw or import the floor plan, lay out every room to scale and walk through it in 3D.'],
+    title: 'House Design App — Plan a House in 2D & 3D | HomeDesigner',
+    description:
+      'Free house design app: draw or import your house plan, lay out every room to scale, furnish it and walk through the house in 3D. On Android and in your browser.',
+    h1: ['House design app', 'from floor plan to 3D'],
+    sub: 'HomeDesigner is a free house designer for your phone and browser. Draw the plan or import the one you have, lay out every room to scale, and walk through the house in 3D.',
+    heroAlt: 'A furnished single-storey house in 3D with a deck, parasol and garden',
+    kicker: 'House design, step by step',
+    heading: 'Plan the whole house, not just one room',
+    lead: 'Start with the walls. Type exact lengths or import a PDF or photo of a plan, and HomeDesigner works out the rooms and their areas. Then add doors and windows, furnish each room, and see the house take shape in 3D.',
+    rows: [
+      {
+        alt: 'A furnished house floor plan with room names, areas and dimensions in the HomeDesigner editor',
+        h: 'Draw or import your house plan',
+        p: 'Sketch walls with your finger or mouse and type the exact length, or start from a PDF or photo of a plan you already have.',
+        list: [
+          ['To scale', 'exact wall lengths and room areas'],
+          ['Doors and windows', 'drop them into any wall'],
+          ['Sample homes', "start from a ready plan if you don't have one"],
+        ],
+      },
+      {
+        alt: '3D view of a house on a phone',
+        h: 'Design every room in 3D',
+        p: 'Furnish the living room, bedrooms, kitchen and bathroom, pick floors and wall colours, and switch to 3D with one tap to walk through the house.',
+        list: [
+          ['Dollhouse and walk-through views', 'see it from above or from inside'],
+          ['Roofs, stairs and several storeys', 'for whole-house designs (more storeys with Pro)'],
+          ['Sunlight', 'set the time of day and see the light change'],
+        ],
+      },
+    ],
+    steps: [
+      ['Draw or import the plan', 'Type wall lengths, or import a PDF or photo of your plan.'],
+      ['Lay out the rooms', 'HomeDesigner finds the rooms and shows their areas.'],
+      ['Furnish and decorate', 'Add furniture, floors and wall colours to every room.'],
+      ['Walk through it in 3D', 'Switch to 3D and save a picture of any view.'],
+    ],
+    faq: [
+      ['Is HomeDesigner a free house design app?', 'Yes. Drawing the plan, furnishing it and the 3D view are free, on Android and in the web app. Pro adds several storeys, the full catalog, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
+      ['Can I import the house plan I already have?', 'Yes. Import a PDF or a photo of the plan and HomeDesigner traces the walls for you, then adjust the lengths to match your measurements.'],
+      ['Can I design a house with more than one floor?', 'Yes, with Pro. Add upper floors and basements, connect them with stairs, and move between them in 3D.'],
+      ['Does it work on my phone?', 'Yes. HomeDesigner runs on Android and in your browser on a phone, tablet or computer.'],
+    ],
+  },
+};
+
 LANGS.fr = frenchSpacing(LANGS.fr);
 for (const topic of TOPICS) if (topic.fr) topic.fr = frenchSpacing(topic.fr);
 
@@ -1718,7 +1781,7 @@ function renderTopic(topic, code) {
     ? `<a href="${appLink}" aria-label="Edit the U-shaped kitchen in 3D">${fpImg(kitchen.images.view3d, page.heroAlt, false)}</a>`
     : img(topic.hero, page.heroAlt, interactive);
   const paths = Object.fromEntries(CODES.filter((c) => has(topic, c)).map((c) => [c, topicPath(topic, c)]));
-  const others = topicsIn(code).filter((t) => t !== topic);
+  const others = [...topicsIn(code).filter((t) => t !== topic), ...(code === 'en' && HOUSE_DESIGN.moreOn.includes(page.slug) ? [HOUSE_DESIGN] : [])];
   const jsonLd = [
     {
       '@context': 'https://schema.org',
@@ -2947,6 +3010,8 @@ for (const code of CODES) {
     written.push(topicPath(topic, code));
   }
 }
+await write(topicPath(HOUSE_DESIGN, 'en'), renderTopic(HOUSE_DESIGN, 'en'));
+written.push(topicPath(HOUSE_DESIGN, 'en'));
 if (SOLO_FOOTER_LINKS.map(([path]) => path).join() !== [UPLOAD_FREE.path, EXPORT_FREE.path].join()) throw new Error('SOLO_FOOTER_LINKS no longer matches UPLOAD_FREE / EXPORT_FREE');
 for (const [, links] of MENU_EN) for (const [label, href] of links) if (!existsSync(resolve(root, 'site', `.${href}index.html`))) throw new Error(`MENU_EN: no page at ${href} (${label})`);
 await write(UPLOAD_FREE.path, renderUploadFree());
