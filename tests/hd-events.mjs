@@ -172,13 +172,15 @@ try {
     ...wallFrom.map((f) => `sheet:${f.toLowerCase()}`), 'sheet:other',
     // 1.22.86: code 3 (BILLING_UNAVAILABLE) with a fixed reason picked on the phone (blocked, api_v3: 1.22.95).
     ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
+    // 1.23.11: a network-type failure with its step.
+    ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
   ];
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 157 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 172 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 157 details are more than one install may send in a day (60): use three.
+    // 172 details are more than one install may send in a day (60): use three.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {
@@ -190,6 +192,8 @@ try {
   await bad({ ...good, events: [{ event: 'pro_wall_action' }] }, 'pro_wall_action without a detail is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:1' }] }, 'pro_wall_action never accepts a cancel (Play code 1)');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:9' }] }, 'pro_wall_action with an undefined Play code is rejected');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:12:purchase' }] }, 'pro_wall_action has no stage for a failure from the open sheet');
+  await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:4:query' }] }, 'pro_wall_action has a stage only for the network-type codes');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'pro_lifetime' }] }, 'pro_wall_action carrying a product id is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'later:lifetime' }] }, 'pro_wall_action later with an unknown wall is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'GPA.3345-1234-5678-90123' }] }, 'pro_wall_action carrying an order id is rejected');

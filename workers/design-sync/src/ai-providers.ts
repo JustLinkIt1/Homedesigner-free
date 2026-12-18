@@ -183,3 +183,51 @@ export function planFailureLabel(error: unknown): PlanFailureLabel {
   if (message.startsWith('The AI planner returned a layout that does not work')) return 'bad_layout';
   return 'other';
 }
+
+/** One turn of a plain-text conversation (the owner dashboard's Ask box). */
+export interface ClaudeTextTurn { role: 'user' | 'assistant'; text: string }
+
+/**
+ * A plain-text answer for the owner dashboard's Ask box (owner-ask.ts). Not
+ * metered: only the owner can reach it. Unlike the customer features above,
+ * refusals fall back server-side ("default" routing), because nothing here is
+ * priced in points; the owner just gets an answer.
+ */
+export async function claudeText(
+  apiKey: string,
+  request: { system: string; messages: ClaudeTextTurn[]; maxTokens?: number; timeoutMs?: number },
+): Promise<string> {
+  const client = new Anthropic({ apiKey, maxRetries: 1, timeout: request.timeoutMs ?? 100_000 });
+  let response: Anthropic.Beta.BetaMessage;
+  try {
+    response = await client.beta.messages.create({
+      model: CLAUDE_MODEL,
+      max_tokens: request.maxTokens ?? 16_000,
+      system: request.system,
+      // Thinking is always on for this model; effort sets how hard it thinks.
+      output_config: { effort: 'high' },
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      messages: request.messages.map((m) => ({ role: m.role, content: m.text })),
+    });
+  } catch (error) {
+    if (error instanceof Anthropic.RateLimitError) throw new Error('Claude is busy right now. Try again in a minute.', { cause: error });
+    if (error instanceof Anthropic.AuthenticationError || error instanceof Anthropic.PermissionDeniedError) {
+      console.error('Claude credentials were rejected', error.status);
+      throw new Error('The server\'s Claude key was rejected.', { cause: error });
+    }
+    if (error instanceof Anthropic.APIError) {
+      console.error('Claude request failed', error.status, error.message);
+      throw new Error('Claude could not answer. Try again.', { cause: error });
+    }
+    throw new Error('Claude could not be reached. Try again.', { cause: error });
+  }
+  if (response.stop_reason === 'refusal') throw new Error('Claude declined to answer that question.');
+  const text = response.content
+    .filter((block): block is Anthropic.Beta.BetaTextBlock => block.type === 'text')
+    .map((block) => block.text)
+    .join('\n')
+    .trim();
+  if (!text) throw new Error('Claude returned an empty answer. Try again.');
+  return response.stop_reason === 'max_tokens' ? `${text}\n\n(The answer was cut off; ask for the rest.)` : text;
+}

@@ -19,7 +19,7 @@ import {
   describePlan, planImageBase64, reviewFocus, reviewPrompt, roomLabels, speechLanguage,
   tourPrompt, validVoiceId, validateReview, validateTourScript,
 } from './ai-advisor';
-import { claudeJson, elevenLabsSpeech, planFailureLabel, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
+import { claudeJson, claudeText, elevenLabsSpeech, planFailureLabel, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
 import {
   MAX_PREVIOUS_PLAN_CHARS, PLAN_MAX_TOKENS, PLAN_SCHEMA, compilePlan, planBrief, planChange, planPrompt,
   sanitizePlan, type PlanSource,
@@ -32,6 +32,8 @@ import { stripeSignatureValid } from './stripe';
 import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
+import { ownerDashboard, ownerSnapshotUpload } from './owner';
+import { ownerAsk } from './owner-ask';
 import {
   UNSUBSCRIBE_HEADERS, eraseEmailConsent, getEmailConsent, postEmailConsent,
   unsubscribeLinkPage, unsubscribeOneClick,
@@ -96,6 +98,12 @@ interface Env {
    *  with `wrangler secret put` and never rotated: changing it kills every link
    *  already sent. Absent means the unsubscribe routes answer 503. */
   UNSUBSCRIBE_SECRET?: string;
+  /** Owner dashboard (src/owner.ts): verified Google emails, comma-separated.
+   *  Unset or empty means nobody, and /v1/owner/dashboard is a plain 404. */
+  OWNER_EMAILS?: string;
+  /** HMAC key the owner's PC signs sales snapshots with (tools/owner-snapshot.py).
+   *  Unset (or under 32 characters) means /v1/owner/snapshot is a plain 404. */
+  OWNER_SNAPSHOT_SECRET?: string;
 }
 
 interface AuthIdentity {
@@ -2260,6 +2268,43 @@ export default {
           headers: { ...UNSUBSCRIBE_HEADERS, 'Content-Type': 'text/plain; charset=utf-8' },
         });
       }
+    }
+
+    // Owner dashboard (src/owner.ts). Matched before authenticate() so every
+    // failure -- no token, bad token, unverified or unlisted email, bad
+    // signature, stale timestamp, oversized body -- answers the same 404 body
+    // and headers as an unknown route, and no 401/403/429 hints the route exists.
+    if (url.pathname === '/v1/owner/dashboard' || url.pathname === '/v1/owner/snapshot' || url.pathname === '/v1/owner/ask') {
+      const notFound = () => json(request, { error: 'Not found' }, 404);
+      try {
+        if (request.method === 'GET' && url.pathname === '/v1/owner/dashboard') {
+          const body = await ownerDashboard(request, {
+            authenticate: (req) => authenticate(req, env),
+            ownerEmails: env.OWNER_EMAILS,
+            db: env.COMMUNITY,
+            bucket: env.USER_DATA,
+          });
+          return body ? json(request, body) : notFound();
+        }
+        if (request.method === 'POST' && url.pathname === '/v1/owner/ask') {
+          const apiKey = env.ANTHROPIC_API_KEY;
+          const result = await ownerAsk(request, {
+            authenticate: (req) => authenticate(req, env),
+            ownerEmails: env.OWNER_EMAILS,
+            db: env.COMMUNITY,
+            bucket: env.USER_DATA,
+            ask: apiKey ? (system, messages) => claudeText(apiKey, { system, messages }) : null,
+          });
+          return result ? json(request, result.body, result.status) : notFound();
+        }
+        if (request.method === 'POST' && url.pathname === '/v1/owner/snapshot') {
+          const stored = await ownerSnapshotUpload(request, { secret: env.OWNER_SNAPSHOT_SECRET, bucket: env.USER_DATA });
+          return stored ? json(request, { ok: true }) : notFound();
+        }
+      } catch {
+        return notFound();
+      }
+      return notFound();
     }
 
     // A shared plan is opened by whoever holds its link, signed in or not: the
