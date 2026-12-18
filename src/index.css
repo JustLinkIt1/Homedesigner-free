@@ -7297,6 +7297,14 @@ input[type='checkbox']:disabled {
   .hs-pro-btn.has-price .pro-entry-price { font-size: 11.5px; font-weight: 720; opacity: 0.82; }
 }
 .pro-chip, .toolbar-pro { white-space: nowrap; flex-shrink: 0; }
+/* The editor canvas chip does the same on a narrow phone: price under "Pro",
+   so a long price never runs under the floor picker beside it. */
+@media (max-width: 400px) {
+  .pro-chip.has-price { padding: 0 13px 0 11px; }
+  .pro-chip.has-price > span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.05; }
+  .pro-chip.has-price .pro-entry-sep { display: none; }
+  .pro-chip.has-price .pro-entry-price { font-size: 10.5px; font-weight: 720; opacity: 0.82; }
+}
 /* Last resort for a long price string: the name ellipsises, it is never overdrawn. */
 .hs-brand > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hs .account-btn { width: var(--tap); height: var(--tap); border-radius: 12px; background: var(--surface); }

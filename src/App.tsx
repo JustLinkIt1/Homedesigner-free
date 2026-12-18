@@ -1250,8 +1250,8 @@ export default function App() {
           {/* Phones: the one standing way into Pro from inside the editor. The
               toolbar scrolls there, so it lives on the canvas corner instead. */}
           {!isPro && !walkMode && !drawing && !nudge3d && (
-            <button className="pro-chip" onClick={() => useProStore.getState().openUpsell()} aria-label={proPrice ? `${t('Unlock Pro')} — ${proPrice}` : t('Unlock Pro')}>
-              <Crown className="icon" /> <span>{proPrice ? `Pro · ${proPrice}` : 'Pro'}</span>
+            <button className={`pro-chip${proPrice ? ' has-price' : ''}`} onClick={() => useProStore.getState().openUpsell()} aria-label={proPrice ? `${t('Unlock Pro')} — ${proPrice}` : t('Unlock Pro')}>
+              <Crown className="icon" /> <span>{proPrice ? <>Pro<span className="pro-entry-sep"> · </span><span className="pro-entry-price">{proPrice}</span></> : 'Pro'}</span>
             </button>
           )}
         </div>
