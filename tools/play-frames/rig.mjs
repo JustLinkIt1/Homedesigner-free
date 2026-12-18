@@ -6,6 +6,8 @@
 // set up exactly and reproducibly: which sample, which camera, which panel.
 //
 //   APP_ROOT   checkout to shoot (default: ../hd-account-deletion = 1.22.44)
+//   LANG_UI    UI language: en (default), de, es, pt. Sets the app's own language
+//              setting (homedesigner.lang.v1). pt-BR uses 'pt'; the app has one Portuguese.
 //   CAPTURE_SW=1  force software GL (slow; for machines without a GPU)
 
 import { spawn } from 'node:child_process';
@@ -25,7 +27,10 @@ export const APP_VERSION = JSON.parse(readFileSync(join(APP_ROOT, 'package.json'
 // that spill out of the button.
 export const VIEWPORT = process.env.VIEWPORT ? JSON.parse(process.env.VIEWPORT) : { width: 450, height: 800 };
 export const SCALE = 2;
-const PORT = 4611;
+export const LANG_UI = process.env.LANG_UI || 'en';
+const BROWSER_LOCALE = { en: 'en-GB', de: 'de-DE', es: 'es-ES', pt: 'pt-BR' }[LANG_UI];
+if (!BROWSER_LOCALE) throw new Error(`LANG_UI must be en, de, es or pt, got ${LANG_UI}`);
+const PORT = Number(process.env.PORT || 4611);
 export const BASE = `http://localhost:${PORT}/`;
 
 export async function startRig() {
@@ -55,16 +60,16 @@ export async function startRig() {
 }
 
 /** A fresh phone context: no intro, no tour, no nudges, EN-GB, quality High. */
-export async function newPhone(browser) {
+export async function newPhone(browser, opts = {}) {
   const ctx = await browser.newContext({
-    viewport: VIEWPORT,
+    viewport: opts.viewport || VIEWPORT,
     deviceScaleFactor: SCALE,
     isMobile: true,
     hasTouch: true,
-    locale: 'en-GB',
+    locale: BROWSER_LOCALE,
     reducedMotion: 'reduce',
   });
-  await ctx.addInitScript((theme) => {
+  await ctx.addInitScript(({ theme, lang }) => {
     try {
       localStorage.setItem('hd-intro-enabled', '0');
       localStorage.setItem('hd-intro-first-played', '1');
@@ -75,8 +80,9 @@ export async function newPhone(browser) {
       // headless desktop Chromium pretending to be a phone unpredictably.
       localStorage.setItem('hd-quality', 'high');
       if (theme) localStorage.setItem('homedesigner.theme.v1', theme);
+      localStorage.setItem('homedesigner.lang.v1', lang);
     } catch { /* ignore */ }
-  }, process.env.THEME || null);
+  }, { theme: process.env.THEME || opts.theme || null, lang: LANG_UI });
   const page = await ctx.newPage();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));

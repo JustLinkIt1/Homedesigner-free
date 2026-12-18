@@ -1,0 +1,56 @@
+// Ad-hoc look at the free app at the promo viewports (stills into promo-work).
+import { join } from 'node:path';
+import { startRig, newPhone, WORK, BASE, APP_VERSION, APP_ROOT } from './rigx.mjs';
+import { openSample, to3d } from '../play-frames/lib.mjs';
+const { browser, stop } = await startRig();
+console.log('explore', APP_VERSION, APP_ROOT);
+const { page, errors } = await newPhone(browser);
+const shot = (n) => page.screenshot({ path: join(WORK, `x-${n}.png`) });
+try {
+  await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 120000 });
+  await page.waitForSelector('.tpl-card', { timeout: 120000 });
+  await page.waitForTimeout(6000); // vite may re-optimise and reload once
+  await page.waitForSelector('.tpl-card', { timeout: 120000 });
+  console.log('cards', await page.locator('.tpl-card').allTextContents());
+  await page.locator('.tpl-card', { hasText: 'Start from scratch' }).click();
+  await page.waitForSelector('.toolbar');
+  await page.waitForTimeout(1500);
+  await shot('blank');
+  console.log('tabs', await page.locator('.mobile-tabs button').allTextContents());
+  console.log('prochip', JSON.stringify(await page.locator('.pro-chip').boundingBox().catch(() => null)));
+  console.log('import', JSON.stringify(await page.locator('.import-btn').boundingBox().catch(() => null)));
+  await page.locator('.mobile-tabs button', { hasText: 'Build' }).dispatchEvent('click');
+  await page.waitForTimeout(800);
+  await shot('build');
+  console.log('dock', await page.locator('.dock-btn').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label'))));
+  await page.locator('.mobile-tabs button', { hasText: 'Build' }).dispatchEvent('click');
+  await page.locator('.mobile-tabs button', { hasText: 'Objects' }).dispatchEvent('click');
+  await page.waitForTimeout(900);
+  console.log('chips', await page.locator('.cat-chips button').allTextContents());
+  await page.locator('.cat-chips button', { hasText: 'Kitchen' }).first().click();
+  await page.waitForTimeout(700);
+  console.log('items', (await page.locator('.cat-item').evaluateAll((els) => els.map((e) => e.getAttribute('aria-label') + '|' + e.className + '|' + e.innerText.replace(/\n/g, '/')))).join(' ;; '));
+  await shot('catalog-kitchen');
+  await page.locator('.cat-item .cat-item-select[aria-label="Base Cabinet"]').first().click();
+  await page.waitForTimeout(1200);
+  await shot('catalog-preview');
+  await page.locator('.catalog-place').click();
+  await page.waitForTimeout(1000);
+  await shot('pending');
+  const vp = page.viewportSize();
+  await page.mouse.click(vp.width / 2, vp.height / 2);
+  await page.waitForTimeout(900);
+  await shot('placed');
+  console.log('state', await page.evaluate(() => { const s = window.useDesign.getState(); return JSON.stringify({ pending: s.pendingFurnitureType, n: s.furniture.length, f: s.furniture.map((f) => [f.type, f.position, f.rotation]), keys: Object.keys(s).filter((k) => /view|pan|zoom|pending|walk|tool/i.test(k)) }); }));
+  await page.mouse.click(vp.width / 2 + 60, vp.height / 2);
+  await page.waitForTimeout(900);
+  await shot('placed2');
+  console.log('n after 2nd tap', await page.evaluate(() => window.useDesign.getState().furniture.length));
+  await openSample(page, 'Sunlit open-plan home');
+  await shot('sample2d');
+  await to3d(page, 12000);
+  await shot('sample3d');
+  console.log('3d buttons', await page.locator('button:visible').evaluateAll((els) => els.map((e) => (e.getAttribute('aria-label') || e.innerText || '').trim().slice(0, 24) + '.' + e.className.split(' ')[0]).join(' | ')));
+} catch (e) { console.log('FAILED', String(e).split('\n')[0]); await shot('FAILED'); }
+console.log('errors', JSON.stringify(errors));
+await stop();

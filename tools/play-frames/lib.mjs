@@ -1,10 +1,31 @@
 // Frame helpers shared by frames.mjs (and by ad-hoc exploration).
 import { BASE } from './rig.mjs';
 
-export async function openSample(page, title) {
+/** The app's own translation of an English source string, in the language the
+ *  page is showing (src/lib/i18n.ts, the same module instance as the app: the
+ *  dev server serves it at this URL). Unknown strings come back in English. */
+export const tr = (page, s) => page.evaluate(async (s) => (await import('/src/lib/i18n.ts')).t(s), s);
+export const uiLang = (page) => page.evaluate(async () => ({ lang: (await import('/src/lib/i18n.ts')).useLang.getState().lang, html: document.documentElement.lang }));
+
+/** Visible text inside the captured area, one string per text node. */
+export const visibleText = (page, cropTop = 0) => page.evaluate((cropTop) => {
+  const out = [];
+  const tw = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+  for (let n = tw.nextNode(); n; n = tw.nextNode()) {
+    const el = n.parentElement; const s = n.textContent.trim();
+    if (!el || !s || el.closest('script,style')) continue;
+    const r = el.getBoundingClientRect(); const st = getComputedStyle(el);
+    if (r.width > 0 && r.height > 0 && st.display !== 'none' && st.visibility !== 'hidden' && r.bottom > cropTop && r.top < innerHeight && r.right > 0 && r.left < innerWidth) out.push(s);
+  }
+  return out;
+}, cropTop);
+
+export async function openSample(page, enTitle) {
   await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 120000 });
   await page.waitForSelector('.tpl-card', { timeout: 120000 });
   await page.waitForTimeout(800);
+  const title = await tr(page, enTitle);
+  console.log('ui', JSON.stringify(await uiLang(page)), 'sample', title);
   await page.locator('.tpl-card', { hasText: title }).first().click();
   await page.waitForSelector('.toolbar');
   await ownPro(page);

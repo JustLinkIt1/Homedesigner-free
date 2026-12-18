@@ -1,0 +1,27 @@
+import { startRig, newPhone, BASE, APP_VERSION } from './rig.mjs';
+import { mkdirSync } from 'node:fs';
+const out = process.argv[2]; mkdirSync(out, { recursive: true });
+const { browser, stop } = await startRig();
+const { page, errors } = await newPhone(browser);
+await page.goto(BASE, { waitUntil: 'domcontentloaded', timeout: 120000 });
+await page.waitForSelector('.tpl-card', { timeout: 120000 });
+await page.waitForTimeout(1500);
+console.log('version', APP_VERSION, await page.evaluate(() => {
+  const c = document.createElement('canvas'); const gl = c.getContext('webgl2');
+  const e = gl && gl.getExtension('WEBGL_debug_renderer_info');
+  return { r: gl && e ? gl.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'none', cores: navigator.hardwareConcurrency, seams: [typeof window.useDesign, typeof window.useProStore] };
+}));
+await page.screenshot({ path: out + '/p0-home.png' });
+console.log(await page.locator('.tpl-card .tpl-title').allTextContents());
+await page.locator('.tpl-card', { hasText: 'Sunlit open-plan home' }).click();
+await page.waitForSelector('.toolbar'); await page.waitForTimeout(2500);
+await page.screenshot({ path: out + '/p1-2d.png' });
+await page.evaluate(() => window.useProStore.setState({ isPro: true }));
+await page.click('.view-toggle button:nth-child(2)');
+const t0 = Date.now();
+await page.waitForFunction(() => !!window.__r3f, null, { timeout: 120000 });
+await page.waitForTimeout(8000);
+await page.screenshot({ path: out + '/p2-3d.png', timeout: 120000 });
+console.log('3d ms', Date.now() - t0, await page.evaluate(() => { const s = window.__r3f(); return { cam: s.camera.position.toArray(), tgt: s.controls?.target?.toArray?.(), dpr: s.viewport.dpr, isPro: window.useProStore.getState().isPro, d: (({view,dollhouse,sunTime,lightsOn,street})=>({view,dollhouse,sunTime,lightsOn,street}))(window.useDesign.getState()) }; }));
+console.log('errors', errors);
+await stop(); process.exit(0);
