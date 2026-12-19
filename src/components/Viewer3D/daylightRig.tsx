@@ -135,7 +135,12 @@ export function StudioEnvironment({ day, envResolution, gain }: { day: number; e
 const SITE_GRASS = '#526b3c';
 /** Metres. Runs past the camera's far plane, so the lawn always reaches full
  *  fog (the sky's horizon colour) and never ends in a visible edge. */
-export const GROUND_SIZE = 2400;
+const GROUND_SIZE = 2400;
+
+// A single horizon-sized quad can lose enough depth precision after clipping
+// to draw grass through the floors 12 mm above it (Spanish courtyard orbit).
+// Keep the lawn in one draw call, with smaller triangles in both views.
+export const LAWN_GEOMETRY: [number, number, number, number] = [GROUND_SIZE, GROUND_SIZE, 32, 32];
 
 /** Textures for the lawn the plot sits in: a fine grass tile and a broad
  *  light/dark drift over it (37 m, deliberately not a multiple of the 4 m tile). */
