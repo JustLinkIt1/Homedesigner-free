@@ -16,6 +16,9 @@
     localStorage.setItem('hd-quality', 'high');
     localStorage.setItem('homedesigner.seen3d.v1', '1');
     localStorage.setItem('homedesigner.theme.v1', 'light');
+    // The app shows the Pro wall once, on the first exit from 3D (src/lib/exit3dWall.ts).
+    // The 2D step below is such an exit, so mark it shown or 03/04 capture the wall.
+    localStorage.setItem('homedesigner.exit3dWall.v1', 'shown');
   }
   sessionStorage.setItem('hd-intro-seen', '1');
   function beacon(path) {
@@ -82,7 +85,11 @@
       var box = document.querySelector('.konvajs-content').getBoundingClientRect();
       var W = 1800, D = 1500, m = 150, z = box.width / (W + 2 * m), cy = box.height * 0.47;
       design().setViewport({ x: m * z, y: cy - (D / 2) * z }, z);
-      clean(); await sleep(1500); await shot('03-plan2d');
+      clean(); await sleep(1500);
+      // iPad 13" captured the canvas painted only to y=1380 of 2752 px (11 Dec); log the sizes to find out why.
+      var wrap = document.querySelector('.konvajs-content').parentElement;
+      await log('2d sizes stage=' + Math.round(box.width) + 'x' + Math.round(box.height) + ' wrap=' + wrap.clientWidth + 'x' + wrap.clientHeight + ' inner=' + innerWidth + 'x' + innerHeight + ' dpr=' + devicePixelRatio + ' canvas=' + Array.prototype.map.call(document.querySelectorAll('.konvajs-content canvas'), function (c) { return c.width + 'x' + c.height; }).join(','));
+      await shot('03-plan2d');
     });
     await tryStep('objects', async function () {
       var tab = document.querySelectorAll('.mobile-tabs button')[1];
@@ -102,7 +109,7 @@
     await tryStep('doll', async function () { sun(15, true); orbit(25, 52, 34, [9, 0, 8.5]); clean(); hidePucks(); await sleep(5000); await shot('05-3d-doll'); });
     await tryStep('aerial', async function () { sun(15, false); orbit(25, 30, 40, [9, 1, 8.5]); clean(); hidePucks(); await sleep(5000); await shot('06-3d-aerial'); });
     await tryStep('render', async function () {
-      var b = Array.prototype.find.call(document.querySelectorAll('.render-btn'), function (x) { return x.offsetParent !== null; });
+      var b = Array.prototype.find.call(document.querySelectorAll('.render-btn[aria-haspopup="menu"]'), function (x) { return x.offsetParent !== null; }); // not the Objects button, which shares .render-btn
       b.click(); await sleep(2500); await shot('07-render-menu');
     });
   }
