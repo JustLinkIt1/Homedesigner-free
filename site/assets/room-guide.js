@@ -8,7 +8,7 @@ import { initial, encodeRoom } from './room-layout.js';
   const choices = tool.querySelectorAll('[data-value]');
   const horizontal = tool.dataset.axis === 'x';
   const open = tool.closest('section').querySelector('.ctas a');
-  open.textContent = 'Open this layout in 3D →';
+  open.textContent = tool.dataset.openLabel || 'Open this layout in 3D →';
   function draw() {
     const gap = Number(input.value);
     open.hash = 'room=' + encodeRoom(initial(horizontal ? 'bedroom' : 'living', true, gap));

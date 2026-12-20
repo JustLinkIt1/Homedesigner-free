@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DXF 평면도 3D 변환, 무료 | HomeDesigner</title>
+  <meta name="description" content="DXF나 DWG 평면도를 브라우저에서, DXF는 Android 앱에서 가져오세요. 벽, 문, 방 이름을 읽어 3D로 둘러봅니다." />
+  <link rel="canonical" href="https://homedesignerapp.com/ko/dxf-to-3d/" />
+  <link rel="alternate" hreflang="en" href="https://homedesignerapp.com/dxf-to-3d/" />
+  <link rel="alternate" hreflang="de" href="https://homedesignerapp.com/de/dxf-in-3d/" />
+  <link rel="alternate" hreflang="fr" href="https://homedesignerapp.com/fr/plan-dxf-en-3d/" />
+  <link rel="alternate" hreflang="es" href="https://homedesignerapp.com/es/dxf-a-3d/" />
+  <link rel="alternate" hreflang="pt-BR" href="https://homedesignerapp.com/pt/dxf-para-3d/" />
+  <link rel="alternate" hreflang="it" href="https://homedesignerapp.com/it/dxf-in-3d/" />
+  <link rel="alternate" hreflang="nl" href="https://homedesignerapp.com/nl/dxf-naar-3d/" />
+  <link rel="alternate" hreflang="pl" href="https://homedesignerapp.com/pl/rzut-dxf-do-3d/" />
+  <link rel="alternate" hreflang="tr" href="https://homedesignerapp.com/tr/dxf-kat-plani-3d/" />
+  <link rel="alternate" hreflang="ru" href="https://homedesignerapp.com/ru/dxf-planirovka-v-3d/" />
+  <link rel="alternate" hreflang="ja" href="https://homedesignerapp.com/ja/dxf-to-3d/" />
+  <link rel="alternate" hreflang="ko" href="https://homedesignerapp.com/ko/dxf-to-3d/" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://homedesignerapp.com/zh-tw/dxf-to-3d/" />
+  <link rel="alternate" hreflang="x-default" href="https://homedesignerapp.com/dxf-to-3d/" />
+  <link rel="icon" type="image/png" href="/assets/brand-icon.png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HomeDesigner" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:title" content="DXF 평면도 3D 변환, 무료 | HomeDesigner" />
+  <meta property="og:description" content="DXF나 DWG 평면도를 브라우저에서, DXF는 Android 앱에서 가져오세요. 벽, 문, 방 이름을 읽어 3D로 둘러봅니다." />
+  <meta property="og:url" content="https://homedesignerapp.com/ko/dxf-to-3d/" />
+  <meta property="og:image" content="https://homedesignerapp.com/assets/og-banner.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0a0d14" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/site-menu.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HomeDesigner","item":"https://homedesignerapp.com/ko/"},{"@type":"ListItem","position":2,"name":"DXF 3D 변환","item":"https://homedesignerapp.com/ko/dxf-to-3d/"}]}</script>
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"FAQPage","inLanguage":"ko","mainEntity":[{"@type":"Question","name":"DXF 가져오기는 무료인가요?","acceptedAnswer":{"@type":"Answer","text":"네. 가져오기는 크레딧을 쓰지 않고 내 기기에서 실행됩니다. 첫 프로젝트는 어떤 방법으로 시작하든 무료입니다. 두 번째 프로젝트에는 HomeDesigner Pro가 필요하며, Pro에서는 PDF와 DXF 내보내기도 쓸 수 있습니다."}},{"@type":"Question","name":"DWG 파일도 가져올 수 있나요?","acceptedAnswer":{"@type":"Answer","text":"네. HomeDesigner가 브라우저에서 DWG를 DXF로 변환한 뒤 가져옵니다. 변환되지 않는 파일은 CAD 프로그램에서 DXF로 저장해 그 파일을 가져오세요."}},{"@type":"Question","name":"도면의 무엇이 가져와지나요?","acceptedAnswer":{"@type":"Answer","text":"선, 폴리선, 호, 원, 블록, 그리고 방 이름용 텍스트입니다. 스플라인, 해치, 치수 객체, 3D 객체는 제외됩니다. HomeDesigner는 2D 평면도를 만들고 벽을 표준 높이로 세웁니다."}},{"@type":"Question","name":"Android에서도 되나요?","acceptedAnswer":{"@type":"Answer","text":"네. Android 앱에도 웹 앱과 같은 가져오기 기능이 있습니다. 휴대폰의 파일에서 고르세요. 브라우저에서는 끌어다 놓아도 됩니다."}}]}</script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <details class="site-menu">
+        <summary aria-label="메뉴" title="메뉴"><svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></summary>
+        <nav class="site-menu-panel" aria-label="메뉴">
+          <a class="site-menu-cta" href="/app/">웹 앱 열기</a>
+          <h2>설계 도구</h2>
+          <a href="/ko/floor-plan/">평면도 그리기</a>
+          <a href="/ko/3d-house-design/">3D 집 설계</a>
+          <a href="/ko/kitchen-planner/">주방 설계</a>
+          <a href="/ko/room-planner/">방 꾸미기</a>
+          <a href="/ko/bedroom-planner/">침실 배치 도구</a>
+          <a href="/ko/living-room-layout/">거실 배치</a>
+          <a href="/ko/ai-floor-plan/">AI 평면도</a>
+          <h2>도면과 아이디어</h2>
+          <a href="/ko/floor-plans/">주택 설계도</a>
+          <a href="/ko/kitchen-layouts/">주방 배치</a>
+          <a href="/ko/compare/">평면도 앱 비교</a>
+          <h2>가져오기와 내보내기</h2>
+          <a href="/ko/upload-floor-plan-free/">평면도 업로드</a>
+          <a href="/ko/pdf-floor-plan-to-3d/">PDF 평면도 3D 변환</a>
+          <a href="/ko/dxf-to-3d/">DXF 3D 변환</a>
+          <a href="/ko/dwg-to-3d/">DWG 3D 변환</a>
+          <a href="/ko/floor-plan-export-free/">평면도 이미지로 내보내기</a>
+          <h2>HomeDesigner</h2>
+          <a href="/ko/">홈</a>
+          <a href="/buy/">Pro</a>
+          <a href="/community/">Community</a>
+          <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dxf-to-3d%26utm_campaign%3Dko-dxf-to-3d" target="_blank" rel="noopener">Google Play</a>
+          <a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener">App Store</a>
+          <h2>언어</h2>
+          <div class="site-menu-langs"><a href="/" hreflang="en" lang="en">English</a><a href="/de/" hreflang="de" lang="de">Deutsch</a><a href="/fr/" hreflang="fr" lang="fr">Français</a><a href="/es/" hreflang="es" lang="es">Español</a><a href="/pt/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a href="/it/" hreflang="it" lang="it">Italiano</a><a href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a href="/pl/" hreflang="pl" lang="pl">Polski</a><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a href="/ru/" hreflang="ru" lang="ru">Русский</a><a href="/ja/" hreflang="ja" lang="ja">日本語</a><a href="/ko/" hreflang="ko" lang="ko">한국어</a><a href="/zh-tw/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></div>
+        </nav>
+      </details>
+      <script src="/assets/site-menu.js" defer></script>
+      <a class="logo" href="/ko/"><img src="/assets/brand-icon.png" alt="" width="32" height="32" />HomeDesigner</a>
+      <nav class="links">
+        <a href="/ko/floor-plan/">평면도</a>
+        <a href="/ko/3d-house-design/">3D 설계</a>
+        <a href="/ko/kitchen-planner/">주방 설계</a>
+        <a href="/ko/room-planner/">방 꾸미기</a>
+        <a href="/ko/ai-floor-plan/">AI 설계</a>
+        <a href="/ko/dxf-to-3d/" aria-current="page">DXF 3D 변환</a>
+        <a href="/buy/">Pro</a>
+      </nav>
+      <span class="spacer"></span>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dxf-to-3d%26utm_campaign%3Dko-dxf-to-3d" target="_blank" rel="noopener">Google Play에서 받기</a>
+      <a class="btn primary" href="/app/">웹 앱 열기</a>
+    </div>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="wrap">
+        <p class="crumbs"><a href="/ko/">HomeDesigner</a> › DXF 3D 변환</p>
+        <h1>DXF 평면도 3D 변환<br /><span class="accent">무료, 브라우저에서</span></h1>
+        <p class="sub">CAD 앱의 DXF를 가져오면 HomeDesigner가 선을 실제 벽, 문, 방으로 바꿉니다. 한 번 누르면 3D로 걸어 볼 수 있습니다.</p>
+        <div class="ctas">
+          <span class="stores"><a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dxf-to-3d%26utm_campaign%3Dko-dxf-to-3d" target="_blank" rel="noopener" aria-label="Google Play에서 HomeDesigner 받기"><img class="play-badge" src="/assets/google-play-badge.png" alt="Google Play에서 받기" width="734" height="219" /></a><a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener" aria-label="App Store에서 HomeDesigner 다운로드"><img class="app-store-badge" src="/assets/app-store-badge.svg" alt="App Store에서 다운로드" width="120" height="40" /></a></span>
+          <a class="btn primary" href="/app/?utm_source=seo&amp;utm_campaign=dxf-to-3d-ko&amp;start=import">브라우저에서 해 보기 →</a>
+        </div>
+<nav class="guide-links" aria-label="평면도 가져오기 안내"><a href="/ko/upload-floor-plan-free/">평면도 업로드</a><a href="/ko/pdf-floor-plan-to-3d/">PDF 3D 변환</a><a href="/ko/dwg-to-3d/">DWG 3D 변환</a></nav>
+        <div class="hero-shot"><img src="/assets/plan-2d.webp" alt="HomeDesigner 2D 편집기에서 벽, 문, 방 이름이 표시된 평면도" width="1280" height="823" /></div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <span class="kicker">DXF와 DWG 가져오기</span>
+        <h2 class="title">CAD 도면을 걸어 볼 수 있는 집으로</h2>
+        <p class="lead">HomeDesigner는 도면 그림이 아니라 도면 자체를 읽기 때문에, 벽이 실제 형태로 들어와 편집하고, 가구를 놓고, 3D로 볼 수 있습니다. 브라우저와 Android 앱에서 쓸 수 있고 크레딧은 필요 없습니다.</p>
+        <div class="split">
+          <div class="pic"><img src="/assets/import.webp" alt="가져오기 화살표가 있는 평면도 그림" width="640" height="640" loading="lazy" /></div>
+          <div>
+            <h3>도면에서 만들어지는 실제 벽</h3>
+            <p>DXF나 DWG 파일을 고르면 HomeDesigner가 선, 폴리선, 호, 블록의 형태를 읽습니다. 무엇을 놓기 전에 찾은 벽의 수와 사용한 축척을 보여 줍니다.</p>
+            <ul>
+              <li><b>이중선 벽:</b> 측정한 두께를 가진 하나의 벽이 됩니다</li>
+              <li><b>파일의 단위:</b> 읽은 뒤 건물 크기로 알맞은지 확인합니다</li>
+              <li><b>잡다한 것은 제외:</b> 치수선과 엉뚱한 표제란은 건너뜁니다</li>
+            </ul>
+          </div>
+        </div>
+        <div class="split">
+          <div class="pic phone"><img src="/assets/phone-2-plan2d.webp" alt="2D 편집기에서 문, 창문, 방 이름이 표시된 평면도" width="720" height="1560" loading="lazy" /></div>
+          <div>
+            <h3>문, 창문, 방 이름도 함께 옵니다</h3>
+            <p>레이어 이름으로 HomeDesigner가 어떤 선이 벽, 문, 창문인지 알아봅니다. 영어, 독일어, 프랑스어, 이탈리아어, 스페인어를 지원합니다. 도면에 적힌 방 라벨은 방 이름이 됩니다.</p>
+            <ul>
+              <li><b>문과 창문:</b> 문과 창문 레이어, 블록에서 가져옵니다</li>
+              <li><b>방 이름:</b> 도면에 있는 텍스트에서 가져옵니다</li>
+              <li><b>층:</b> 레이어에 이름이 있으면 층층이 쌓아 가져옵니다</li>
+            </ul>
+          </div>
+        </div>
+        <div class="split">
+          <div class="pic"><img src="/assets/house-3d.webp" alt="가구가 배치된 3D 집으로 나타난 평면도" width="1101" height="782" loading="lazy" /></div>
+          <div>
+            <h3>그다음 3D로 보기</h3>
+            <p>가져오기가 끝나면 2D 편집기가 열립니다. 한 번 눌러 3D로 바꾸고, 방을 걸어 보고, 짓거나 사기 전에 가구를 실제 크기로 놓아 보세요.</p>
+            <ul>
+              <li><b>3D 워크스루:</b> 휴대폰이나 브라우저에서</li>
+              <li><b>가져온 뒤 편집:</b> 벽 이동, 개구부 추가, 방 변경</li>
+              <li><b>내보내기:</b> PNG는 무료, PDF와 DXF 내보내기는 HomeDesigner Pro</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block band">
+      <div class="wrap">
+        <span class="kicker">사용 방법</span>
+        <h2 class="title">네 단계</h2>
+        <div class="steps">
+          <div class="step"><h3>HomeDesigner 열기</h3><p>브라우저에서 웹 앱을 시작하거나 Android 앱을 여세요.</p></div>
+          <div class="step"><h3>평면도 가져오기</h3><p>“2D 평면도 가져오기”를 누르고 .dxf나 .dwg를 고르세요. 브라우저에서는 파일을 끌어다 놓아도 됩니다.</p></div>
+          <div class="step"><h3>확인하고 가져오기</h3><p>찾은 벽, 축척, 층을 살펴본 뒤 가져오세요.</p></div>
+          <div class="step"><h3>3D로 바꾸기</h3><p>한 번 누르면 평면도에서 3D 워크스루로 넘어갑니다.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="block">
+      <div class="wrap">
+        <span class="kicker">자주 묻는 질문</span>
+        <h2 class="title">알아 두면 좋은 점</h2>
+        <div class="faq">
+          <details><summary>DXF 가져오기는 무료인가요?</summary><p>네. 가져오기는 크레딧을 쓰지 않고 내 기기에서 실행됩니다. 첫 프로젝트는 어떤 방법으로 시작하든 무료입니다. 두 번째 프로젝트에는 HomeDesigner Pro가 필요하며, Pro에서는 PDF와 DXF 내보내기도 쓸 수 있습니다.</p></details>
+          <details><summary>DWG 파일도 가져올 수 있나요?</summary><p>네. HomeDesigner가 브라우저에서 DWG를 DXF로 변환한 뒤 가져옵니다. 변환되지 않는 파일은 CAD 프로그램에서 DXF로 저장해 그 파일을 가져오세요.</p></details>
+          <details><summary>도면의 무엇이 가져와지나요?</summary><p>선, 폴리선, 호, 원, 블록, 그리고 방 이름용 텍스트입니다. 스플라인, 해치, 치수 객체, 3D 객체는 제외됩니다. HomeDesigner는 2D 평면도를 만들고 벽을 표준 높이로 세웁니다.</p></details>
+          <details><summary>Android에서도 되나요?</summary><p>네. Android 앱에도 웹 앱과 같은 가져오기 기능이 있습니다. 휴대폰의 파일에서 고르세요. 브라우저에서는 끌어다 놓아도 됩니다.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <span class="kicker">HomeDesigner의 다른 기능</span>
+        <div class="more">
+          <a href="/ko/floor-plan/"><b>무료 평면도 그리기</b><span>손가락이나 마우스로 벽을 그리고 정확한 길이를 입력하면 HomeDesigner가 방과 면적을 계산합니다.</span></a>
+          <a href="/ko/3d-house-design/"><b>3D 집 설계</b><span>평면도에 놓은 벽, 문, 가구가 바로 3D로 나타납니다.</span></a>
+          <a href="/ko/kitchen-planner/"><b>무료 3D 주방 설계</b><span>캐비닛과 가전이 이미 배치된 ㄷ자, ㄴ자, 일자형 주방을 편집하세요.</span></a>
+          <a href="/ko/room-planner/"><b>무료 방 꾸미기</b><span>방을 실제 치수로 그리고 배치가 맞을 때까지 가구를 옮긴 뒤 3D로 확인하세요.</span></a>
+          <a href="/ko/ai-floor-plan/"><b>AI 집 설계</b><span>원하는 집을 쉬운 말로 설명하면 수정할 수 있는 평면도를 만들어 줍니다.</span></a>
+          <a href="/ko/pdf-floor-plan-to-3d/"><b>PDF 평면도 3D 변환</b><span>평면도 PDF나 정면에서 찍은 선명한 사진을 가져오세요.</span></a>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <div class="get">
+          <h2>지금 무료로 설계하기</h2>
+          <p>App Store나 Google Play에서 HomeDesigner를 받거나 브라우저에서 전체 웹 앱을 여세요. 시작할 때 가입은 필요 없습니다.</p>
+          <div class="ctas">
+            <span class="stores"><a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dxf-to-3d%26utm_campaign%3Dko-dxf-to-3d" target="_blank" rel="noopener" aria-label="Google Play에서 HomeDesigner 받기"><img class="play-badge" src="/assets/google-play-badge.png" alt="Google Play에서 받기" width="734" height="219" loading="lazy" /></a><a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener" aria-label="App Store에서 HomeDesigner 다운로드"><img class="app-store-badge" src="/assets/app-store-badge.svg" alt="App Store에서 다운로드" width="120" height="40" loading="lazy" /></a></span>
+            <a class="btn" href="/app/">웹 앱 열기 →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap row">
+      <span>© 2026 HomeDesigner</span>
+      <span class="spacer"></span>
+      <a href="/ko/floor-plan/">평면도</a>
+      <a href="/ko/3d-house-design/">3D 설계</a>
+      <a href="/ko/kitchen-planner/">주방 설계</a>
+      <a href="/ko/room-planner/">방 꾸미기</a>
+      <a href="/ko/ai-floor-plan/">AI 설계</a>
+      <a href="/ko/dxf-to-3d/">DXF 3D 변환</a>
+      <a href="/ko/pdf-floor-plan-to-3d/">PDF 평면도 3D 변환</a>
+      <a href="/ko/floor-plans/">주택 설계도</a>
+      <a href="/ko/upload-floor-plan-free/">평면도 업로드</a>
+      <a href="/ko/floor-plan-export-free/">이미지로 내보내기</a>
+      <a href="/ko/compare/">앱 비교</a>
+      <a href="/buy/">Pro</a>
+      <a href="/privacy">개인정보 처리방침</a>
+      <a href="/terms/">이용약관</a>
+    </div>
+    <nav class="wrap langs" aria-label="언어">
+      <a href="/dxf-to-3d/" hreflang="en" lang="en">English</a> ·
+      <a href="/de/dxf-in-3d/" hreflang="de" lang="de">Deutsch</a> ·
+      <a href="/fr/plan-dxf-en-3d/" hreflang="fr" lang="fr">Français</a> ·
+      <a href="/es/dxf-a-3d/" hreflang="es" lang="es">Español</a> ·
+      <a href="/pt/dxf-para-3d/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> ·
+      <a href="/it/dxf-in-3d/" hreflang="it" lang="it">Italiano</a> ·
+      <a href="/nl/dxf-naar-3d/" hreflang="nl" lang="nl">Nederlands</a> ·
+      <a href="/pl/rzut-dxf-do-3d/" hreflang="pl" lang="pl">Polski</a> ·
+      <a href="/tr/dxf-kat-plani-3d/" hreflang="tr" lang="tr">Türkçe</a> ·
+      <a href="/ru/dxf-planirovka-v-3d/" hreflang="ru" lang="ru">Русский</a> ·
+      <a href="/ja/dxf-to-3d/" hreflang="ja" lang="ja">日本語</a> ·
+      <a href="/ko/dxf-to-3d/" hreflang="ko" lang="ko" aria-current="page">한국어</a> ·
+      <a href="/zh-tw/dxf-to-3d/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a>
+    </nav>
+  </footer>
+</body>
+</html>

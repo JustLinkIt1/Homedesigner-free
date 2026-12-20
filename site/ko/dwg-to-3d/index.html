@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DWG 3D 변환 | 평면도 무료 가져오기</title>
+  <meta name="description" content="브라우저에서 DWG 평면도를 열고 축척을 확인해 CAD 선을 수정 가능한 벽으로 바꾸세요. 변환 실패 시 대처법도 안내합니다." />
+  <link rel="canonical" href="https://homedesignerapp.com/ko/dwg-to-3d/" />
+  <link rel="alternate" hreflang="en" href="https://homedesignerapp.com/dwg-to-3d/" />
+  <link rel="alternate" hreflang="de" href="https://homedesignerapp.com/de/dwg-in-3d/" />
+  <link rel="alternate" hreflang="fr" href="https://homedesignerapp.com/fr/plan-dwg-en-3d/" />
+  <link rel="alternate" hreflang="es" href="https://homedesignerapp.com/es/dwg-a-3d/" />
+  <link rel="alternate" hreflang="pt-BR" href="https://homedesignerapp.com/pt/dwg-para-3d/" />
+  <link rel="alternate" hreflang="it" href="https://homedesignerapp.com/it/dwg-in-3d/" />
+  <link rel="alternate" hreflang="nl" href="https://homedesignerapp.com/nl/dwg-naar-3d/" />
+  <link rel="alternate" hreflang="pl" href="https://homedesignerapp.com/pl/rzut-dwg-do-3d/" />
+  <link rel="alternate" hreflang="tr" href="https://homedesignerapp.com/tr/dwg-dosyasini-3d-yapma/" />
+  <link rel="alternate" hreflang="ru" href="https://homedesignerapp.com/ru/dwg-planirovka-v-3d/" />
+  <link rel="alternate" hreflang="ja" href="https://homedesignerapp.com/ja/dwg-to-3d/" />
+  <link rel="alternate" hreflang="ko" href="https://homedesignerapp.com/ko/dwg-to-3d/" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://homedesignerapp.com/zh-tw/dwg-to-3d/" />
+  <link rel="alternate" hreflang="x-default" href="https://homedesignerapp.com/dwg-to-3d/" />
+  <link rel="icon" type="image/png" href="/assets/brand-icon.png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HomeDesigner" />
+  <meta property="og:locale" content="ko_KR" />
+  <meta property="og:title" content="DWG 3D 변환 | 평면도 무료 가져오기" />
+  <meta property="og:description" content="브라우저에서 DWG 평면도를 열고 축척을 확인해 CAD 선을 수정 가능한 벽으로 바꾸세요. 변환 실패 시 대처법도 안내합니다." />
+  <meta property="og:url" content="https://homedesignerapp.com/ko/dwg-to-3d/" />
+  <meta property="og:image" content="https://homedesignerapp.com/assets/og-banner.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0a0d14" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/site-menu.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HomeDesigner","item":"https://homedesignerapp.com/ko/"},{"@type":"ListItem","position":2,"name":"평면도 업로드","item":"https://homedesignerapp.com/ko/upload-floor-plan-free/"},{"@type":"ListItem","position":3,"name":"DWG 3D 변환","item":"https://homedesignerapp.com/ko/dwg-to-3d/"}]}</script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <details class="site-menu">
+        <summary aria-label="메뉴" title="메뉴"><svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></summary>
+        <nav class="site-menu-panel" aria-label="메뉴">
+          <a class="site-menu-cta" href="/app/">웹 앱 열기</a>
+          <h2>설계 도구</h2>
+          <a href="/ko/floor-plan/">평면도 그리기</a>
+          <a href="/ko/3d-house-design/">3D 집 설계</a>
+          <a href="/ko/kitchen-planner/">주방 설계</a>
+          <a href="/ko/room-planner/">방 꾸미기</a>
+          <a href="/ko/bedroom-planner/">침실 배치 도구</a>
+          <a href="/ko/living-room-layout/">거실 배치</a>
+          <a href="/ko/ai-floor-plan/">AI 평면도</a>
+          <h2>도면과 아이디어</h2>
+          <a href="/ko/floor-plans/">주택 설계도</a>
+          <a href="/ko/kitchen-layouts/">주방 배치</a>
+          <a href="/ko/compare/">평면도 앱 비교</a>
+          <h2>가져오기와 내보내기</h2>
+          <a href="/ko/upload-floor-plan-free/">평면도 업로드</a>
+          <a href="/ko/pdf-floor-plan-to-3d/">PDF 평면도 3D 변환</a>
+          <a href="/ko/dxf-to-3d/">DXF 3D 변환</a>
+          <a href="/ko/dwg-to-3d/">DWG 3D 변환</a>
+          <a href="/ko/floor-plan-export-free/">평면도 이미지로 내보내기</a>
+          <h2>HomeDesigner</h2>
+          <a href="/ko/">홈</a>
+          <a href="/buy/">Pro</a>
+          <a href="/community/">Community</a>
+          <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dwg-to-3d%26utm_campaign%3Dko-dwg-to-3d" target="_blank" rel="noopener">Google Play</a>
+          <a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener">App Store</a>
+          <h2>언어</h2>
+          <div class="site-menu-langs"><a href="/" hreflang="en" lang="en">English</a><a href="/de/" hreflang="de" lang="de">Deutsch</a><a href="/fr/" hreflang="fr" lang="fr">Français</a><a href="/es/" hreflang="es" lang="es">Español</a><a href="/pt/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a href="/it/" hreflang="it" lang="it">Italiano</a><a href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a href="/pl/" hreflang="pl" lang="pl">Polski</a><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a href="/ru/" hreflang="ru" lang="ru">Русский</a><a href="/ja/" hreflang="ja" lang="ja">日本語</a><a href="/ko/" hreflang="ko" lang="ko">한국어</a><a href="/zh-tw/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></div>
+        </nav>
+      </details>
+      <script src="/assets/site-menu.js" defer></script>
+      <a class="logo" href="/ko/"><img src="/assets/brand-icon.png" alt="" width="32" height="32" />HomeDesigner</a>
+      <nav class="links">
+        <a href="/ko/floor-plan/">평면도</a>
+        <a href="/ko/3d-house-design/">3D 설계</a>
+        <a href="/ko/kitchen-planner/">주방 설계</a>
+        <a href="/ko/room-planner/">방 꾸미기</a>
+        <a href="/ko/ai-floor-plan/">AI 설계</a>
+        <a href="/ko/dxf-to-3d/">DXF 3D 변환</a>
+        <a href="/buy/">Pro</a>
+      </nav>
+      <span class="spacer"></span>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dwg-to-3d%26utm_campaign%3Dko-dwg-to-3d" target="_blank" rel="noopener">Google Play에서 받기</a>
+      <a class="btn primary" href="/app/">웹 앱 열기</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero guide">
+      <div class="wrap">
+        <p class="crumbs"><a href="/ko/">HomeDesigner</a> › <a href="/ko/upload-floor-plan-free/">평면도 업로드</a> › DWG 3D 변환</p>
+        <h1>DWG 평면도를 3D로 바꾸기</h1>
+        <p class="sub">CAD 도면의 2D 평면도에서 시작하세요. HomeDesigner가 브라우저에서 DWG를 DXF로 변환한 뒤 선을 읽어 수정 가능한 벽을 만듭니다. 가져오기에는 AI 포인트가 쓰이지 않습니다.</p>
+
+        <div class="ctas"><a class="btn primary" href="/app/?utm_source=seo&amp;utm_campaign=dwg-to-3d-ko&amp;start=import">편집기를 열어 DWG 가져오기 →</a></div>
+      </div>
+    </section>
+    <section class="block band">
+      <div class="wrap">
+        <h2 class="title">DWG 평면도 가져오는 방법</h2>
+        <div class="steps"><div class="step"><h3>한 층만 준비하기</h3><p>원하는 층만 남긴 도면 사본을 저장하세요. 벽으로 오인될 수 있는 표제란, 대지 경계, 상세도는 지우세요. 비교용으로 길이를 아는 벽 하나는 남겨 두세요.</p></div>
+<div class="step"><h3>도면 단위 확인하기</h3><p>웹 편집기에서 가져오기를 고르고 .dwg 파일을 선택하세요. 벽 수와 추정 축척을 확인하세요. 밀리미터 단위 도면이라면 4,000 단위 × 단위당 0.1 cm로 4 m 벽이 나와야 합니다.</p></div>
+<div class="step"><h3>결과 살펴보기</h3><p>가구를 놓기 전에 길이를 아는 벽을 2D 결과와 비교하세요. 모서리, 문 개구부, 방 경계를 확인하세요. 3D로 바꿔 현관에서 방마다 걸어 보세요.</p></div></div>
+      </div>
+    </section>
+    <section class="block guide">
+      <div class="wrap">
+        <h2 class="title">도면이 열리지 않으면요?</h2>
+        <p class="lead">DWG 변환이 실패하면 CAD 소프트웨어에서 DXF로 내보낸 뒤 그 파일을 바로 가져오세요. 파일 확장자만 바꿔서는 도면이 변환되지 않습니다.</p>
+        <p class="lead">축척이 열 배 어긋난다면 원본이 밀리미터 단위인지 센티미터 단위인지 확인하세요. 가진 것이 스캔본뿐이라면 PDF나 사진 가져오기를 쓰고 아는 길이로 축척을 맞추세요.</p>
+        <nav class="guide-links" aria-label="평면도 가져오기 안내"><a href="/ko/upload-floor-plan-free/">평면도 업로드</a><a href="/ko/pdf-floor-plan-to-3d/">PDF 3D 변환</a><a href="/ko/dxf-to-3d/">DXF 3D 변환</a></nav>
+      </div>
+    </section>
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <div class="get">
+          <h2>지금 무료로 설계하기</h2>
+          <p>App Store나 Google Play에서 HomeDesigner를 받거나 브라우저에서 전체 웹 앱을 여세요. 시작할 때 가입은 필요 없습니다.</p>
+          <div class="ctas">
+            <span class="stores"><a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=ko&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dko-dwg-to-3d%26utm_campaign%3Dko-dwg-to-3d" target="_blank" rel="noopener" aria-label="Google Play에서 HomeDesigner 받기"><img class="play-badge" src="/assets/google-play-badge.png" alt="Google Play에서 받기" width="734" height="219" loading="lazy" /></a><a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener" aria-label="App Store에서 HomeDesigner 다운로드"><img class="app-store-badge" src="/assets/app-store-badge.svg" alt="App Store에서 다운로드" width="120" height="40" loading="lazy" /></a></span>
+            <a class="btn" href="/app/">웹 앱 열기 →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap row">
+      <span>© 2026 HomeDesigner</span>
+      <span class="spacer"></span>
+      <a href="/ko/floor-plan/">평면도</a>
+      <a href="/ko/3d-house-design/">3D 설계</a>
+      <a href="/ko/kitchen-planner/">주방 설계</a>
+      <a href="/ko/room-planner/">방 꾸미기</a>
+      <a href="/ko/ai-floor-plan/">AI 설계</a>
+      <a href="/ko/dxf-to-3d/">DXF 3D 변환</a>
+      <a href="/ko/pdf-floor-plan-to-3d/">PDF 평면도 3D 변환</a>
+      <a href="/ko/floor-plans/">주택 설계도</a>
+      <a href="/ko/upload-floor-plan-free/">평면도 업로드</a>
+      <a href="/ko/floor-plan-export-free/">이미지로 내보내기</a>
+      <a href="/ko/compare/">앱 비교</a>
+      <a href="/buy/">Pro</a>
+      <a href="/privacy">개인정보 처리방침</a>
+      <a href="/terms/">이용약관</a>
+    </div>
+    <nav class="wrap langs" aria-label="언어">
+      <a href="/dwg-to-3d/" hreflang="en" lang="en">English</a> ·
+      <a href="/de/dwg-in-3d/" hreflang="de" lang="de">Deutsch</a> ·
+      <a href="/fr/plan-dwg-en-3d/" hreflang="fr" lang="fr">Français</a> ·
+      <a href="/es/dwg-a-3d/" hreflang="es" lang="es">Español</a> ·
+      <a href="/pt/dwg-para-3d/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> ·
+      <a href="/it/dwg-in-3d/" hreflang="it" lang="it">Italiano</a> ·
+      <a href="/nl/dwg-naar-3d/" hreflang="nl" lang="nl">Nederlands</a> ·
+      <a href="/pl/rzut-dwg-do-3d/" hreflang="pl" lang="pl">Polski</a> ·
+      <a href="/tr/dwg-dosyasini-3d-yapma/" hreflang="tr" lang="tr">Türkçe</a> ·
+      <a href="/ru/dwg-planirovka-v-3d/" hreflang="ru" lang="ru">Русский</a> ·
+      <a href="/ja/dwg-to-3d/" hreflang="ja" lang="ja">日本語</a> ·
+      <a href="/ko/dwg-to-3d/" hreflang="ko" lang="ko" aria-current="page">한국어</a> ·
+      <a href="/zh-tw/dwg-to-3d/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a>
+    </nav>
+  </footer>
+</body>
+</html>

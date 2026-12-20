@@ -227,6 +227,8 @@ footer .langs a[aria-current] { color: var(--text); font-weight: 700; }
 .plan-rooms { width: 100%; border-collapse: collapse; margin: 8px 0 22px; font-size: 14.5px; }
 .plan-rooms th, .plan-rooms td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border); }
 .plan-rooms th { color: var(--text-2); font-weight: 600; }
+/* Translated room names and headings are longer: keep the table inside a phone screen. */
+@media (max-width: 520px) { html:not([lang="en"]) .plan-rooms { font-size: 13px; } html:not([lang="en"]) .plan-rooms th, html:not([lang="en"]) .plan-rooms td { padding: 6px 5px; overflow-wrap: anywhere; } }
 
 /* /upload-floor-plan-free/: the before/after pair under the hero, numbered steps
    as a real list, plain bullet lists, and the price table. The table keeps its

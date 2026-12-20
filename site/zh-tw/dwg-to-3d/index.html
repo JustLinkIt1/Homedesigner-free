@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>DWG 轉 3D 線上工具｜免費匯入平面圖</title>
+  <meta name="description" content="在瀏覽器開啟 DWG 平面圖，確認比例，把 CAD 線條變成可編輯的牆。了解圖面轉換失敗時該怎麼辦。" />
+  <link rel="canonical" href="https://homedesignerapp.com/zh-tw/dwg-to-3d/" />
+  <link rel="alternate" hreflang="en" href="https://homedesignerapp.com/dwg-to-3d/" />
+  <link rel="alternate" hreflang="de" href="https://homedesignerapp.com/de/dwg-in-3d/" />
+  <link rel="alternate" hreflang="fr" href="https://homedesignerapp.com/fr/plan-dwg-en-3d/" />
+  <link rel="alternate" hreflang="es" href="https://homedesignerapp.com/es/dwg-a-3d/" />
+  <link rel="alternate" hreflang="pt-BR" href="https://homedesignerapp.com/pt/dwg-para-3d/" />
+  <link rel="alternate" hreflang="it" href="https://homedesignerapp.com/it/dwg-in-3d/" />
+  <link rel="alternate" hreflang="nl" href="https://homedesignerapp.com/nl/dwg-naar-3d/" />
+  <link rel="alternate" hreflang="pl" href="https://homedesignerapp.com/pl/rzut-dwg-do-3d/" />
+  <link rel="alternate" hreflang="tr" href="https://homedesignerapp.com/tr/dwg-dosyasini-3d-yapma/" />
+  <link rel="alternate" hreflang="ru" href="https://homedesignerapp.com/ru/dwg-planirovka-v-3d/" />
+  <link rel="alternate" hreflang="ja" href="https://homedesignerapp.com/ja/dwg-to-3d/" />
+  <link rel="alternate" hreflang="ko" href="https://homedesignerapp.com/ko/dwg-to-3d/" />
+  <link rel="alternate" hreflang="zh-Hant" href="https://homedesignerapp.com/zh-tw/dwg-to-3d/" />
+  <link rel="alternate" hreflang="x-default" href="https://homedesignerapp.com/dwg-to-3d/" />
+  <link rel="icon" type="image/png" href="/assets/brand-icon.png" />
+  <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="HomeDesigner" />
+  <meta property="og:locale" content="zh_TW" />
+  <meta property="og:title" content="DWG 轉 3D 線上工具｜免費匯入平面圖" />
+  <meta property="og:description" content="在瀏覽器開啟 DWG 平面圖，確認比例，把 CAD 線條變成可編輯的牆。了解圖面轉換失敗時該怎麼辦。" />
+  <meta property="og:url" content="https://homedesignerapp.com/zh-tw/dwg-to-3d/" />
+  <meta property="og:image" content="https://homedesignerapp.com/assets/og-banner.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="theme-color" content="#0a0d14" />
+  <link rel="stylesheet" href="/assets/site.css" />
+  <link rel="stylesheet" href="/assets/site-menu.css" />
+  <script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"HomeDesigner","item":"https://homedesignerapp.com/zh-tw/"},{"@type":"ListItem","position":2,"name":"上傳平面圖","item":"https://homedesignerapp.com/zh-tw/upload-floor-plan-free/"},{"@type":"ListItem","position":3,"name":"DWG 轉 3D","item":"https://homedesignerapp.com/zh-tw/dwg-to-3d/"}]}</script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <details class="site-menu">
+        <summary aria-label="選單" title="選單"><svg class="bars" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><svg class="x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></summary>
+        <nav class="site-menu-panel" aria-label="選單">
+          <a class="site-menu-cta" href="/app/">開啟網頁版</a>
+          <h2>設計工具</h2>
+          <a href="/zh-tw/floor-plan/">平面圖</a>
+          <a href="/zh-tw/3d-home-design/">3D 房屋設計</a>
+          <a href="/zh-tw/kitchen-planner/">廚房設計</a>
+          <a href="/zh-tw/room-planner/">室內設計</a>
+          <a href="/zh-tw/bedroom-planner/">臥室規劃</a>
+          <a href="/zh-tw/living-room-layout/">客廳格局</a>
+          <a href="/zh-tw/ai-floor-plan/">AI 平面圖</a>
+          <h2>平面圖與靈感</h2>
+          <a href="/zh-tw/floor-plans/">房屋平面圖</a>
+          <a href="/zh-tw/kitchen-layouts/">廚房格局</a>
+          <a href="/zh-tw/compare/">平面圖 App 比較</a>
+          <h2>匯入與匯出</h2>
+          <a href="/zh-tw/upload-floor-plan-free/">上傳平面圖</a>
+          <a href="/zh-tw/pdf-floor-plan-to-3d/">PDF 平面圖轉 3D</a>
+          <a href="/zh-tw/dxf-to-3d/">DXF 轉 3D</a>
+          <a href="/zh-tw/dwg-to-3d/">DWG 轉 3D</a>
+          <a href="/zh-tw/floor-plan-export-free/">將平面圖匯出為圖片</a>
+          <h2>HomeDesigner</h2>
+          <a href="/zh-tw/">首頁</a>
+          <a href="/buy/">Pro</a>
+          <a href="/community/">Community</a>
+          <a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=zh-TW&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dzh-tw-dwg-to-3d%26utm_campaign%3Dzh-tw-dwg-to-3d" target="_blank" rel="noopener">Google Play</a>
+          <a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener">App Store</a>
+          <h2>語言</h2>
+          <div class="site-menu-langs"><a href="/" hreflang="en" lang="en">English</a><a href="/de/" hreflang="de" lang="de">Deutsch</a><a href="/fr/" hreflang="fr" lang="fr">Français</a><a href="/es/" hreflang="es" lang="es">Español</a><a href="/pt/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a><a href="/it/" hreflang="it" lang="it">Italiano</a><a href="/nl/" hreflang="nl" lang="nl">Nederlands</a><a href="/pl/" hreflang="pl" lang="pl">Polski</a><a href="/tr/" hreflang="tr" lang="tr">Türkçe</a><a href="/ru/" hreflang="ru" lang="ru">Русский</a><a href="/ja/" hreflang="ja" lang="ja">日本語</a><a href="/ko/" hreflang="ko" lang="ko">한국어</a><a href="/zh-tw/" hreflang="zh-Hant" lang="zh-Hant">繁體中文</a></div>
+        </nav>
+      </details>
+      <script src="/assets/site-menu.js" defer></script>
+      <a class="logo" href="/zh-tw/"><img src="/assets/brand-icon.png" alt="" width="32" height="32" />HomeDesigner</a>
+      <nav class="links">
+        <a href="/zh-tw/floor-plan/">平面圖</a>
+        <a href="/zh-tw/3d-home-design/">3D 設計</a>
+        <a href="/zh-tw/kitchen-planner/">廚房設計</a>
+        <a href="/zh-tw/room-planner/">室內設計</a>
+        <a href="/zh-tw/ai-floor-plan/">AI 設計</a>
+        <a href="/zh-tw/dxf-to-3d/">DXF 轉 3D</a>
+        <a href="/buy/">Pro</a>
+      </nav>
+      <span class="spacer"></span>
+      <a class="btn" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=zh-TW&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dzh-tw-dwg-to-3d%26utm_campaign%3Dzh-tw-dwg-to-3d" target="_blank" rel="noopener">在 Google Play 下載</a>
+      <a class="btn primary" href="/app/">開啟網頁版</a>
+    </div>
+  </header>
+  <main>
+    <section class="hero guide">
+      <div class="wrap">
+        <p class="crumbs"><a href="/zh-tw/">HomeDesigner</a> › <a href="/zh-tw/upload-floor-plan-free/">上傳平面圖</a> › DWG 轉 3D</p>
+        <h1>把 DWG 平面圖轉成 3D</h1>
+        <p class="sub">從 CAD 圖面中的 2D 平面圖開始。HomeDesigner 會在瀏覽器中把 DWG 轉成 DXF，再讀取線條建立可編輯的牆。匯入不使用 AI 點數。</p>
+
+        <div class="ctas"><a class="btn primary" href="/app/?utm_source=seo&amp;utm_campaign=dwg-to-3d-zh-tw&amp;start=import">開啟編輯器匯入 DWG →</a></div>
+      </div>
+    </section>
+    <section class="block band">
+      <div class="wrap">
+        <h2 class="title">如何匯入 DWG 平面圖</h2>
+        <div class="steps"><div class="step"><h3>準備單一樓層</h3><p>另存一份只含你要的那一層的圖面。移除可能被誤認為牆的圖框、基地界線和詳圖。保留一段已知的牆長，以便比對。</p></div>
+<div class="step"><h3>檢查圖面單位</h3><p>在網頁編輯器中選擇匯入，再選取 .dwg 檔。查看牆壁數量與估算的比例。以毫米為單位的圖面，4,000 個單位 × 每單位 0.1 cm，應該得到 4 m 的牆。</p></div>
+<div class="step"><h3>檢查結果</h3><p>擺放家具之前，先把已知長度的牆和 2D 結果比對。檢查轉角、門洞和房間邊界。切換到 3D，從入口走過每個房間。</p></div></div>
+      </div>
+    </section>
+    <section class="block guide">
+      <div class="wrap">
+        <h2 class="title">圖面打不開怎麼辦？</h2>
+        <p class="lead">如果 DWG 轉換失敗，請在 CAD 軟體中匯出 DXF，直接匯入那個檔案。只改檔案副檔名無法轉換圖面。</p>
+        <p class="lead">如果比例差了十倍，請確認來源使用的是毫米還是公分。如果你只有掃描檔，請使用 PDF 或照片匯入，並以已知長度設定比例。</p>
+        <nav class="guide-links" aria-label="平面圖匯入指南"><a href="/zh-tw/upload-floor-plan-free/">上傳平面圖</a><a href="/zh-tw/pdf-floor-plan-to-3d/">PDF 轉 3D</a><a href="/zh-tw/dxf-to-3d/">DXF 轉 3D</a></nav>
+      </div>
+    </section>
+    <section class="block" style="padding-top:0">
+      <div class="wrap">
+        <div class="get">
+          <h2>免費開始設計</h2>
+          <p>在 App Store 或 Google Play 取得 HomeDesigner，也可以在瀏覽器開啟完整的網頁版。開始使用不需註冊。</p>
+          <div class="ctas">
+            <span class="stores"><a href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;hl=zh-TW&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dzh-tw-dwg-to-3d%26utm_campaign%3Dzh-tw-dwg-to-3d" target="_blank" rel="noopener" aria-label="在 Google Play 下載 HomeDesigner"><img class="play-badge" src="/assets/google-play-badge.png" alt="在 Google Play 下載" width="734" height="219" loading="lazy" /></a><a href="https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900" target="_blank" rel="noopener" aria-label="在 App Store 下載 HomeDesigner"><img class="app-store-badge" src="/assets/app-store-badge.svg" alt="在 App Store 下載" width="120" height="40" loading="lazy" /></a></span>
+            <a class="btn" href="/app/">開啟網頁版 →</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+  <footer>
+    <div class="wrap row">
+      <span>© 2026 HomeDesigner</span>
+      <span class="spacer"></span>
+      <a href="/zh-tw/floor-plan/">平面圖</a>
+      <a href="/zh-tw/3d-home-design/">3D 設計</a>
+      <a href="/zh-tw/kitchen-planner/">廚房設計</a>
+      <a href="/zh-tw/room-planner/">室內設計</a>
+      <a href="/zh-tw/ai-floor-plan/">AI 設計</a>
+      <a href="/zh-tw/dxf-to-3d/">DXF 轉 3D</a>
+      <a href="/zh-tw/pdf-floor-plan-to-3d/">PDF 平面圖轉 3D</a>
+      <a href="/zh-tw/floor-plans/">房屋平面圖</a>
+      <a href="/zh-tw/upload-floor-plan-free/">上傳平面圖</a>
+      <a href="/zh-tw/floor-plan-export-free/">匯出為圖片</a>
+      <a href="/zh-tw/compare/">比較 App</a>
+      <a href="/buy/">Pro</a>
+      <a href="/privacy">隱私權政策</a>
+      <a href="/terms/">服務條款</a>
+    </div>
+    <nav class="wrap langs" aria-label="語言">
+      <a href="/dwg-to-3d/" hreflang="en" lang="en">English</a> ·
+      <a href="/de/dwg-in-3d/" hreflang="de" lang="de">Deutsch</a> ·
+      <a href="/fr/plan-dwg-en-3d/" hreflang="fr" lang="fr">Français</a> ·
+      <a href="/es/dwg-a-3d/" hreflang="es" lang="es">Español</a> ·
+      <a href="/pt/dwg-para-3d/" hreflang="pt-BR" lang="pt-BR">Português (Brasil)</a> ·
+      <a href="/it/dwg-in-3d/" hreflang="it" lang="it">Italiano</a> ·
+      <a href="/nl/dwg-naar-3d/" hreflang="nl" lang="nl">Nederlands</a> ·
+      <a href="/pl/rzut-dwg-do-3d/" hreflang="pl" lang="pl">Polski</a> ·
+      <a href="/tr/dwg-dosyasini-3d-yapma/" hreflang="tr" lang="tr">Türkçe</a> ·
+      <a href="/ru/dwg-planirovka-v-3d/" hreflang="ru" lang="ru">Русский</a> ·
+      <a href="/ja/dwg-to-3d/" hreflang="ja" lang="ja">日本語</a> ·
+      <a href="/ko/dwg-to-3d/" hreflang="ko" lang="ko">한국어</a> ·
+      <a href="/zh-tw/dwg-to-3d/" hreflang="zh-Hant" lang="zh-Hant" aria-current="page">繁體中文</a>
+    </nav>
+  </footer>
+</body>
+</html>
