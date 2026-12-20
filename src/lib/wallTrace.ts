@@ -1198,12 +1198,28 @@ function lineAcross(bin: Bin, s: Seg2, from: number, to: number): number {
   const a = from * len + 1.5;
   const b = to * len - 1.5;
   if (b <= a) return 0;
-  const inked = (x: number, y: number) => x >= 0 && y >= 0 && x < bin.w && y < bin.h && bin.data[y * bin.w + x] === 1;
+  const dx = Math.round(uy);
+  const dy = Math.round(ux);
+  const delta = dy * bin.w - dx;
+  const inked = (x: number, y: number, offset: number) => {
+    if (x < 0 || y < 0 || x >= bin.w || y >= bin.h) return false;
+    const i = y * bin.w + x;
+    if (bin.data[i]) return true;
+    // Anti-aliased glazing can be lighter than the wall threshold. Only
+    // count a thin local trough, never a uniform grey room or furnishing.
+    // A light stroke near the outside face can belong to a floor
+    // pattern or an adjacent object. Require central glazing evidence.
+    if (Math.abs(offset) > Math.ceil(half * 0.6)) return false;
+    if (x < Math.abs(dx) || x >= bin.w - Math.abs(dx) || y < Math.abs(dy) || y >= bin.h - Math.abs(dy)) return false;
+    const tone = bin.lum[i];
+    return tone <= 210 && bin.lum[i - delta] >= tone + 22 && bin.lum[i + delta] >= tone + 22;
+  };
   let best = 0;
   let n = 0;
   for (let o = -half; o <= half; o++) {
     let run = 0;
     let longest = 0;
+    let hits = 0;
     n = 0;
     for (let t = a; t <= b; t += 1) {
       const bx = s.x1 / sc + ux * t;
@@ -1211,12 +1227,15 @@ function lineAcross(bin: Bin, s: Seg2, from: number, to: number): number {
       // Two cells deep, so a line on a slightly tilted scan is not broken
       // where it steps from one row of cells to the next.
       const on =
-        inked(Math.round(bx - uy * o), Math.round(by + ux * o)) ||
-        inked(Math.round(bx - uy * (o + 1)), Math.round(by + ux * (o + 1)));
+        inked(Math.round(bx - uy * o), Math.round(by + ux * o), o) ||
+        inked(Math.round(bx - uy * (o + 1)), Math.round(by + ux * (o + 1)), o + 1);
+      if (on) hits++;
       run = on ? run + 1 : 0;
       if (run > longest) longest = run;
       n++;
     }
+    // Allow up to two lost samples in an otherwise continuous long line.
+    if (n >= 60 && hits >= n - 2) longest = hits;
     if (longest > best) best = longest;
   }
   return n ? best / n : 0;
@@ -1279,10 +1298,14 @@ export function traceWallsStages(img: ImageData, options: Partial<TraceConfig> =
   const strokes = thickCount >= 60 ? filled() : [];
   const filledShare = networkShare(strokes, bin);
   const mode: 'solid' | 'lines' = filledShare >= 0.5 ? 'solid' : 'lines';
+  // Mixed-weight plans can contain both substantial wall bands and
+  // fine partitions. Short jambs anchor longer walls across openings.
+  const mixed = mode === 'lines' && filledShare >= 0.15 && thickCount >= 0.08 * inkCount;
   let raw = strokes;
   if (mode === 'lines') {
     palest = cfg.threshold;
-    raw = houghSegments(bin.data, bin.w, bin.h, bin.scale, cfg, 3 * bin.scale);
+    const seedConfig = mixed ? { ...cfg, minLength: cfg.minLength * 0.65 } : cfg;
+    raw = houghSegments(bin.data, bin.w, bin.h, bin.scale, seedConfig, 3 * bin.scale);
   }
 
   // Merge fragments/edges into clean centrelines. perpTol must be wide enough to
@@ -1302,7 +1325,9 @@ export function traceWallsStages(img: ImageData, options: Partial<TraceConfig> =
   const perpTol =
     mode === 'solid'
       ? (a: Seg2, b: Seg2) => Math.max(2 * bin.scale, 0.75 * Math.max(a.thickness, b.thickness))
-      : Math.max(18, 14 * bin.scale);
+      : mixed
+        ? Math.max(7 * bin.scale, Math.min(18 * bin.scale, 0.45 * cfg.minLength))
+        : Math.max(18, 14 * bin.scale);
   const gapTol = Math.max(cfg.minLength, 70 * bin.scale);
   // A window is drawn, and a drawn window says the wall goes on: a filled wall
   // is carried across a break of any plausible width that has glazing in it.
