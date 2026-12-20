@@ -107,14 +107,17 @@ export function roomAngle(points: Point[]): number {
   // No direction in the lead (a round room, a hexagon): leave it to the plan.
   if (!total || Math.hypot(c, s) < 0.25 * total) return 0;
   const angle = Math.atan2(s, c) / 4 * 180 / Math.PI;
-  return Math.abs(angle) < 0.5 ? 0 : Math.round(angle * 10) / 10;
+  // Kept to the room's real angle (only float noise is rounded off): the
+  // planner turns the room back by it and then needs the walls dead square,
+  // or a piece set against a wall pokes a hair out of the room and is refused.
+  return Math.abs(angle) < 0.5 ? 0 : Math.round(angle * 1e6) / 1e6;
 }
 
 const turned = (p: Point, deg: number): Point => {
   const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
 };
-const wholeTurn = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 10) / 10 % 360;
+const wholeTurn = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 1e6) / 1e6 % 360;
 
 /**
  * The next angle for a piece when it is turned by `step` degrees (negative
