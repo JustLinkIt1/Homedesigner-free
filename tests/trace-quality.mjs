@@ -101,7 +101,7 @@ const rows = await page.evaluate(() => {
     line(118, 120, 160, 138, 2, '#222'); // a leader ending by the corner
     g.fillStyle = '#222'; g.font = '11px sans-serif';
     g.fillText('90', 293, 218); g.fillText('2.03', 288, 232); // across the doorway
-    g.fillText('Wohnen 25.7', 150, 250); g.fillText('Küche', 390, 420); g.fillText('Büro', 400, 130);
+    g.fillText('Wohnen 25.7', 150, 250); g.fillText('KÃ¼che', 390, 420); g.fillText('BÃ¼ro', 400, 130);
     for (const y of [40, 60]) { line(93, y, 507, y); for (const x of [93, 190, 250, 300, 507]) line(x - 4, y + 4, x + 4, y - 4); }
     for (const x of [40, 60]) { line(x, 93, x, 507); for (const y of [93, 250, 330, 507]) line(x - 4, y + 4, x + 4, y - 4); }
     g.fillText('8.55', 280, 34); g.fillText('4.13', 180, 56);
@@ -136,7 +136,47 @@ const rows = await page.evaluate(() => {
     sq(120, 103, 380, 103, 4), // the top wall traced a second time
   ], 45).map((w) => [w.x1, w.y1, w.x2, w.y2]);
 
+  // A T junction at the near side of a corridor must not extend across
+  // it. In the control cases a real 72 cm doorway precedes the junction.
+  function corridor(k, gap, door, flip) {
+    const size = 600 * k;
+    const data = new Uint8ClampedArray(size * size * 4).fill(255);
+    function rect(x, y, w, h) {
+      if (flip) x = 600 - x - w;
+      for (let row = y * k; row < (y + h) * k; row++) {
+        for (let col = x * k; col < (x + w) * k; col++) {
+          const i = (row * size + col) * 4;
+          data[i] = data[i + 1] = data[i + 2] = 40;
+        }
+      }
+    }
+    rect(94, 94, 412, 12);
+    rect(94, 494, 412, 12);
+    rect(94, 106, 12, 388);
+    rect(494, 106, 12, 388);
+    rect(296, 106, 8, 388);
+    rect(296 + gap, 106, 8, 388);
+    rect(106, 296, door ? 154 : 190, 8);
+    const segs = TR.traceWallsV2({ data, width: size, height: size }, { threshold: 150, minLength: 20 * k });
+    const plan = TR.segmentsToPlan(segs, 2 / k, { x: 0, y: 0 }, { height: 270, thickness: 10 });
+    const partition = plan.walls.find((w) => Math.abs(w.start.y - 600) < 6 && Math.abs(w.end.y - 600) < 6);
+    const end = partition && (flip ? Math.min : Math.max)(partition.start.x, partition.end.x);
+    const opening = plan.openings[0];
+    const ok = plan.walls.length === 7 && Math.abs(end - 600) < 5 && plan.openings.length === Number(door)
+      && (!door || (opening.wallId === partition.id && opening.type === 'door' && Math.abs(opening.width - 72) <= 6));
+    return { k, gap, door, flip, end, openings: plan.openings, ok };
+  }
+  const corridors = [];
+  for (const k of [1, 2]) {
+    for (const gap of [40, 50, 100]) {
+      for (const flip of [false, true]) {
+        for (const door of [false, true]) corridors.push(corridor(k, gap, door, flip));
+      }
+    }
+  }
+
   return {
+    corridors,
     joined,
     plain: run({ k: 1 }),
     large: run({ k: 2.5 }),
@@ -150,7 +190,7 @@ await browser.close();
 
 let fails = 0;
 const check = (name, ok, detail = '') => {
-  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` — ${detail}`}`);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` â€” ${detail}`}`);
   if (!ok) fails++;
 };
 const len = (w) => Math.hypot(w.x2 - w.x1, w.y2 - w.y1);
@@ -203,13 +243,13 @@ function judge(label, r, { rot = 0, extra = [], rooms = 3 } = {}) {
   // own, when it is rotated), bar a wall that is really at an angle.
   const angled = r.walls.filter((w) => offAxis(w, rot) > 0.6);
   check(`${label}: straight walls stay straight`, angled.length === extra.length,
-    angled.map((w) => `${offAxis(w, rot).toFixed(1)}° len ${len(w).toFixed(0)}`).join(', ') || d);
+    angled.map((w) => `${offAxis(w, rot).toFixed(1)}Â° len ${len(w).toFixed(0)}`).join(', ') || d);
   // Each true wall is there, on its line, end to end.
   for (const [name, x1, y1, x2, y2] of truth) {
     const [ax, ay] = spin(x1, y1, rot);
     const [bx, by] = spin(x2, y2, rot);
     const share = covered(r.walls, ax, ay, bx, by);
-    check(`${label}: ${name} wall traced on its line, end to end`, share >= 0.985, `${(share * 100).toFixed(0)}% � ${d}`);
+    check(`${label}: ${name} wall traced on its line, end to end`, share >= 0.985, `${(share * 100).toFixed(0)}% — ${d}`);
   }
   // Stray duplicates are suppressed: nothing but the true walls, each once.
   // (Two walls in one line may come back as one wall or as two that meet.)
@@ -221,7 +261,7 @@ function judge(label, r, { rot = 0, extra = [], rooms = 3 } = {}) {
   const twice = r.walls.filter((w, i) => r.walls.some((v, j) => j !== i && len(v) >= len(w) &&
     toSeg(w.x1, w.y1, v) <= 6 && toSeg(w.x2, w.y2, v) <= 6 && !(len(v) === len(w) && j > i)));
   check(`${label}: no stray or duplicate walls`, stray.length === 0 && twice.length === 0 && r.walls.length <= truth.length,
-    `${d} � ${[...stray, ...twice].map((w) => [w.x1, w.y1, w.x2, w.y2].map(Math.round).join(',')).join(' | ')}`);
+    `${d} — ${[...stray, ...twice].map((w) => [w.x1, w.y1, w.x2, w.y2].map(Math.round).join(',')).join(' | ')}`);
   // Partitions snap where they meet: every end is on another wall.
   const loose = r.walls.flatMap((w) => [[w.x1, w.y1], [w.x2, w.y2]].filter(([x, y]) =>
     !r.walls.some((v) => v !== w && toSeg(x, y, v) <= 1)));
@@ -233,10 +273,15 @@ function judge(label, r, { rot = 0, extra = [], rooms = 3 } = {}) {
     const [ox, oy] = spin(x, y, rot);
     const hit = r.openings.find((p) => Math.hypot(p.x - ox, p.y - oy) <= 10);
     check(`${label}: ${name} kept open as a ${type}`, !!hit && hit.type === type && Math.abs(hit.width - width) <= 14,
-      hit ? `${hit.type} ${hit.width.toFixed(0)} wide (want ${type} ${width})` : `none there — ${d}`);
+      hit ? `${hit.type} ${hit.width.toFixed(0)} wide (want ${type} ${width})` : `none there â€” ${d}`);
   }
   check(`${label}: no opening where there is none`, r.openings.length === TRUE_OPENINGS.length,
     r.openings.map((p) => `${p.type}@${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '));
+}
+
+for (const r of rows.corridors) {
+  check(`corridor at ${r.k}x, spacing ${r.gap}, mirrored=${r.flip}, door=${r.door}: partition stops at first wall`,
+    r.ok, JSON.stringify(r));
 }
 
 judge('plan', rows.plain);
@@ -248,16 +293,16 @@ judge('with an angled wall', rows.diagonal, { extra: [['angled', 100, 385, 300, 
   const w = rows.diagonal.walls.find((q) => offAxis(q) > 5);
   const want = (Math.atan2(115, 200) * 180) / Math.PI;
   check('with an angled wall: it keeps its angle', !!w && Math.abs(offAxis(w) - want) <= 1.5,
-    w ? `${offAxis(w).toFixed(2)}° (drawn at ${want.toFixed(2)}°)` : 'not traced');
+    w ? `${offAxis(w).toFixed(2)}Â° (drawn at ${want.toFixed(2)}Â°)` : 'not traced');
 }
 // A scan a little off square stays off square: walls at the scan's angle,
 // square to each other, not forced onto the sheet's axes.
-judge('scan turned 2°', rows.rotated, { rot: 2 });
-judge('1500px scan turned -1.5°', rows.rotatedLarge, { rot: -1.5 });
-for (const [label, r, rot] of [['scan turned 2°', rows.rotated, 2], ['1500px scan turned -1.5°', rows.rotatedLarge, -1.5]]) {
+judge('scan turned 2Â°', rows.rotated, { rot: 2 });
+judge('1500px scan turned -1.5Â°', rows.rotatedLarge, { rot: -1.5 });
+for (const [label, r, rot] of [['scan turned 2Â°', rows.rotated, 2], ['1500px scan turned -1.5Â°', rows.rotatedLarge, -1.5]]) {
   const worst = Math.max(...r.walls.map((w) => offAxis(w, rot)));
   const flat = r.walls.filter((w) => offAxis(w) < 0.3).length;
-  check(`${label}: walls keep the scan's angle`, worst <= 0.6 && flat === 0, `worst ${worst.toFixed(2)}° off the scan, ${flat} squared to the sheet`);
+  check(`${label}: walls keep the scan's angle`, worst <= 0.6 && flat === 0, `worst ${worst.toFixed(2)}Â° off the scan, ${flat} squared to the sheet`);
 }
 
 // The joining rule alone. The square's corners are exact, its walls exactly
