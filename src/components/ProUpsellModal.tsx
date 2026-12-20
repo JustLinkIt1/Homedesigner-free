@@ -17,7 +17,9 @@ import { trackEvent, trackProWallDelete, trackProWallLater, trackProWallClose, P
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
+import { onProScreenClosed, prefetchSecondOffer } from '../lib/secondOfferFlow';
 import Modal from './Modal';
+import SecondOfferModal from './SecondOfferModal';
 
 const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blurb: string }> = {
   // Opened from the AI plan dialog when the balance is below one plan (1.22.86).
@@ -154,6 +156,8 @@ export default function ProUpsellModal() {
     if (confirmingReplace.current) return;
     trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
     closeUpsell();
+    // Web only, off unless switched on: the one-time second offer (lib/secondOffer.ts).
+    void onProScreenClosed(upsellTrigger ?? upsellFeature ?? 'direct');
   };
   const replaceCurrent = async () => {
     // Capture first: closing the wall clears the store field.
@@ -196,6 +200,8 @@ export default function ProUpsellModal() {
   // Funnel event: the wall was shown. Reports the trigger key, else the feature, else "direct" (/buy, header chip).
   useEffect(() => {
     if (open) trackEvent('pro_wall_shown', upsellTrigger ?? upsellFeature ?? 'direct');
+    // Read the second offer's price now, so closing does not wait on it (no-op unless it could show).
+    if (open) prefetchSecondOffer();
     // eslint-disable-next-line react-hooks/exhaustive-deps -- fire on the open transition only
   }, [open]);
   // Escape, focus handling and presence now live in <Modal>. Because the modal
@@ -347,6 +353,7 @@ export default function ProUpsellModal() {
   };
 
   return (
+    <>
     <Modal open={open} onClose={closeWall} className="pro-upsell" labelledBy="pro-title">
       <>
         <div className="pro-hero">
@@ -495,6 +502,7 @@ export default function ProUpsellModal() {
               // Which wall was left (web and Android), never a plan or price.
               trackProWallLater(upsellTrigger ?? upsellFeature ?? 'direct');
               closeUpsell();
+              void onProScreenClosed(upsellTrigger ?? upsellFeature ?? 'direct');
             }}
           >
             {t('Maybe later')}
@@ -503,5 +511,7 @@ export default function ProUpsellModal() {
         </div>
       </>
     </Modal>
+    <SecondOfferModal />
+    </>
   );
 }

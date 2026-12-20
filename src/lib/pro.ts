@@ -13,6 +13,7 @@ import {
 } from './appStoreBilling';
 import { isIosApp } from './platform';
 import { trackProCheckout } from './events';
+import { SECOND_OFFER_OFFERING_ID, secondOfferPackage, secondOfferPlanFromOfferings, type SecondOfferPlan } from './secondOffer';
 import {
   PlayBilling,
   PLAY_PRO_PLANS,
@@ -244,6 +245,9 @@ export interface ProPurchaseOpts {
    * outcome is handled; the same for a purchase, a cancel, a pending payment
    * or an error. Carries nothing. The web provider never calls it. */
   onSheet?: () => void;
+  /** Web only: buy the Lifetime package of this RevenueCat offering (the
+   * second offer, src/lib/secondOffer.ts) instead of the normal ladder. */
+  offering?: string;
 }
 
 export interface ProProvider {
@@ -258,6 +262,10 @@ export interface ProProvider {
   getSignedOutPlans?(): Promise<ProPlan[]>;
   /** Returns true if the user completed the purchase. */
   purchase(planID?: ProPlanID, opts?: ProPurchaseOpts): Promise<boolean>;
+  /** Web only: the second offer's price, read from its own RevenueCat
+   * offering (signed in: the SDK; signed out: the public catalogue). Null
+   * when that offering, its Lifetime package or its price is missing. */
+  getSecondOffer?(): Promise<SecondOfferPlan | null>;
   /** Returns true if a previous purchase was restored. */
   restore(): Promise<boolean>;
   /** Push the store account's purchases up and re-read ownership, without any
@@ -315,10 +323,7 @@ function hasProEntitlement(customerInfo: any): boolean {
  *  Android: position tells you nothing about which store owns the product, and
  *  buying a non-Play product hangs the sheet forever. Use `playPackage()`. */
 function firstAvailablePackage(offerings: any): any | null {
-  const pools: any[] = [];
-  if (offerings?.current) pools.push(offerings.current);
-  for (const off of Object.values(offerings?.all ?? {})) pools.push(off);
-  for (const off of pools) {
+  for (const off of offeringPools(offerings)) {
     const pkg = (off as any)?.availablePackages?.[0];
     if (pkg) return pkg;
   }
@@ -495,11 +500,16 @@ const WEB_PLAN_DEFINITIONS: Array<{
   { id: 'lifetime', label: 'Lifetime', packageKey: 'lifetime' },
 ];
 
+/** The offerings the normal ladder may sell from: the current one first, then
+ * the rest. The second offer's offering is never one of them unless it is the
+ * current offering, so its Lifetime can only be bought from the offer. */
 function offeringPools(offerings: any): any[] {
   const pools: any[] = [];
   if (offerings?.current) pools.push(offerings.current);
-  for (const offering of Object.values(offerings?.all ?? {})) {
-    if (offering !== offerings?.current) pools.push(offering);
+  for (const [key, offering] of Object.entries<any>(offerings?.all ?? {})) {
+    if (offering === offerings?.current) continue;
+    if (key === SECOND_OFFER_OFFERING_ID || offering?.identifier === SECOND_OFFER_OFFERING_ID) continue;
+    pools.push(offering);
   }
   return pools;
 }
@@ -1037,7 +1047,30 @@ function formatCatalogPrice(price: { amount_micros: number; currency: string }):
 /** The offering /buy and checkout sell from: the current one, else the first. */
 function catalogueOffering(offeringsResponse: any): any | undefined {
   const list: any[] = offeringsResponse?.offerings ?? [];
-  return list.find((o) => o?.identifier === offeringsResponse?.current_offering_id) ?? list[0];
+  return list.find((o) => o?.identifier === offeringsResponse?.current_offering_id)
+    ?? list.find((o) => o?.identifier !== SECOND_OFFER_OFFERING_ID);
+}
+
+/** The second offer's price from the public catalogue (signed-out web): the
+ * `$rc_lifetime` package of the offering named `offeringId`, priced from its
+ * `/products` response. Null when any part is missing. Only the offer's own
+ * price is returned, never a list price to compare it with. */
+export function secondOfferPlanFromCatalogue(
+  offeringsResponse: any,
+  productsByID: Record<string, any>,
+  offeringId: string = SECOND_OFFER_OFFERING_ID,
+): SecondOfferPlan | null {
+  const pkg = secondOfferCataloguePackage(offeringsResponse, offeringId);
+  if (!pkg) return null;
+  const price = catalogPrice(productsByID[pkg.platform_product_identifier]?.product_details?.[0]);
+  if (!price || typeof price.amount_micros !== 'number' || !price.currency) return null;
+  return { priceLabel: formatCatalogPrice(price) };
+}
+
+function secondOfferCataloguePackage(offeringsResponse: any, offeringId: string): any | null {
+  const offering = (offeringsResponse?.offerings ?? []).find((o: any) => o?.identifier === offeringId);
+  const pkg = (offering?.packages ?? []).find((p: any) => p?.identifier === '$rc_lifetime');
+  return typeof pkg?.platform_product_identifier === 'string' ? pkg : null;
 }
 
 /** Plans from RevenueCat's public catalogue (the same two REST reads the /buy
@@ -1064,12 +1097,9 @@ export function webPlansFromCatalogue(offeringsResponse: any, productsByID: Reco
 
 /** Load the signed-out ladder with plain public GETs, like /buy: no SDK, so no
  * customer is configured. Rejects on failure so the caller falls back. */
-export async function loadSignedOutWebPlans(
-  fetchImpl: typeof fetch = (...args) => fetch(...args),
-  timeoutMs = 8000,
-): Promise<ProPlan[]> {
+function catalogueReader(fetchImpl: typeof fetch, timeoutMs: number): (url: string) => Promise<any> {
   const headers = { Authorization: `Bearer ${REVENUECAT_WEB_KEY}`, 'X-Platform': 'web' };
-  const getJSON = async (url: string): Promise<any> => {
+  return async (url: string): Promise<any> => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -1080,6 +1110,13 @@ export async function loadSignedOutWebPlans(
       clearTimeout(timer);
     }
   };
+}
+
+export async function loadSignedOutWebPlans(
+  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  timeoutMs = 8000,
+): Promise<ProPlan[]> {
+  const getJSON = catalogueReader(fetchImpl, timeoutMs);
   const offerings = await getJSON(`${RC_API}/v1/subscribers/${WEB_PRICING_USER}/offerings`);
   const ids = new Set<string>();
   for (const pkg of catalogueOffering(offerings)?.packages ?? []) {
@@ -1095,6 +1132,23 @@ export async function loadSignedOutWebPlans(
     } catch { /* that rung is simply not listed */ }
   }));
   return webPlansFromCatalogue(offerings, productsByID);
+}
+
+/** The signed-out second offer: the same two public GETs, for the offer's
+ * offering only. Resolves null when it is not there; rejects on a network
+ * failure (the caller then shows no offer). */
+export async function loadSignedOutSecondOffer(
+  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  timeoutMs = 8000,
+): Promise<SecondOfferPlan | null> {
+  const getJSON = catalogueReader(fetchImpl, timeoutMs);
+  const offerings = await getJSON(`${RC_API}/v1/subscribers/${WEB_PRICING_USER}/offerings`);
+  const pkg = secondOfferCataloguePackage(offerings, SECOND_OFFER_OFFERING_ID);
+  if (!pkg) return null;
+  const id = pkg.platform_product_identifier as string;
+  const product = await getJSON(
+    `${RC_API}/rcbilling/v1/subscribers/${WEB_PRICING_USER}/products?id=${encodeURIComponent(id)}`);
+  return secondOfferPlanFromCatalogue(offerings, { [id]: product }, SECOND_OFFER_OFFERING_ID);
 }
 
 /** Desktop RevenueCat Web Billing provider. It uses the same stable
@@ -1155,7 +1209,14 @@ export class WebRevenueCatProvider implements ProProvider {
     return loadSignedOutWebPlans();
   }
 
-  async purchase(planID?: ProPlanID): Promise<boolean> {
+  async getSecondOffer(): Promise<SecondOfferPlan | null> {
+    if (!isWebBillingConfigured()) return null;
+    if (!this.appUserID) return loadSignedOutSecondOffer();
+    const offerings = await withTimeout((await this.sdk()).getOfferings(), STORE_TIMEOUT_MS, 'Timed out loading the offer.');
+    return secondOfferPlanFromOfferings(offerings, SECOND_OFFER_OFFERING_ID);
+  }
+
+  async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
     // Keep older/unconfigured deployments useful until the Web Billing
     // provider and public key are enabled in RevenueCat.
     if (!isWebBillingConfigured()) {
@@ -1168,9 +1229,13 @@ export class WebRevenueCatProvider implements ProProvider {
       10000,
       'Timed out loading the Pro offer. Check your connection and try again.',
     );
-    const pkg = planID
-      ? webPackageForPlan(offerings, planID)
-      : webPackageForPlan(offerings, 'lifetime') ?? firstAvailablePackage(offerings);
+    // The second offer buys its own offering's Lifetime package, and only that:
+    // if it is gone, the purchase fails rather than selling at another price.
+    const pkg = opts.offering
+      ? secondOfferPackage(offerings, opts.offering)
+      : planID
+        ? webPackageForPlan(offerings, planID)
+        : webPackageForPlan(offerings, 'lifetime') ?? firstAvailablePackage(offerings);
     if (!pkg) throw new Error('Pro upgrade is not available right now. Please try again later.');
     // The checkout sheet mounts inside purchases.purchase(). Funnel events
     // carry the stage only: no plan, price, id or account (see events.ts).

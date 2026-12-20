@@ -222,6 +222,12 @@ export const KO: Record<string, string> = {
   'Processing {plan}…': '처리 중: {plan}…',
   'Sign in with Google to pay by card. Pro then works on web and Android.': 'Google로 로그인하고 카드로 결제하세요. Pro는 웹과 Android에서 쓸 수 있습니다.',
   'One-time payment. No subscription.': '일회 결제. 구독이 아닙니다.',
+  // Second offer (web, src/components/SecondOfferModal.tsx).
+  'Before you go': '잠깐만요',
+  'Get HomeDesigner Pro Lifetime for {price}. Keep as many projects as you like, add more floors and export to PDF. Pay once, keep it.': 'HomeDesigner Pro 평생 이용권을 {price}에 받으세요. 프로젝트를 원하는 만큼 저장하고, 층을 추가하고, PDF로 내보내세요. 한 번 결제로 계속 사용합니다.',
+  'This offer is shown only once.': '이 혜택은 한 번만 표시됩니다.',
+  'Get Lifetime for {price}': '평생 {price}',
+  'No thanks': '괜찮아요',
   'Subscription renews automatically until cancelled.': '취소할 때까지 구독이 자동 갱신됩니다.',
   Open: '열기',
   'Sunlit open-plan home': '햇살 가득한 오픈 플랜 주택',

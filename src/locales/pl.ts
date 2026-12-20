@@ -222,6 +222,12 @@ export const PL: Record<string, string> = {
   'Processing {plan}…': 'Przetwarzanie: {plan}…',
   'Sign in with Google to pay by card. Pro then works on web and Android.': 'Zaloguj się przez Google i zapłać kartą. Pro działa w przeglądarce i na Androidzie.',
   'One-time payment. No subscription.': 'Jednorazowa płatność. Bez subskrypcji.',
+  // Second offer (web, src/components/SecondOfferModal.tsx).
+  'Before you go': 'Zanim wyjdziesz',
+  'Get HomeDesigner Pro Lifetime for {price}. Keep as many projects as you like, add more floors and export to PDF. Pay once, keep it.': 'Kup HomeDesigner Pro dożywotnio za {price}. Zapisuj tyle projektów, ile chcesz, dodawaj kolejne piętra i eksportuj do PDF. Płacisz raz i zostaje na zawsze.',
+  'This offer is shown only once.': 'Ta oferta wyświetla się tylko raz.',
+  'Get Lifetime for {price}': 'Dożywotnio za {price}',
+  'No thanks': 'Nie, dziękuję',
   'Subscription renews automatically until cancelled.': 'Subskrypcja odnawia się automatycznie do momentu anulowania.',
   Open: 'Otwórz',
   'Sunlit open-plan home': 'Słoneczny dom w otwartym planie',
