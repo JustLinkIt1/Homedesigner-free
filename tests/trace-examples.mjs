@@ -195,7 +195,7 @@ try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: outputFiles[0].text });
   // Allow modest variation from canvas decoding and raster rounding.
-  const minimum = [[88, 94], [70, 91], [71, 91], [85, 98], [92, 97]];
+  const minimum = [[95, 94], [86, 91], [71, 91], [85, 98], [92, 97]];
   for (const [i, reference] of references.entries()) {
     const name = `example${i ? i + 1 : ''}.png`;
     const response = await fetch(base + name, { signal: AbortSignal.timeout(30000) });
