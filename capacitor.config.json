@@ -1,0 +1,12 @@
+{
+  "appId": "com.battlecrew.rainbowunicorn",
+  "appName": "Rainbow Unicorn",
+  "webDir": "www",
+  "backgroundColor": "#ace8ff",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#ace8ff",
+    "scrollEnabled": false,
+    "allowsLinkPreview": false
+  }
+}
