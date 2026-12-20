@@ -84,6 +84,15 @@ try {
   assert.equal(turnInRoom(20,8,-15), 8);
   assert.equal(turnInRoom(270,0,90), 0);
   assert.equal(turnInRoom(0,-20,90), 70);
+  // A traced room sits at whatever angle it was traced at, not a round one:
+  // a piece set against its walls must still fit (the angle is not rounded off).
+  for (const deg of [8.04, 12.37, -20.06]) {
+    const at = turn(deg), tilted = tilt(geom, deg), angle = roomAngle(tilted.rooms[0].points);
+    assert.ok(Math.abs(angle - deg) < 1e-6, String(angle));
+    close(snapPiece(tilted,{...piece,rotation:angle},at({x:194,y:145})), at({x:200,y:150}));
+    close(snapPiece(tilted,{...piece,rotation:90+angle},at({x:330,y:0})), at({x:330,y:86}));
+    assert.ok(snapPiece({...tilted,walls:[]},{...piece,rotation:angle},at({x:0,y:0})));
+  }
   console.log('Room clipping, shared finishes and placement passed');
   assert.equal(firstRoom([]), undefined);
   assert.ok(walkFov(0.5) > walkFov(1.7));
