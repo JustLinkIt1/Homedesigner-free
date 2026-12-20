@@ -3559,6 +3559,102 @@ button.brand:hover .brand-name {
     border: 2px solid var(--border-strong);
   }
 }
+/* One-time second offer (SecondOfferModal): the Pro sheet's look in a smaller
+   card. One price, one button, one quiet way out — it fits a 360x740 phone
+   without scrolling, in every language. */
+.modal.pro-upsell.second-offer {
+  width: 400px;
+}
+.second-offer-hero {
+  padding: 26px 28px 22px;
+}
+.second-offer-hero .pro-badge {
+  margin-bottom: 14px;
+}
+.second-offer-hero h2 {
+  font-size: 24px;
+  overflow-wrap: anywhere;
+}
+/* The title takes focus on open (screen readers start there); Tab goes on to
+   the X. No ring on it: it is not a control. */
+.second-offer-hero h2:focus {
+  outline: none;
+}
+.second-offer-hero p {
+  max-width: 36ch;
+  text-wrap: pretty;
+  /* Japanese: break between phrases, not inside a word (Chrome 119+). */
+  word-break: auto-phrase;
+}
+/* Light on the dark hero in both themes, like the hero's own type. */
+.second-offer-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  color: rgba(255, 255, 255, 0.78);
+  background: rgba(255, 255, 255, 0.08);
+  transition: background var(--dur-fast) var(--ease), color var(--dur-fast) var(--ease);
+}
+.second-offer-x:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.18);
+}
+.second-offer-x:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+.second-offer-x .icon {
+  width: 18px;
+  height: 18px;
+}
+.second-offer-actions {
+  padding-top: 18px;
+}
+/* A plain statement of fact, not an alarm: neutral surface, no colour. */
+.second-offer-note {
+  margin: 0 0 6px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  text-align: center;
+  text-wrap: balance;
+}
+.second-offer-note .icon {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  margin-right: 6px;
+  vertical-align: -3px;
+  color: var(--brand-600);
+}
+/* The base spinner is brand on grey: invisible on the brand gradient. */
+.second-offer-buy .spin {
+  border-color: rgba(255, 255, 255, 0.35);
+  border-top-color: #fff;
+}
+.second-offer-terms {
+  margin-top: 2px;
+}
+@media (max-width: 430px) {
+  .second-offer-hero {
+    padding: 22px 20px 18px;
+  }
+  .second-offer-hero h2 {
+    font-size: 21px;
+  }
+  .second-offer-hero .pro-badge {
+    margin-bottom: 12px;
+  }
+}
 .pro-code-form {
   display: flex;
   gap: 6px;
