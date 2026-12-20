@@ -166,6 +166,43 @@ const rows = await page.evaluate(() => {
       && (!door || (opening.wallId === partition.id && opening.type === 'door' && Math.abs(opening.width - 72) <= 6));
     return { k, gap, door, flip, end, openings: plan.openings, ok };
   }
+  function importSample(kind) {
+    const size = 480;
+    const data = new Uint8ClampedArray(size * size * 4).fill(255);
+    const rect = (x, y, w, h, tone = 40) => {
+      for (let r = y; r < y + h; r++) {
+        for (let c = x; c < x + w; c++) {
+          const i = (r * size + c) * 4;
+          data[i] = data[i + 1] = data[i + 2] = tone;
+        }
+      }
+    };
+    const box = (x, y, w, h, t, tone) => {
+      rect(x, y, w, t, tone);
+      rect(x, y + h - t, w, t, tone);
+      rect(x, y, t, h, tone);
+      rect(x + w - t, y, t, h, tone);
+    };
+    if (kind === 'grey') {
+      box(40, 40, 400, 400, 8, 155);
+      rect(236, 40, 8, 400, 155);
+      box(80, 80, 80, 50, 1, 45);
+      rect(310, 200, 65, 2);
+    } else if (kind === 'window') {
+      box(100, 100, 280, 280, 8, 40);
+      rect(155, 100, 170, 8, 255);
+      rect(155, 104, 170, 1);
+    } else {
+      box(50, 80, 170, 320, 2, 40);
+      rect(50, 236, 170, 2);
+      box(270, 121, 160, 230, 2, 40);
+      rect(270, 277, 160, 2);
+      box(5, 5, 470, 470, 1, 40);
+    }
+    const segs = TR.traceWallsAuto({ data, width: size, height: size }, { minLength: 16 });
+    return TR.segmentsToPlan(segs, 2.5, { x: 0, y: 0 }, { height: 270, thickness: 10 });
+  }
+
   const corridors = [];
   for (const k of [1, 2]) {
     for (const gap of [40, 50, 100]) {
@@ -176,6 +213,9 @@ const rows = await page.evaluate(() => {
   }
 
   return {
+    grey: importSample('grey'),
+    windowPlan: importSample('window'),
+    wings: importSample('wings'),
     corridors,
     joined,
     plain: run({ k: 1 }),
@@ -277,6 +317,23 @@ function judge(label, r, { rot = 0, extra = [], rooms = 3 } = {}) {
   }
   check(`${label}: no opening where there is none`, r.openings.length === TRUE_OPENINGS.length,
     r.openings.map((p) => `${p.type}@${p.x.toFixed(0)},${p.y.toFixed(0)}`).join(' '));
+}
+
+{
+  const { grey, windowPlan, wings } = rows;
+  const partition = grey.walls.find((w) =>
+    Math.abs(w.start.x - 600) < 5 && Math.abs(w.end.x - 600) < 5 && Math.abs(w.start.y - w.end.y) > 965);
+  check('flat grey walls survive darker furniture and labels', grey.walls.length === 5 && !!partition, JSON.stringify(grey));
+  const [glass] = windowPlan.openings;
+  check('glazing supports a window longer than half its wall',
+    windowPlan.walls.length === 4 && windowPlan.openings.length === 1 && glass.type === 'window' &&
+    Math.abs(glass.width - 425) < 5, JSON.stringify(windowPlan));
+  const left = wings.walls.filter((w) => Math.max(w.start.x, w.end.x) < 575);
+  const right = wings.walls.filter((w) => Math.min(w.start.x, w.end.x) > 625);
+  check('two outlined wings retained without the sheet border',
+    wings.walls.length === 10 && left.length === 5 && right.length === 5 &&
+    wings.walls.every((w) => [w.start, w.end].every((p) => Math.min(p.x, p.y, 1200 - p.x, 1200 - p.y) > 100)),
+    JSON.stringify(wings));
 }
 
 for (const r of rows.corridors) {
