@@ -1125,6 +1125,27 @@ function clearStretches(
   let b = to * len;
   while (a < b && body(a)) a += 1;
   while (b > a && body(b)) b -= 1;
+  // A thin glazing stroke can prolong a ridge into the opening when a
+  // scan is tilted. Recover the jamb only if solid wall ink resumes
+  // within one thickness. Never extend a gap beyond the traced wall.
+  if (sc > 1 && b - a >= minOpening / sc && tracesWindow(bin, s, a / len, b / len)) {
+    const limit = Math.ceil(s.thickness / sc);
+    // Keep an extension on its own side of any intervening pier.
+    const left = s.gaps?.some(([, end]) => end <= from && (from - end) * len <= 2 * limit);
+    const right = s.gaps?.some(([start]) => start >= to && (start - to) * len <= 2 * limit);
+    for (let d = 1; !left && d <= limit && a - d >= 0; d++) {
+      if (body(a - d)) {
+        if (d >= 4 && lineAcross(bin, s, (a - d) / len, a / len) >= 0.8) a -= d - 1;
+        break;
+      }
+    }
+    for (let d = 1; !right && d <= limit && b + d <= len; d++) {
+      if (body(b + d)) {
+        if (d >= 4 && lineAcross(bin, s, b / len, (b + d) / len) >= 0.8) b += d - 1;
+        break;
+      }
+    }
+  }
   // A post or the end of a partition can be shorter than the minimum
   // wall length. The merge will have bridged it along with both windows.
   // Require sustained wall-depth ink, not a label or a glazing line.
