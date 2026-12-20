@@ -73,4 +73,17 @@
   <url><loc>https://homedesignerapp.com/buy/</loc><priority>0.6</priority></url>
   <url><loc>https://homedesignerapp.com/community/</loc><priority>0.5</priority></url>
   <url><loc>https://homedesignerapp.com/terms/</loc><priority>0.2</priority></url>
+  <url><loc>https://homedesignerapp.com/pt/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/pt/planta-de-casa/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/pt/planta-baixa-3d/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/it/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/it/planimetria-casa/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/it/progettare-casa-con-ai/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/nl/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/pl/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/tr/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/ru/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/ja/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/ko/</loc><priority>0.9</priority></url>
+  <url><loc>https://homedesignerapp.com/zh-tw/</loc><priority>0.9</priority></url>
 </urlset>
