@@ -6,7 +6,7 @@ A Capacitor 7 wrapper around the single-page game in `www/index.html`
 - Bundle id: `com.battlecrew.rainbowunicorn` (change in `capacitor.config.json`
   and the Xcode target if the team wants another)
 - Display name: Rainbow Unicorn, version 1.0 (1)
-- iOS 14+, iPhone and iPad, all orientations, full screen, status bar hidden
+- iOS 15+ (Xcode 27 supports 15.0 and up), iPhone and iPad, all orientations, full screen, status bar hidden
 - Swift Package Manager (no CocoaPods)
 - `ITSAppUsesNonExemptEncryption = NO`, so TestFlight asks no export question
 - Audio session is `.playback`, so sound plays with the silent switch on
