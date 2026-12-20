@@ -87,7 +87,69 @@ function fits(points: Point[], pos: Point, half: Point) {
   });
 }
 
+/**
+ * The way a room faces: the direction most of its walls run in, as an angle in
+ * degrees from the plan's own axes, within -45..45. 0 for a room drawn square
+ * to the plan. A traced or imported home is rarely square to the plan, and its
+ * furniture has to line up with its walls, not with the page.
+ */
+export function roomAngle(points: Point[]): number {
+  // Walls at right angles to each other say the same thing about which way
+  // the room faces, so angles are added up four-fold, weighted by wall length.
+  let c = 0, s = 0, total = 0;
+  points.forEach((a, i) => {
+    const b = points[(i + 1) % points.length];
+    const len = Math.hypot(b.x - a.x, b.y - a.y);
+    if (len < 1) return;
+    const at = 4 * Math.atan2(b.y - a.y, b.x - a.x);
+    c += len * Math.cos(at); s += len * Math.sin(at); total += len;
+  });
+  // No direction in the lead (a round room, a hexagon): leave it to the plan.
+  if (!total || Math.hypot(c, s) < 0.25 * total) return 0;
+  const angle = Math.atan2(s, c) / 4 * 180 / Math.PI;
+  return Math.abs(angle) < 0.5 ? 0 : Math.round(angle * 10) / 10;
+}
+
+const turned = (p: Point, deg: number): Point => {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+};
+const wholeTurn = (deg: number) => Math.round((((deg % 360) + 360) % 360) * 10) / 10 % 360;
+
+/**
+ * The next angle for a piece when it is turned by `step` degrees (negative
+ * turns it the other way). Steps are counted from the way the room faces, so
+ * the first press squares a piece up with the walls and every press after
+ * that keeps it on the room's own angles.
+ */
+export function turnInRoom(rotation: number, angle: number, step: number): number {
+  const size = Math.abs(step);
+  if (!size) return wholeTurn(rotation);
+  const rel = (rotation - angle) / size;
+  const next = step > 0 ? Math.floor(rel + 1e-6) + 1 : Math.ceil(rel - 1e-6) - 1;
+  return wholeTurn(angle + next * size);
+}
+
+/**
+ * Where a piece may stand near `raw`: snapped to the walls, the middle of the
+ * room and the other pieces, and kept inside the room. In a room that is not
+ * square to the plan all of that is worked out along the room's own walls.
+ */
 export function snapPiece(geom: FloorGeom, f: Piece, raw: Point): Point | null {
+  const room = geom.rooms[0];
+  const angle = roomAngle(room.points);
+  if (!angle) return snapSquare(geom, f, raw);
+  const local: FloorGeom = {
+    ...geom,
+    rooms: [{ ...room, points: room.points.map(p => turned(p, -angle)) }],
+    walls: geom.walls.map(w => ({ ...w, start: turned(w.start, -angle), end: turned(w.end, -angle) })),
+    furniture: geom.furniture.map(o => ({ ...o, position: turned(o.position, -angle), rotation: o.rotation - angle })),
+  };
+  const pos = snapSquare(local, { ...f, rotation: f.rotation - angle }, turned(raw, -angle));
+  return pos && turned(pos, angle);
+}
+
+function snapSquare(geom: FloorGeom, f: Piece, raw: Point): Point | null {
   const points = geom.rooms[0].points;
   const { min, max } = boundsOf(points);
   const h = extent(f);
@@ -95,11 +157,15 @@ export function snapPiece(geom: FloorGeom, f: Piece, raw: Point): Point | null {
     const anchors = [(min[k] + max[k]) / 2];
     let low = min[k] + h[k], high = max[k] - h[k];
     for (const w of geom.walls) {
-      if (Math.abs(w.start[k] - w.end[k]) > 0.1) continue;
+      // Walls that run across this axis. A traced wall is seldom dead true, so
+      // one a few degrees out still counts, taken at its middle.
+      const lean = Math.abs(w.start[k] - w.end[k]);
+      if (lean > 0.1 && lean > 0.05 * Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y)) continue;
+      const at = (w.start[k] + w.end[k]) / 2;
       const gap = h[k] + w.thickness / 2;
-      if (Math.abs(w.start[k] - min[k]) < 0.1) low = Math.max(low, min[k] + gap);
-      if (Math.abs(w.start[k] - max[k]) < 0.1) high = Math.min(high, max[k] - gap);
-      anchors.push(w.start[k] - gap, w.start[k] + gap);
+      if (Math.abs(at - min[k]) < 0.1 + lean / 2) low = Math.max(low, min[k] + gap);
+      if (Math.abs(at - max[k]) < 0.1 + lean / 2) high = Math.min(high, max[k] - gap);
+      anchors.push(at - gap, at + gap);
     }
     for (const other of geom.furniture) {
       if (other.id === f.id) continue;

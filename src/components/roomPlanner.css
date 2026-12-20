@@ -43,6 +43,9 @@
 .rp-edit button {background:var(--bg)}
 .rp-edit>button:last-child {color:white;background:#296aea}
 .rp-size {flex:1;justify-content:space-between;font-size:13px;font-weight:650}
+/* The fine turn sits beside the colours, which scroll in what is left of the row. */
+.rp-edit .rp-turn {flex:none;width:112px}
+.rp-edit .rp-colors {flex:1;min-width:0}
 .rp-colors {gap:10px;padding:6px 2px}
 .rp-colors button {border-radius:50%;border:2px solid #ffffff73}
 .rp-colors button[aria-pressed=true] {outline:2px solid #438dff;outline-offset:2px}

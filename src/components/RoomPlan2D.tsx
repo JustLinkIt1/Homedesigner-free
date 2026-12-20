@@ -8,15 +8,27 @@ import { cornerFootprint } from '../lib/kitchenUnits';
 import { selectionTick } from '../lib/haptics';
 import type { FloorGeom, FurnitureItem, Point } from '../types';
 
-export default function RoomPlan2D({ geom, selected, placing, select, place }: {
+const turned = (p: Point, deg: number): Point => {
+  const a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
+};
+
+export default function RoomPlan2D({ geom, angle = 0, selected, placing, select, place }: {
   geom: FloorGeom;
+  /** The way the room faces (lib/roomPlanner.ts roomAngle). The plan is drawn
+   *  turned back by it, so the room sits square on the screen. */
+  angle?: number;
   selected?: FurnitureItem;
   placing: boolean;
   select: (id: string) => void;
   place: (p: Point, moved?: FurnitureItem) => void;
 }) {
   const room = geom.rooms[0];
-  const { min, max } = boundsOf(room.points);
+  // Everything drawn in plan space sits in one group turned by -angle. Its
+  // bounds, the guide lines and their clip are worked out in the turned space.
+  const square = angle ? room.points.map(p => turned(p, -angle)) : room.points;
+  const { min, max } = boundsOf(square);
+  const frame = useRef<SVGGElement>(null);
   const width = max.x - min.x, height = max.y - min.y;
   const unit = Math.max(width, height) / 360;
   const pad = 17 * unit + 8;
@@ -27,9 +39,10 @@ export default function RoomPlan2D({ geom, selected, placing, select, place }: {
   const [preview, show] = useState<Point>();
   const lastTick = useRef(0);
   const locate = (e: PointerEvent<SVGSVGElement>) =>
-    new DOMPoint(e.clientX, e.clientY).matrixTransform(e.currentTarget.getScreenCTM()!.inverse());
+    new DOMPoint(e.clientX, e.clientY).matrixTransform((frame.current ?? e.currentTarget).getScreenCTM()!.inverse());
   const cancel = () => { drag.current = undefined; show(undefined); };
   const path = room.points.map(p => p.x + ',' + p.y).join(' ');
+  const guide = preview && (angle ? turned(preview, -angle) : preview);
   return <svg className="rp-plan" viewBox={[min.x - pad, min.y - pad, width + pad * 2, height + pad * 2].join(' ')}
     onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -68,8 +81,9 @@ export default function RoomPlan2D({ geom, selected, placing, select, place }: {
       {src && <pattern id="rp-floor" width={size} height={size} patternUnits="userSpaceOnUse">
         <image href={src} width={size} height={size} preserveAspectRatio="none" />
       </pattern>}
-      <clipPath id="rp-clip"><polygon points={path} /></clipPath>
+      <clipPath id="rp-clip"><polygon points={square.map(p => p.x + ',' + p.y).join(' ')} /></clipPath>
     </defs>
+    <g ref={frame} transform={angle ? `rotate(${-angle})` : undefined}>
     <polygon points={path} data-floor="" fill={floor?.color ?? room.color} stroke="#ffffff85" strokeWidth={2 * unit} />
     {src && <polygon points={path} data-floor="" fill="url(#rp-floor)" />}
     {geom.walls.map(w => {
@@ -109,7 +123,8 @@ export default function RoomPlan2D({ geom, selected, placing, select, place }: {
           height={f.depth + 6 * unit} fill="#3878ff26" stroke="#1b65ff" strokeWidth={3 * unit} rx={5 * unit} />}
       </g>;
     })}
-    {preview && <path d={`M${min.x} ${preview.y}H${max.x} M${preview.x} ${min.y}V${max.y}`}
+    </g>
+    {guide && <path d={`M${min.x} ${guide.y}H${max.x} M${guide.x} ${min.y}V${max.y}`}
       stroke="white" strokeWidth={1.5 * unit} strokeDasharray={5 * unit} clipPath="url(#rp-clip)" pointerEvents="none" />}
   </svg>;
 }

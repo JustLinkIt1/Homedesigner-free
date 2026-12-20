@@ -20,7 +20,7 @@ try {
     bundle: true, format: 'esm', platform: 'node', outfile,
   });
   const { SAMPLES, firstRoom, pointInPolygon, roomView, walkFov, walkObstacles, buildWalkWallSegments,
-    approachVelocity, slideFurniture, WALK_SPEED, isolateRoom, paintRoomFace, snapPiece } = await import(pathToFileURL(outfile).href);
+    approachVelocity, slideFurniture, WALK_SPEED, isolateRoom, paintRoomFace, snapPiece, roomAngle, turnInRoom } = await import(pathToFileURL(outfile).href);
 
   const points = [{x:0,y:0},{x:400,y:0},{x:400,y:300},{x:0,y:300}];
   const room = {points};
@@ -49,6 +49,41 @@ try {
   assert.equal(snapPiece(geom,{...piece,width:500},{x:200,y:150}),null);
   const notch = {points:[...points.slice(0,3),{x:210,y:300},{x:210,y:100},{x:190,y:100},{x:190,y:300},points[3]]};
   assert.equal(snapPiece({...geom,rooms:[notch]},piece,{x:180,y:200}),null);
+
+  // A room that is not square to the plan (a traced or imported home): pieces
+  // snap along its own walls, exactly as they do in the same room drawn square.
+  const turn = (deg) => (p) => {
+    const r = deg*Math.PI/180;
+    return {x:p.x*Math.cos(r)-p.y*Math.sin(r), y:p.x*Math.sin(r)+p.y*Math.cos(r)};
+  };
+  const tilt = (g, deg) => ({...g,
+    rooms: g.rooms.map(r => ({...r, points:r.points.map(turn(deg))})),
+    walls: g.walls.map(w => ({...w, start:turn(deg)(w.start), end:turn(deg)(w.end)})),
+    furniture: g.furniture.map(f => ({...f, position:turn(deg)(f.position), rotation:f.rotation+deg}))});
+  const close = (got, want) => assert.ok(got && Math.hypot(got.x-want.x, got.y-want.y) < 1e-6, JSON.stringify({got, want}));
+  assert.equal(roomAngle(points), 0);
+  assert.equal(roomAngle(points.map(turn(8))), 8);
+  assert.equal(roomAngle(points.map(turn(-20))), -20);
+  assert.equal(roomAngle(points.map(turn(50))), -40); // a quarter turn on is the same room
+  assert.equal(roomAngle(points.map(turn(0.2))), 0);  // as good as square: left alone
+  assert.equal(roomAngle(notch.points.map(turn(8))), 8);
+  for (const deg of [8, -20, 33]) {
+    const at = turn(deg);
+    close(snapPiece(tilt(geom,deg),{...piece,rotation:deg},at({x:194,y:145})), at({x:200,y:150}));
+    close(snapPiece(tilt(geom,deg),{...piece,rotation:90+deg},at({x:330,y:0})), at({x:330,y:86}));
+    close(snapPiece(tilt(occupied,deg),{...table,rotation:deg},at({x:245,y:150})), at({x:260,y:150}));
+    assert.equal(snapPiece(tilt(geom,deg),{...piece,width:500,rotation:deg},at({x:200,y:150})),null);
+    assert.equal(snapPiece(tilt({...geom,rooms:[notch]},deg),{...piece,rotation:deg},at({x:180,y:200})),null);
+  }
+  // Turning counts from the room's angle: the first press squares a piece up.
+  assert.equal(turnInRoom(0,8,90), 8);
+  assert.equal(turnInRoom(8,8,90), 98);
+  assert.equal(turnInRoom(278,8,90), 8);
+  assert.equal(turnInRoom(8,8,-15), 353);
+  assert.equal(turnInRoom(20,8,15), 23);
+  assert.equal(turnInRoom(20,8,-15), 8);
+  assert.equal(turnInRoom(270,0,90), 0);
+  assert.equal(turnInRoom(0,-20,90), 70);
   console.log('Room clipping, shared finishes and placement passed');
   assert.equal(firstRoom([]), undefined);
   assert.ok(walkFov(0.5) > walkFov(1.7));
