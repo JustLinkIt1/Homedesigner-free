@@ -66,16 +66,22 @@ function binarize(img: ImageData, threshold: number, maxDim: number): Bin {
   const data = new Uint8Array(w * h);
   const tone = new Uint8Array(w * h);
   const src = img.data;
-  // Bound the work per cell; 4x4 taps is plenty to catch a 1px stroke.
-  const taps = Math.min(4, Math.max(1, Math.round(scale)));
-  const step = scale / taps;
+  // Sample each cell's actual pixel extent. At non-integer scales,
+  // round(scale) taps can skip a whole row containing a one-pixel
+  // window or door leaf. Cap the work on unusually large originals.
   for (let y = 0; y < h; y++) {
+    const top = Math.round(y * scale);
+    const bottom = y + 1 === h ? img.height : Math.round((y + 1) * scale);
+    const rows = Math.min(4, bottom - top);
     for (let x = 0; x < w; x++) {
+      const left = Math.round(x * scale);
+      const right = x + 1 === w ? img.width : Math.round((x + 1) * scale);
+      const cols = Math.min(4, right - left);
       let lum = 255;
-      for (let ty = 0; ty < taps; ty++) {
-        const sy = Math.min(img.height - 1, Math.floor(y * scale + ty * step));
-        for (let tx = 0; tx < taps; tx++) {
-          const sx = Math.min(img.width - 1, Math.floor(x * scale + tx * step));
+      for (let ty = 0; ty < rows; ty++) {
+        const sy = top + Math.floor(ty * (bottom - top) / rows);
+        for (let tx = 0; tx < cols; tx++) {
+          const sx = left + Math.floor(tx * (right - left) / cols);
           const i = (sy * img.width + sx) * 4;
           // Transparent pixels are background (255), never ink.
           const l = src[i + 3] < 10 ? 255 : 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
@@ -540,9 +546,14 @@ function dropOddWidths(segs: Seg2[]): Seg2[] {
   // And the other way: no wall is a seventh as thick as the plan's main walls.
   // A stroke that thin is a line - the edge of a worktop, a tread, a frame -
   // that happened to be drawn heavily enough to measure.
-  return segs.filter(
-    (s) => s.thickness >= 0.15 * wall && ((s.widest ?? s.thickness) <= 1.6 * wall || segLen(s) >= 6 * s.thickness),
-  );
+  return segs.filter((s) => {
+    const widest = s.widest ?? s.thickness;
+    const length = segLen(s);
+    // A short stroke that flares out along much of its length is
+    // usually the spine of a fitting. Uniform short jambs stay.
+    if (widest > 1.6 * s.thickness && length < 2.5 * widest) return false;
+    return s.thickness >= 0.15 * wall && (widest <= 1.6 * wall || length >= 6 * s.thickness);
+  });
 }
 
 /** The value 90% of the total length lies at or below. */
@@ -972,7 +983,7 @@ function pointToSeg(px: number, py: number, s: Seg2): number {
  * one big connected component (perimeter + interior all meet); furniture, label
  * text and stray dimension marks form their own little clusters that don't touch
  * the walls. Group segments by touch, then keep the component with the most
- * total length, plus any individually long segment (a lone long wall).
+ * total length, plus other groups anchored by strong wall evidence.
  */
 function networkCleanup(segs: Seg2[], tol: number, keepLong: number): Seg2[] {
   const n = segs.length;
@@ -1009,11 +1020,16 @@ function networkCleanup(segs: Seg2[], tol: number, keepLong: number): Seg2[] {
       bestRoot = r;
     }
   }
-  // A wide opening can disconnect two wings of an outlined plan. Keep a
-  // nearby second network only if it has substantial connected linework.
-  // A rectangular sheet border alone has just four strokes.
   const keep = new Set<number>([bestRoot]);
-  if (keepLong === Infinity) {
+  if (Number.isFinite(keepLong)) {
+    // When the drawing splits across openings, a long wall is an anchor
+    // for the short returns meeting it, just as in the largest component.
+    for (let i = 0; i < n; i++) {
+      if (segLen(segs[i]) >= keepLong) keep.add(find(i));
+    }
+  } else {
+    // Keep a nearby outlined wing with substantial connected linework.
+    // A rectangular sheet border alone has just four strokes.
     const main = segs.filter((_, i) => find(i) === bestRoot);
     for (const [root, length] of lenByRoot) {
       if (root === bestRoot || length < bestLen * 0.4) continue;
@@ -1021,7 +1037,7 @@ function networkCleanup(segs: Seg2[], tol: number, keepLong: number): Seg2[] {
       if (wing.length >= 5 && wing.some((s) => main.some((m) => touch(s, m, 3 * tol)))) keep.add(root);
     }
   }
-  return segs.filter((s, i) => keep.has(find(i)) || segLen(s) >= keepLong);
+  return segs.filter((_, i) => keep.has(find(i)));
 }
 
 /**
@@ -1052,9 +1068,11 @@ function markOpenings(
     const least = Math.max(1.5 * s.thickness, 0.5 * cfg.minLength);
     const openings: NonNullable<PixelSegment['openings']> = [];
     for (const gap of gaps) {
-      const [from, to] = clearStretch(bin, s, gap[0], gap[1], palest);
-      if ((to - from) * len < least) continue;
-      openings.push({ from, to, kind: lineAcross(bin, s, from, to) >= 0.8 ? 'window' : 'door' });
+      for (const [from, to] of clearStretches(bin, s, gap[0], gap[1], palest, least)) {
+        if ((to - from) * len < least) continue;
+        const glazed = tracesWindow(bin, s, from, to) && !hasDoorSwing(bin, s, from, to);
+        openings.push({ from, to, kind: glazed ? 'window' : 'door' });
+      }
     }
     return openings.length ? { ...wall, openings } : wall;
   });
@@ -1070,10 +1088,12 @@ function markOpenings(
  * measured thickness asked for in full, since the furniture that hid the wall
  * is what padded that measurement.
  */
-function clearStretch(bin: Bin, s: Seg2, from: number, to: number, palest: number): [number, number] {
+function clearStretches(
+  bin: Bin, s: Seg2, from: number, to: number, palest: number, minOpening = Infinity,
+): [number, number][] {
   const sc = bin.scale;
   const len = segLen(s) / sc;
-  if (len < 1) return [from, to];
+  if (len < 1) return [[from, to]];
   const ux = (s.x2 - s.x1) / sc / len;
   const uy = (s.y2 - s.y1) / sc / len;
   const half = Math.max(1, Math.round(s.thickness / sc / 2));
@@ -1083,7 +1103,7 @@ function clearStretch(bin: Bin, s: Seg2, from: number, to: number, palest: numbe
     const y = Math.round(by + ux * o);
     return x >= 0 && y >= 0 && x < bin.w && y < bin.h && bin.lum[y * bin.w + x] <= palest;
   };
-  const body = (t: number): boolean => {
+  const body = (t: number, width = need): boolean => {
     const bx = s.x1 / sc + ux * t;
     const by = s.y1 / sc + uy * t;
     // The widest unbroken dark band across the wall that passes within a
@@ -1099,13 +1119,30 @@ function clearStretch(bin: Bin, s: Seg2, from: number, to: number, palest: numbe
       if (o <= 1 && end >= -1) best = Math.max(best, end - o + 1);
       o = end + 1;
     }
-    return best >= need;
+    return best >= width;
   };
   let a = from * len;
   let b = to * len;
   while (a < b && body(a)) a += 1;
   while (b > a && body(b)) b -= 1;
-  return [a / len, b / len];
+  // A post or the end of a partition can be shorter than the minimum
+  // wall length. The merge will have bridged it along with both windows.
+  // Require sustained wall-depth ink, not a label or a glazing line.
+  const ranges: [number, number][] = [];
+  const minGap = minOpening / sc;
+  const postDepth = Math.max(4, Math.ceil(0.7 * s.thickness / sc));
+  const postWidth = Math.max(4, Math.ceil(0.6 * s.thickness / sc));
+  for (let t = a + minGap; t <= b - minGap - postWidth; t++) {
+    if (!body(t, postDepth)) continue;
+    const start = t;
+    while (t < b && body(t, postDepth)) t++;
+    if (t - start < postWidth || b - t < minGap) continue;
+    ranges.push([a / len, start / len]);
+    a = t;
+    t += minGap - 1;
+  }
+  ranges.push([a / len, b / len]);
+  return ranges;
 }
 
 /**
@@ -1116,9 +1153,8 @@ function clearStretch(bin: Bin, s: Seg2, from: number, to: number, palest: numbe
  * in a paler tone swallows the wall into one wide blob. Either way the room
  * behind it is left open. The stretch from the wall's end to the face of the
  * wall ahead is read from the image: where the wall's body is drawn it is
- * wall, and what is left clear is the opening. The wall is run on only if
- * that opening is no wider than a doorway and no longer than the wall - a
- * stub pointing at a wall across a room stays a stub.
+ * wall, and what is left clear is the opening. Spans beyond a doorway
+ * require visible glazing and cannot be longer than the wall itself.
  */
 function reachAcross(segs: Seg2[], bin: Bin, palest: number, reach: number): Seg2[] {
   return segs.map((s) => {
@@ -1143,6 +1179,7 @@ function reachFrom(
   const ey = end === 1 ? s.y1 : s.y2;
   const ux = ((end === 1 ? s.x1 - s.x2 : s.x2 - s.x1)) / len;
   const uy = ((end === 1 ? s.y1 - s.y2 : s.y2 - s.y1)) / len;
+  let atCorner = false;
   let best: { m: number; face: number } | null = null;
   for (const v of segs) {
     if (v === self) continue;
@@ -1159,20 +1196,26 @@ function reachFrom(
     const tv = (ex + ux * m - v.x1) * vx + (ey + uy * m - v.y1) * vy;
     const past = s.thickness + v.thickness;
     if (tv < -past || tv > vl + past) continue;
-    // A partition already meeting a cross wall must stop there. Skipping
-    // this junction lets a second wall across a narrow hall win instead,
-    // creating a phantom door through the hall. Allow a small overshoot
-    // of the junction, but ignore crossings farther behind the endpoint.
+    // Stop at a T junction so a wall across the hall cannot pull this
+    // partition through it. At a corner, check for glazing below.
     if (m < -(past + 2)) continue;
-    if (m <= past + 2) return s;
+    if (m <= past + 2) {
+      if (Math.min(tv, vl - tv) > past) return s;
+      atCorner = true;
+      continue;
+    }
     if (!best || m < best.m) best = { m, face: Math.max(0, m - v.thickness / 2) };
   }
   if (!best) return s;
   const m = best.m;
   const ahead: Seg2 = { x1: ex, y1: ey, x2: ex + ux * m, y2: ey + uy * m, thickness: s.thickness };
-  const [a, b] = clearStretch(bin, ahead, 0, best.face / m, palest);
+  const [[a, b]] = clearStretches(bin, ahead, 0, best.face / m, palest);
   const clear = (b - a) * m;
-  if (clear > Math.min(reach, len)) return s;
+  if (clear > len) return s;
+  // A wall that already ends at a corner may continue along a glazed
+  // facade. Require two drawn rails: a single line can be a door leaf
+  // or a stair tread. The same safeguard applies to oversized gaps.
+  if ((atCorner || clear > reach) && (clear < 2 * s.thickness || !pairedGlazing(bin, ahead, a, b))) return s;
   const total = len + m;
   const gaps: [number, number][] = (s.gaps ?? []).map(([g0, g1]) =>
     end === 2 ? [(g0 * len) / total, (g1 * len) / total] : [(g0 * len + m) / total, (g1 * len + m) / total],
@@ -1183,6 +1226,122 @@ function reachFrom(
   }
   const moved = end === 1 ? { x1: ahead.x2, y1: ahead.y2 } : { x2: ahead.x2, y2: ahead.y2 };
   return { ...s, ...moved, ...(gaps.length ? { gaps } : {}) };
+}
+
+/**
+ * On a scan the rails of a window may each be broken into short runs.
+ * Sample across the gap, requiring ink on both sides and light paper
+ * between for almost its full length. Ignore the ink of the jambs.
+ */
+function pairedGlazing(bin: Bin, s: Seg2, from: number, to: number): boolean {
+  const sc = bin.scale;
+  const len = segLen(s) / sc;
+  const a = from * len + 1.5;
+  const b = to * len - 1.5;
+  const n = Math.floor(b - a) + 1;
+  const half = Math.round(s.thickness / sc / 2);
+  if (n < 15 || half < 2) return false;
+  const ux = (s.x2 - s.x1) / sc / len;
+  const uy = (s.y2 - s.y1) / sc / len;
+  const radius = Math.min(half + Math.max(3, Math.ceil(half * 0.75)), 16);
+  const profile = new Uint8Array(2 * radius + 1);
+  let paired = 0;
+  for (let t = a; t <= b; t += 1) {
+    const bx = s.x1 / sc + ux * t;
+    const by = s.y1 / sc + uy * t;
+    for (let o = -radius; o <= radius; o++) {
+      const x = Math.round(bx - uy * o);
+      const y = Math.round(by + ux * o);
+      profile[o + radius] = x >= 0 && y >= 0 && x < bin.w && y < bin.h ? bin.lum[y * bin.w + x] : 255;
+    }
+    let left = 255;
+    let right = 255;
+    let paper = 0;
+    for (let j = 0; j < radius; j++) {
+      left = Math.min(left, profile[j]);
+      right = Math.min(right, profile[2 * radius - j]);
+    }
+    for (let j = -1; j <= 1; j++) paper = Math.max(paper, profile[radius + j]);
+    // A doorway also has thin threshold lines on both faces.
+    // For a faint pair require evidence of a third, central stroke.
+    if (left >= 215 || right >= 215 || paper < Math.max(left, right) + 32) continue;
+    if (Math.min(left, right) < 160) {
+      paired++;
+      continue;
+    }
+    for (let j = radius - 1; j <= radius + 1; j++) {
+      const mid = profile[j];
+      if (mid < 215 && Math.max(profile[j - 1], profile[j - 2]) >= mid + 22 &&
+        Math.max(profile[j + 1], profile[j + 2]) >= mid + 22) {
+        paired++;
+        break;
+      }
+    }
+  }
+  return paired >= 0.9 * n;
+}
+
+/**
+ * Thin sill lines can also be the threshold of a door. Require both the
+ * open leaf and a quarter-circle about the same hinge, with clear space
+ * inside the arc. Work in the wall's local frame, on either face.
+ */
+function hasDoorSwing(bin: Bin, s: Seg2, from: number, to: number): boolean {
+  const sc = bin.scale;
+  const length = segLen(s);
+  const width = (to - from) * length / sc;
+  if (width < 18) return false;
+  const ux = (s.x2 - s.x1) / length;
+  const uy = (s.y2 - s.y1) / length;
+  const ink = (x: number, y: number) => {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    for (let r = iy - 1; r <= iy + 1; r++) {
+      for (let c = ix - 1; c <= ix + 1; c++) {
+        if (r >= 0 && c >= 0 && r < bin.h && c < bin.w && bin.lum[r * bin.w + c] < 210) return 1;
+      }
+    }
+    return 0;
+  };
+  for (const side of [-1, 1]) {
+    const nx = -uy * side;
+    const ny = ux * side;
+    for (const end of [from, to]) {
+      const dir = end === from ? 1 : -1;
+      const px = (s.x1 + ux * length * end) / sc;
+      const py = (s.y1 + uy * length * end) / sc;
+      // Allow a small reveal between the measured jamb and the hinge.
+      for (const inset of [0, 2]) {
+        const x = px + nx * s.thickness / (2 * sc) + ux * dir * inset;
+        const y = py + ny * s.thickness / (2 * sc) + uy * dir * inset;
+        let leaf = 0;
+        for (let j = 1; j <= 10; j++) {
+          const d = width * j / 11;
+          leaf += ink(x + nx * d, y + ny * d);
+        }
+        if (leaf < 8) continue;
+        for (const radius of [width + 2, width - inset, width - inset - 2, width - inset - 4]) {
+          let arc = 0;
+          let inside = 0;
+          for (let j = 1; j <= 12; j++) {
+            const angle = j * Math.PI / 26;
+            const along = dir * Math.cos(angle);
+            const across = Math.sin(angle);
+            const dx = ux * along + nx * across;
+            const dy = uy * along + ny * across;
+            arc += ink(x + dx * radius, y + dy * radius);
+            inside += ink(x + dx * radius * 0.75, y + dy * radius * 0.75);
+          }
+          if (arc >= 11 && inside <= 3) return true;
+        }
+      }
+    }
+  }
+  return false;
+}
+
+function tracesWindow(bin: Bin, s: Seg2, from: number, to: number): boolean {
+  return lineAcross(bin, s, from, to) >= 0.8 || pairedGlazing(bin, s, from, to);
 }
 
 /** The longest unbroken line of ink running along the wall through the
@@ -1287,7 +1446,16 @@ export function traceWallsStages(img: ImageData, options: Partial<TraceConfig> =
     // whose centreline is the blob's and not the wall's: the wall came back
     // shifted, short, or not at all.
     const core = wallToned(bin, palest);
-    return dropPaleStrokes(strokesOf(core, distanceTransform(core), halfFloor), bin, palest);
+    // On scans a partition can alternate between four and five dark
+    // pixels as the ink crosses pixel rows. At the default radius only
+    // the five-pixel parts survive. Relax by half a pixel on the dark
+    // pass only when long thick walls and fine partitions coexist.
+    const mixedWidths =
+      options.minHalfThickness === undefined && halfFloor > 2 &&
+      kept.some((s) => s.thickness <= 2 * halfFloor * bin.scale && segLen(s) >= 6 * s.thickness) &&
+      kept.some((s) => s.thickness >= 4 * halfFloor * bin.scale && segLen(s) >= 6 * s.thickness) &&
+      networkShare(kept, bin) >= 1;
+    return dropPaleStrokes(strokesOf(core, distanceTransform(core), mixedWidths ? 2 : halfFloor), bin, palest);
   };
   // The share of thick ink alone says little. On a busy sheet the same plan
   // was 'solid' at one sensitivity and 'lines' a few steps lower, where every
@@ -1324,14 +1492,20 @@ export function traceWallsStages(img: ImageData, options: Partial<TraceConfig> =
   const angleTol = (10 * Math.PI) / 180;
   const perpTol =
     mode === 'solid'
-      ? (a: Seg2, b: Seg2) => Math.max(2 * bin.scale, 0.75 * Math.max(a.thickness, b.thickness))
+      ? (a: Seg2, b: Seg2) => {
+          // A thin stroke along the face of a thick wall can be a
+          // window rail or a fitting. Don't let it seal the gap.
+          const thick = Math.max(a.thickness, b.thickness);
+          const thin = Math.min(a.thickness, b.thickness);
+          return Math.max(2 * bin.scale, (thin < 0.5 * thick ? 0.35 : 0.75) * thick);
+        }
       : mixed
         ? Math.max(7 * bin.scale, Math.min(18 * bin.scale, 0.45 * cfg.minLength))
         : Math.max(18, 14 * bin.scale);
   const gapTol = Math.max(cfg.minLength, 70 * bin.scale);
   // A window is drawn, and a drawn window says the wall goes on: a filled wall
   // is carried across a break of any plausible width that has glazing in it.
-  const glazed = mode === 'solid' ? (g: Seg2) => lineAcross(bin, g, 0, 1) >= 0.8 : undefined;
+  const glazed = mode === 'solid' ? (g: Seg2) => tracesWindow(bin, g, 0, 1) : undefined;
   const merged1 = mergeColinear(raw, angleTol, perpTol, gapTol, mode === 'solid', glazed);
   const merged2 = mergeColinear(merged1, angleTol, perpTol, gapTol, mode === 'solid', glazed);
   // Square up to the plan's dominant rotation before length filtering, so
