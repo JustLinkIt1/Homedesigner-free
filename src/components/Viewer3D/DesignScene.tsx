@@ -16,6 +16,7 @@ import { SLAB_T, canopyOutline, roomOutlineCut, stairCapY } from '../../lib/stai
 import { wallFaceAt, finishForFace } from '../../lib/wallFaces';
 import { exteriorFaces, exteriorRanges, exteriorSideAt } from '../../lib/exteriorFaces';
 import { bayParts, isBay } from '../../lib/bayWindow';
+import { openingFloors } from '../../lib/openingFloors';
 import { isFence, isHalfWall, structuralWalls, fenceRunBoxes, METAL_FENCES } from '../../lib/fence';
 import { buildStoreyRoof, type RoofLight } from '../../lib/roofGeometry';
 import { buildBarrelTiles, BARREL_TILE_HEIGHT } from '../../lib/roofTiles';
@@ -1700,7 +1701,7 @@ function polishedFloors(rooms: Room[], stairsBelow: FurnitureItem[]) {
     .flatMap((r) => roomShape(r, stairsBelow).map((shape) => ({ shape, gloss: glossOf(floorRoughness(r)) })));
 }
 
-function FloorMesh({ room, stairsBelow, onTap, tint }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void; /** Outdoor ground: sinks back at night. */ tint?: THREE.Color }) {
+function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void; /** Outdoor ground: sinks back at night. */ tint?: THREE.Color; /** Height above the storey's floor level (m). */ y?: number }) {
   const geometry = useMemo(() => {
     return new THREE.ShapeGeometry(roomShape(room, stairsBelow));
   }, [room.points, stairsBelow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1772,7 +1773,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint }: { room: Room; stairsBelow
     <mesh
       geometry={geometry}
       rotation={[Math.PI / 2, 0, 0]}
-      position={[0, 0.002, 0]}
+      position={[0, y, 0]}
       receiveShadow
       onClick={
         onTap
@@ -1957,6 +1958,13 @@ function FloorContent({
     }) as Room),
     [bays.floors],
   );
+  // The floor under each doorway, finished like the room on its side of the
+  // wall. A room traced along the inside of its walls stops short of the
+  // opening, and the lawn used to show through there (lib/openingFloors.ts).
+  const doorFloors = useMemo(
+    () => openingFloors(geom.walls, geom.openings, geom.rooms).map((f) => ({ ...f.room, id: f.id, points: f.points }) as Room),
+    [geom.walls, geom.openings, geom.rooms],
+  );
 
   // Ceiling only matters for the top storey (lower storeys get the slab of
   // the storey above); hidden in dollhouse so you can look inside from above.
@@ -2058,6 +2066,11 @@ function FloorContent({
       ))}
       {bayFloors.map((r) => (
         <FloorMesh key={r.id} room={r} stairsBelow={NO_STAIRS} />
+      ))}
+      {/* A hair under the rooms' own floors: where a room already runs under
+          the wall the two are the same finish, and the room's stays on top. */}
+      {doorFloors.map((r) => (
+        <FloorMesh key={r.id} room={r} stairsBelow={NO_STAIRS} y={0.0015} />
       ))}
       <FloorGloss rooms={polished} />
       <GrassTufts lawns={lawns} texture={getGroundTexture('grass', GROUND_DEFAULTS.grass.color, OUTDOOR_PATCH_M)} patchM={OUTDOOR_PATCH_M} tint={groundTint} />
