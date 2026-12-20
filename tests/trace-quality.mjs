@@ -183,7 +183,54 @@ const rows = await page.evaluate(() => {
       rect(x, y, t, h, tone);
       rect(x + w - t, y, t, h, tone);
     };
-    if (kind === 'grey') {
+    if (kind === 'swing' || kind === 'post' || kind === 'scan') {
+      box(40, 40, 400, 400, 12, 40);
+      if (kind === 'swing') {
+        // A sill line alone looks like a window. An open leaf and
+        // quarter-circle on the inside identify the drawn door.
+        rect(205, 40, 60, 12, 255);
+        rect(205, 46, 60, 1);
+        rect(205, 52, 1, 60);
+        for (let j = 0; j <= 120; j++) {
+          const a = j * Math.PI / 240;
+          rect(205 + Math.round(60 * Math.cos(a)), 52 + Math.round(60 * Math.sin(a)), 1, 1);
+        }
+      } else if (kind === 'post') {
+        rect(175, 40, 130, 12, 255);
+        rect(175, 46, 130, 1);
+        rect(235, 40, 10, 12);
+      } else {
+        rect(160, 40, 160, 12, 255);
+        // Both thin rails are broken by scan noise. Neither line
+        // on its own runs far enough to pass the glazing check.
+        for (let x = 160; x < 320; x++) {
+          if (x % 28) rect(x, 41, 1, 1, 100);
+          if ((x + 7) % 28) rect(x, 51, 1, 1, 130);
+        }
+      }
+    } else if (kind === 'glazedCorner' || kind === 'openCorner') {
+      box(40, 40, 400, 400, 12, 40);
+      rect(428, 300, 12, 128, 255);
+      rect(46, 288, 394, 12);
+      // A single adjacent line can be a stair tread. Two rails are
+      // required to continue the exterior past this existing corner.
+      rect(430, 300, 1, 128);
+      if (kind === 'glazedCorner') rect(438, 300, 1, 128);
+    } else if (kind === 'fine') {
+      box(40, 40, 400, 400, 12, 40);
+      rect(160, 52, 6, 376);
+      rect(166, 230, 262, 4);
+      rect(70, 90, 60, 1);
+    } else if (kind === 'return') {
+      box(40, 40, 200, 400, 8, 40);
+      rect(340, 90, 8, 250);
+      rect(340, 90, 40, 8);
+      rect(320, 395, 35, 8);
+    } else if (kind === 'even' || kind === 'odd') {
+      box(40, 40, 400, 400, 12, 40);
+      rect(155, 40, 170, 12, 255);
+      rect(155, kind === 'even' ? 44 : 45, 170, 1);
+    } else if (kind === 'grey') {
       box(40, 40, 400, 400, 8, 155);
       rect(236, 40, 8, 400, 155);
       box(80, 80, 80, 50, 1, 45);
@@ -210,6 +257,10 @@ const rows = await page.evaluate(() => {
       box(5, 5, 470, 470, 1, 40);
     }
     const img = { data, width: size, height: size };
+    if (kind === 'even' || kind === 'odd') {
+      const scaled = TR.traceWallsV2(img, { threshold: 135, maxDim: 384, minLength: 16 });
+      return TR.segmentsToPlan(scaled, 2.5, { x: 0, y: 0 }, { height: 270, thickness: 10 });
+    }
     const segs = kind === 'faint' || kind === 'fill'
       ? TR.traceWallsV2(img, { threshold: 135, minLength: 16 })
       : TR.traceWallsAuto(img, { minLength: 16 });
@@ -226,6 +277,15 @@ const rows = await page.evaluate(() => {
   }
 
   return {
+    glazedCorner: importSample('glazedCorner'),
+    openCorner: importSample('openCorner'),
+    swing: importSample('swing'),
+    post: importSample('post'),
+    scan: importSample('scan'),
+    fine: importSample('fine'),
+    corner: importSample('return'),
+    even: importSample('even'),
+    odd: importSample('odd'),
     mixed: importSample('mixed'),
     cad: importSample('cad'),
     faint: importSample('faint'),
@@ -366,6 +426,36 @@ function judge(label, r, { rot = 0, extra = [], rooms = 3 } = {}) {
   check('uniform grey fill does not bridge an empty span',
     fill.openings.length === 0 && !fill.walls.some((w) => w.start.y < 300 && w.end.y < 300 &&
       Math.abs(w.start.x - w.end.x) > 600), JSON.stringify(fill));
+}
+{
+  const { swing, post, scan, fine, corner, even, odd } = rows;
+  const singleWindow = (plan, width) => plan.walls.length === 4 && plan.openings.length === 1 &&
+    plan.openings[0].type === 'window' && Math.abs(plan.openings[0].width - width * 2.5) <= 6;
+  check('a drawn leaf and swing override the sill line', swing.openings.length === 1 &&
+    swing.openings[0].type === 'door' && Math.abs(swing.openings[0].width - 150) <= 5, JSON.stringify(swing));
+  check('the post between adjacent windows stays solid', post.openings.length === 2 &&
+    post.openings.every((o) => o.type === 'window' && Math.abs(o.width - 150) <= 5) &&
+    post.openings[0].wallId === post.openings[1].wallId &&
+    Math.abs(post.openings[1].offset - post.openings[0].offset) * 389 >= 67, JSON.stringify(post));
+  check('two interrupted glazing rails still support a window', singleWindow(scan, 160), JSON.stringify(scan));
+  check('a fine partition between thick walls survives the dark pass', fine.walls.length === 6 &&
+    fine.walls.some((w) => Math.abs(w.start.y - 580) < 5 && Math.abs(w.end.y - 580) < 5 &&
+      Math.abs(w.start.x - w.end.x) > 650), JSON.stringify(fine));
+  check('a disconnected long wall keeps its short return but not an isolated stroke', corner.walls.length === 6 &&
+    corner.walls.some((w) => Math.abs(w.start.y - 234) < 6 && Math.abs(w.end.y - 234) < 6 &&
+      Math.abs(w.start.x - w.end.x) > 80), JSON.stringify(corner));
+  check('fractional downsampling retains a single glazing line on either row',
+    singleWindow(even, 170) && singleWindow(odd, 170), JSON.stringify({ even, odd }));
+}
+{
+  const { glazedCorner, openCorner } = rows;
+  const fullSide = (plan) => plan.walls.some((w) => Math.min(w.start.x, w.end.x) > 1050 &&
+    Math.abs(w.end.y - w.start.y) > 950);
+  check('paired glazing continues an exterior at a corner', fullSide(glazedCorner) &&
+    glazedCorner.openings.length === 1 && glazedCorner.openings[0].type === 'window' &&
+    Math.abs(glazedCorner.openings[0].width - 320) < 6, JSON.stringify(glazedCorner));
+  check('a lone line past the corner cannot extend the wall',
+    !fullSide(openCorner) && openCorner.openings.length === 0, JSON.stringify(openCorner));
 }
 
 for (const r of rows.corridors) {
