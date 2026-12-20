@@ -709,6 +709,15 @@ function mergeColinear(
     // Member spans along the line, to measure how much of the final segment is
     // actually backed by ink (vs bridged across empty space).
     const spans: [number, number][] = inked(base, proj);
+    const hasGlazing = (a: number, b: number, thickness: number) => {
+      if (!glazed) return false;
+      const origin = proj(base.x1, base.y1);
+      return glazed({
+        x1: base.x1 + dx * (a - origin), y1: base.y1 + dy * (a - origin),
+        x2: base.x1 + dx * (b - origin), y2: base.y1 + dy * (b - origin),
+        thickness,
+      });
+    };
 
     let grew = true;
     while (grew) {
@@ -735,13 +744,7 @@ function mergeColinear(
           if (!glazed || shi < lo - 4 * gapTol || slo > hi + 4 * gapTol) continue;
           // The break itself, on the base's line.
           const [g0, g1] = shi < lo ? [shi, lo] : [hi, slo];
-          const at = (p: number) => {
-            const k = p - (base.x1 * dx + base.y1 * dy);
-            return [base.x1 + dx * k, base.y1 + dy * k];
-          };
-          const [ax, ay] = at(g0);
-          const [bx, by] = at(g1);
-          if (!glazed({ x1: ax, y1: ay, x2: bx, y2: by, thickness: Math.max(base.thickness, s.thickness) })) continue;
+          if (!hasGlazing(g0, g1, Math.max(base.thickness, s.thickness))) continue;
         }
         used[j] = true;
         cluster.push(s);
@@ -770,7 +773,18 @@ function mergeColinear(
       }
     }
     covered += ce - cs;
-    if (hi - lo > 1 && covered / (hi - lo) < 0.5) continue;
+    // A wide window can occupy most of its wall. Its glazing supports
+    // the join even though the gap must remain open in the final plan.
+    if (glazed && covered < (hi - lo) / 2) {
+      for (const [a, b] of gaps) {
+        if (hasGlazing(a, b, base.thickness)) covered += b - a;
+      }
+    }
+    if (hi - lo > 1 && covered / (hi - lo) < 0.5) {
+      // Reject the bridge, not the measured wall sections on either side.
+      if (wholeOnLine) out.push(...cluster);
+      continue;
+    }
 
     // Refit: centreline = average perpendicular offset, extent = [lo, hi].
     let offSum = 0;
@@ -971,11 +985,11 @@ function networkCleanup(segs: Seg2[], tol: number, keepLong: number): Seg2[] {
     }
     return a;
   };
-  const touch = (a: Seg2, b: Seg2): boolean =>
-    pointToSeg(a.x1, a.y1, b) <= tol ||
-    pointToSeg(a.x2, a.y2, b) <= tol ||
-    pointToSeg(b.x1, b.y1, a) <= tol ||
-    pointToSeg(b.x2, b.y2, a) <= tol;
+  const touch = (a: Seg2, b: Seg2, limit = tol): boolean =>
+    pointToSeg(a.x1, a.y1, b) <= limit ||
+    pointToSeg(a.x2, a.y2, b) <= limit ||
+    pointToSeg(b.x1, b.y1, a) <= limit ||
+    pointToSeg(b.x2, b.y2, a) <= limit;
   for (let i = 0; i < n; i++) {
     for (let j = i + 1; j < n; j++) {
       if (find(i) !== find(j) && touch(segs[i], segs[j])) parent[find(i)] = find(j);
@@ -995,7 +1009,19 @@ function networkCleanup(segs: Seg2[], tol: number, keepLong: number): Seg2[] {
       bestRoot = r;
     }
   }
-  return segs.filter((s, i) => find(i) === bestRoot || segLen(s) >= keepLong);
+  // A wide opening can disconnect two wings of an outlined plan. Keep a
+  // nearby second network only if it has substantial connected linework.
+  // A rectangular sheet border alone has just four strokes.
+  const keep = new Set<number>([bestRoot]);
+  if (keepLong === Infinity) {
+    const main = segs.filter((_, i) => find(i) === bestRoot);
+    for (const [root, length] of lenByRoot) {
+      if (root === bestRoot || length < bestLen * 0.4) continue;
+      const wing = segs.filter((_, i) => find(i) === root);
+      if (wing.length >= 5 && wing.some((s) => main.some((m) => touch(s, m, 3 * tol)))) keep.add(root);
+    }
+  }
+  return segs.filter((s, i) => keep.has(find(i)) || segLen(s) >= keepLong);
 }
 
 /**
@@ -1320,6 +1346,35 @@ export function traceWallsStages(img: ImageData, options: Partial<TraceConfig> =
   // and text rows are long too — so membership in the network is required.
   const joinTol = Math.max(cfg.minLength * 0.8, 22 * bin.scale);
   const keepLong = mode === 'solid' ? cfg.minLength * 3 : Infinity;
+  // A thin drawing border can outweigh either wing on its own. Only
+  // exclude a complete four-sided frame tight to the page, with a
+  // substantial drawing inside and no wall touching the frame.
+  if (mode === 'lines' && lenFiltered.length >= 9) {
+    const { width, height } = img;
+    const edge = (s: Seg2) => {
+      const dx = Math.abs(s.x2 - s.x1);
+      const dy = Math.abs(s.y2 - s.y1);
+      if (dx >= 0.96 * width && dy < 0.02 * height) {
+        if (Math.max(s.y1, s.y2) <= 0.02 * height) return 'top';
+        if (Math.min(s.y1, s.y2) >= 0.98 * height) return 'bottom';
+      }
+      if (dy >= 0.96 * height && dx < 0.02 * width) {
+        if (Math.max(s.x1, s.x2) <= 0.02 * width) return 'left';
+        if (Math.min(s.x1, s.x2) >= 0.98 * width) return 'right';
+      }
+      return null;
+    };
+    const frame = lenFiltered.filter(edge);
+    if (frame.length === 4 && new Set(frame.map(edge)).size === 4) {
+      const inner = lenFiltered.filter((s) => !edge(s));
+      if (
+        inner.reduce((sum, s) => sum + segLen(s), 0) >= width + height &&
+        inner.every((s) => frame.every((f) =>
+          pointToSeg(s.x1, s.y1, f) > joinTol && pointToSeg(s.x2, s.y2, f) > joinTol,
+        ))
+      ) lenFiltered = inner;
+    }
+  }
   const network = networkCleanup(lenFiltered, joinTol, keepLong);
   // How far a wall may be run on across an opening: a wide doorway.
   const reach = Math.max(cfg.minLength * 2.25, 45 * bin.scale);
