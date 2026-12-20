@@ -188,10 +188,20 @@ const rows = await page.evaluate(() => {
       rect(236, 40, 8, 400, 155);
       box(80, 80, 80, 50, 1, 45);
       rect(310, 200, 65, 2);
-    } else if (kind === 'window') {
+    } else if (kind === 'mixed' || kind === 'cad') {
+      box(40, 40, 400, 400, 2, 40);
+      if (kind === 'mixed') rect(40, 40, 260, 8);
+      rect(220, 40, 2, 400);
+      rect(234, 40, 2, 400);
+    } else if (kind === 'window' || kind === 'faint' || kind === 'fill') {
       box(100, 100, 280, 280, 8, 40);
       rect(155, 100, 170, 8, 255);
-      rect(155, 104, 170, 1);
+      if (kind === 'window') rect(155, 104, 170, 1);
+      if (kind === 'faint') {
+        rect(155, 104, 170, 1, 180);
+        rect(240, 104, 2, 1, 255);
+      }
+      if (kind === 'fill') rect(155, 100, 170, 8, 180);
     } else {
       box(50, 80, 170, 320, 2, 40);
       rect(50, 236, 170, 2);
@@ -199,7 +209,10 @@ const rows = await page.evaluate(() => {
       rect(270, 277, 160, 2);
       box(5, 5, 470, 470, 1, 40);
     }
-    const segs = TR.traceWallsAuto({ data, width: size, height: size }, { minLength: 16 });
+    const img = { data, width: size, height: size };
+    const segs = kind === 'faint' || kind === 'fill'
+      ? TR.traceWallsV2(img, { threshold: 135, minLength: 16 })
+      : TR.traceWallsAuto(img, { minLength: 16 });
     return TR.segmentsToPlan(segs, 2.5, { x: 0, y: 0 }, { height: 270, thickness: 10 });
   }
 
@@ -213,6 +226,10 @@ const rows = await page.evaluate(() => {
   }
 
   return {
+    mixed: importSample('mixed'),
+    cad: importSample('cad'),
+    faint: importSample('faint'),
+    fill: importSample('fill'),
     grey: importSample('grey'),
     windowPlan: importSample('window'),
     wings: importSample('wings'),
@@ -334,6 +351,21 @@ function judge(label, r, { rot = 0, extra = [], rooms = 3 } = {}) {
     wings.walls.length === 10 && left.length === 5 && right.length === 5 &&
     wings.walls.every((w) => [w.start, w.end].every((p) => Math.min(p.x, p.y, 1200 - p.x, 1200 - p.y) > 100)),
     JSON.stringify(wings));
+}
+{
+  const { mixed, cad, faint, fill } = rows;
+  const verticalAt = (plan, x) => plan.walls.some((w) =>
+    Math.abs(w.start.x - x * 2.5) < 6 && Math.abs(w.end.x - x * 2.5) < 6 && Math.abs(w.end.y - w.start.y) > 950);
+  check('mixed line weights preserve close partitions',
+    mixed.walls.length === 6 && verticalAt(mixed, 220) && verticalAt(mixed, 234), JSON.stringify(mixed));
+  check('double-line CAD still merges wall faces',
+    cad.walls.length === 5 && verticalAt(cad, 227), JSON.stringify(cad));
+  check('faint glazing with two missing pixels keeps the opening',
+    faint.walls.length === 4 && faint.openings.length === 1 && faint.openings[0].type === 'window' &&
+    Math.abs(faint.openings[0].width - 425) < 5, JSON.stringify(faint));
+  check('uniform grey fill does not bridge an empty span',
+    fill.openings.length === 0 && !fill.walls.some((w) => w.start.y < 300 && w.end.y < 300 &&
+      Math.abs(w.start.x - w.end.x) > 600), JSON.stringify(fill));
 }
 
 for (const r of rows.corridors) {
