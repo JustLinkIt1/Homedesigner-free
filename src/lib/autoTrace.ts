@@ -136,7 +136,7 @@ function toneHalfWidths(img: ImageData, lo: number, hi: number, maxDim = 260): n
       const sx = Math.min(img.width - 1, Math.floor(x * scale));
       const i = (sy * img.width + sx) * 4;
       if (src[i + 3] < 10) continue;
-      const lum = 0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2];
+      const lum = Math.round(0.299 * src[i] + 0.587 * src[i + 1] + 0.114 * src[i + 2]);
       mask[y * w + x] = lum > t1 && lum <= t2 ? 1 : 0;
     }
   }
@@ -239,7 +239,9 @@ export function autoThreshold(img: ImageData, maxDim = 700): number {
       threshold = t;
     }
   }
-  // Grey-filled walls: cut above the middle tone instead, so the fill is ink.
+  // Otsu returns the last included histogram bin. A flat grey fill
+  // often sits exactly at both cuts. The tracer uses a strict < test,
+  // so include that bin when the shape checks confirm it draws walls.
   const { t1, t2 } = otsu3(hist, total);
   let mid = 0;
   for (let i = t1 + 1; i <= t2; i++) mid += hist[i];
@@ -253,11 +255,11 @@ export function autoThreshold(img: ImageData, maxDim = 700): number {
     midShare >= 0.02 &&
     lightShare >= 0.4 &&
     t2 - t1 >= 25 &&
-    t2 > threshold &&
+    t2 >= threshold &&
     midToneIsWallShaped(img, t1, t2) &&
     !darkToneDrawsWalls(img, t1)
   ) {
-    return Math.max(60, Math.min(240, t2));
+    return Math.max(60, Math.min(240, t2 + 1));
   }
 
   // Bias slightly toward the dark side so faint background texture isn't ink.
