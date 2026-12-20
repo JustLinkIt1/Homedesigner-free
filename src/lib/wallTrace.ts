@@ -1127,13 +1127,18 @@ function reachFrom(
     const cross = ux * vy - uy * vx;
     if (Math.abs(cross) < 0.94) continue; // heading squarely for it, or not at all
     const m = ((v.x1 - ex) * vy - (v.y1 - ey) * vx) / cross;
-    // Closer than this is a corner, which joining the walls closes anyway.
-    if (m <= s.thickness + v.thickness + 2 || m > 3 * reach) continue;
+    if (m > 3 * reach) continue;
     // On the wall ahead, or just past its end: two walls of a corner both
     // stop short of the point they share.
     const tv = (ex + ux * m - v.x1) * vx + (ey + uy * m - v.y1) * vy;
     const past = s.thickness + v.thickness;
     if (tv < -past || tv > vl + past) continue;
+    // A partition already meeting a cross wall must stop there. Skipping
+    // this junction lets a second wall across a narrow hall win instead,
+    // creating a phantom door through the hall. Allow a small overshoot
+    // of the junction, but ignore crossings farther behind the endpoint.
+    if (m < -(past + 2)) continue;
+    if (m <= past + 2) return s;
     if (!best || m < best.m) best = { m, face: Math.max(0, m - v.thickness / 2) };
   }
   if (!best) return s;
