@@ -1,11 +1,11 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Fan, Minus, Plus, Redo2, RotateCw, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, Fan, Minus, Plus, Redo2, RotateCcw, RotateCw, Trash2, Undo2, X } from 'lucide-react';
 import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
 import { useI18n } from '../lib/i18n';
 import { formatArea, formatLength } from '../lib/units';
 import { polygonArea } from '../lib/geometry';
-import { isolateRoom, snapPiece } from '../lib/roomPlanner';
+import { isolateRoom, roomAngle, snapPiece, turnInRoom } from '../lib/roomPlanner';
 import { useRemoteCatalog } from '../lib/remoteCatalog';
 import { catalogEntryMatches } from '../lib/catalogSearch';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../lib/furniturePlacement';
@@ -53,6 +53,10 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
   const isPro = useProStore(s => s.isPro);
   const catalog = useRemoteCatalog();
   const geom = useMemo(() => isolateRoom(room, { walls, openings, furniture }), [room, walls, openings, furniture]);
+  // The way the room faces. A new piece goes in square to the walls, and
+  // turning one keeps it on the room's angles, also in a home that was traced
+  // or imported at a slant (lib/roomPlanner.ts).
+  const angle = useMemo(() => roomAngle(room.points), [room.points]);
   const selected = selection.kind === 'furniture' ? geom.furniture.find(f => f.id === selection.id) : undefined;
   const alternatives = selected ? swapTargets(selected.type) : [];
   const store = useDesign.getState();
@@ -71,13 +75,13 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
   const invalid = () => setNotice(t('Choose a spot with more space'));
   const place = (raw: Point, moved = selected) => {
     const entry = pending ?? (moved && CATALOG_BY_TYPE[moved.type]);
-    const target = pending ? { ...pending, rotation: 0 } : moved;
+    const target = pending ? { ...pending, rotation: angle } : moved;
     if (!target) return;
     const position = snapPiece(geom, target, raw);
     if (!position) { invalid(); return; }
     const mount = isSurfacePlaceable(entry)
       ? { elevation: supportElevationAt(position, geom.furniture, moved?.id) } : {};
-    if (pending) select(store.addFurniture(pending.type, position, mount));
+    if (pending) select(store.addFurniture(pending.type, position, { ...mount, rotation: angle }));
     else if (moved) {
       store.updateFurniture(moved.id, { position, ...mount });
       tapMedium();
@@ -105,6 +109,13 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
     {paints.map(color => <button key={color} style={{ backgroundColor: color }} aria-label={t('Colour') + ' ' + color}
       aria-pressed={selected?.color === color} onClick={() => { paint(color); selectionTick(); }} />)}
   </div>;
+  // Fine turns, counted from the room's own angle so "square to the wall" is
+  // always one of the stops.
+  const turnControl = selected && <div className="rp-size rp-turn">
+    <button aria-label={'− ' + t('Rotation')} onClick={() => change({ rotation: turnInRoom(selected.rotation, angle, -15) })}><RotateCcw size={15} /></button>
+    <span>{Math.round((((selected.rotation - angle) % 360) + 360) % 360)}°</span>
+    <button aria-label={'+ ' + t('Rotation')} onClick={() => change({ rotation: turnInRoom(selected.rotation, angle, 15) })}><RotateCw size={15} /></button>
+  </div>;
   const sizeControl = (key: 'width' | 'depth') => selected && <div className="rp-size">
     <button aria-label={'− ' + (key === 'width' ? t('Width (cm)') : t('Depth (cm)'))} disabled={selected[key] <= 5}
       onClick={() => change({ [key]: selected[key] - 5 })}><Minus size={15} /></button>
@@ -126,7 +137,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
       <button className="rp-done" aria-label={t('Done')} onClick={close}><Check size={20} /></button>
     </header>
     <div className="rp-stage">
-      {view === '2d' ? <RoomPlan2D geom={geom} selected={selected} placing={!!pending} select={select} place={place} /> :
+      {view === '2d' ? <RoomPlan2D geom={geom} angle={angle} selected={selected} placing={!!pending} select={select} place={place} /> :
         <RoomScope.Provider value={scope}>
           <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}><Scene3D /></Suspense>
         </RoomScope.Provider>}
@@ -159,12 +170,12 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
             onClick={()=>store.updateFurniture(selected.id,{integratedHood:!selected.integratedHood})}><Fan size={16}/></button>}
           {['wall_cabinet','kitchen_upper_corner','kitchen_wall_microwave'].includes(selected.type) && <button aria-pressed={!!selected.underLight} aria-label={t('Under-cabinet LED')}
             onClick={() => store.updateFurniture(selected.id, { underLight: !selected.underLight })}>LED</button>}
-          <button aria-label={t('Rotate 90°')} onClick={() => change({ rotation: (selected.rotation + 90) % 360 })}><RotateCw size={18} /></button>
+          <button aria-label={t('Rotate 90°')} onClick={() => change({ rotation: turnInRoom(selected.rotation, angle, 90) })}><RotateCw size={18} /></button>
           <button aria-label={t('Delete object')} onClick={() => { store.deleteById('furniture', selected.id); cancel(); }}><Trash2 size={18} /></button>
           <button aria-label={t('Done')} onClick={cancel}><Check size={20} /></button>
         </div>
         <div className="rp-edit" aria-label={t('Size (W×D)')}>{sizeControl('width')} × {sizeControl('depth')}</div>
-        {palette(color => store.updateFurniture(selected.id, { color, tinted: true }))}
+        <div className="rp-edit">{turnControl}{palette(color => store.updateFurniture(selected.id, { color, tinted: true }))}</div>
       </> : <>
         <nav className="rp-strip">{tabs.map(name => <button key={name} aria-pressed={tab === name}
           onClick={() => { arm(undefined); setTab(name); }}>{t(name)}</button>)}</nav>
