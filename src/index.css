@@ -7492,6 +7492,8 @@ input[type='checkbox']:disabled {
 .hs-new-body .hs-way.is-rec { background: var(--brand); }
 .hs-new-body .hs-way.is-rec .hs-way-ico { background: rgba(255, 255, 255, 0.18); }
 .hs-new-body .hs-way.is-rec .hs-cap { color: rgba(255, 255, 255, 0.86); }
+/* First-open questions: the cards have no icon, so the label takes the wide column. */
+.onboarding .hs-new-body .hs-way { grid-template-columns: 1fr 20px; }
 .hs-link { display: inline-flex; align-items: center; gap: 4px; min-height: var(--tap); color: var(--brand-ink); font-weight: 700; font-size: 15px; }
 .hs-link .icon { width: 15px; height: 15px; }
 .hs-icon-btn { display: inline-grid; place-items: center; width: var(--tap); height: var(--tap); border-radius: 12px; color: var(--text-2); }
