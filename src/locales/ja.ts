@@ -222,6 +222,12 @@ export const JA: Record<string, string> = {
   'Processing {plan}…': '{plan}を処理中…',
   'Sign in with Google to pay by card. Pro then works on web and Android.': 'Google でログインしてカードで支払い。Pro はウェブと Android で使えます。',
   'One-time payment. No subscription.': '一回払い。サブスクリプションではありません。',
+  // Second offer (web, src/components/SecondOfferModal.tsx).
+  'Before you go': 'その前に',
+  'Get HomeDesigner Pro Lifetime for {price}. Keep as many projects as you like, add more floors and export to PDF. Pay once, keep it.': 'HomeDesigner Pro 買い切りを {price} で。プロジェクトを好きなだけ保存、階を追加、PDF に書き出し。一度の支払いでずっと使えます。',
+  'This offer is shown only once.': 'この特典は一度だけ表示されます。',
+  'Get Lifetime for {price}': '買い切り {price}',
+  'No thanks': '今回はやめておく',
   'Subscription renews automatically until cancelled.': 'キャンセルするまで自動更新されます。',
   Open: '開く',
   'Sunlit open-plan home': '陽当たりの良いオープンプランの家',

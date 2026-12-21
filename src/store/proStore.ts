@@ -11,6 +11,7 @@ import {
 import { toast, useConfirm } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
+import type { SecondOfferPlan } from '../lib/secondOffer';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -81,6 +82,9 @@ interface ProState {
    *  current project" exit that runs this after the user confirms. Only the
    *  projects:new and projects:import walls set it. */
   upsellReplace: ReplaceExit | null;
+  /** Web only: the one-time second offer that is showing (src/lib/secondOffer.ts),
+   *  with the Pro wall it followed (`from`, as pro_wall_shown named it), or null. */
+  secondOffer: { plan: SecondOfferPlan; from: string } | null;
   refresh: () => Promise<void>;
   /** Web only. Loads (once per page, retried after a failure) the signed-out
    *  price ladder. Never throws; leaves `signedOutPlans` empty on failure. */
@@ -97,7 +101,7 @@ interface ProState {
   /** `resumed` is set only by the app itself, when it reopens a checkout that
    *  failed for lack of a connection: it is the same buy tap, so it is not
    *  counted as a second one. */
-  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean }) => Promise<void>;
+  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean; offering?: string }) => Promise<void>;
   restore: () => Promise<void>;
   linkAccount: (account: { appUserID: string; email: string | null; displayName: string | null }) => Promise<void>;
   unlinkAccount: () => Promise<void>;
@@ -105,6 +109,9 @@ interface ProState {
   /** Omit the feature for a direct "buy Pro" entry with no feature framing. */
   openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: ReplaceExit | null) => void;
   closeUpsell: () => void;
+  /** The route the Pro screen's close path takes when the second offer may show. */
+  openSecondOffer: (plan: SecondOfferPlan, from: string) => void;
+  closeSecondOffer: () => void;
 }
 
 /**
@@ -219,6 +226,7 @@ export const useProStore = create<ProState>((set, get) => ({
   upsellTrigger: null,
   upsellOpen: false,
   upsellReplace: null,
+  secondOffer: null,
 
   refresh: async () => {
     const provider = getProProvider();
@@ -377,13 +385,14 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
+        ...(opts.offering ? { offering: opts.offering } : {}),
       });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and
         // announced it. Setting the flag again is harmless; congratulating the
         // user twice for one payment is not.
         const alreadyKnown = get().isPro;
-        set({ isPro: true, upsellFeature: null, upsellTrigger: null });
+        set({ isPro: true, upsellFeature: null, upsellTrigger: null, secondOffer: null });
         writeCache(true);
         if (!alreadyKnown) toast.success(t('Pro unlocked — thank you!'));
       } else if (Capacitor.isNativePlatform()) {
@@ -483,4 +492,6 @@ export const useProStore = create<ProState>((set, get) => ({
     cancelResume?.();
     set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null });
   },
+  openSecondOffer: (plan, from) => set({ secondOffer: { plan, from } }),
+  closeSecondOffer: () => set({ secondOffer: null }),
 }));

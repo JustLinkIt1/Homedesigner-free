@@ -174,14 +174,18 @@ try {
     ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `billing_error:3:${r}`),
     // 1.23.11: a network-type failure with its step.
     ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
+    // The web second offer (shown, buy tapped, dismissed), by the wall it followed.
+    ...['offer_shown', 'offer_buy_tap', 'offer_dismiss'].flatMap((st) => [...wallFrom.map((f) => `${st}:${f.toLowerCase()}`), `${st}:other`]),
   ];
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 172 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 262 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, second offer by wall)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 172 details are more than one install may send in a day (60): use three.
-    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
+    // 262 details are more than one install may send in a day (60): use five.
+    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630',
+      '8b4d2e61-7c3a-4d95-a2f1-6e0b9c7d5a38', '1f6c9a24-5e8b-4a37-b9d0-4c2e7f1a8b56'];
+    check(wallInstalls.length * 60 >= wallDetails.length, 'enough test installs for every pro_wall_action detail under the daily cap');
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {
       check((await post({ ...good, install: wallInstalls[Math.floor(i / 60)], events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);

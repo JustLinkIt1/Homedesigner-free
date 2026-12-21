@@ -222,6 +222,12 @@ export const ZH: Record<string, string> = {
   'Processing {plan}…': '正在处理：{plan}…',
   'Sign in with Google to pay by card. Pro then works on web and Android.': '使用 Google 登录后即可刷卡付款。Pro 可在网页版和 Android 上使用。',
   'One-time payment. No subscription.': '一次性付款，无订阅。',
+  // Second offer (web, src/components/SecondOfferModal.tsx).
+  'Before you go': '先别走',
+  'Get HomeDesigner Pro Lifetime for {price}. Keep as many projects as you like, add more floors and export to PDF. Pay once, keep it.': '以 {price} 获得 HomeDesigner Pro 终身版。想存多少项目都可以，添加更多楼层，导出 PDF。一次付款，永久拥有。',
+  'This offer is shown only once.': '此优惠只显示一次。',
+  'Get Lifetime for {price}': '终身版 {price}',
+  'No thanks': '不用了',
   'Subscription renews automatically until cancelled.': '订阅会自动续订，直至取消。',
   Open: '打开',
   'Sunlit open-plan home': '阳光开放式住宅',

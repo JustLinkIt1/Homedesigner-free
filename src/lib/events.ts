@@ -178,6 +178,9 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // outcome: see reachedPlaySheet in src/lib/pro.ts.
   ...PRO_WALL_FROM.map((from) => `sheet:${from}`),
   'sheet:other',
+  // The one-time second offer after the wall was closed (web, src/lib/secondOffer.ts):
+  // shown, its buy button tapped, or dismissed, by the wall it followed. Never the price.
+  ...['offer_shown', 'offer_buy_tap', 'offer_dismiss'].flatMap((stage) => [...PRO_WALL_FROM.map((from) => `${stage}:${from}`), `${stage}:other`]),
 ];
 
 /**
