@@ -217,7 +217,7 @@ const FLUSH_DELAY_MS = 2_000;
 const SEND_TIMEOUT_MS = 10_000;
 const REFERRER_TIMEOUT_MS = 2_000;
 
-interface QueuedEvent { event: HdEventName; detail?: string }
+interface QueuedEvent { event: HdEventName; detail?: string; landing_path?: string }
 interface InstallReferrerPlugin { getReferrer(): Promise<{ ok?: boolean; referrer: string }> }
 const InstallReferrer = registerPlugin<InstallReferrerPlugin>('InstallReferrer');
 
@@ -313,22 +313,72 @@ export function webLanding(search: string, referrer: string, ownHost: string): s
 const SITE_LANDING_KEY = 'homedesigner.landing.v1';
 const SITE_LANDING_MAX_AGE_MS = 30 * 86_400_000;
 
-/**
- * Where the visitor first reached the website (stored by site/assets/site-menu.js:
- * only the tag fields and the other site's host, for 30 days). It wins over the
- * app link's own tag, which is the site button's ("website:home-hero"), because
- * the arrival is what YouTube, directory and email reads need (EXEC cycle 710).
- */
-export function siteLanding(ownHost: string, raw?: string | null, now = Date.now()): string | undefined {
+interface SiteLandingRecord { s?: unknown; r?: unknown; p?: unknown; t?: unknown }
+
+/** The site's landing record if it is there and under 30 days old. */
+function readSiteLanding(raw: string | null | undefined, now: number): SiteLandingRecord | undefined {
   try {
     const stored = raw === undefined ? localStorage.getItem(SITE_LANDING_KEY) : raw;
     if (!stored) return undefined;
-    const v = JSON.parse(stored) as { s?: unknown; r?: unknown; t?: unknown };
-    if (typeof v?.t !== 'number' || !(now - v.t >= 0 && now - v.t < SITE_LANDING_MAX_AGE_MS)) return undefined;
-    return webLanding(typeof v.s === 'string' ? v.s : '', typeof v.r === 'string' ? v.r : '', ownHost);
+    const v = JSON.parse(stored) as SiteLandingRecord | null;
+    if (!v || typeof v.t !== 'number' || !(now - v.t >= 0 && now - v.t < SITE_LANDING_MAX_AGE_MS)) return undefined;
+    return v;
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Where the visitor first reached the website (stored by site/assets/site-menu.js:
+ * only the tag fields, the other site's host and the landing page's path, for
+ * 30 days). It wins over the app link's own tag, which is the site button's ("website:home-hero"), because
+ * the arrival is what YouTube, directory and email reads need (EXEC cycle 710).
+ */
+export function siteLanding(ownHost: string, raw?: string | null, now = Date.now()): string | undefined {
+  const v = readSiteLanding(raw, now);
+  if (!v) return undefined;
+  return webLanding(typeof v.s === 'string' ? v.s : '', typeof v.r === 'string' ? v.r : '', ownHost);
+}
+
+export const LANDING_PATH_MAX = 80;
+
+/**
+ * A page path fit to send as `landing_path`: the path only (a query or hash is
+ * cut off, `index.html` dropped, lowercased), at most 80 characters, and only
+ * a-z 0-9 / _ -. Anything else (a host, a %-encoded or odd character) is junk:
+ * undefined, never a cleaned-up guess.
+ */
+export function landingPathOf(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') return undefined;
+  const path = raw.split(/[?#]/, 1)[0].toLowerCase().replace(/\/{2,}/g, '/').replace(/index\.html$/, '');
+  if (!/^\/[a-z0-9/_-]*$/.test(path)) return undefined;
+  return path.slice(0, LANDING_PATH_MAX);
+}
+
+/**
+ * `landing_path` for app_first_open (EXEC 21 Dec): where the visitor landed,
+ * following the same winner as firstOpenLanding(). When the app link itself
+ * names an outside source (a direct /app/ landing from chatgpt.com, a tagged
+ * link), it is the app page's own path. Otherwise it is the first site page
+ * from the site's landing record; a record from before the site stored paths
+ * sends none. With no record, an app page reached from outside the site sends
+ * its own path, and one reached from a site page sends none (the real landing
+ * is unknown).
+ */
+export function firstOpenLandingPath(
+  raw: string | null | undefined,
+  page: { search: string; pathname: string; referrer: string; ownHost: string },
+  now = Date.now(),
+): string | undefined {
+  const app = webLanding(page.search, page.referrer, page.ownHost);
+  if (app && !/^(website|seo)(:|$)/.test(app)) return landingPathOf(page.pathname);
+  const v = readSiteLanding(raw, now);
+  if (v) return landingPathOf(v.p);
+  try {
+    const host = new URL(page.referrer).hostname.toLowerCase().replace(/^www\./, '');
+    if (host && host === page.ownHost.toLowerCase().replace(/^www\./, '')) return undefined;
+  } catch { /* no or bad referrer: a direct landing */ }
+  return landingPathOf(page.pathname);
 }
 
 /** The app link's own landing wins when it names an outside source; the
@@ -416,7 +466,7 @@ export async function flush(keepalive = false): Promise<void> {
 
 /** Queue one event. `once: true` limits it to the first call per app session;
  * `once: 'detail'` to the first call per app session for that event and detail. */
-export function trackEvent(event: HdEventName, detail?: string, opts: { once?: boolean | 'detail' } = {}): void {
+export function trackEvent(event: HdEventName, detail?: string, opts: { once?: boolean | 'detail'; landingPath?: string } = {}): void {
   try {
     if (!/^https:\/\//.test(BASE)) return;
     // Belt and braces for the privacy promise: nothing but a stage name may ride on pro_checkout.
@@ -441,7 +491,11 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
       firedThisSession.add(key);
     }
     const clean = detail ? slug(detail, 64) : '';
-    queue.push(clean ? { event, detail: clean } : { event });
+    const item: QueuedEvent = clean ? { event, detail: clean } : { event };
+    // Only app_first_open carries where the visitor landed, and only a clean path.
+    const landingPath = event === 'app_first_open' ? landingPathOf(opts.landingPath) : undefined;
+    if (landingPath) item.landing_path = landingPath;
+    queue.push(item);
     if (queue.length > MAX_QUEUE) queue = queue.slice(-MAX_QUEUE);
     scheduleFlush();
   } catch {
@@ -573,12 +627,14 @@ export function initEvents(): void {
     initFirst3D(first); // only the launch that creates an install may get first-project-in-3D
     if (first) {
       let landing: string | undefined;
+      let landingPath: string | undefined;
       try {
         if (!Capacitor.isNativePlatform()) {
           landing = firstOpenLanding(webLanding(location.search, document.referrer, location.hostname), siteLanding(location.hostname));
+          landingPath = firstOpenLandingPath(undefined, { search: location.search, pathname: location.pathname, referrer: document.referrer, ownHost: location.hostname });
         }
       } catch { /* ignore */ }
-      trackEvent('app_first_open', landing);
+      trackEvent('app_first_open', landing, { landingPath });
     }
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') void flush(true);

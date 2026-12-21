@@ -449,4 +449,40 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
 }
+
+// landing_path on app_first_open (EXEC 21 Dec): the landing page's path only.
+{
+  const P = mod.landingPathOf;
+  check(P('/upload-floor-plan-free/') === '/upload-floor-plan-free/' && P('/de/grundriss-erstellen/') === '/de/grundriss-erstellen/' && P('/app/') === '/app/' && P('/') === '/', 'a clean path is kept as it is');
+  check(P('/floor-plans/?utm_source=chatgpt.com&gclid=abc') === '/floor-plans/' && P('/kitchen-planner/#faq') === '/kitchen-planner/' && P('/x/?a=1#b') === '/x/', 'query and hash are cut off');
+  check(P('/app/index.html') === '/app/' && P('/Floor-Plans/') === '/floor-plans/' && P('//app//') === '/app/', 'index.html dropped, lowercased, double slashes folded');
+  check(P('/' + 'a'.repeat(200)).length === 80 && mod.LANDING_PATH_MAX === 80, 'capped at 80 characters');
+  check([undefined, null, 42, '', 'app/', 'https://homedesignerapp.com/app/', '/caf%C3%A9/', '/a b/', '/x.html', '/<script>/', '/\u00fc/'].every((v) => P(v) === undefined), 'junk (host, no leading slash, %-encoding, spaces, dots, markup, non-ASCII) is rejected');
+
+  const now = 1_800_000_000_000;
+  const own = 'homedesignerapp.com';
+  const page = (search, pathname, referrer) => ({ search, pathname, referrer, ownHost: own });
+  const rec = (fields, age = 1000) => JSON.stringify({ ...fields, t: now - age });
+  const L = (raw, pg) => mod.firstOpenLandingPath(raw, pg, now);
+  check(L(rec({ s: '', r: '', p: '/upload-floor-plan-free/' }), page('?utm_source=website&utm_campaign=hero', '/app/', 'https://homedesignerapp.com/upload-floor-plan-free/')) === '/upload-floor-plan-free/', 'the site landing path is sent for a site button open');
+  check(L(rec({ s: 'utm_source=youtube', r: '', p: '/de/' }), page('', '/app/', 'https://homedesignerapp.com/de/')) === '/de/', 'a tagged site record sends its path');
+  check(L(rec({ s: 'utm_source=youtube', r: '' }), page('', '/app/', 'https://homedesignerapp.com/')) === undefined, 'an old record without a path sends no landing_path');
+  check(L(rec({ s: '', r: '', p: '/bad path/?x' }), page('', '/app/', 'https://homedesignerapp.com/')) === undefined, 'a junk stored path sends none');
+  check(L(rec({ s: '', r: '', p: '/floor-plans/' }, 31 * 86_400_000), page('', '/app/', '')) === '/app/', 'a record older than 30 days is ignored: direct /app/ landing');
+  check(L(null, page('', '/app/', '')) === '/app/' && L(null, page('', '/app/index.html', 'https://chatgpt.com/')) === '/app/', 'a direct or outside-referred /app/ landing sends /app/');
+  check(L(rec({ s: '', r: '', p: '/floor-plans/' }), page('', '/app/', 'https://chatgpt.com/')) === '/app/', 'an outside source on the app link wins, with the app path (same winner as the detail)');
+  check(L(rec({ s: '', r: '', p: '/floor-plans/' }), page('?utm_source=newsletter', '/app/', '')) === '/app/', 'an outside tag on the app link sends the app path');
+  check(L(null, page('?utm_source=website', '/app/', 'https://homedesignerapp.com/floor-plans/')) === undefined, 'an app open from a site page with no record sends none');
+  check(L('not json', page('', '/app/', '')) === '/app/', 'a broken record counts as none');
+
+  sent.length = 0;
+  trackEvent('app_first_open', 'ref:chatgpt.com', { landingPath: '/app/?plan=kl1#x' });
+  trackEvent('export', 'png', { landingPath: '/app/' });
+  trackEvent('app_first_open', undefined, { landingPath: 'https://evil.example/' });
+  await flush();
+  const evs = sent.flatMap((r) => r.body.events);
+  check(evs.length === 3 && evs[0].event === 'app_first_open' && evs[0].detail === 'ref:chatgpt.com' && evs[0].landing_path === '/app/', 'app_first_open carries the cleaned landing_path');
+  check(evs[1].event === 'export' && !('landing_path' in evs[1]), 'no other event carries landing_path');
+  check(evs[2].event === 'app_first_open' && !('landing_path' in evs[2]), 'a junk landing path is not sent');
+}
 console.log(`events: ${checks} checks passed`);

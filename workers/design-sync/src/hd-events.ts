@@ -134,12 +134,19 @@ const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f
 const DETAIL = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/;
 const SOURCE = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/;
 const VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
+/**
+ * app_first_open's landing_path (EXEC 21 Dec, migration 0018): a site or app
+ * page path only, as src/lib/events.ts landingPathOf() makes it. A missing or
+ * malformed one is stored as NULL rather than refusing the batch, so a bad path
+ * never costs the first open itself.
+ */
+const LANDING_PATH = /^\/[a-z0-9/_-]{0,79}$/;
 
 interface Parsed {
   install: string;
   appVersion: string | null;
   source: string | null;
-  events: { event: string; detail: string | null }[];
+  events: { event: string; detail: string | null; landingPath: string | null }[];
 }
 
 /**
@@ -183,7 +190,10 @@ function parse(raw: unknown): { ok: true; parsed: Parsed } | { ok: false; reason
     const allowed = HD_EVENT_DETAILS[e.event];
     const pattern = HD_EVENT_DETAIL_PATTERNS[e.event];
     if (allowed && (detail === null || (!allowed.has(detail) && !(pattern && pattern.test(detail))))) return no('detail');
-    events.push({ event: e.event, detail });
+    const landingPath = e.event === 'app_first_open' && typeof e.landing_path === 'string' && LANDING_PATH.test(e.landing_path)
+      ? e.landing_path
+      : null;
+    events.push({ event: e.event, detail, landingPath });
   }
   return { ok: true, parsed: { install: body.install.toLowerCase(), appVersion, source, events } };
 }
@@ -237,8 +247,8 @@ export async function recordHdEvents(
     return { status: 429, body: { error: 'Too many events' }, headers: { 'Retry-After': '3600' } };
   }
   await db.batch(parsed.events.map((e) => db.prepare(
-    'INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-  ).bind(parsed.install, e.event, e.detail, parsed.appVersion, parsed.source, day, now)));
+    'INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+  ).bind(parsed.install, e.event, e.detail, parsed.appVersion, parsed.source, day, now, e.landingPath)));
   return { status: 202, body: { ok: true, stored: parsed.events.length } };
 }
 

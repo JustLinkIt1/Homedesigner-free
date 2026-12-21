@@ -18,6 +18,7 @@ try {
   const sql = new DatabaseSync(':memory:');
   sql.exec(readFileSync('workers/design-sync/migrations/0010_hd_events.sql', 'utf8'));
   sql.exec(readFileSync('workers/design-sync/migrations/0014_event_refusals.sql', 'utf8'));
+  sql.exec(readFileSync('workers/design-sync/migrations/0018_hd_events_landing_path.sql', 'utf8'));
   const db = {
     prepare(query) {
       const stmt = sql.prepare(query);
@@ -40,7 +41,8 @@ try {
   check(r.status === 202 && count() === 3, 'valid batch is stored');
   const row = sql.prepare("SELECT * FROM hd_events WHERE event = 'template_chosen'").get();
   check(row.detail === 'studio-flat' && row.app_version === '1.23.0' && row.source === 'google-play:spring_sale' && row.day === Math.floor(T / 86400000) && row.created_at === T, 'row carries detail, version, source, UTC day');
-  check(Object.keys(row).join() === 'id,install,event,detail,app_version,source,day,created_at', 'no other columns (no IP / user agent)');
+  check(Object.keys(row).join() === 'id,install,event,detail,app_version,source,day,created_at,landing_path', 'no other columns (no IP / user agent)');
+  check(row.landing_path === null && sql.prepare("SELECT landing_path FROM hd_events WHERE event = 'app_first_open'").get().landing_path === null, 'no landing_path sent: NULL (older apps)');
 
   const bad = async (body, label) => { const before = count(); const res = await post(body, T); check(res.status === 400 && count() === before, label); };
   await bad({ ...good, install: 'not-a-uuid' }, 'non-uuid install rejected');
@@ -282,6 +284,29 @@ try {
     check(sql.prepare('SELECT COUNT(*) AS n FROM hd_event_refusals').get().n === 0, '0014 can be re-applied (IF NOT EXISTS)');
     const src2 = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
     check(src2.includes('ON CONFLICT(day, reason) DO UPDATE SET n = n + 1') && !/INSERT OR REPLACE/i.test(src2), 'the counter upserts, never INSERT OR REPLACE');
+  }
+  {
+    // landing_path on app_first_open (EXEC 21 Dec, migration 0018).
+    const lp = { install: '7c1d2e3f-4a5b-4c6d-9e7f-8a9b0c1d2e3f', app_version: '1.23.11', source: 'web', events: [
+      { event: 'app_first_open', detail: 'ref:chatgpt.com', landing_path: '/upload-floor-plan-free/' },
+      { event: 'editor_opened', landing_path: '/app/' },
+    ] };
+    const LT = Date.UTC(2026, 11, 21, 12);
+    let res = await post(lp, LT);
+    const got = () => sql.prepare('SELECT event, landing_path FROM hd_events WHERE install = ? ORDER BY id').all(lp.install).map((x) => `${x.event}=${x.landing_path}`).join();
+    check(res.status === 202 && got() === 'app_first_open=/upload-floor-plan-free/,editor_opened=null', 'app_first_open stores landing_path; other events never do');
+    const junk = ['/a?b=1', 'https://x.example/', 'app/', '/A/', '/a b/', '/caf%C3%A9/', '/' + 'a'.repeat(80), 42, { p: '/x/' }];
+    for (const landing_path of junk) {
+      const before = count();
+      res = await post({ ...lp, events: [{ event: 'app_first_open', landing_path }] }, LT);
+      check(res.status === 202 && count() === before + 1, `a malformed landing_path (${JSON.stringify(landing_path).slice(0, 20)}) keeps the first open`);
+    }
+    check(sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND event = 'app_first_open' AND landing_path IS NOT NULL").get(lp.install).n === 1, 'malformed landing paths are stored as NULL');
+    res = await post({ ...lp, events: [{ event: 'app_first_open', landing_path: '/' + 'a'.repeat(79) }] }, LT);
+    check(res.status === 202 && sql.prepare('SELECT MAX(length(landing_path)) AS n FROM hd_events').get().n === 80, 'an 80-character path is kept');
+    let threw = false;
+    try { sql.prepare("INSERT INTO hd_events (install, event, day, created_at, landing_path) VALUES (?, 'app_first_open', 0, 0, ?)").run(lp.install, '/' + 'a'.repeat(80)); } catch { threw = true; }
+    check(threw, 'the column refuses more than 80 characters');
   }
   console.log(`hd-events: ${checks} checks passed`);
 } finally {
