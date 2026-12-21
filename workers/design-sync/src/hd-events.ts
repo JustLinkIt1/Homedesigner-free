@@ -28,6 +28,29 @@ export const HD_EVENT_NAMES = new Set([
   // from our own feed> or action:<feed target>; never user text or a user id.
   'home',
 ]);
+/** 1.23.13 pro_wall_action details from the buy tap's own retry (app
+ * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
+ * checks they match):
+ * - `billing_error:<key>:<step>:t<1-3>`: the final failure was one the tap
+ *   repeats (key: 12, -1, 2, -3, store_timeout or 3:empty) at connect, query or
+ *   launch, after that many tries;
+ * - `billing_error:<plain detail>:t<2-3>`: any other final failure that came
+ *   after a repeated try (the plain code, code 3 with its reason, or the slug);
+ * - `billing_retry_ok:<key>:<step>:t<2-3>`: a repeated try reached the Play
+ *   sheet, whatever then happened on it. Never a purchase result. */
+const RETRY_KEYS = ['12', '-1', '2', '-3', 'store_timeout', '3:empty'];
+const RETRY_STEPS = ['connect', 'query', 'launch'];
+const PLAIN_BILLING_ERRORS = [
+  ...['-3', '-2', '-1', '0', '2', '3', '4', '5', '6', '7', '8', '12'],
+  ...['blocked', 'api_v3', 'store_old', 'signed_out', 'country', 'no_service', 'busy', 'empty', 'other'].map((r) => `3:${r}`),
+  'in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other',
+].map((d) => `billing_error:${d}`);
+const BILLING_RETRY_DETAILS: readonly string[] = [
+  ...RETRY_KEYS.flatMap((k) => RETRY_STEPS.flatMap((s) => [1, 2, 3].map((n) => `billing_error:${k}:${s}:t${n}`))),
+  ...PLAIN_BILLING_ERRORS.flatMap((d) => [`${d}:t2`, `${d}:t3`]),
+  ...RETRY_KEYS.flatMap((k) => RETRY_STEPS.flatMap((s) => [2, 3].map((n) => `billing_retry_ok:${k}:${s}:t${n}`))),
+];
+
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
  * refuses the request). `email_optin` says only where the opt-in was shown or
@@ -76,6 +99,10 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:2:connect', 'billing_error:2:query', 'billing_error:2:launch',
     'billing_error:-3:connect', 'billing_error:-3:query', 'billing_error:-3:launch',
     'billing_error:store_timeout:connect', 'billing_error:store_timeout:query', 'billing_error:store_timeout:launch',
+    // 1.23.13: the buy tap repeats a failure before the Play sheet by itself
+    // (up to 3 tries). The final failure names its step and try count, and a
+    // repeated try that reached the sheet is counted (billing_retry_ok).
+    ...BILLING_RETRY_DETAILS,
     // "Maybe later" on the wall, by the wall's trigger (EXEC cycle 418); lowercase,
     // because the app slugs every detail to lowercase before sending.
     'later:projects:new', 'later:projects:import', 'later:projects:sample', 'later:projects:duplicate',
