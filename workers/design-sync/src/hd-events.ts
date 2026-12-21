@@ -28,7 +28,7 @@ export const HD_EVENT_NAMES = new Set([
   // from our own feed> or action:<feed target>; never user text or a user id.
   'home',
 ]);
-/** 1.23.12 pro_wall_action details from the buy tap's own retry (app
+/** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
  * checks they match):
  * - `billing_error:<key>:<step>:t<1-3>`: the final failure was one the tap
@@ -99,7 +99,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:2:connect', 'billing_error:2:query', 'billing_error:2:launch',
     'billing_error:-3:connect', 'billing_error:-3:query', 'billing_error:-3:launch',
     'billing_error:store_timeout:connect', 'billing_error:store_timeout:query', 'billing_error:store_timeout:launch',
-    // 1.23.12: the buy tap repeats a failure before the Play sheet by itself
+    // 1.23.13: the buy tap repeats a failure before the Play sheet by itself
     // (up to 3 tries). The final failure names its step and try count, and a
     // repeated try that reached the sheet is counted (billing_retry_ok).
     ...BILLING_RETRY_DETAILS,

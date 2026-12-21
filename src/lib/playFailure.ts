@@ -18,7 +18,7 @@ export function playFailureStage(err: unknown): PlayFailureStage | null {
   return null;
 }
 
-/** How many tries a Google Play buy tap made before it failed (1.23.12): set
+/** How many tries a Google Play buy tap made before it failed (1.23.13): set
  * by the buy-tap retry in src/lib/pro.ts (runPlayTries) on the error it
  * finally throws, and read by the billing_error event (src/lib/events.ts) as
  * its `:t<n>` suffix. Null when the error carries no count (web, older paths). */

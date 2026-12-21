@@ -145,7 +145,7 @@ export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no
  * for older apps and for a failure from the open sheet ('purchase' stage). */
 export const PLAY_NETWORK_ERROR_CODES = ['12', '-1', '2', '-3', 'store_timeout'] as const;
 export const PLAY_NETWORK_ERROR_STAGES = ['connect', 'query', 'launch'] as const;
-/** 1.23.12: a buy tap repeats a failure before the Play sheet by itself (up
+/** 1.23.13: a buy tap repeats a failure before the Play sheet by itself (up
  * to 3 tries, src/lib/pro.ts runPlayTries). The failures it repeats, as the
  * key the event names them by: the network-type codes above, and code 3 with
  * no message from Play (3:empty). */
@@ -191,13 +191,13 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   // A network-type failure with the step it failed at (1.23.11).
   ...PLAY_NETWORK_ERROR_CODES.flatMap((code) => PLAY_NETWORK_ERROR_STAGES.map((stage) => `billing_error:${code}:${stage}`)),
-  // 1.23.12: the final failure of a buy tap after the app's own tries, with
+  // 1.23.13: the final failure of a buy tap after the app's own tries, with
   // the step and the try count (t1-t3) for a failure it repeats...
   ...PLAY_RETRY_KEYS.flatMap((key) => PLAY_NETWORK_ERROR_STAGES.flatMap((stage) =>
     PLAY_TRY_COUNTS.map((n) => `billing_error:${key}:${stage}:t${n}`))),
   // ...and the count alone for any other failure that came after a repeat.
   ...BILLING_ERROR_PLAIN_DETAILS.flatMap((detail) => [`${detail}:t2`, `${detail}:t3`]),
-  // 1.23.12: a repeated try reached the Play sheet: what it repeated, and on
+  // 1.23.13: a repeated try reached the Play sheet: what it repeated, and on
   // which try. The same whatever then happened on the sheet.
   ...PLAY_RETRY_KEYS.flatMap((key) => PLAY_NETWORK_ERROR_STAGES.flatMap((stage) =>
     [2, 3].map((n) => `billing_retry_ok:${key}:${stage}:t${n}`))),
@@ -227,7 +227,7 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
  */
 export function billingErrorDetail(err: unknown): string | null {
   const detail = baseBillingErrorDetail(err);
-  // 1.23.12: a buy tap's final failure names its try count (src/lib/pro.ts
+  // 1.23.13: a buy tap's final failure names its try count (src/lib/pro.ts
   // runPlayTries); a failure the tap repeats also names its step.
   const tries = playTries(err);
   if (detail === null || tries === null || tries > PLAY_TRY_COUNTS.length) return detail;
@@ -238,7 +238,7 @@ export function billingErrorDetail(err: unknown): string | null {
 
 /** The `pro_wall_action` detail for a buy tap whose repeated try (the
  * `tries`-th, 2 or 3) reached the Play sheet after `retriedAfter` failed
- * (1.23.12): `billing_retry_ok:<key>:<stage>:t<n>`, or null when that error is
+ * (1.23.13): `billing_retry_ok:<key>:<stage>:t<n>`, or null when that error is
  * not one the tap repeats. Nothing about the sheet's outcome. */
 export function billingRetryOkDetail(retriedAfter: unknown, tries: number): string | null {
   const retried = playRetryKey(retriedAfter);

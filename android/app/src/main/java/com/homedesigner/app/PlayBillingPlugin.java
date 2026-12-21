@@ -40,7 +40,7 @@ import java.util.Map;
 public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListener {
     private static final String TAG = "HomeDesignerBilling";
 
-    /** Volatile: reconnect() (1.23.12) swaps in a fresh client while Play
+    /** Volatile: reconnect() (1.23.13) swaps in a fresh client while Play
      * callbacks read this field on other threads. */
     private volatile BillingClient billingClient;
     private boolean connecting = false;
@@ -182,7 +182,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
     }
 
     /**
-     * 1.23.12: replace the BillingClient with a fresh one and connect it. On
+     * 1.23.13: replace the BillingClient with a fresh one and connect it. On
      * 1.23.11 a Buy tap still ended in SERVICE_DISCONNECTED at the product
      * query after every JS retry: the old client kept reporting isReady(), so
      * withReady never reconnected and each retry hit the same dead service.

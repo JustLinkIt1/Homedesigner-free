@@ -1,4 +1,4 @@
-// 1.23.12: the Android buy tap repeats a failure before the Google Play sheet
+// 1.23.13: the Android buy tap repeats a failure before the Google Play sheet
 // by itself (src/lib/pro.ts runPlayTries): it reconnects Play and tries the
 // lookup and the purchase call again, up to 3 tries, with the Pro wall kept
 // open and busy, and shows the error (and sends one billing_error with its try
@@ -60,7 +60,7 @@ const check = (name, ok, detail = '') => {
 };
 
 // The fake plugin: each test scripts what getProduct and purchase answer, call by call.
-const play = { lookups: [], purchases: [], reconnects: 0, purchaseCalls: 0, lookupCalls: 0, inFlight: 0, maxInFlight: 0, connectingAtReconnect: [] };
+const play = { lookups: [], purchases: [], reconnects: 0, purchaseCalls: 0, lookupCalls: 0, inFlight: 0, maxInFlight: 0, connectingAtReconnect: [], atPurchase: [] };
 const product = { identifier: 'pro_lifetime', title: 'Pro', description: 'Pro', priceString: '$9.99', priceAmountMicros: 9_990_000, currencyCode: 'USD', offerToken: 'tok' };
 const bought = { products: ['pro_lifetime'], purchaseToken: 'token-1', purchaseState: 1, acknowledged: false, purchaseTime: 1 };
 const answer = (script, n) => {
@@ -68,10 +68,14 @@ const answer = (script, n) => {
   return step instanceof Error ? Promise.reject(step) : Promise.resolve(step);
 };
 let mod;
+const useToastsNow = () => mod.useToasts.getState().toasts;
 globalThis.__fakePlayBilling = {
   connect: async () => ({ ready: true }),
   getProduct: async () => answer(play.lookups, play.lookupCalls++),
   purchase: async () => {
+    // What the buyer sees at the moment the plugin is asked to open the sheet.
+    const s = mod.useProStore.getState();
+    play.atPurchase.push({ open: s.upsellOpen, busy: s.busy, toasts: useToastsNow().map((x) => `${x.kind}:${x.message}`) });
     play.inFlight++;
     play.maxInFlight = Math.max(play.maxInFlight, play.inFlight);
     try { return await answer(play.purchases, play.purchaseCalls++); } finally { play.inFlight--; }
@@ -106,7 +110,7 @@ try {
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out, plugins: [swap],
     define: {
       'import.meta.env': '{"BASE_URL":"/","DEV":false,"PROD":true,"VITE_CLOUD_SYNC_URL":"https://sync.example.test"}',
-      __APP_VERSION__: '"1.23.12"',
+      __APP_VERSION__: '"1.23.13"',
     },
     logLevel: 'error',
   });
@@ -124,7 +128,7 @@ const cancel = () => Object.assign(new Error('Purchase cancelled.'), { code: 'US
 
 /** One buy tap with the given scripts. Returns what the buyer saw and what was sent. */
 async function tap({ lookups, purchases = [{ purchase: bought }] }) {
-  Object.assign(play, { lookups, purchases, reconnects: 0, purchaseCalls: 0, lookupCalls: 0, inFlight: 0, maxInFlight: 0, connectingAtReconnect: [] });
+  Object.assign(play, { lookups, purchases, reconnects: 0, purchaseCalls: 0, lookupCalls: 0, inFlight: 0, maxInFlight: 0, connectingAtReconnect: [], atPurchase: [] });
   useToasts.setState({ toasts: [] });
   useProStore.setState({ isPro: false, busy: false, connecting: false, upsellOpen: true, upsellTrigger: 'projects:new', upsellFeature: 'projects' });
   sent.length = 0;
@@ -135,7 +139,7 @@ async function tap({ lookups, purchases = [{ purchase: bought }] }) {
   const wall = sent.filter((e) => e.event === 'pro_wall_action').map((e) => e.detail);
   const toasts = useToasts.getState().toasts;
   const s = useProStore.getState();
-  return { ms, wall, errors: toasts.filter((x) => x.kind === 'error'), isPro: s.isPro, busy: s.busy, connecting: s.connecting, open: s.upsellOpen };
+  return { ms, wall, toasts, errors: toasts.filter((x) => x.kind === 'error'), isPro: s.isPro, busy: s.busy, connecting: s.connecting, open: s.upsellOpen };
 }
 
 check('setup: the app sees Android and uses the direct Play provider', getProProvider().constructor.name === 'DirectPlayProvider');
@@ -159,6 +163,24 @@ for (const [name, script, rescue] of rescues) {
   check(`${name}: never two purchase calls at once`, play.maxInFlight === 1);
 }
 
+{
+  // HD 12313 acceptance: exactly one -1 at the product query, then success.
+  // The payment sheet opens on try 2 and the buyer is never shown an error:
+  // no toast at all while the sheet is being opened, the Pro screen open and
+  // busy, and afterwards only the "Pro unlocked" success toast.
+  const r = await tap({ lookups: [playError('Product query', -1), { product }] });
+  check('12313 -1:query then success: two lookups, one reconnect, the sheet opened exactly once',
+    play.lookupCalls === 2 && play.reconnects === 1 && play.purchaseCalls === 1 && r.wall.filter((d) => d === 'sheet:projects:new').length === 1,
+    JSON.stringify({ lookups: play.lookupCalls, reconnects: play.reconnects, purchases: play.purchaseCalls, wall: r.wall }));
+  check('12313 -1:query then success: when the sheet opened, the Pro screen was open and busy and no message of any kind was showing',
+    play.atPurchase.length === 1 && play.atPurchase[0].open && play.atPurchase[0].busy && play.atPurchase[0].toasts.length === 0,
+    JSON.stringify(play.atPurchase));
+  check('12313 -1:query then success: no error or info message afterwards, only the success toast; Pro screen still open, Pro unlocked',
+    r.toasts.every((x) => x.kind === 'success') && r.toasts.length === 1 && r.errors.length === 0 && r.open && r.isPro && !r.busy && !r.connecting,
+    JSON.stringify({ toasts: r.toasts.map((x) => `${x.kind}:${x.message}`), open: r.open, isPro: r.isPro }));
+  check('12313 -1:query then success: no billing_error sent, the rescue counted as billing_retry_ok:-1:query:t2',
+    !r.wall.some((d) => d.startsWith('billing_error')) && r.wall.includes('billing_retry_ok:-1:query:t2'), r.wall.join());
+}
 {
   // Every try fails: three tries, two reconnects, one error, one event with the count.
   const r = await tap({ lookups: [playError('Product query', -1)] });
@@ -207,3 +229,6 @@ if (failures) {
   process.exit(1);
 }
 console.log(`\nBILLING RETRY: all ${passes} green`);
+// withTimeout (src/lib/pro.ts) does not clear its 180 s purchase timer; do not
+// keep test:ci waiting for it.
+process.exit(0);

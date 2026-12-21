@@ -385,7 +385,7 @@ export const useProStore = create<ProState>((set, get) => ({
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
         // A try before the sheet failed and is being repeated (1.23.11).
         onRetrying: () => { if (get().busy) set({ connecting: true }); },
-        // A repeated try reached the sheet (1.23.12): count the rescue.
+        // A repeated try reached the sheet (1.23.13): count the rescue.
         onRetryOk: (retriedAfter, tries) => {
           const rescued = billingRetryOkDetail(retriedAfter, tries);
           if (rescued) trackProWallAction(rescued);

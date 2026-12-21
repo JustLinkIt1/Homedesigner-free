@@ -175,7 +175,7 @@ try {
     // 1.23.11: a network-type failure with its step.
     ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
   ];
-  // 1.23.12: the buy tap's own retry. Final failure with step and try count,
+  // 1.23.13: the buy tap's own retry. Final failure with step and try count,
   // any other final failure after a repeat with its count, and the rescues.
   const retryKeys = ['12', '-1', '2', '-3', 'store_timeout', '3:empty'];
   const plainErrors = wallDetails.filter((d) => /^billing_error:[^:]+(:(blocked|api_v3|store_old|signed_out|country|no_service|busy|empty|other))?$/.test(d));
@@ -184,15 +184,15 @@ try {
     ...plainErrors.flatMap((d) => [`${d}:t2`, `${d}:t3`]),
     ...retryKeys.flatMap((k) => ['connect', 'query', 'launch'].flatMap((s) => [2, 3].map((n) => `billing_retry_ok:${k}:${s}:t${n}`))),
   ];
-  check(plainErrors.length === 28, 'retry 1.23.12: 28 plain billing_error details can carry :t2/:t3');
-  check(retryDetails.length === 146, 'retry 1.23.12: 146 new details (54 final failures with step, 56 counted plain, 36 rescues)');
+  check(plainErrors.length === 28, 'retry 1.23.13: 28 plain billing_error details can carry :t2/:t3');
+  check(retryDetails.length === 146, 'retry 1.23.13: 146 new details (54 final failures with step, 56 counted plain, 36 rescues)');
   check(['billing_error:-1:query:t3', 'billing_error:12:connect:t2', 'billing_error:3:empty:query:t3', 'billing_error:store_timeout:query:t1',
     'billing_error:4:t2', 'billing_error:timeout:t3', 'billing_retry_ok:-1:query:t2', 'billing_retry_ok:3:empty:connect:t3', 'billing_retry_ok:store_timeout:query:t2']
-    .every((d) => HD_EVENT_DETAILS.pro_wall_action.has(d)), 'retry 1.23.12: the worker accepts the documented examples');
-  check(retryDetails.every((d) => d.length <= 64 && /^[a-z0-9][a-z0-9:_.-]*$/.test(d)), 'retry 1.23.12: every new detail is lowercase and within 64 characters');
+    .every((d) => HD_EVENT_DETAILS.pro_wall_action.has(d)), 'retry 1.23.13: the worker accepts the documented examples');
+  check(retryDetails.every((d) => d.length <= 64 && /^[a-z0-9][a-z0-9:_.-]*$/.test(d)), 'retry 1.23.13: every new detail is lowercase and within 64 characters');
   wallDetails.push(...retryDetails);
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 318 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.12)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 318 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.13)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
@@ -214,7 +214,7 @@ try {
   for (const detail of ['billing_error:-1:query:t4', 'billing_error:-1:query:t0', 'billing_error:-1:purchase:t2', 'billing_error:4:query:t2',
     'billing_error:3:blocked:query:t2', 'billing_error:4:t1', 'billing_error:1:t2', 'billing_retry_ok:-1:query:t1', 'billing_retry_ok:-1:query',
     'billing_retry_ok:4:query:t2', 'billing_retry_ok:-1:purchase:t2', 'billing_retry_ok:1:query:t2', 'billing_retry_ok:-1:query:t2:cancel']) {
-    await bad({ ...good, events: [{ event: 'pro_wall_action', detail }] }, `retry 1.23.12: pro_wall_action ${detail} is rejected`);
+    await bad({ ...good, events: [{ event: 'pro_wall_action', detail }] }, `retry 1.23.13: pro_wall_action ${detail} is rejected`);
   }
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'pro_lifetime' }] }, 'pro_wall_action carrying a product id is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'later:lifetime' }] }, 'pro_wall_action later with an unknown wall is rejected');

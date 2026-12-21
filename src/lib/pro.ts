@@ -184,7 +184,7 @@ export function playFailureKind(err: unknown): 'network' | 'unavailable' | 'outd
   return null;
 }
 
-/** A buy tap's tries before the Play sheet (1.23.12): three in all, the 2nd
+/** A buy tap's tries before the Play sheet (1.23.13): three in all, the 2nd
  * after 0.5 s and the 3rd after 1.5 s, each after a fresh Play connection.
  *
  * 1.23.11 tried up to five times in 11 s, but on the same BillingClient, and
@@ -211,7 +211,7 @@ export const PLAY_RECONNECT_TIMEOUT_MS = 2_000;
 /** The shortest lookup a try is given, however little of the deadline is left. */
 const PLAY_MIN_LOOKUP_MS = 1_000;
 
-/** A failed buy-tap try that may be repeated (1.23.12): it failed before any
+/** A failed buy-tap try that may be repeated (1.23.13): it failed before any
  * Play sheet existed, in a way Play's own guidance says to try again.
  * - -1 SERVICE_DISCONNECTED, 12 NETWORK_ERROR, 2 SERVICE_UNAVAILABLE, -3
  *   SERVICE_TIMEOUT, and 3 BILLING_UNAVAILABLE with no message from Play
@@ -313,7 +313,7 @@ export interface ProPurchaseOpts {
    * "Connecting to Google Play…". May be called more than once; carries
    * nothing. The web provider never calls it. */
   onRetrying?: () => void;
-  /** Android (DirectPlayProvider) only, 1.23.12: called at most once, when a
+  /** Android (DirectPlayProvider) only, 1.23.13: called at most once, when a
    * repeated try (the 2nd or 3rd) reached the Play sheet, with the error the
    * repeat followed and the number of tries. Measurement only (the
    * billing_retry_ok event); it says nothing about what happened on the sheet. */
@@ -964,7 +964,7 @@ class DirectPlayProvider implements ProProvider {
     // `preferCache` (1.23.11, the buy tap): the plugin answers from the
     // details the wall's own price lookup (getPlans) cached, without going to
     // the network; an older plugin ignores it and queries as before.
-    // `timeoutMs` (1.23.12): the buy tap's share of its deadline.
+    // `timeoutMs` (1.23.13): the buy tap's share of its deadline.
     const { product } = await withTimeout(
       PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType, preferCache: opts.preferCache }),
       opts.timeoutMs ?? STORE_TIMEOUT_MS,
@@ -991,7 +991,7 @@ class DirectPlayProvider implements ProProvider {
     // No plan named means the single-button sheet, which sells the lifetime unlock.
     const plan = PLAY_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
     if (!plan) throw codedError('That plan is not sold on Google Play.', 'PLAN_NOT_SOLD');
-    // One tap, up to PLAY_MAX_TRIES tries of lookup + purchase call (1.23.12),
+    // One tap, up to PLAY_MAX_TRIES tries of lookup + purchase call (1.23.13),
     // with a fresh Play connection before each repeat and one deadline.
     const started = Date.now();
     let purchase: PlayPurchase | null;
