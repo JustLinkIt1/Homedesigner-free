@@ -81,19 +81,19 @@ export const KITCHEN_HUB = {
     path: '/kitchen-layouts/',
     title: 'Kitchen layout ideas: small, L, galley, U and island',
     description: 'Five kitchen layouts with example sizes in metres and feet. Open a room in the free planner and arrange the units in 2D and 3D.',
-    body: 'Most kitchens are one of five shapes. A small kitchen fits everything on one or two walls. An L uses two walls that meet in a corner. A galley puts two runs face to face. A U wraps three walls. An island adds a freestanding run in the middle. Pick a layout below to see example sizes, then open a room of that size in HomeDesigner. You place the units in 2D, line them up into runs, and walk around the result in 3D, all in your browser or on Android. Base cabinets, counters, the sink, stove and fridge are free.',
+    body: 'Most kitchens are one of five shapes. A small kitchen fits everything on one or two walls. An L uses two walls that meet in a corner. A galley puts two runs face to face. A U wraps three walls. An island adds a freestanding run in the middle. Pick a layout below to see example sizes, then open a room of that size in HomeDesigner. You place the units in 2D, line them up into runs, and walk around the result in 3D, all in your browser and on iPhone, iPad and Android. Base cabinets, counters, the sink, stove and fridge are free.',
   },
   fr: {
     path: '/fr/implantation-cuisine/',
     title: 'Implantation de cuisine : petite, en L, couloir, en U, îlot',
     description: 'Cinq implantations de cuisine avec des tailles d\'exemple. Ouvrez une pièce dans le planificateur gratuit et placez les meubles en 2D et 3D.',
-    body: "La plupart des cuisines suivent l’une de cinq formes. Une petite cuisine tient sur un ou deux murs. Une cuisine en L occupe deux murs qui se rejoignent dans un angle. Une cuisine en couloir aligne deux rangées face à face. Une cuisine en U fait le tour de trois murs. L’îlot ajoute une rangée au centre de la pièce. Choisissez une implantation ci-dessous pour voir des tailles d’exemple, puis ouvrez une pièce de cette taille dans HomeDesigner. Vous placez les meubles en 2D et faites le tour du résultat en 3D, dans le navigateur ou sur Android. Meubles bas, plans de travail, évier, cuisinière et réfrigérateur sont gratuits.",
+    body: "La plupart des cuisines suivent l’une de cinq formes. Une petite cuisine tient sur un ou deux murs. Une cuisine en L occupe deux murs qui se rejoignent dans un angle. Une cuisine en couloir aligne deux rangées face à face. Une cuisine en U fait le tour de trois murs. L’îlot ajoute une rangée au centre de la pièce. Choisissez une implantation ci-dessous pour voir des tailles d’exemple, puis ouvrez une pièce de cette taille dans HomeDesigner. Vous placez les meubles en 2D et faites le tour du résultat en 3D, dans le navigateur ou sur iPhone, iPad et Android. Meubles bas, plans de travail, évier, cuisinière et réfrigérateur sont gratuits.",
   },
   de: {
     path: '/de/kuechenformen/',
     title: 'Küchenformen planen: klein, L, zweizeilig, U und Insel',
     description: 'Fünf Küchenformen mit Beispielmaßen. Öffne einen Raum im kostenlosen Planer und stelle die Schränke in 2D und 3D.',
-    body: 'Die meisten Küchen haben eine von fünf Formen. Eine kleine Küche passt an eine oder zwei Wände. Die L-Küche nutzt zwei Wände, die sich in einer Ecke treffen. Die zweizeilige Küche stellt zwei Zeilen gegenüber. Die U-Küche läuft über drei Wände. Eine Insel ergänzt eine freistehende Zeile in der Mitte. Wähle unten eine Form, sieh dir die Beispielmaße an und öffne einen Raum in dieser Größe in HomeDesigner. Du stellst die Schränke in 2D und gehst in 3D durch das Ergebnis, im Browser oder auf Android. Unterschränke, Arbeitsplatten, Spüle, Herd und Kühlschrank sind kostenlos.',
+    body: 'Die meisten Küchen haben eine von fünf Formen. Eine kleine Küche passt an eine oder zwei Wände. Die L-Küche nutzt zwei Wände, die sich in einer Ecke treffen. Die zweizeilige Küche stellt zwei Zeilen gegenüber. Die U-Küche läuft über drei Wände. Eine Insel ergänzt eine freistehende Zeile in der Mitte. Wähle unten eine Form, sieh dir die Beispielmaße an und öffne einen Raum in dieser Größe in HomeDesigner. Du stellst die Schränke in 2D und gehst in 3D durch das Ergebnis, im Browser oder auf iPhone, iPad und Android. Unterschränke, Arbeitsplatten, Spüle, Herd und Kühlschrank sind kostenlos.',
   },
 };
 

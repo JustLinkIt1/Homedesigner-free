@@ -1977,7 +1977,7 @@ const UPLOAD_FREE = {
     'Upload a PDF, photo, DXF or DWG floor plan. HomeDesigner traces the walls and shows your home in 3D. Free in your browser, no account needed.',
   h1: ['Upload your floor plan free', 'and see it in 3D'],
   intro:
-    "Have a floor plan as a PDF, a scan or a photo from your phone? Upload it to HomeDesigner and the walls are traced for you. Set the scale from one length you know, fix any wall with a tap, then walk through your home in 3D. It runs in your browser and on Android, and you don't need an account to start.",
+    "Have a floor plan as a PDF, a scan or a photo from your phone? Upload it to HomeDesigner and the walls are traced for you. Set the scale from one length you know, fix any wall with a tap, then walk through your home in 3D. It runs in your browser and on iPhone, iPad and Android, and you don't need an account to start.",
   cta: ['Upload a plan', '/app/?utm_source=seo&utm_campaign=upload-free&start=import'],
   howTitle: 'How it works',
   steps: [
@@ -2014,8 +2014,19 @@ const UPLOAD_FREE = {
     note: "Prices as shown on each company's pricing page on 5 December 2026, in the currency the page showed (USD for Planner 5D and RoomSketcher, EUR for Coohom). They may have changed since. Check the linked pages for current terms.",
   },
   faqTitle: 'Questions',
+  // The first four (EXEC 21 Dec 2026, drafts/hd-ai-page-fixes-2026-12-21.md §2) replace the old
+  // "Which files work?". No prices. DXF is marked "(web and Android)" because the iOS file
+  // picker's DXF support isn't verified. A third item is the visible HTML when the answer
+  // has links; the JSON-LD always uses the plain text in the second item.
   faq: [
-    ['Which files work?', 'PDF, common image files including phone photos, and DXF. You can also import DWG in the browser.'],
+    ['Is HomeDesigner free?', "It's free to start. Importing a floor plan is free, as often as you like. Without Pro you keep one project at a time, so a new import can replace the old one; Pro lets you keep more projects."],
+    [
+      'Does it work on iPhone?',
+      'Yes. HomeDesigner is on the App Store for iPhone and iPad, on Google Play for Android, and it runs in your browser. Plan import and the 3D walk-through work on all of them; the AI tools are on the web and Android for now.',
+      `Yes. HomeDesigner is on the <a href="${APP_STORE}" target="_blank" rel="noopener">App Store</a> for iPhone and iPad, on <a href="${PLAY}" target="_blank" rel="noopener">Google Play</a> for Android, and it runs in your browser. Plan import and the 3D walk-through work on all of them; the AI tools are on the web and Android for now.`,
+    ],
+    ["Is this the same as Chief Architect's Home Designer?", "No. HomeDesigner (homedesignerapp.com) is a separate app and is not related to Chief Architect's Home Designer desktop software."],
+    ['Which files can I upload?', 'A PDF, a scan or a photo of the plan (JPG or PNG), or a DXF file from CAD (web and Android). The walls are traced for you, and you set the scale from one length you know.'],
     ['Do I need an account?', 'No. Your design is saved on your device. Sign in with Google only if you want to sync across devices.'],
     ["What if the trace isn't perfect?", 'Traced walls are normal walls: select one to move, shorten or delete it, or draw the missing piece.'],
     ['Can I import more than one house?', 'Your first project is free and you can re-import into it. A second project needs Pro.'],
@@ -2130,7 +2141,7 @@ ${header(code, null)}
       <div class="wrap">
         <h2 class="title">${esc(page.faqTitle)}</h2>
         <div class="faq">
-          ${page.faq.map(([q, a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('\n          ')}
+          ${page.faq.map(([q, a, html]) => `<details><summary>${esc(q)}</summary><p>${html ?? esc(a)}</p></details>`).join('\n          ')}
         </div>
       </div>
     </section>
@@ -2339,7 +2350,7 @@ const EXPORT_FREE = {
   crumb: 'Export a floor plan',
   title: 'Export a floor plan as an image, free | HomeDesigner',
   description:
-    'Draw or import a floor plan and save it as a PNG image for free, with a watermark. No ads, no account needed, in your browser or on Android.',
+    'Draw or import a floor plan and save it as a PNG image for free, with a watermark. No ads, no account needed, in your browser and on iPhone, iPad and Android.',
   h1: ['Export your floor plan', 'as an image, free'],
   intro:
     'Drew a floor plan and want to send it to a builder, a partner or yourself? In HomeDesigner, saving your plan as a PNG image is free. Free images carry a "Made with HomeDesigner" label along the bottom corner. There are no ads, and you don\'t need an account to start.',
@@ -2545,7 +2556,7 @@ ${header('en', null)}
           <a class="btn primary" style="white-space:normal;text-align:center" href="${plan.appLink}">Open this plan in HomeDesigner (free to start)</a>
           ${playBadge('en', false)}
         </div>
-        <p class="sub">Free to start, in your browser or on Android.</p>
+        <p class="sub">Free to start, in your browser and on iPhone, iPad and Android.</p>
         <div class="hero-shot">${fpImg(plan.images.view3d, `${plan.h1}, furnished, in 3D`, false)}</div>
       </div>
     </section>

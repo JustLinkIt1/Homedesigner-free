@@ -25,9 +25,42 @@
     <!-- Plus Jakarta Sans is self-hosted (public/fonts) so the Android bundle
          renders identically offline with no CDN request on first paint. -->
     <title>HomeDesigner — Design your dream home in 2D & 3D</title>
+    <!-- The plain text below shows until the app mounts (EXEC 21 Dec 2026,
+         drafts/hd-llms-txt-2026-12-21.md §2): React's createRoot replaces
+         everything inside #root on its first render, so this is never hidden
+         text, just what a reader or crawler without JavaScript sees. #root is
+         overflow:hidden once the app CSS loads, so the block scrolls itself. -->
+    <style>
+      .boot-copy {
+        box-sizing: border-box;
+        height: 100%;
+        overflow: auto;
+        padding: 48px 24px;
+        background: #eef0ee;
+        color: #1a1e24;
+        font: 16px/1.6 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        user-select: text;
+        -webkit-user-select: text;
+      }
+      .boot-copy > * { max-width: 640px; margin-left: auto; margin-right: auto; }
+      .boot-copy h1 { font-size: 26px; line-height: 1.25; margin-top: 0; margin-bottom: 12px; }
+      .boot-copy p { color: #59616d; margin-top: 0; margin-bottom: 16px; }
+      .boot-copy ul { padding-left: 20px; margin-top: 0; margin-bottom: 0; }
+      .boot-copy a { color: #1a1e24; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><main class="boot-copy">
+      <h1>HomeDesigner</h1>
+      <p>HomeDesigner is a home design app that runs in the browser (homedesignerapp.com/app/), on Android and on iPhone. You import a floor plan (PDF, image or DXF), it traces the walls automatically, and you design in 2D, walk through in 3D and make photo-real renders. It's free to start, and Pro is a one-time purchase.</p>
+      <ul>
+        <li><a href="https://homedesignerapp.com/">HomeDesigner home page</a></li>
+        <li><a href="https://homedesignerapp.com/floor-plan-maker/">Floor plan maker</a></li>
+        <li><a href="https://homedesignerapp.com/3d-home-design/">3D home design</a></li>
+        <li><a href="https://homedesignerapp.com/kitchen-planner/">Kitchen planner</a></li>
+        <li><a href="https://homedesignerapp.com/ai-home-design/">AI home design</a></li>
+      </ul>
+    </main></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

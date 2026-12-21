@@ -37,7 +37,7 @@ export const FLOOR_PLANS_HUB = {
   title: 'Free House Floor Plans to Open and Edit | HomeDesigner',
   description: "Ten house floor plans with room sizes in metres and feet: barndominium, ranch, modern, tiny house, ADU, 30x40 and more. Open any of them free and edit it in 3D.",
   h1: 'House floor plans you can open and edit',
-  intro: "Ten house plans we drew in HomeDesigner, each with every room size in metres and feet: a barndominium with a shop, a one-level ranch, a modern two-storey, a tiny house, an 800 sq ft backyard unit, a 30 × 40 plan and more. Each one is a real project, not just a picture. Pick a plan, open it in the app, and you're inside it: walk through it in 3D, move walls and furnish the rooms until it fits your plot and your family. Opening a plan is free to start, in the browser or on Android.",
+  intro: "Ten house plans we drew in HomeDesigner, each with every room size in metres and feet: a barndominium with a shop, a one-level ranch, a modern two-storey, a tiny house, an 800 sq ft backyard unit, a 30 × 40 plan and more. Each one is a real project, not just a picture. Pick a plan, open it in the app, and you're inside it: walk through it in 3D, move walls and furnish the rooms until it fits your plot and your family. Opening a plan is free to start, in the browser and on iPhone, iPad and Android.",
 };
 
 /**
