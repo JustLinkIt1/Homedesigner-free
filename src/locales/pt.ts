@@ -1458,4 +1458,18 @@ export const PT: Record<string, string> = {
   'Open it to save a picture first': 'Abrir primeiro para salvar uma imagem',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Este agora é seu projeto gratuito. Para começar sua própria planta depois, exclua este ou obtenha o Pro.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'A versão gratuita guarda um projeto. Exclua-o para começar um novo ou obtenha o Pro para ter mais.',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': 'O que você está projetando?',
+  'New home': 'Casa nova',
+  'Renovation': 'Reforma',
+  'One room': 'Um cômodo',
+  'I have a floor plan to import': 'Tenho uma planta para importar',
+  'Which style do you like?': 'Qual estilo você prefere?',
+  'Modern': 'Moderno',
+  'Cosy': 'Aconchegante',
+  'How many rooms?': 'Quantos cômodos?',
+  'Studio or 1 room': 'Estúdio ou 1 cômodo',
+  '2–3 rooms': '2–3 cômodos',
+  '4 or more rooms': '4 ou mais cômodos',
+  'Building your starter plan': 'Criando sua planta inicial',
 };

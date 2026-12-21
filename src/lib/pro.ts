@@ -41,7 +41,10 @@ export type ProTrigger =
   | '3d_exit'
   /** The Pro button of a home screen news article (1.22.95): opened with no feature, so the
    * generic Pro pitch, exactly as before it had a trigger. Only names the wall in events. */
-  | 'feed';
+  | 'feed'
+  /** Right after the first-open onboarding opened its starter plan (lib/onboarding.ts): opened
+   * with no feature, so the generic Pro pitch. Only names the wall in events. */
+  | 'onboarding';
 export type ProPlanID = 'monthly' | 'yearly' | 'lifetime';
 
 export interface ProPlan {

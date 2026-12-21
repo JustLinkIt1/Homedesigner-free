@@ -1393,4 +1393,18 @@ export const JA: Record<string, string> = {
   'Open it to save a picture first': '先に開いて画像を保存する',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'これがあなたの無料プロジェクトになりました。あとで自分の図面を新しく始めるには、これを削除するかProを入手してください。',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': '無料版で保存できるプロジェクトは1つです。新しく始めるには削除するか、Proで数を増やせます。',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': '何をデザインしますか？',
+  'New home': '新築',
+  'Renovation': 'リフォーム',
+  'One room': '1部屋',
+  'I have a floor plan to import': 'インポートする間取り図がある',
+  'Which style do you like?': 'どのスタイルが好きですか？',
+  'Modern': 'モダン',
+  'Cosy': 'くつろぎ',
+  'How many rooms?': '部屋数は？',
+  'Studio or 1 room': 'ワンルームまたは1部屋',
+  '2–3 rooms': '2〜3部屋',
+  '4 or more rooms': '4部屋以上',
+  'Building your starter plan': 'スタートプランを作成中',
 };

@@ -1459,4 +1459,18 @@ export const TR: Record<string, string> = {
   'Open it to save a picture first': 'Önce açıp bir resim kaydet',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Bu artık ücretsiz projeniz. Daha sonra kendi planınıza başlamak için bunu silin veya Pro alın.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Ücretsiz sürüm bir proje saklar. Yenisine başlamak için onu silin veya daha fazlası için Pro alın.',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': 'Ne tasarlıyorsunuz?',
+  'New home': 'Yeni ev',
+  'Renovation': 'Tadilat',
+  'One room': 'Tek oda',
+  'I have a floor plan to import': 'İçe aktaracak bir kat planım var',
+  'Which style do you like?': 'Hangi stili seviyorsunuz?',
+  'Modern': 'Modern',
+  'Cosy': 'Sıcak',
+  'How many rooms?': 'Kaç oda?',
+  'Studio or 1 room': 'Stüdyo veya 1 oda',
+  '2–3 rooms': '2–3 oda',
+  '4 or more rooms': '4 veya daha fazla oda',
+  'Building your starter plan': 'Başlangıç planınız hazırlanıyor',
 };

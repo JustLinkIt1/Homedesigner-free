@@ -33,6 +33,20 @@ import { CompetitionSheet, useCompetition } from './home/Competition';
 import { competitionProjectId, rememberCompetitionProject } from '../lib/competition';
 import { COMPETITION_PLAN_NAME, buildCompetitionPlan } from '../data/competitionPlan';
 import ProTag from './ProTag';
+import Onboarding from './Onboarding';
+import { SAMPLE_BY_ID } from '../data/samples';
+import { markOnboardingShown, onboardingGate, shouldShowOnboarding } from '../lib/onboarding';
+
+/** Whether the first-open questions are up (lib/onboarding.ts). Decided once per
+ *  launch, here rather than in state, so StrictMode's double render and a
+ *  remount after the editor cannot show them twice. */
+let onboardingUp: boolean | null = null;
+function takeOnboarding(): boolean {
+  if (onboardingUp === null) {
+    onboardingUp = shouldShowOnboarding(onboardingGate(projects.listProjects().length)) && markOnboardingShown();
+  }
+  return onboardingUp;
+}
 
 export type HomeTabId = 'home' | 'templates' | 'projects';
 const TAB_IDS: HomeTabId[] = ['home', 'templates', 'projects'];
@@ -96,6 +110,9 @@ export default function ProjectsScreen({
   // The design competition (lib/competition.ts): its card on Home opens this sheet.
   const competition = useCompetition();
   const [competitionOpen, setCompetitionOpen] = useState(false);
+  // First-open questions for a new install (off unless VITE_ONBOARDING is on).
+  const [onboarding, setOnboardingState] = useState(takeOnboarding);
+  const endOnboarding = () => { onboardingUp = false; setOnboardingState(false); };
   const mainRef = useRef<HTMLDivElement>(null);
   const setTab = (next: HomeTabId) => {
     // Counted only when the tab changes: the tab the screen opens on is not sent.
@@ -115,6 +132,8 @@ export default function ProjectsScreen({
   // Android back: close what is open, then go to Home, then let the app exit.
   useEffect(() => {
     setHomeBack(() => {
+      // Back during the questions: today's start chooser, never a trap.
+      if (onboarding) { endOnboarding(); return true; }
       if (startOpen) { setStartOpen(false); return true; }
       if (competitionOpen) { setCompetitionOpen(false); return true; }
       if (article) { setArticle(null); return true; }
@@ -466,6 +485,29 @@ export default function ProjectsScreen({
           <button className="hs-btn is-quiet" onClick={() => setStartOpen(false)}>{t('Cancel')}</button>
         </div>
       </Modal>
+      {onboarding && (
+        <Onboarding
+          onClose={endOnboarding}
+          onImport={() => {
+            // The chooser's own import path: a new install has no project, so no wall.
+            endOnboarding();
+            trackEvent('template_chosen', 'import', { once: true });
+            startImport?.();
+          }}
+          onPlan={(sampleId) => {
+            trackEvent('onboarding_plan', sampleId, { once: true });
+            endOnboarding();
+            // The Templates path: a sample, free and not counted until its first edit.
+            openSample(sampleId, SAMPLE_BY_ID[sampleId]?.name ?? 'Untitled home');
+            // Then the Pro screen once, dismissible. Its close runs the usual
+            // close path (ProUpsellModal closeWall -> onProScreenClosed).
+            setTimeout(() => {
+              const pro = useProStore.getState();
+              if (!pro.isPro && !pro.upsellOpen) pro.openUpsell(null, 'onboarding');
+            }, 0);
+          }}
+        />
+      )}
       {competition && (
         <CompetitionSheet
           competition={competition}

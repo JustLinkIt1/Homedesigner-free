@@ -27,6 +27,13 @@ export const HD_EVENT_NAMES = new Set([
   // 1.22.95 (EXEC cycle 653): the home screen. Only tab:<tab>, news:<article id
   // from our own feed> or action:<feed target>; never user text or a user id.
   'home',
+  // First-open onboarding (behind VITE_ONBOARDING): shown and import carry
+  // nothing; answer only q<1-3>:<fixed answer or skip>; plan only a bundled
+  // sample id. Never anything the user typed.
+  'onboarding_shown',
+  'onboarding_answer',
+  'onboarding_plan',
+  'onboarding_import',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
@@ -42,6 +49,12 @@ export const HD_EVENT_NAMES = new Set([
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
+  onboarding_answer: new Set([
+    'q1:new_home', 'q1:renovation', 'q1:one_room', 'q1:import', 'q1:skip',
+    'q2:modern', 'q2:classic', 'q2:cosy', 'q2:skip',
+    'q3:small', 'q3:mid', 'q3:large', 'q3:skip',
+  ]),
+  onboarding_plan: new Set(['city-studio', 'family-house', 'modern-villa', 'open-plan', 'suburban-classic', 'terrace-house']),
   sun: new Set(['moved']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
   home: new Set([
@@ -82,7 +95,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:multifloor:add', 'later:multifloor:clone', 'later:multifloor:aiplan',
     'later:pdfexport:pdf', 'later:pdfexport:dxf', 'later:pdfexport:ifc',
     'later:catalog:item', 'later:catalog:opening', 'later:catalog:appliance', 'later:catalog:uppers', 'later:catalog:corner',
-    'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit', 'later:feed',
+    'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit', 'later:feed', 'later:onboarding',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
     'later:voicetour', 'later:aiplans', 'later:direct', 'later:other',
     // The wall closed without a choice (backdrop or Escape), by wall (EXEC cycle 701, web and Android).
@@ -90,7 +103,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'close:multifloor:add', 'close:multifloor:clone', 'close:multifloor:aiplan',
     'close:pdfexport:pdf', 'close:pdfexport:dxf', 'close:pdfexport:ifc',
     'close:catalog:item', 'close:catalog:opening', 'close:catalog:appliance', 'close:catalog:uppers', 'close:catalog:corner',
-    'close:cleanexport:saved', 'close:cleanexport:render', 'close:aiplans:short', 'close:3d_exit', 'close:feed',
+    'close:cleanexport:saved', 'close:cleanexport:render', 'close:aiplans:short', 'close:3d_exit', 'close:feed', 'close:onboarding',
     'close:multifloor', 'close:pdfexport', 'close:catalog', 'close:projects', 'close:airender', 'close:cleanexport',
     'close:voicetour', 'close:aiplans', 'close:direct', 'close:other',
     // The buy tap, by the wall it came from (part 58); plain 'buy_tap' above
@@ -99,7 +112,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'buy_tap:multifloor:add', 'buy_tap:multifloor:clone', 'buy_tap:multifloor:aiplan',
     'buy_tap:pdfexport:pdf', 'buy_tap:pdfexport:dxf', 'buy_tap:pdfexport:ifc',
     'buy_tap:catalog:item', 'buy_tap:catalog:opening', 'buy_tap:catalog:appliance', 'buy_tap:catalog:uppers', 'buy_tap:catalog:corner',
-    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:aiplans:short', 'buy_tap:3d_exit', 'buy_tap:feed',
+    'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:aiplans:short', 'buy_tap:3d_exit', 'buy_tap:feed', 'buy_tap:onboarding',
     'buy_tap:multifloor', 'buy_tap:pdfexport', 'buy_tap:catalog', 'buy_tap:projects', 'buy_tap:airender', 'buy_tap:cleanexport',
     'buy_tap:voicetour', 'buy_tap:aiplans', 'buy_tap:direct', 'buy_tap:other',
     // The wall's free "Replace my current project" exit, confirmed (part 59).
@@ -114,14 +127,14 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:multifloor:add', 'sheet:multifloor:clone', 'sheet:multifloor:aiplan',
     'sheet:pdfexport:pdf', 'sheet:pdfexport:dxf', 'sheet:pdfexport:ifc',
     'sheet:catalog:item', 'sheet:catalog:opening', 'sheet:catalog:appliance', 'sheet:catalog:uppers', 'sheet:catalog:corner',
-    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit', 'sheet:feed',
+    'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit', 'sheet:feed', 'sheet:onboarding',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
     // The one-time second offer after the wall was closed (web): shown, buy tapped or dismissed,
     // by the wall it followed. Never a price, plan or purchase result.
-    'offer_shown:projects:new', 'offer_shown:projects:import', 'offer_shown:projects:sample', 'offer_shown:projects:duplicate', 'offer_shown:multifloor:add', 'offer_shown:multifloor:clone', 'offer_shown:multifloor:aiplan', 'offer_shown:pdfexport:pdf', 'offer_shown:pdfexport:dxf', 'offer_shown:pdfexport:ifc', 'offer_shown:catalog:item', 'offer_shown:catalog:opening', 'offer_shown:catalog:appliance', 'offer_shown:catalog:uppers', 'offer_shown:catalog:corner', 'offer_shown:cleanexport:saved', 'offer_shown:cleanexport:render', 'offer_shown:aiplans:short', 'offer_shown:3d_exit', 'offer_shown:feed', 'offer_shown:multifloor', 'offer_shown:pdfexport', 'offer_shown:catalog', 'offer_shown:projects', 'offer_shown:airender', 'offer_shown:cleanexport', 'offer_shown:voicetour', 'offer_shown:aiplans', 'offer_shown:direct', 'offer_shown:other',
-    'offer_buy_tap:projects:new', 'offer_buy_tap:projects:import', 'offer_buy_tap:projects:sample', 'offer_buy_tap:projects:duplicate', 'offer_buy_tap:multifloor:add', 'offer_buy_tap:multifloor:clone', 'offer_buy_tap:multifloor:aiplan', 'offer_buy_tap:pdfexport:pdf', 'offer_buy_tap:pdfexport:dxf', 'offer_buy_tap:pdfexport:ifc', 'offer_buy_tap:catalog:item', 'offer_buy_tap:catalog:opening', 'offer_buy_tap:catalog:appliance', 'offer_buy_tap:catalog:uppers', 'offer_buy_tap:catalog:corner', 'offer_buy_tap:cleanexport:saved', 'offer_buy_tap:cleanexport:render', 'offer_buy_tap:aiplans:short', 'offer_buy_tap:3d_exit', 'offer_buy_tap:feed', 'offer_buy_tap:multifloor', 'offer_buy_tap:pdfexport', 'offer_buy_tap:catalog', 'offer_buy_tap:projects', 'offer_buy_tap:airender', 'offer_buy_tap:cleanexport', 'offer_buy_tap:voicetour', 'offer_buy_tap:aiplans', 'offer_buy_tap:direct', 'offer_buy_tap:other',
-    'offer_dismiss:projects:new', 'offer_dismiss:projects:import', 'offer_dismiss:projects:sample', 'offer_dismiss:projects:duplicate', 'offer_dismiss:multifloor:add', 'offer_dismiss:multifloor:clone', 'offer_dismiss:multifloor:aiplan', 'offer_dismiss:pdfexport:pdf', 'offer_dismiss:pdfexport:dxf', 'offer_dismiss:pdfexport:ifc', 'offer_dismiss:catalog:item', 'offer_dismiss:catalog:opening', 'offer_dismiss:catalog:appliance', 'offer_dismiss:catalog:uppers', 'offer_dismiss:catalog:corner', 'offer_dismiss:cleanexport:saved', 'offer_dismiss:cleanexport:render', 'offer_dismiss:aiplans:short', 'offer_dismiss:3d_exit', 'offer_dismiss:feed', 'offer_dismiss:multifloor', 'offer_dismiss:pdfexport', 'offer_dismiss:catalog', 'offer_dismiss:projects', 'offer_dismiss:airender', 'offer_dismiss:cleanexport', 'offer_dismiss:voicetour', 'offer_dismiss:aiplans', 'offer_dismiss:direct', 'offer_dismiss:other',
+    'offer_shown:projects:new', 'offer_shown:projects:import', 'offer_shown:projects:sample', 'offer_shown:projects:duplicate', 'offer_shown:multifloor:add', 'offer_shown:multifloor:clone', 'offer_shown:multifloor:aiplan', 'offer_shown:pdfexport:pdf', 'offer_shown:pdfexport:dxf', 'offer_shown:pdfexport:ifc', 'offer_shown:catalog:item', 'offer_shown:catalog:opening', 'offer_shown:catalog:appliance', 'offer_shown:catalog:uppers', 'offer_shown:catalog:corner', 'offer_shown:cleanexport:saved', 'offer_shown:cleanexport:render', 'offer_shown:aiplans:short', 'offer_shown:3d_exit', 'offer_shown:feed', 'offer_shown:onboarding', 'offer_shown:multifloor', 'offer_shown:pdfexport', 'offer_shown:catalog', 'offer_shown:projects', 'offer_shown:airender', 'offer_shown:cleanexport', 'offer_shown:voicetour', 'offer_shown:aiplans', 'offer_shown:direct', 'offer_shown:other',
+    'offer_buy_tap:projects:new', 'offer_buy_tap:projects:import', 'offer_buy_tap:projects:sample', 'offer_buy_tap:projects:duplicate', 'offer_buy_tap:multifloor:add', 'offer_buy_tap:multifloor:clone', 'offer_buy_tap:multifloor:aiplan', 'offer_buy_tap:pdfexport:pdf', 'offer_buy_tap:pdfexport:dxf', 'offer_buy_tap:pdfexport:ifc', 'offer_buy_tap:catalog:item', 'offer_buy_tap:catalog:opening', 'offer_buy_tap:catalog:appliance', 'offer_buy_tap:catalog:uppers', 'offer_buy_tap:catalog:corner', 'offer_buy_tap:cleanexport:saved', 'offer_buy_tap:cleanexport:render', 'offer_buy_tap:aiplans:short', 'offer_buy_tap:3d_exit', 'offer_buy_tap:feed', 'offer_buy_tap:onboarding', 'offer_buy_tap:multifloor', 'offer_buy_tap:pdfexport', 'offer_buy_tap:catalog', 'offer_buy_tap:projects', 'offer_buy_tap:airender', 'offer_buy_tap:cleanexport', 'offer_buy_tap:voicetour', 'offer_buy_tap:aiplans', 'offer_buy_tap:direct', 'offer_buy_tap:other',
+    'offer_dismiss:projects:new', 'offer_dismiss:projects:import', 'offer_dismiss:projects:sample', 'offer_dismiss:projects:duplicate', 'offer_dismiss:multifloor:add', 'offer_dismiss:multifloor:clone', 'offer_dismiss:multifloor:aiplan', 'offer_dismiss:pdfexport:pdf', 'offer_dismiss:pdfexport:dxf', 'offer_dismiss:pdfexport:ifc', 'offer_dismiss:catalog:item', 'offer_dismiss:catalog:opening', 'offer_dismiss:catalog:appliance', 'offer_dismiss:catalog:uppers', 'offer_dismiss:catalog:corner', 'offer_dismiss:cleanexport:saved', 'offer_dismiss:cleanexport:render', 'offer_dismiss:aiplans:short', 'offer_dismiss:3d_exit', 'offer_dismiss:feed', 'offer_dismiss:onboarding', 'offer_dismiss:multifloor', 'offer_dismiss:pdfexport', 'offer_dismiss:catalog', 'offer_dismiss:projects', 'offer_dismiss:airender', 'offer_dismiss:cleanexport', 'offer_dismiss:voicetour', 'offer_dismiss:aiplans', 'offer_dismiss:direct', 'offer_dismiss:other',
   ]),
 };
 /**

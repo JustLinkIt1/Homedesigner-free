@@ -84,7 +84,7 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 15 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home'), 'fifteen event names (home since 1.22.95), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 19 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home'), 'nineteen event names (home since 1.22.95, four onboarding events), pro_checkout among them');
   // 1.22.79: sun, the 3D "Time of day" slider was moved. Detail 'moved' and nothing else.
   {
     const sunInstall = '2f7c9e1b-5a3d-4b86-9e02-c4d8a1f6b3e5';
@@ -152,7 +152,7 @@ try {
   check(HD_EVENT_NAMES.has('pro_wall_action'), 'pro_wall_action is an accepted event name');
   const wallFrom = ['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
     'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-    'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
+    'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'onboarding', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
     'direct'];
   const wallDetails = [
     'buy_tap', // old apps (before part 58)
@@ -163,7 +163,7 @@ try {
     ...['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].map((s) => `billing_error:${s}`),
     ...['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
       'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-      'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
+      'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'onboarding', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
       'direct'].map((f) => `later:${f.toLowerCase()}`),
     'later:other',
     // EXEC cycle 701: the wall closed without a choice, by wall.
@@ -177,12 +177,12 @@ try {
     // The web second offer (shown, buy tapped, dismissed), by the wall it followed.
     ...['offer_shown', 'offer_buy_tap', 'offer_dismiss'].flatMap((st) => [...wallFrom.map((f) => `${st}:${f.toLowerCase()}`), `${st}:other`]),
   ];
-  check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 262 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, second offer by wall)');
+  check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 31, 'sheet:<wall> mirrors the 31 buy_tap walls');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 269 details (onboarding wall, feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, second offer by wall)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 262 details are more than one install may send in a day (60): use five.
+    // 269 details are more than one install may send in a day (60): use five.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630',
       '8b4d2e61-7c3a-4d95-a2f1-6e0b9c7d5a38', '1f6c9a24-5e8b-4a37-b9d0-4c2e7f1a8b56'];
     check(wallInstalls.length * 60 >= wallDetails.length, 'enough test installs for every pro_wall_action detail under the daily cap');
@@ -230,6 +230,23 @@ try {
     check((await post({ ...good, install: homeInstall, events: [{ event: 'home' }] }, T)).status !== 202, 'home without a detail is refused');
     const n = count();
     check((await post({ ...good, install: homeInstall, events: [{ event: 'pro_wall_shown', detail: 'feed' }] }, T)).status === 202 && count() === n + 1, 'pro_wall_shown feed is stored');
+  }
+  // First-open onboarding: shown/import carry nothing, answer a fixed q<n>:<answer>, plan a bundled sample id.
+  {
+    const obInstall = '6b2e9d14-8a3c-4f57-b0e1-2c7d9f4a8e35';
+    const answers = ['q1:new_home', 'q1:renovation', 'q1:one_room', 'q1:import', 'q1:skip', 'q2:modern', 'q2:classic', 'q2:cosy', 'q2:skip', 'q3:small', 'q3:mid', 'q3:large', 'q3:skip'];
+    const plans = ['city-studio', 'family-house', 'modern-villa', 'open-plan', 'suburban-classic', 'terrace-house'];
+    check(['onboarding_shown', 'onboarding_answer', 'onboarding_plan', 'onboarding_import'].every((e) => HD_EVENT_NAMES.has(e)), 'the four onboarding events are accepted names');
+    check([...HD_EVENT_DETAILS.onboarding_answer].sort().join() === [...answers].sort().join(), 'onboarding_answer allows exactly the thirteen answers');
+    check([...HD_EVENT_DETAILS.onboarding_plan].sort().join() === [...plans].sort().join(), 'onboarding_plan allows exactly the six sample ids');
+    const n = count();
+    const events = [{ event: 'onboarding_shown' }, { event: 'onboarding_import' }, ...answers.map((detail) => ({ event: 'onboarding_answer', detail })),
+      ...plans.slice(0, 4).map((detail) => ({ event: 'onboarding_plan', detail })), { event: 'pro_wall_shown', detail: 'onboarding' }];
+    check(events.length <= 20 && (await post({ ...good, install: obInstall, events }, T)).status === 202 && count() === n + events.length, 'every onboarding event and pro_wall_shown onboarding is stored');
+    for (const [event, detail] of [['onboarding_answer', 'q1:mansion'], ['onboarding_answer', 'q4:skip'], ['onboarding_answer', 'q2:my-house'], ['onboarding_plan', 'my-plan'], ['onboarding_plan', 'courtyard']]) {
+      await bad({ ...good, events: [{ event, detail }] }, `${event} ${detail} is rejected`);
+    }
+    await bad({ ...good, events: [{ event: 'onboarding_answer' }] }, 'onboarding_answer without a detail is rejected');
   }
   // Refused-batch counter (0014, EXEC cycle 446): one row per UTC day and reason, only a count.
   {

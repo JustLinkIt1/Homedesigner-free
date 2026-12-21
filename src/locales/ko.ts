@@ -1393,4 +1393,18 @@ export const KO: Record<string, string> = {
   'Open it to save a picture first': '먼저 열어서 이미지로 저장',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': '이제 이것이 무료 프로젝트입니다. 나중에 내 도면을 새로 시작하려면 이 프로젝트를 삭제하거나 Pro를 구매하세요.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': '무료는 프로젝트 하나만 보관합니다. 새로 시작하려면 삭제하거나, Pro로 더 많이 보관하세요.',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': '무엇을 디자인하시나요?',
+  'New home': '새 집',
+  'Renovation': '리모델링',
+  'One room': '방 하나',
+  'I have a floor plan to import': '가져올 평면도가 있어요',
+  'Which style do you like?': '어떤 스타일이 좋으세요?',
+  'Modern': '모던',
+  'Cosy': '아늑한',
+  'How many rooms?': '방이 몇 개인가요?',
+  'Studio or 1 room': '원룸 또는 방 1개',
+  '2–3 rooms': '방 2–3개',
+  '4 or more rooms': '방 4개 이상',
+  'Building your starter plan': '시작 도면을 만드는 중',
 };

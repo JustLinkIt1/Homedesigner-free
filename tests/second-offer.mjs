@@ -357,7 +357,7 @@ async function reset(mod, { signedIn = true } = {}) {
   console.log('events');
   const worker = readFileSync(join(root, 'workers/design-sync/src/hd-events.ts'), 'utf8');
   const offer = on.PRO_WALL_ACTIONS.filter((d) => /^offer_/.test(d));
-  check('90 offer details on the client (3 stages x 29 walls + other)', offer.length === 90);
+  check('93 offer details on the client (3 stages x 30 walls + other)', offer.length === 93);
   check('the worker accepts every offer detail', offer.every((d) => worker.includes(`'${d.toLowerCase()}'`)));
   check('no offer detail names a price, plan or result', offer.every((d) => !/price|paid|lifetime|cancel|\d+[.,]\d/.test(d)));
 }

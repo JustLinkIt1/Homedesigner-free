@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of fifteen fixed event names with a short slug. What is NEVER used: the
+// and one of nineteen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -11,11 +11,18 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { APP_VERSION } from './appInfo';
 import { initFirst3D } from './first3d';
+import { initOnboarding, ONBOARDING_ANSWER_DETAILS, STARTER_SAMPLES } from './onboarding';
 
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home';
+  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
+  | 'onboarding_shown' | 'onboarding_answer' | 'onboarding_plan' | 'onboarding_import';
+
+// The first-open onboarding (src/lib/onboarding.ts, behind VITE_ONBOARDING):
+// `onboarding_shown` and `onboarding_import` carry nothing; `onboarding_answer`
+// only `q<1-3>:<fixed answer or skip>`; `onboarding_plan` only the bundled
+// sample id the answers chose. Never anything the user typed.
 
 // `home` (1.22.95, EXEC cycle 653): use of the home screen added in 1.22.88.
 // Only fixed shapes: `tab:<tab>` (the user moved to that tab; not the tab the
@@ -145,7 +152,7 @@ export const PRO_WALL_FROM = [
   'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
   'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc',
   'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-  'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed',
+  'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'onboarding',
   'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
   'direct',
 ] as const;
@@ -438,6 +445,10 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'sun' && detail !== 'moved') return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
+    // And for the onboarding: fixed answers, a bundled sample id, or nothing.
+    if (event === 'onboarding_answer' && !ONBOARDING_ANSWER_DETAILS.includes(detail ?? '')) return;
+    if (event === 'onboarding_plan' && !STARTER_SAMPLES.includes(detail ?? '')) return;
+    if ((event === 'onboarding_shown' || event === 'onboarding_import') && detail) return;
     if (opts.once) {
       const key = opts.once === 'detail' ? `${event}|${detail ?? ''}` : event;
       if (firedThisSession.has(key)) return;
@@ -574,6 +585,7 @@ export function initEvents(): void {
       }
     } catch { /* no storage: never claim a first open we cannot remember */ }
     initFirst3D(first); // only the launch that creates an install may get first-project-in-3D
+    initOnboarding(first); // and only that launch may get the first-open questions
     if (first) {
       let landing: string | undefined;
       try {

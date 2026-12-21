@@ -1393,4 +1393,18 @@ export const RU: Record<string, string> = {
   'Open it to save a picture first': 'Сначала открыть и сохранить картинку',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Теперь это ваш бесплатный проект. Чтобы позже начать собственный план, удалите этот проект или оформите Pro.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Бесплатно хранится один проект. Удалите его, чтобы начать новый, или оформите Pro, чтобы хранить больше.',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': 'Что вы проектируете?',
+  'New home': 'Новый дом',
+  'Renovation': 'Ремонт',
+  'One room': 'Одна комната',
+  'I have a floor plan to import': 'У меня есть план для импорта',
+  'Which style do you like?': 'Какой стиль вам нравится?',
+  'Modern': 'Современный',
+  'Cosy': 'Уютный',
+  'How many rooms?': 'Сколько комнат?',
+  'Studio or 1 room': 'Студия или 1 комната',
+  '2–3 rooms': '2–3 комнаты',
+  '4 or more rooms': '4 комнаты и больше',
+  'Building your starter plan': 'Создаём ваш стартовый план',
 };

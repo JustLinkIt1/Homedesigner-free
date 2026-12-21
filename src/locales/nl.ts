@@ -1393,4 +1393,18 @@ export const NL: Record<string, string> = {
   'Open it to save a picture first': 'Eerst openen om een afbeelding op te slaan',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Dit is nu je gratis project. Wil je later een eigen plattegrond beginnen, verwijder dan dit project of neem Pro.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Gratis bewaart één project. Verwijder het om een nieuw te beginnen, of neem Pro voor meer.',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': 'Wat ga je ontwerpen?',
+  'New home': 'Nieuw huis',
+  'Renovation': 'Renovatie',
+  'One room': 'Eén kamer',
+  'I have a floor plan to import': 'Ik heb een plattegrond om te importeren',
+  'Which style do you like?': 'Welke stijl vind je mooi?',
+  'Modern': 'Modern',
+  'Cosy': 'Gezellig',
+  'How many rooms?': 'Hoeveel kamers?',
+  'Studio or 1 room': 'Studio of 1 kamer',
+  '2–3 rooms': '2–3 kamers',
+  '4 or more rooms': '4 of meer kamers',
+  'Building your starter plan': 'Je startplan wordt gemaakt',
 };

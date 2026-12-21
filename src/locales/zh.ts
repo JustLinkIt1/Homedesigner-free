@@ -1393,4 +1393,18 @@ export const ZH: Record<string, string> = {
   'Open it to save a picture first': '先打开它保存一张图片',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': '这现在是您的免费项目。以后想开始自己的平面图，请删除此项目或购买 Pro。',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': '免费版只保留一个项目。删除它即可新建，或购买 Pro 保留更多。',
+  // First-open onboarding (src/components/Onboarding.tsx).
+  'What are you designing?': '你要设计什么？',
+  'New home': '新房',
+  'Renovation': '翻新',
+  'One room': '一个房间',
+  'I have a floor plan to import': '我有要导入的平面图',
+  'Which style do you like?': '你喜欢哪种风格？',
+  'Modern': '现代',
+  'Cosy': '温馨',
+  'How many rooms?': '几个房间？',
+  'Studio or 1 room': '开间或 1 个房间',
+  '2–3 rooms': '2–3 个房间',
+  '4 or more rooms': '4 个或更多房间',
+  'Building your starter plan': '正在创建你的起始方案',
 };
