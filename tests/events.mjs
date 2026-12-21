@@ -360,6 +360,44 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
       check(PRO_WALL_ACTIONS.includes(`billing_error:${c}:${s}`), `allowlist has billing_error:${c}:${s}`);
     }
   }
+  // 1.23.12: the buy tap repeats a failure before the sheet itself (src/lib/pro.ts
+  // runPlayTries) and marks the error it finally throws with its try count.
+  {
+    const { billingRetryOkDetail } = mod;
+    const at = (op, n, debug = 'Network error jane.doe@gmail.com') => coded(String(n), `${op} failed (Play ${n} ${debug})`);
+    const tried = (err, n) => Object.assign(err, { playTries: n });
+    check(billingErrorDetail(tried(at('Product query', -1), 3)) === 'billing_error:-1:query:t3', 'retry 1.23.12: -1 at the query after 3 tries -> billing_error:-1:query:t3');
+    check(billingErrorDetail(tried(at('Store connection', 12), 2)) === 'billing_error:12:connect:t2', 'retry 1.23.12: 12 at connect after 2 tries -> :connect:t2');
+    check(billingErrorDetail(tried(at('Purchase launch', 2), 3)) === 'billing_error:2:launch:t3', 'retry 1.23.12: 2 at launch -> :launch:t3');
+    check(billingErrorDetail(tried(coded('STORE_TIMEOUT', 'Timed out loading the Google Play product.'), 3)) === 'billing_error:store_timeout:query:t3', 'retry 1.23.12: store_timeout -> :query:t3');
+    check(billingErrorDetail(tried(coded('3', 'Store connection failed (Play 3 )'), 3)) === 'billing_error:3:empty:connect:t3', 'retry 1.23.12: 3 with no message at connect -> 3:empty:connect:t3');
+    check(billingErrorDetail(tried(coded('3', 'Product query failed (Play 3 null)'), 1)) === 'billing_error:3:empty:query:t1', 'retry 1.23.12: 3:empty not repeated (budget) -> :t1');
+    check(billingErrorDetail(tried(at('Store connection', 3, 'User is not signed in'), 2)) === 'billing_error:3:signed_out:t2', 'retry 1.23.12: 3 with a reason keeps the reason and only the count');
+    check(billingErrorDetail(tried(at('Purchase', 12), 2)) === 'billing_error:12:t2', 'retry 1.23.12: 12 from the open sheet on try 2 -> no step, count only');
+    check(billingErrorDetail(tried(at('Product query', 4), 2)) === 'billing_error:4:t2', 'retry 1.23.12: another code after a repeat -> :t2');
+    check(billingErrorDetail(tried(at('Product query', 4), 1)) === 'billing_error:4', 'retry 1.23.12: a first-try failure the tap does not repeat stays as before');
+    check(billingErrorDetail(tried(coded('PURCHASE_TIMEOUT', 'The Play Store did not answer.'), 2)) === 'billing_error:timeout:t2', 'retry 1.23.12: a sheet timeout after a repeat -> timeout:t2');
+    check(billingErrorDetail(tried(coded('USER_CANCELED', 'Purchase cancelled.'), 2)) === null && billingErrorDetail(tried(coded('1', 'x'), 3)) === null, 'retry 1.23.12: a cancel still sends nothing');
+    check(billingErrorDetail(tried(coded('PURCHASE_PENDING', 'Payment is pending'), 2)) === null, 'retry 1.23.12: pending still sends nothing');
+    check(billingErrorDetail(tried(at('Product query', -1), 9)) === 'billing_error:-1:query', 'retry 1.23.12: an impossible count is not sent');
+    check(billingErrorDetail(at('Product query', -1)) === 'billing_error:-1:query', 'retry 1.23.12: without a count (older paths) the detail is unchanged');
+    check(billingRetryOkDetail(at('Product query', -1), 2) === 'billing_retry_ok:-1:query:t2', 'retry 1.23.12: rescue after -1 at the query on try 2');
+    check(billingRetryOkDetail(coded('STORE_TIMEOUT', 'Timed out'), 3) === 'billing_retry_ok:store_timeout:query:t3', 'retry 1.23.12: rescue after a lookup timeout on try 3');
+    check(billingRetryOkDetail(coded('3', 'Store connection failed (Play 3 )'), 2) === 'billing_retry_ok:3:empty:connect:t2', 'retry 1.23.12: rescue after 3:empty');
+    check(billingRetryOkDetail(at('Product query', -1), 1) === null && billingRetryOkDetail(at('Product query', -1), 4) === null
+      && billingRetryOkDetail(at('Purchase', 12), 2) === null && billingRetryOkDetail(at('Product query', 4), 2) === null
+      && billingRetryOkDetail(null, 2) === null, 'retry 1.23.12: no rescue detail for a first try, a sheet failure or a code the tap does not repeat');
+    const samples = [];
+    for (const n of [1, 2, 3]) for (const op of ['Store connection', 'Product query', 'Purchase launch', 'Purchase']) {
+      for (const c of [12, -1, 2, -3, 3, 4, 5, 6, 7, 8, -2, 0]) samples.push(billingErrorDetail(tried(at(op, c, ''), n)), billingRetryOkDetail(at(op, c, ''), n));
+      for (const c of ['STORE_TIMEOUT', 'PURCHASE_TIMEOUT', 'PRODUCT_NOT_FOUND', 'PURCHASE_IN_PROGRESS', 'OFFER_NOT_FOUND', 'PURCHASE_MISSING', 'X']) {
+        samples.push(billingErrorDetail(tried(coded(c, 'x'), n)), billingRetryOkDetail(coded(c, 'x'), n));
+      }
+      samples.push(billingErrorDetail(tried(coded('3', `${op} failed (Play 3 the account is blocked)`), n)));
+    }
+    check(samples.filter(Boolean).every((d) => PRO_WALL_ACTIONS.includes(d)), 'retry 1.23.12: every detail the mappers return for a counted error is allowlisted');
+    check(PRO_WALL_ACTIONS.filter((d) => /:t[123]$/.test(d)).length === 146, 'retry 1.23.12: 146 counted details (54 + 56 + 36)');
+  }
   // Named codes from the plugin and src/lib/pro.ts.
   const named = {
     PURCHASE_IN_PROGRESS: 'in_progress', PRODUCT_NOT_FOUND: 'no_product', PLAN_NOT_SOLD: 'no_product',
@@ -381,10 +419,14 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
   check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:3:blocked,billing_error:3:api_v3,billing_error:3:store_old,billing_error:3:signed_out,billing_error:3:country,billing_error:3:no_service,billing_error:3:busy,billing_error:3:empty,billing_error:3:other,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
     ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
+    ...['12', '-1', '2', '-3', 'store_timeout', '3:empty'].flatMap((c) => ['connect', 'query', 'launch'].flatMap((s) => [1, 2, 3].map((n) => `billing_error:${c}:${s}:t${n}`))),
+    ...['-3', '-2', '-1', '0', '2', '3', '4', '5', '6', '7', '8', '12', '3:blocked', '3:api_v3', '3:store_old', '3:signed_out', '3:country', '3:no_service', '3:busy', '3:empty', '3:other',
+      'in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].flatMap((d) => [`billing_error:${d}:t2`, `billing_error:${d}:t3`]),
+    ...['12', '-1', '2', '-3', 'store_timeout', '3:empty'].flatMap((c) => ['connect', 'query', 'launch'].flatMap((s) => [2, 3].map((n) => `billing_retry_ok:${c}:${s}:t${n}`))),
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
     ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
-    'pro_wall_action has exactly the 172 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11)');
+    'pro_wall_action has exactly the 318 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11; try count and rescues since 1.23.12)');
   check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> covers the same 30 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
@@ -423,7 +465,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_wall_action');
   for (let i = 0; i < 4; i++) await flush(); // 20 per request
   const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
-  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 157 details (slugged to lowercase) and drops anything else');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends every allowlisted detail (slugged to lowercase) and drops anything else');
   check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
   // Web: later and close are sent (EXEC cycle 701); an unknown wall is `other`.
   sent.length = 0;
@@ -459,7 +501,17 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     check(!/purchase_success|purchase_done|paid/.test(ev.slice(ev.indexOf('PRO_WALL_ACTIONS'), ev.indexOf('];', ev.indexOf('PRO_WALL_ACTIONS')))), 'no purchase-success detail on Android (Play Purchase history)');
   }
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
-  check(PRO_WALL_ACTIONS.every((d) => server.includes(`'${d.toLowerCase()}'`)) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
+  // The worker builds its 1.23.12 retry details with flatMap, so compare its
+  // real (transpiled) allowlist, not its source text, with the client's.
+  {
+    const ts = (await import('typescript')).default;
+    const wfile = join(dir, 'worker-hd-events.mjs');
+    writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
+    const worker = await import(pathToFileURL(wfile).href);
+    check(PRO_WALL_ACTIONS.every((d) => worker.HD_EVENT_DETAILS.pro_wall_action.has(d.toLowerCase())) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
+    check([...worker.HD_EVENT_DETAILS.pro_wall_action].sort().join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).sort().join(),
+      'retry 1.23.12: the worker allows exactly the client pro_wall_action details (a batch with an unknown one is dropped whole)');
+  }
   // Wiring in proStore.purchase: buy_tap after the busy guard and before the provider call; errors mapped.
   const ps = readFileSync('src/store/proStore.ts', 'utf8');
   const body = ps.slice(ps.indexOf('purchase: async (planID, opts = {}) => {'), ps.indexOf('restore: async () => {'));
@@ -473,8 +525,10 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
   // 1.22.85: the provider's onSheet sends sheet:<same wall as buy_tap>, also for a resumed checkout (a real sheet).
   // 1.23.11: onRetrying (the "Connecting to Google Play…" label) follows it and sends nothing.
-  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*(\/\/[^\n]*\s*)?onRetrying: \(\) => \{ if \(get\(\)\.busy\) set\(\{ connecting: true \}\); \},\s*\}\)/.test(body)
+  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*(\/\/[^\n]*\s*)?onRetrying: \(\) => \{ if \(get\(\)\.busy\) set\(\{ connecting: true \}\); \},\s*(\/\/[^\n]*\s*)?onRetryOk: \(retriedAfter, tries\) => \{\s*const rescued = billingRetryOkDetail\(retriedAfter, tries\);\s*if \(rescued\) trackProWallAction\(rescued\);\s*\},\s*\}\)/.test(body)
     && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
+  check(body.split('billingErrorDetail(').length === 2 && body.split('billingRetryOkDetail(').length === 2,
+    'retry 1.23.12: one billing_error per failed tap (the provider retries inside one purchase call) and one rescue detail at most');
 }
 console.log(`events: ${checks} checks passed`);

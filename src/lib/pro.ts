@@ -12,8 +12,8 @@ import {
   type AppStoreProduct, type AppStoreTransaction,
 } from './appStoreBilling';
 import { isIosApp } from './platform';
-import { trackProCheckout } from './events';
-import { playFailureStage } from './playFailure';
+import { playUnavailableReason, trackProCheckout } from './events';
+import { markPlayTries, playFailureStage, playTries } from './playFailure';
 import {
   PlayBilling,
   PLAY_PRO_PLANS,
@@ -184,67 +184,123 @@ export function playFailureKind(err: unknown): 'network' | 'unavailable' | 'outd
   return null;
 }
 
-/** Waits before the 2nd to 5th try of a store call that failed in a way worth
- * repeating, and the longest a buyer may be kept waiting on those tries. A
- * lookup that already used its whole 12 s is over the budget, so it is not
- * repeated: two of those would be a 24 s spinner.
+/** A buy tap's tries before the Play sheet (1.23.12): three in all, the 2nd
+ * after 0.5 s and the 3rd after 1.5 s, each after a fresh Play connection.
  *
- * 1.23.11: was [700, 1500] within 6 s. Every network-type Play error came 0-2 s
- * after the tap, and the buyers who tapped again 1-24 s later got the sheet: the
- * failure clears within seconds, but the two quick tries gave up first. The
- * waits now add up to 9.2 s, and the button says "Connecting to Google Play…"
- * while they run (ProPurchaseOpts.onRetrying). The budget leaves the failed
- * tries themselves about 1.8 s, so a fast NETWORK_ERROR still gets all five;
- * a buy tap shares one budget across its lookup and its purchase call. */
-export const PLAY_RETRY_DELAYS_MS: readonly number[] = [700, 1500, 3000, 4000];
-export const PLAY_RETRY_BUDGET_MS = 11_000;
+ * 1.23.11 tried up to five times in 11 s, but on the same BillingClient, and
+ * live pro_wall_action still showed buy taps ending in billing_error:-1:query
+ * (SERVICE_DISCONNECTED at the product lookup) with no sheet: every retry hit
+ * the same dead service connection. On older builds, every buyer who got
+ * billing_error:12, 3:empty or store_timeout and tapped again by hand got the
+ * sheet. So the tap now reconnects (PlayBilling.reconnect) and tries again
+ * itself, fewer times but each try on a new connection.
+ *
+ * PLAY_RETRY_BUDGET_MS: no further try starts later than this after the tap.
+ * PLAY_BUY_DEADLINE_MS: the steps before the sheet that the app times itself
+ * (product lookup, reconnect) all end by then, so a buyer waits at most about
+ * 8 s before the error; each try's lookup gets at most
+ * PLAY_BUY_LOOKUP_TIMEOUT_MS of what is left, each reconnect at most
+ * PLAY_RECONNECT_TIMEOUT_MS. The Pro wall stays open and busy ("Connecting to
+ * Google Play…", ProPurchaseOpts.onRetrying) throughout. */
+export const PLAY_MAX_TRIES = 3;
+export const PLAY_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
+export const PLAY_RETRY_BUDGET_MS = 6_000;
+export const PLAY_BUY_DEADLINE_MS = 8_000;
+export const PLAY_BUY_LOOKUP_TIMEOUT_MS = 4_000;
+export const PLAY_RECONNECT_TIMEOUT_MS = 2_000;
+/** The shortest lookup a try is given, however little of the deadline is left. */
+const PLAY_MIN_LOOKUP_MS = 1_000;
+
+/** A failed buy-tap try that may be repeated (1.23.12): it failed before any
+ * Play sheet existed, in a way Play's own guidance says to try again.
+ * - -1 SERVICE_DISCONNECTED, 12 NETWORK_ERROR, 2 SERVICE_UNAVAILABLE, -3
+ *   SERVICE_TIMEOUT, and 3 BILLING_UNAVAILABLE with no message from Play
+ *   (3:empty, a fresh connection that had not settled), each only at the
+ *   connect, product query or sheet launch step;
+ * - STORE_TIMEOUT: the app's own timer on the product lookup ran out.
+ * Never a cancel (code 1), never anything from the open sheet ('purchase'
+ * step), never a sheet that did not answer (PURCHASE_TIMEOUT), never a code 3
+ * that says why (signed out, country, blocked...): none of those clear by
+ * trying again, and a sheet that may have opened is never repeated. */
+export function isRetryableBeforeSheet(err: unknown): boolean {
+  const code = errorCode(err);
+  if (code === 'STORE_TIMEOUT') return true;
+  const stage = playFailureStage(err);
+  if (stage !== 'connect' && stage !== 'query' && stage !== 'launch') return false;
+  if (TRANSIENT_PLAY_CODES.has(code)) return true;
+  return code === '3' && playUnavailableReason(err instanceof Error ? err.message : '') === 'empty';
+}
+
+/** How runPlayTries ended well: the try's value, how many tries it took, and
+ * (when that was more than one) the error that the last repeat followed. */
+export interface PlayTriesResult<T> {
+  value: T;
+  tries: number;
+  retriedAfter: unknown;
+}
 
 /**
- * Run a store call, and run it again when it fails in a way `canRetry` accepts.
+ * Run a buy tap's try (lookup, then the purchase call) and repeat it while it
+ * fails before the Play sheet in a way isRetryableBeforeSheet accepts: at most
+ * PLAY_MAX_TRIES in all, waiting PLAY_RETRY_DELAYS_MS and then reconnecting
+ * before each repeat, and never starting one after PLAY_RETRY_BUDGET_MS. The
+ * error that ends it is thrown once, marked with the try count (markPlayTries)
+ * for the billing_error event.
  *
- * 18 of the first 52 Android buy taps (30 Nov to 7 Dec 2026) ended in a Play
- * error, nearly all of them NETWORK_ERROR in the two seconds after the tap,
- * before any sheet. The app tried once, showed Play's raw text and stopped; 14
- * of the 16 buyers never tapped again.
+ * `onRescued(retriedAfter, tries)` is called when a repeated try reached the
+ * Play sheet: it resolved, or failed from the open sheet (a cancel included).
+ * Measurement only, like onSheet; a callback that throws changes nothing.
+ * A reconnect that fails or throws is ignored: the next try reports its own
+ * failure.
  */
-export async function retryTransient<T>(
-  run: () => Promise<T>,
-  canRetry: (err: unknown) => boolean,
+export async function runPlayTries<T>(
+  attempt: (tryNumber: number) => Promise<T>,
   opts: {
     delays?: readonly number[];
+    maxTries?: number;
     budgetMs?: number;
     sleep?: (ms: number) => Promise<void>;
     now?: () => number;
-    /** When the budget started (default: now). Lets two calls share one. */
+    /** When the tap's budget started (default: now). */
     started?: number;
-    /** Called before each wait for another try (never for the first try). A
-     * callback that throws does not change the retry. */
+    /** Called before each wait for another try (never for the first try). */
     onRetry?: () => void;
+    /** Replace the Play connection before a repeated try. */
+    reconnect?: () => Promise<unknown>;
+    onRescued?: (retriedAfter: unknown, tries: number) => void;
   } = {},
-): Promise<T> {
+): Promise<PlayTriesResult<T>> {
   const delays = opts.delays ?? PLAY_RETRY_DELAYS_MS;
+  const maxTries = opts.maxTries ?? PLAY_MAX_TRIES;
   const budgetMs = opts.budgetMs ?? PLAY_RETRY_BUDGET_MS;
   const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const now = opts.now ?? Date.now;
   const started = opts.started ?? now();
-  for (let attempt = 0; ; attempt += 1) {
+  const rescued = (retriedAfter: unknown, tries: number): void => {
+    if (tries < 2) return;
+    try { opts.onRescued?.(retriedAfter, tries); } catch { /* measurement only */ }
+  };
+  let retriedAfter: unknown = null;
+  for (let tries = 1; ; tries += 1) {
     try {
-      return await run();
+      const value = await attempt(tries);
+      rescued(retriedAfter, tries);
+      return { value, tries, retriedAfter };
     } catch (err) {
-      const delay = delays[attempt];
-      if (delay === undefined || !canRetry(err) || now() - started + delay > budgetMs) throw err;
+      const delay = delays[tries - 1];
+      if (tries >= maxTries || delay === undefined || !isRetryableBeforeSheet(err) || now() - started + delay > budgetMs) {
+        if (reachedPlaySheet({ status: 'rejected', reason: err })) rescued(retriedAfter, tries);
+        throw markPlayTries(err, tries);
+      }
+      retriedAfter = err;
       try { opts.onRetry?.(); } catch { /* UI feedback only */ }
       await sleep(delay);
+      if (opts.reconnect) {
+        try { await opts.reconnect(); } catch { /* the next try says what failed */ }
+      }
     }
   }
 }
-
-/** A purchase attempt may be repeated only when it failed before the Play
- * sheet opened. */
-const failedBeforeSheet = (err: unknown): boolean => {
-  const stage = playFailureStage(err);
-  return isTransientPlayError(err) && (stage === 'connect' || stage === 'query' || stage === 'launch');
-};
 
 export interface ProPurchaseOpts {
   /** Android (DirectPlayProvider) only: called at most once, when this attempt
@@ -253,10 +309,15 @@ export interface ProPurchaseOpts {
    * or an error. Carries nothing. The web provider never calls it. */
   onSheet?: () => void;
   /** Android (DirectPlayProvider) only: called when a failed try before the
-   * Play sheet is about to be repeated (retryTransient), so the button can say
+   * Play sheet is about to be repeated (runPlayTries), so the button can say
    * "Connecting to Google Play…". May be called more than once; carries
    * nothing. The web provider never calls it. */
   onRetrying?: () => void;
+  /** Android (DirectPlayProvider) only, 1.23.12: called at most once, when a
+   * repeated try (the 2nd or 3rd) reached the Play sheet, with the error the
+   * repeat followed and the number of tries. Measurement only (the
+   * billing_retry_ok event); it says nothing about what happened on the sheet. */
+  onRetryOk?: (retriedAfter: unknown, tries: number) => void;
 }
 
 export interface ProProvider {
@@ -899,13 +960,14 @@ class DirectPlayProvider implements ProProvider {
 
   /** One rung of the ladder, straight from Play. A subscription and a one-time
    * product live in different namespaces, so each is asked for by its type. */
-  private async planProduct(plan: typeof PLAY_PRO_PLANS[number], opts: { preferCache?: boolean } = {}): Promise<PlayProduct | null> {
+  private async planProduct(plan: typeof PLAY_PRO_PLANS[number], opts: { preferCache?: boolean; timeoutMs?: number } = {}): Promise<PlayProduct | null> {
     // `preferCache` (1.23.11, the buy tap): the plugin answers from the
     // details the wall's own price lookup (getPlans) cached, without going to
     // the network; an older plugin ignores it and queries as before.
+    // `timeoutMs` (1.23.12): the buy tap's share of its deadline.
     const { product } = await withTimeout(
       PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType, preferCache: opts.preferCache }),
-      STORE_TIMEOUT_MS,
+      opts.timeoutMs ?? STORE_TIMEOUT_MS,
       'Timed out loading the Google Play product.',
     );
     return product;
@@ -929,35 +991,47 @@ class DirectPlayProvider implements ProProvider {
     // No plan named means the single-button sheet, which sells the lifetime unlock.
     const plan = PLAY_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
     if (!plan) throw codedError('That plan is not sold on Google Play.', 'PLAN_NOT_SOLD');
-    // One retry budget for the whole tap: the lookup and the purchase call.
-    const retry = { onRetry: opts.onRetrying, started: Date.now() };
-    const product = await retryTransient(() => this.planProduct(plan, { preferCache: true }).catch((error: unknown) => {
-      // A Play rejection already carries its response code; a lookup that
-      // simply ran out of time does not, and is tagged as one. Same error.
-      if (error instanceof Error && (error as { code?: unknown }).code == null) {
-        Object.assign(error, { code: 'STORE_TIMEOUT' });
-      }
-      throw error;
-    }), isTransientPlayError, retry);
-    if (!product?.priceString) {
-      throw codedError('Google Play did not return the Pro product for this account and country.', 'PRODUCT_NOT_FOUND');
-    }
-    console.warn('[pro] direct launchBillingFlow', JSON.stringify({
-      productID: product.identifier,
-      price: product.priceString,
-      hasOfferToken: !!product.offerToken,
-    }));
-
+    // One tap, up to PLAY_MAX_TRIES tries of lookup + purchase call (1.23.12),
+    // with a fresh Play connection before each repeat and one deadline.
+    const started = Date.now();
     let purchase: PlayPurchase | null;
     try {
-      // The plugin connects, uses the product details it cached (1.23.11; it
-      // looks them up only when it has none younger than 30 min) and only then
-      // opens the sheet; a network failure in those first steps is tried again.
-      ({ purchase } = await retryTransient(() => withTimeout(
-        PlayBilling.purchase({ productId: plan.productId, productType: plan.productType }),
-        PURCHASE_TIMEOUT_MS,
-        PURCHASE_TIMEOUT,
-      ), failedBeforeSheet, retry));
+      ({ value: purchase } = await runPlayTries(async () => {
+        const left = PLAY_BUY_DEADLINE_MS - (Date.now() - started);
+        const timeoutMs = Math.min(PLAY_BUY_LOOKUP_TIMEOUT_MS, Math.max(PLAY_MIN_LOOKUP_MS, left));
+        const product = await this.planProduct(plan, { preferCache: true, timeoutMs }).catch((error: unknown) => {
+          // A Play rejection already carries its response code; a lookup that
+          // simply ran out of time does not, and is tagged as one. Same error.
+          if (error instanceof Error && (error as { code?: unknown }).code == null) {
+            Object.assign(error, { code: 'STORE_TIMEOUT' });
+          }
+          throw error;
+        });
+        if (!product?.priceString) {
+          throw codedError('Google Play did not return the Pro product for this account and country.', 'PRODUCT_NOT_FOUND');
+        }
+        console.warn('[pro] direct launchBillingFlow', JSON.stringify({
+          productID: product.identifier,
+          price: product.priceString,
+          hasOfferToken: !!product.offerToken,
+        }));
+        // The plugin connects, uses the product details it cached (1.23.11; it
+        // looks them up only when it has none younger than 30 min) and only then
+        // opens the sheet. A failure in those first steps is tried again; a
+        // failure from the open sheet never is (isRetryableBeforeSheet), and the
+        // plugin refuses a second purchase call while one is open.
+        const { purchase: bought } = await withTimeout(
+          PlayBilling.purchase({ productId: plan.productId, productType: plan.productType }),
+          PURCHASE_TIMEOUT_MS,
+          PURCHASE_TIMEOUT,
+        );
+        return bought;
+      }, {
+        started,
+        onRetry: opts.onRetrying,
+        reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS, 'Play reconnect timed out'),
+        onRescued: opts.onRetryOk,
+      }));
     } catch (error) {
       notePlaySheet({ status: 'rejected', reason: error }, opts.onSheet);
       if (!(error instanceof Error) || error.message !== PURCHASE_TIMEOUT) throw error;
@@ -971,7 +1045,10 @@ class DirectPlayProvider implements ProProvider {
       // already rethrown a line up. The real Play outcome never arrives — its
       // promise is still pending — so there is no upstream cause to attach, and
       // Error.cause would need lib ES2022, which this project does not use.
-      throw codedError("The Play Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.", 'PURCHASE_TIMEOUT');
+      throw markPlayTries(
+        codedError("The Play Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.", 'PURCHASE_TIMEOUT'),
+        playTries(error) ?? 1,
+      );
     }
     // Every path through the catch above throws or returns: Play resolved.
     notePlaySheet({ status: 'fulfilled' }, opts.onSheet);

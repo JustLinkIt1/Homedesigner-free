@@ -11,7 +11,7 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { APP_VERSION } from './appInfo';
 import { initFirst3D } from './first3d';
-import { playFailureStage } from './playFailure';
+import { playFailureStage, playTries } from './playFailure';
 
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
@@ -145,6 +145,21 @@ export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no
  * for older apps and for a failure from the open sheet ('purchase' stage). */
 export const PLAY_NETWORK_ERROR_CODES = ['12', '-1', '2', '-3', 'store_timeout'] as const;
 export const PLAY_NETWORK_ERROR_STAGES = ['connect', 'query', 'launch'] as const;
+/** 1.23.12: a buy tap repeats a failure before the Play sheet by itself (up
+ * to 3 tries, src/lib/pro.ts runPlayTries). The failures it repeats, as the
+ * key the event names them by: the network-type codes above, and code 3 with
+ * no message from Play (3:empty). */
+export const PLAY_RETRY_KEYS = [...PLAY_NETWORK_ERROR_CODES, '3:empty'] as const;
+/** The try counts a final billing_error can name: `:t1` to `:t3`. */
+export const PLAY_TRY_COUNTS = [1, 2, 3] as const;
+/** Every billing_error detail without a step: the plain codes, code 3 with its
+ * reason and the named slugs. After a repeated try (t2, t3) any of them can be
+ * the final failure, and then carries the count. */
+const BILLING_ERROR_PLAIN_DETAILS: readonly string[] = [
+  ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
+  ...PLAY_UNAVAILABLE_REASONS.map((reason) => `billing_error:3:${reason}`),
+  ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+];
 /** Every value `pro_wall_shown` can carry (ProUpsellModal: trigger ?? feature ??
  * 'direct'): each ProTrigger, each ProFeature and 'direct'. A "Maybe later" tap
  * sends `later:<one of these>` (EXEC cycle 418). tests/events.mjs keeps this in
@@ -176,6 +191,16 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   // A network-type failure with the step it failed at (1.23.11).
   ...PLAY_NETWORK_ERROR_CODES.flatMap((code) => PLAY_NETWORK_ERROR_STAGES.map((stage) => `billing_error:${code}:${stage}`)),
+  // 1.23.12: the final failure of a buy tap after the app's own tries, with
+  // the step and the try count (t1-t3) for a failure it repeats...
+  ...PLAY_RETRY_KEYS.flatMap((key) => PLAY_NETWORK_ERROR_STAGES.flatMap((stage) =>
+    PLAY_TRY_COUNTS.map((n) => `billing_error:${key}:${stage}:t${n}`))),
+  // ...and the count alone for any other failure that came after a repeat.
+  ...BILLING_ERROR_PLAIN_DETAILS.flatMap((detail) => [`${detail}:t2`, `${detail}:t3`]),
+  // 1.23.12: a repeated try reached the Play sheet: what it repeated, and on
+  // which try. The same whatever then happened on the sheet.
+  ...PLAY_RETRY_KEYS.flatMap((key) => PLAY_NETWORK_ERROR_STAGES.flatMap((stage) =>
+    [2, 3].map((n) => `billing_retry_ok:${key}:${stage}:t${n}`))),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
   'later:other',
   // The wall closed without a choice: backdrop or Escape (web close logging, EXEC cycle 701).
@@ -201,6 +226,42 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
  * from Play or the product ever leaves the device.
  */
 export function billingErrorDetail(err: unknown): string | null {
+  const detail = baseBillingErrorDetail(err);
+  // 1.23.12: a buy tap's final failure names its try count (src/lib/pro.ts
+  // runPlayTries); a failure the tap repeats also names its step.
+  const tries = playTries(err);
+  if (detail === null || tries === null || tries > PLAY_TRY_COUNTS.length) return detail;
+  const retried = playRetryKey(err);
+  if (retried) return `billing_error:${retried.key}:${retried.stage}:t${tries}`;
+  return tries >= 2 ? `${detail}:t${tries}` : detail;
+}
+
+/** The `pro_wall_action` detail for a buy tap whose repeated try (the
+ * `tries`-th, 2 or 3) reached the Play sheet after `retriedAfter` failed
+ * (1.23.12): `billing_retry_ok:<key>:<stage>:t<n>`, or null when that error is
+ * not one the tap repeats. Nothing about the sheet's outcome. */
+export function billingRetryOkDetail(retriedAfter: unknown, tries: number): string | null {
+  const retried = playRetryKey(retriedAfter);
+  if (!retried || !Number.isInteger(tries) || tries < 2 || tries > PLAY_TRY_COUNTS.length) return null;
+  return `billing_retry_ok:${retried.key}:${retried.stage}:t${tries}`;
+}
+
+/** The PLAY_RETRY_KEYS key and the step of a failure before the Play sheet
+ * that the buy tap repeats, or null for any other error. Mirrors
+ * isRetryableBeforeSheet in src/lib/pro.ts. */
+function playRetryKey(err: unknown): { key: string; stage: string } | null {
+  const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+  const message = err instanceof Error ? err.message : '';
+  const stage = playFailureStage(err) ?? (code === 'STORE_TIMEOUT' ? 'query' : null);
+  if (!stage || !(PLAY_NETWORK_ERROR_STAGES as readonly string[]).includes(stage)) return null;
+  if (code === 'STORE_TIMEOUT') return { key: 'store_timeout', stage };
+  if ((PLAY_NETWORK_ERROR_CODES as readonly string[]).includes(code)) return { key: code, stage };
+  if (code === '3' && playUnavailableReason(message) === 'empty') return { key: '3:empty', stage };
+  return null;
+}
+
+function baseBillingErrorDetail(err: unknown): string | null {
   const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
   const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
   const message = err instanceof Error ? err.message : '';

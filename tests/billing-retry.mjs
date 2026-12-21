@@ -1,0 +1,209 @@
+// 1.23.12: the Android buy tap repeats a failure before the Google Play sheet
+// by itself (src/lib/pro.ts runPlayTries): it reconnects Play and tries the
+// lookup and the purchase call again, up to 3 tries, with the Pro wall kept
+// open and busy, and shows the error (and sends one billing_error with its try
+// count) only when every try failed.
+//
+// This drives the real DirectPlayProvider and proStore end to end against a
+// fake PlayBilling plugin, on a faked Android platform. Real timers: the waits
+// are 0.5 s and 1.5 s.
+//
+//   node tests/billing-retry.mjs
+import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { build } from 'esbuild';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = process.cwd();
+const rootImport = root.replaceAll('\\', '/');
+const dir = mkdtempSync(join(tmpdir(), 'hdbillingretry-'));
+const entry = join(dir, 'entry.ts');
+const fakePlay = join(dir, 'fake-play.ts');
+const fakeCore = join(dir, 'fake-core.ts');
+writeFileSync(entry, `
+export { useProStore } from '${rootImport}/src/store/proStore.ts';
+export { getProProvider } from '${rootImport}/src/lib/pro.ts';
+export { useToasts } from '${rootImport}/src/lib/ui.ts';
+export { flush } from '${rootImport}/src/lib/events.ts';
+`);
+// The real playBilling module, with PlayBilling swapped for the test's fake.
+writeFileSync(fakePlay, `
+export * from '${rootImport}/src/lib/playBilling.ts';
+export const PlayBilling = (globalThis as any).__fakePlayBilling;
+`);
+// The real Capacitor core, reporting a native Android platform to the app.
+writeFileSync(fakeCore, `
+import { Capacitor as real } from '${rootImport}/node_modules/@capacitor/core/dist/index.js';
+export * from '${rootImport}/node_modules/@capacitor/core/dist/index.js';
+export const Capacitor = new Proxy(real, {
+  get(target, key) {
+    if (key === 'isNativePlatform') return () => true;
+    if (key === 'getPlatform') return () => 'android';
+    return Reflect.get(target, key);
+  },
+});
+`);
+
+const swap = {
+  name: 'fake-play-and-android',
+  setup(b) {
+    b.onResolve({ filter: /^@capacitor\/core$/ }, (args) => (args.importer === fakeCore ? undefined : { path: fakeCore }));
+    b.onResolve({ filter: /(^|\/)playBilling(\.ts)?$/ }, (args) => (args.importer === fakePlay ? undefined : { path: fakePlay }));
+  },
+};
+
+let failures = 0;
+let passes = 0;
+const check = (name, ok, detail = '') => {
+  if (ok) { passes++; console.log(`PASS  ${name}`); } else { failures++; console.log(`FAIL  ${name}${detail ? ` — ${detail}` : ''}`); }
+};
+
+// The fake plugin: each test scripts what getProduct and purchase answer, call by call.
+const play = { lookups: [], purchases: [], reconnects: 0, purchaseCalls: 0, lookupCalls: 0, inFlight: 0, maxInFlight: 0, connectingAtReconnect: [] };
+const product = { identifier: 'pro_lifetime', title: 'Pro', description: 'Pro', priceString: '$9.99', priceAmountMicros: 9_990_000, currencyCode: 'USD', offerToken: 'tok' };
+const bought = { products: ['pro_lifetime'], purchaseToken: 'token-1', purchaseState: 1, acknowledged: false, purchaseTime: 1 };
+const answer = (script, n) => {
+  const step = script[Math.min(n, script.length - 1)];
+  return step instanceof Error ? Promise.reject(step) : Promise.resolve(step);
+};
+let mod;
+globalThis.__fakePlayBilling = {
+  connect: async () => ({ ready: true }),
+  getProduct: async () => answer(play.lookups, play.lookupCalls++),
+  purchase: async () => {
+    play.inFlight++;
+    play.maxInFlight = Math.max(play.maxInFlight, play.inFlight);
+    try { return await answer(play.purchases, play.purchaseCalls++); } finally { play.inFlight--; }
+  },
+  getPurchases: async () => ({ purchases: [] }),
+  resetPurchaseFlow: async () => {},
+  reconnect: async () => {
+    play.reconnects++;
+    const s = mod.useProStore.getState();
+    play.connectingAtReconnect.push(s.busy && s.connecting && s.upsellOpen);
+    return { ready: true };
+  },
+};
+
+const store = new Map();
+globalThis.localStorage ??= {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => store.set(k, String(v)),
+  removeItem: (k) => store.delete(k),
+};
+globalThis.window ??= globalThis;
+globalThis.document ??= { documentElement: { lang: 'en' }, visibilityState: 'visible', addEventListener: () => {} };
+const sent = [];
+globalThis.fetch = async (url, init) => {
+  if (String(url).includes('/v1/events')) sent.push(...JSON.parse(init.body).events);
+  return { ok: true, status: 202, json: async () => ({}), text: async () => '' };
+};
+
+try {
+  const out = join(dir, 'bundle.mjs');
+  await build({
+    entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile: out, plugins: [swap],
+    define: {
+      'import.meta.env': '{"BASE_URL":"/","DEV":false,"PROD":true,"VITE_CLOUD_SYNC_URL":"https://sync.example.test"}',
+      __APP_VERSION__: '"1.23.12"',
+    },
+    logLevel: 'error',
+  });
+  mod = await import(pathToFileURL(out));
+} catch (err) {
+  rmSync(dir, { recursive: true, force: true });
+  throw err;
+}
+const { useProStore, getProProvider, useToasts, flush } = mod;
+const origWarn = console.warn;
+console.warn = () => {}; // the provider's launch breadcrumbs
+
+const playError = (operation, code, debug = 'debug text') => Object.assign(new Error(`${operation} failed (Play ${code} ${debug})`), { code: String(code) });
+const cancel = () => Object.assign(new Error('Purchase cancelled.'), { code: 'USER_CANCELED' });
+
+/** One buy tap with the given scripts. Returns what the buyer saw and what was sent. */
+async function tap({ lookups, purchases = [{ purchase: bought }] }) {
+  Object.assign(play, { lookups, purchases, reconnects: 0, purchaseCalls: 0, lookupCalls: 0, inFlight: 0, maxInFlight: 0, connectingAtReconnect: [] });
+  useToasts.setState({ toasts: [] });
+  useProStore.setState({ isPro: false, busy: false, connecting: false, upsellOpen: true, upsellTrigger: 'projects:new', upsellFeature: 'projects' });
+  sent.length = 0;
+  const started = Date.now();
+  await useProStore.getState().purchase('lifetime');
+  const ms = Date.now() - started;
+  for (let i = 0; i < 4; i++) await flush();
+  const wall = sent.filter((e) => e.event === 'pro_wall_action').map((e) => e.detail);
+  const toasts = useToasts.getState().toasts;
+  const s = useProStore.getState();
+  return { ms, wall, errors: toasts.filter((x) => x.kind === 'error'), isPro: s.isPro, busy: s.busy, connecting: s.connecting, open: s.upsellOpen };
+}
+
+check('setup: the app sees Android and uses the direct Play provider', getProProvider().constructor.name === 'DirectPlayProvider');
+
+// Each failure seen in telemetry, then the sheet on try 2.
+const rescues = [
+  ['-1 at the product query', { lookups: [playError('Product query', -1), { product }] }, 'billing_retry_ok:-1:query:t2'],
+  ['store_timeout (the lookup ran out of time)', { lookups: [new Error('Timed out loading the Google Play product.'), { product }] }, 'billing_retry_ok:store_timeout:query:t2'],
+  ['3:empty at connect', { lookups: [playError('Store connection', 3, ''), { product }] }, 'billing_retry_ok:3:empty:connect:t2'],
+  ['12 at the sheet launch', { lookups: [{ product }], purchases: [playError('Purchase launch', 12), { purchase: bought }] }, 'billing_retry_ok:12:launch:t2'],
+];
+for (const [name, script, rescue] of rescues) {
+  const r = await tap(script);
+  check(`${name}: reconnects once and Pro unlocks on try 2, with no error shown`, play.reconnects === 1 && r.isPro && r.errors.length === 0,
+    JSON.stringify({ reconnects: play.reconnects, isPro: r.isPro, errors: r.errors.map((e) => e.message) }));
+  check(`${name}: the wall stayed open, busy and "connecting" while it retried, and is freed after`,
+    play.connectingAtReconnect.length === 1 && play.connectingAtReconnect[0] && !r.busy && !r.connecting);
+  check(`${name}: no billing_error is sent; the rescue is counted once (${rescue})`,
+    !r.wall.some((d) => d.startsWith('billing_error')) && r.wall.filter((d) => d === rescue).length === 1
+    && r.wall.filter((d) => d.startsWith('billing_retry_ok')).length === 1 && r.wall.includes('sheet:projects:new'), r.wall.join());
+  check(`${name}: never two purchase calls at once`, play.maxInFlight === 1);
+}
+
+{
+  // Every try fails: three tries, two reconnects, one error, one event with the count.
+  const r = await tap({ lookups: [playError('Product query', -1)] });
+  check('all fail: three lookups, two reconnects, no purchase call', play.lookupCalls === 3 && play.reconnects === 2 && play.purchaseCalls === 0,
+    JSON.stringify({ lookups: play.lookupCalls, reconnects: play.reconnects, purchases: play.purchaseCalls }));
+  check('all fail: the error is shown once, the wall stays open and the button is freed', r.errors.length === 1 && r.open && !r.busy && !r.connecting && !r.isPro);
+  check('all fail: one billing_error, with its step and try count: billing_error:-1:query:t3',
+    r.wall.filter((d) => d.startsWith('billing_error')).join() === 'billing_error:-1:query:t3' && !r.wall.some((d) => d.startsWith('billing_retry_ok')), r.wall.join());
+  check('all fail: the buyer waited about 2 s (0.5 + 1.5 s), well under 8 s', r.ms >= 1_900 && r.ms < 8_000, `${r.ms} ms`);
+  check('all fail: "connecting" was on during both retries', play.connectingAtReconnect.length === 2 && play.connectingAtReconnect.every(Boolean));
+}
+{
+  const r = await tap({ lookups: [playError('Store connection', 3, '')] });
+  check('all fail with 3:empty: billing_error:3:empty:connect:t3, shown once', r.errors.length === 1
+    && r.wall.filter((d) => d.startsWith('billing_error')).join() === 'billing_error:3:empty:connect:t3', r.wall.join());
+}
+{
+  // A cancel on the sheet: never repeated, nothing sent but the sheet itself.
+  const r = await tap({ lookups: [{ product }], purchases: [cancel(), { purchase: bought }] });
+  check('cancel: one purchase call, no reconnect, no error toast, no billing_error', play.purchaseCalls === 1 && play.reconnects === 0
+    && r.errors.length === 0 && !r.wall.some((d) => d.startsWith('billing_error') || d.startsWith('billing_retry_ok')) && !r.isPro, r.wall.join());
+}
+{
+  // A network error from the open sheet: the sheet was up, so it is never repeated.
+  const r = await tap({ lookups: [{ product }], purchases: [playError('Purchase', 12), { purchase: bought }] });
+  check('after the sheet opened: one purchase call, no reconnect, the error shown once', play.purchaseCalls === 1 && play.reconnects === 0 && r.errors.length === 1 && !r.isPro);
+  check('after the sheet opened: one billing_error:12 (first try, no step)', r.wall.filter((d) => d.startsWith('billing_error')).join() === 'billing_error:12', r.wall.join());
+}
+{
+  // Try 1 fails before the sheet, try 2 reaches it and the buyer cancels: a rescue, no error, no third try.
+  const r = await tap({ lookups: [playError('Product query', 12), { product }], purchases: [cancel(), { purchase: bought }] });
+  check('cancel on try 2: no third try, no error, the rescue counted', play.purchaseCalls === 1 && play.reconnects === 1 && r.errors.length === 0
+    && r.wall.includes('billing_retry_ok:12:query:t2') && !r.wall.some((d) => d.startsWith('billing_error')), r.wall.join());
+}
+{
+  // A code 3 that says why (signed out) does not clear by trying again.
+  const r = await tap({ lookups: [playError('Store connection', 3, 'User is not signed in')] });
+  check('code 3 with a reason: one try, no reconnect, billing_error:3:signed_out', play.lookupCalls === 1 && play.reconnects === 0
+    && r.wall.filter((d) => d.startsWith('billing_error')).join() === 'billing_error:3:signed_out', r.wall.join());
+}
+
+console.warn = origWarn;
+rmSync(dir, { recursive: true, force: true });
+if (failures) {
+  console.log(`\nBILLING RETRY: ${failures} failing, ${passes} passing`);
+  process.exit(1);
+}
+console.log(`\nBILLING RETRY: all ${passes} green`);

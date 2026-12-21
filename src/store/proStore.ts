@@ -10,7 +10,7 @@ import {
 } from '../lib/referral';
 import { toast, useConfirm } from '../lib/ui';
 import { t } from '../lib/i18n';
-import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
+import { billingErrorDetail, billingRetryOkDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -385,6 +385,11 @@ export const useProStore = create<ProState>((set, get) => ({
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
         // A try before the sheet failed and is being repeated (1.23.11).
         onRetrying: () => { if (get().busy) set({ connecting: true }); },
+        // A repeated try reached the sheet (1.23.12): count the rescue.
+        onRetryOk: (retriedAfter, tries) => {
+          const rescued = billingRetryOkDetail(retriedAfter, tries);
+          if (rescued) trackProWallAction(rescued);
+        },
       });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and

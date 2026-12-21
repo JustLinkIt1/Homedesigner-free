@@ -40,6 +40,11 @@ export interface PlayPurchase {
 
 interface PlayBillingPlugin {
   connect(): Promise<{ ready: boolean }>;
+  /** 1.23.12: drop the current BillingClient and connect a fresh one, so a
+   * service connection that died under a client still reporting "ready" is
+   * replaced. Refused (PURCHASE_IN_PROGRESS) while a purchase call is open.
+   * Plugins before 1.23.12 do not have it (the call rejects). */
+  reconnect(): Promise<{ ready: boolean }>;
   /** `productType` defaults to a one-time product. `preferCache` (1.23.11):
    * answer from details the plugin got from Play in the last 30 min, if any,
    * without a network lookup; plugins before 1.23.11 ignore it. */

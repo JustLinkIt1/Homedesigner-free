@@ -40,7 +40,9 @@ import java.util.Map;
 public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListener {
     private static final String TAG = "HomeDesignerBilling";
 
-    private BillingClient billingClient;
+    /** Volatile: reconnect() (1.23.12) swaps in a fresh client while Play
+     * callbacks read this field on other threads. */
+    private volatile BillingClient billingClient;
     private boolean connecting = false;
     private final List<ConnectionWaiter> connectionWaiters = new ArrayList<>();
     private PluginCall pendingPurchaseCall;
@@ -66,10 +68,14 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
 
     @Override
     public void load() {
-        // Auto reconnection (billing 8+, 1.23.11): a call made while the
-        // service is disconnected reconnects first instead of failing with
-        // SERVICE_DISCONNECTED. withReady still connects before each call.
-        billingClient = BillingClient.newBuilder(getContext())
+        billingClient = newClient();
+    }
+
+    /** Auto reconnection (billing 8+, 1.23.11): a call made while the service
+     * is disconnected reconnects first instead of failing with
+     * SERVICE_DISCONNECTED. withReady still connects before each call. */
+    private BillingClient newClient() {
+        return BillingClient.newBuilder(getContext())
             .setListener(this)
             .enablePendingPurchases(
                 PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
@@ -171,6 +177,41 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
 
     @PluginMethod
     public void connect(PluginCall call) {
+        withReady(() -> call.resolve(new JSObject().put("ready", true)),
+            result -> reject(call, "Store connection", result));
+    }
+
+    /**
+     * 1.23.12: replace the BillingClient with a fresh one and connect it. On
+     * 1.23.11 a Buy tap still ended in SERVICE_DISCONNECTED at the product
+     * query after every JS retry: the old client kept reporting isReady(), so
+     * withReady never reconnected and each retry hit the same dead service.
+     * The JS buy tap calls this between its tries, only after a try failed
+     * before any Play sheet existed. Refused while a purchase call is open, so
+     * a sheet on screen is never cut off; a connection already under way is
+     * joined instead of replaced.
+     */
+    @PluginMethod
+    public void reconnect(PluginCall call) {
+        BillingClient stale = null;
+        synchronized (this) {
+            if (pendingPurchaseCall != null) {
+                call.reject("Another purchase is already in progress", "PURCHASE_IN_PROGRESS");
+                return;
+            }
+            if (!connecting) {
+                stale = billingClient;
+                billingClient = newClient();
+            }
+        }
+        if (stale != null) {
+            Log.i(TAG, "Reconnecting to Google Play Billing with a fresh client");
+            try {
+                stale.endConnection();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "endConnection on the old client failed", e);
+            }
+        }
         withReady(() -> call.resolve(new JSObject().put("ready", true)),
             result -> reject(call, "Store connection", result));
     }

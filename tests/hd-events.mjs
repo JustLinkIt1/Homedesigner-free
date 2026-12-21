@@ -175,13 +175,30 @@ try {
     // 1.23.11: a network-type failure with its step.
     ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
   ];
+  // 1.23.12: the buy tap's own retry. Final failure with step and try count,
+  // any other final failure after a repeat with its count, and the rescues.
+  const retryKeys = ['12', '-1', '2', '-3', 'store_timeout', '3:empty'];
+  const plainErrors = wallDetails.filter((d) => /^billing_error:[^:]+(:(blocked|api_v3|store_old|signed_out|country|no_service|busy|empty|other))?$/.test(d));
+  const retryDetails = [
+    ...retryKeys.flatMap((k) => ['connect', 'query', 'launch'].flatMap((s) => [1, 2, 3].map((n) => `billing_error:${k}:${s}:t${n}`))),
+    ...plainErrors.flatMap((d) => [`${d}:t2`, `${d}:t3`]),
+    ...retryKeys.flatMap((k) => ['connect', 'query', 'launch'].flatMap((s) => [2, 3].map((n) => `billing_retry_ok:${k}:${s}:t${n}`))),
+  ];
+  check(plainErrors.length === 28, 'retry 1.23.12: 28 plain billing_error details can carry :t2/:t3');
+  check(retryDetails.length === 146, 'retry 1.23.12: 146 new details (54 final failures with step, 56 counted plain, 36 rescues)');
+  check(['billing_error:-1:query:t3', 'billing_error:12:connect:t2', 'billing_error:3:empty:query:t3', 'billing_error:store_timeout:query:t1',
+    'billing_error:4:t2', 'billing_error:timeout:t3', 'billing_retry_ok:-1:query:t2', 'billing_retry_ok:3:empty:connect:t3', 'billing_retry_ok:store_timeout:query:t2']
+    .every((d) => HD_EVENT_DETAILS.pro_wall_action.has(d)), 'retry 1.23.12: the worker accepts the documented examples');
+  check(retryDetails.every((d) => d.length <= 64 && /^[a-z0-9][a-z0-9:_.-]*$/.test(d)), 'retry 1.23.12: every new detail is lowercase and within 64 characters');
+  wallDetails.push(...retryDetails);
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 172 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 318 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.12)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 172 details are more than one install may send in a day (60): use three.
-    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630'];
+    // 318 details are more than one install may send in a day (60): use six.
+    const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630',
+      '6b0d2e81-3c4a-4b7f-8e19-a2c5d7f0b341', '9f3a6c25-7d1e-4a08-b4c6-e5f1a8d2c970', '2d7e9b14-5a6c-4f3b-9c82-d0a4e7f1b658'];
     const n = count();
     for (let i = 0; i < wallDetails.length; i += 20) {
       check((await post({ ...good, install: wallInstalls[Math.floor(i / 60)], events: wallDetails.slice(i, i + 20).map((detail) => ({ event: 'pro_wall_action', detail })) }, T)).status === 202, `pro_wall_action details ${i}+ are stored`);
@@ -194,6 +211,11 @@ try {
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:9' }] }, 'pro_wall_action with an undefined Play code is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:12:purchase' }] }, 'pro_wall_action has no stage for a failure from the open sheet');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'billing_error:4:query' }] }, 'pro_wall_action has a stage only for the network-type codes');
+  for (const detail of ['billing_error:-1:query:t4', 'billing_error:-1:query:t0', 'billing_error:-1:purchase:t2', 'billing_error:4:query:t2',
+    'billing_error:3:blocked:query:t2', 'billing_error:4:t1', 'billing_error:1:t2', 'billing_retry_ok:-1:query:t1', 'billing_retry_ok:-1:query',
+    'billing_retry_ok:4:query:t2', 'billing_retry_ok:-1:purchase:t2', 'billing_retry_ok:1:query:t2', 'billing_retry_ok:-1:query:t2:cancel']) {
+    await bad({ ...good, events: [{ event: 'pro_wall_action', detail }] }, `retry 1.23.12: pro_wall_action ${detail} is rejected`);
+  }
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'pro_lifetime' }] }, 'pro_wall_action carrying a product id is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'later:lifetime' }] }, 'pro_wall_action later with an unknown wall is rejected');
   await bad({ ...good, events: [{ event: 'pro_wall_action', detail: 'GPA.3345-1234-5678-90123' }] }, 'pro_wall_action carrying an order id is rejected');
