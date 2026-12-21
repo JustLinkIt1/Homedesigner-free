@@ -22,7 +22,7 @@ import WalkHud, { type WalkBridge } from './WalkHud';
 import * as THREE from 'three';
 import { sceneCapture, sceneSnapshot, sceneView, orbitZoom, orbitFocus, buildReplay } from '../../lib/renderBridge';
 import BuildAnimation from './BuildAnimation';
-import { autoBuildDue, markBuildPlayed } from '../../lib/buildPlay';
+import { autoBuildDue, markBuildPlayed, setBuildStatus } from '../../lib/buildPlay';
 import { getActiveId } from '../../lib/projects';
 import { renderViewOf } from '../../lib/renderView';
 import { captureRenderer } from '../../lib/renderCapture';
@@ -1297,6 +1297,12 @@ export default function Scene3D({ onEditSelection, onRender }: {
   useEffect(() => {
     if (walkMode) setBuildOn(false);
   }, [walkMode]);
+  // Tell the rest of the app whether the animation is on screen (buildPlay
+  // getBuildStatus): the onboarding Pro screen waits for it to end.
+  useEffect(() => {
+    if (!scope) setBuildStatus(buildOn && !walkMode ? 'running' : 'idle');
+  }, [scope, buildOn, walkMode]);
+  useEffect(() => () => { if (!scope) setBuildStatus('none'); }, [scope]);
   useEffect(() => {
     buildReplay.current = () => {
       if (useDesign.getState().walkMode) return;

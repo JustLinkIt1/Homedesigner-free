@@ -124,3 +124,29 @@ export function markBuildPlayed(projectId: string | null): void {
     /* best-effort */
   }
 }
+
+// ---- Is the build animation on screen? ------------------------------------------
+// Scene3D (the main 3D view, not a room planner's) reports here, so code outside
+// it can wait for the animation to end: the first-open onboarding opens its Pro
+// screen only after it (lib/onboarding.ts, App.tsx), never over it.
+//   none     no main 3D view mounted (2D, home screen, still loading)
+//   running  the build animation is playing
+//   idle     the 3D view is up and nothing is building (ended, or never started)
+export type BuildStatus = 'none' | 'running' | 'idle';
+let buildStatus: BuildStatus = 'none';
+const buildStatusSubs = new Set<() => void>();
+
+export function getBuildStatus(): BuildStatus {
+  return buildStatus;
+}
+
+export function setBuildStatus(next: BuildStatus): void {
+  if (next === buildStatus) return;
+  buildStatus = next;
+  buildStatusSubs.forEach((cb) => cb());
+}
+
+export function subscribeBuildStatus(cb: () => void): () => void {
+  buildStatusSubs.add(cb);
+  return () => { buildStatusSubs.delete(cb); };
+}

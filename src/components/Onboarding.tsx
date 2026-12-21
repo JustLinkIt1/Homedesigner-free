@@ -4,7 +4,7 @@ import Modal from './Modal';
 import { useI18n } from '../lib/i18n';
 import { trackEvent } from '../lib/events';
 import {
-  NO_ANSWERS, answerDetail, nextOnboardingStep, runStarterWork, type OnboardingAnswers,
+  NO_ANSWERS, answerDetail, markOnboardingShown, nextOnboardingStep, runStarterWork, type OnboardingAnswers,
 } from '../lib/onboarding';
 
 type Step = 'q1' | 'q2' | 'q3' | 'building' | 'hidden';
@@ -38,7 +38,10 @@ export default function Onboarding({
   const [step, setStep] = useState<Step>('q1');
   const [answers, setAnswers] = useState<OnboardingAnswers>(NO_ANSWERS);
 
+  // Mounted only once the intro video is gone (ProjectsScreen), so this is the
+  // moment the questions are visible: written down as shown, and reported.
   useEffect(() => {
+    markOnboardingShown();
     trackEvent('onboarding_shown', undefined, { once: true });
   }, []);
 

@@ -228,3 +228,83 @@ export async function runStarterWork(
     clearTimeout(timer);
   }
 }
+
+// ---- The Pro screen after the starter plan ------------------------------------
+//
+// Asked for when the starter plan opens, opened by App.tsx when it is due:
+// in the editor, and in 3D only once the main 3D view is up with no build
+// animation playing (buildPlay getBuildStatus). Leaving 3D or the editor
+// before that just keeps it waiting for the next time it is due. If another
+// Pro screen is already open when it falls due, it is dropped: one Pro screen
+// for the first session. Once it has opened (or been asked for), the 3d_exit
+// wall is not shown to this install (exit3dWall.ts onboardingPro).
+
+const PRO_KEY = 'homedesigner.onboardingPro.v1';
+let proPending = false;
+const proSubs = new Set<() => void>();
+const notifyPro = () => proSubs.forEach((cb) => cb());
+
+export function onboardingProPending(): boolean {
+  return proPending;
+}
+
+export function subscribeOnboardingPro(cb: () => void): () => void {
+  proSubs.add(cb);
+  return () => { proSubs.delete(cb); };
+}
+
+/** The starter plan opened: open the Pro screen when it is due. */
+export function requestOnboardingPro(): void {
+  if (proPending) return;
+  proPending = true;
+  notifyPro();
+}
+
+/** Forget a pending request without opening anything. */
+export function dropOnboardingPro(): void {
+  if (!proPending) return;
+  proPending = false;
+  notifyPro();
+}
+
+/** Has this install been shown the onboarding Pro screen, or is it waiting to be? */
+export function onboardingProSeenOrPending(): boolean {
+  if (proPending) return true;
+  try {
+    return localStorage.getItem(PRO_KEY) === 'shown';
+  } catch {
+    return false;
+  }
+}
+
+/** It is due: write it down, clear the request and open it (once). */
+export function openOnboardingPro(open: () => void): boolean {
+  if (!proPending) return false;
+  proPending = false;
+  try { localStorage.setItem(PRO_KEY, 'shown'); } catch { /* the request is cleared anyway */ }
+  notifyPro();
+  open();
+  return true;
+}
+
+export interface OnboardingProInputs {
+  pending: boolean;
+  screen: 'projects' | 'editor';
+  /** The editor's view right now (read live: the first-3D switch happens in the same tick). */
+  view: string;
+  build: 'none' | 'running' | 'idle';
+  /** False when 3D cannot render at all: then there is no animation to wait for. */
+  webgl: boolean;
+  upsellOpen: boolean;
+  isPro: boolean;
+}
+
+/** Pure: what to do with the onboarding Pro screen now. */
+export function onboardingProDue(i: OnboardingProInputs): 'wait' | 'open' | 'drop' {
+  if (!i.pending) return 'wait';
+  if (i.isPro) return 'drop';
+  if (i.screen !== 'editor') return 'wait';
+  if (i.view === '3d' && i.webgl && i.build !== 'idle') return 'wait';
+  if (i.upsellOpen) return 'drop';
+  return 'open';
+}

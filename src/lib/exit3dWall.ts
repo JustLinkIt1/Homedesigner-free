@@ -22,11 +22,14 @@ export interface Exit3DContext {
   dialogOpen: boolean;
   /** Play's in-app review card was asked for this launch (Android). */
   reviewAsked: boolean;
+  /** This install has been shown (or is about to be shown) the first-open
+   *  onboarding Pro screen (lib/onboarding.ts): one Pro screen, not two. */
+  onboardingPro?: boolean;
 }
 
 /** Pure: does this exit open the wall, given whether it has been shown? */
 export function shouldShowExit3DWall(shown: boolean, ctx: Exit3DContext): boolean {
-  return ctx.from === '3d' && !shown && !ctx.isPro && !ctx.dialogOpen && !ctx.reviewAsked;
+  return ctx.from === '3d' && !shown && !ctx.isPro && !ctx.dialogOpen && !ctx.reviewAsked && !ctx.onboardingPro;
 }
 
 export function exit3DWallShown(): boolean {

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
 import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy } from 'lucide-react';
@@ -50,7 +50,8 @@ import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
 import { isWebGLAvailable } from './lib/webgl';
 import { orbitZoom, buildReplay } from './lib/renderBridge';
-import { buildAnimationAllowed } from './lib/buildPlay';
+import { buildAnimationAllowed, getBuildStatus, subscribeBuildStatus } from './lib/buildPlay';
+import { dropOnboardingPro, onboardingProDue, onboardingProPending, openOnboardingPro, subscribeOnboardingPro } from './lib/onboarding';
 import { useI18n, t as translate } from './lib/i18n';
 import { trackEvent, trackHomeCompetition, trackProWallClose } from './lib/events';
 import { useCompetition } from './components/home/Competition';
@@ -217,6 +218,28 @@ export default function App() {
       setView('3d');
     }
   }, [screen, setView]);
+  // The first-open onboarding's Pro screen (lib/onboarding.ts): asked for when
+  // the starter plan opens, opened here once it is due, i.e. in the editor and,
+  // in 3D, only after the build animation has ended (buildPlay getBuildStatus).
+  // Declared after the first-3D switch above and reading the view live, so the
+  // tick that flips the starter plan to 3D is not mistaken for 2D.
+  const onboardingProWaiting = useSyncExternalStore(subscribeOnboardingPro, onboardingProPending);
+  const buildStatus = useSyncExternalStore(subscribeBuildStatus, getBuildStatus);
+  const upsellOpenNow = useProStore((st) => st.upsellOpen);
+  useEffect(() => {
+    const pro = useProStore.getState();
+    const due = onboardingProDue({
+      pending: onboardingProWaiting,
+      screen,
+      view: useDesign.getState().view,
+      build: buildStatus,
+      webgl: webglOk,
+      upsellOpen: pro.upsellOpen,
+      isPro: pro.isPro,
+    });
+    if (due === 'drop') dropOnboardingPro();
+    else if (due === 'open') openOnboardingPro(() => useProStore.getState().openUpsell(null, 'onboarding'));
+  }, [onboardingProWaiting, buildStatus, screen, view, webglOk, upsellOpenNow, isPro]);
   useEffect(() => {
     if (screen === 'editor' && view === '3d') {
       trackEvent('view_3d_opened', wasAuto3D() ? 'auto' : 'user', { once: true });

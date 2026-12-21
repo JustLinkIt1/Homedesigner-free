@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { markIntroPlayed, shouldPlayIntro } from '../lib/introPref';
 import { useI18n } from '../lib/i18n';
+import { markIntroSettled } from '../lib/introGate';
 
 /**
  * Full-screen animated-logo intro shown automatically once per installation.
@@ -43,6 +44,11 @@ export default function IntroVideo() {
     setClosing(true);
     setTimeout(() => setShow(false), 420);
   };
+
+  // Gone (finished, skipped, or never shown this launch): the onboarding may show.
+  useEffect(() => {
+    if (!show) markIntroSettled();
+  }, [show]);
 
   useEffect(() => {
     if (!show) return;

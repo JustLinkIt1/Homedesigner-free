@@ -43,6 +43,7 @@ import { useAuthStore } from '../store/authStore';
 import { usePointsStore } from '../store/pointsStore';
 import { useConfirm } from '../lib/ui';
 import { noteLeft3D } from '../lib/exit3dWall';
+import { onboardingProSeenOrPending } from '../lib/onboarding';
 import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
@@ -392,6 +393,7 @@ export default function Toolbar({
               dialogOpen: pro.upsellOpen || usePointsStore.getState().walletOpen || useConfirm.getState().req !== null
                 || !!document.querySelector('[aria-modal="true"]'),
               reviewAsked: reviewAskedThisSession(),
+              onboardingPro: onboardingProSeenOrPending(),
             }, () => pro.openUpsell(null, '3d_exit'));
           }}
         >

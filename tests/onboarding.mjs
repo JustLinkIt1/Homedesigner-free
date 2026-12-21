@@ -38,7 +38,10 @@ globalThis.fetch = async (url, init) => { sent.push(JSON.parse(init.body)); retu
 try {
   const mk = async (name, env) => {
     const entry = join(root, `.onboarding-entry-${name}.tmp.ts`);
-    writeFileSync(entry, `export * from '${rootImport}/src/lib/onboarding.ts';\nexport { trackEvent, initEvents } from '${rootImport}/src/lib/events.ts';\n`);
+    writeFileSync(entry, `export * from '${rootImport}/src/lib/onboarding.ts';\nexport { trackEvent, initEvents } from '${rootImport}/src/lib/events.ts';\n`
+      + `export { getBuildStatus, setBuildStatus, subscribeBuildStatus } from '${rootImport}/src/lib/buildPlay.ts';\n`
+      + `export { shouldShowExit3DWall, noteLeft3D } from '${rootImport}/src/lib/exit3dWall.ts';\n`
+      + `export { introSettled, markIntroSettled, subscribeIntro } from '${rootImport}/src/lib/introGate.ts';\n`);
     const out = join(dir, `${name}.mjs`);
     try {
       await build({
@@ -230,14 +233,14 @@ try {
     const ps = read('src/components/ProjectsScreen.tsx');
     const plan = ps.slice(ps.indexOf('onPlan={(sampleId) => {'), ps.indexOf('/>', ps.indexOf('onPlan={(sampleId) => {')));
     check(plan.includes('openSample(sampleId, SAMPLE_BY_ID[sampleId]?.name'), 'the starter plan opens through openSample, the same path as a Templates card');
-    check(plan.split("openUpsell(null, 'onboarding')").length === 2 && plan.includes('!pro.isPro && !pro.upsellOpen'), 'after the plan, the Pro screen opens once with trigger onboarding (not for Pro users)');
+    check(plan.includes('requestOnboardingPro();') && !plan.includes('openUpsell'), 'after the plan, the Pro screen is asked for (App.tsx opens it when due), not opened on the spot');
     check(plan.includes("trackEvent('onboarding_plan', sampleId"), 'onboarding_plan carries the sample id');
     const imp = ps.slice(ps.indexOf('onImport={() => {', ps.indexOf('<Onboarding')), ps.indexOf('onPlan={(sampleId)'));
     check(imp.includes('startImport?.()') && !imp.includes('openUpsell') && !imp.includes('openSample'), 'the import answer runs the start chooser\'s import path, with no plan and no Pro screen');
     const openSample = ps.slice(ps.indexOf('const openSample = '), ps.indexOf('};', ps.indexOf('const openSample = ')));
     check(openSample.includes('createProject(name, { sample: true })') && !openSample.includes('requirePro'), 'openSample makes a sample project (free, not counted) and never opens the projects wall');
-    check(/if \(onboarding\) \{ endOnboarding\(\); return true; \}/.test(ps), 'Android back during the questions returns to the start chooser');
-    check(/onboardingUp = shouldShowOnboarding\(onboardingGate\(projects\.listProjects\(\)\.length\)\) && markOnboardingShown\(\);/.test(ps), 'shown only if "shown" can be stored, decided once per launch');
+    check(/if \(onboarding && introDone\) \{ endOnboarding\(\); return true; \}/.test(ps), 'Android back during the questions returns to the start chooser');
+    check(/onboardingUp = shouldShowOnboarding\(onboardingGate\(projects\.listProjects\(\)\.length\)\);/.test(ps), 'decided once per launch');
 
     const ob = read('src/components/Onboarding.tsx');
     check(/onClose=\{\(\) => \{ if \(!building\) onClose\(\); \}\}/.test(ob) && ob.includes('onClick={onClose}'), 'Close, backdrop and Escape leave the questions for the start chooser');
@@ -253,6 +256,105 @@ try {
       'closing the Pro screen runs the second-offer close path for every trigger, onboarding included');
     const flow = read('src/lib/secondOfferFlow.ts');
     check(/enabled: SECOND_OFFER_ENABLED,/.test(flow) && /if \(!secondOfferEligible\(currentGate\(\)\)\) return false;/.test(flow), 'that close path still checks its own flag (VITE_SECOND_OFFER) and native first');
+  }
+
+  // ---- Follow-up 1: the Pro screen waits for the build animation ------------------
+  {
+    const base = { pending: true, screen: 'editor', view: '3d', build: 'idle', webgl: true, upsellOpen: false, isPro: false };
+    const due = (over) => on.onboardingProDue({ ...base, ...over });
+    check(due({ pending: false }) === 'wait', 'nothing asked for: nothing happens');
+    check(due({ build: 'running' }) === 'wait', 'in 3D while the build animation plays: wait, never over it');
+    check(due({ build: 'none' }) === 'wait', 'in 3D before the 3D view is up (still loading): wait');
+    check(due({ build: 'idle' }) === 'open', 'in 3D once the animation has ended (or never started): open');
+    check(due({ screen: 'projects' }) === 'wait', 'left the editor before it was due: wait for the return to the editor');
+    check(due({ view: '2d', build: 'none' }) === 'open', 'in the 2D editor (left 3D, or no first-3D): open');
+    check(due({ webgl: false, build: 'none' }) === 'open', 'no WebGL: no animation to wait for');
+    check(due({ upsellOpen: true }) === 'drop', 'another Pro screen already open: dropped (one per first session)');
+    check(due({ isPro: true }) === 'drop', 'a Pro user: dropped');
+
+    // The build status signal Scene3D reports.
+    let calls = 0;
+    const unsub = on.subscribeBuildStatus(() => { calls++; });
+    check(on.getBuildStatus() === 'none', 'build status starts as none (no 3D view)');
+    on.setBuildStatus('running'); on.setBuildStatus('running'); on.setBuildStatus('idle');
+    check(on.getBuildStatus() === 'idle' && calls === 2, 'build status changes notify once per change');
+    unsub(); on.setBuildStatus('none');
+    check(calls === 2, 'unsubscribed listeners hear nothing');
+
+    // A whole first session: plan opens, 3D loads, the animation plays and ends, Pro opens once.
+    store.clear();
+    let opened = 0;
+    const open = () => { opened++; };
+    const step = (inputs) => {
+      const d = on.onboardingProDue({ ...base, pending: on.onboardingProPending(), ...inputs });
+      if (d === 'drop') on.dropOnboardingPro();
+      else if (d === 'open') on.openOnboardingPro(open);
+      return d;
+    };
+    check(!on.onboardingProSeenOrPending(), 'before the plan: no onboarding Pro screen seen or pending');
+    on.requestOnboardingPro();
+    check(on.onboardingProSeenOrPending(), 'once asked for, it counts as pending');
+    step({ view: '3d', build: 'none' });
+    step({ view: '3d', build: 'running' });
+    check(opened === 0, 'not opened while 3D loads or the animation plays');
+    step({ screen: 'projects', build: 'none' });
+    check(opened === 0, 'left for the home screen mid-animation: not opened there');
+    step({ screen: 'editor', view: '3d', build: 'idle' });
+    check(opened === 1 && !on.onboardingProPending(), 'opened on the return to the editor, once no animation is playing');
+    step({ view: '3d', build: 'idle' });
+    on.openOnboardingPro(open);
+    check(opened === 1, 'never opened twice');
+    check(store.get('homedesigner.onboardingPro.v1') === 'shown' && on.onboardingProSeenOrPending(), 'written down as shown for this install');
+
+    // Leaving 3D for 2D mid-animation: no 3d_exit wall; the onboarding one opens in the 2D editor.
+    store.clear();
+    opened = 0;
+    on.requestOnboardingPro();
+    step({ view: '3d', build: 'running' });
+    const free = { from: '3d', isPro: false, dialogOpen: false, reviewAsked: false };
+    let exitOpens = 0;
+    check(!on.noteLeft3D({ ...free, onboardingPro: on.onboardingProSeenOrPending() }, () => { exitOpens++; }) && exitOpens === 0,
+      'leaving 3D while the onboarding Pro screen is pending: no 3d_exit wall');
+    check(!store.has('homedesigner.exit3dWall.v1'), 'and the 3d_exit wall is not used up either');
+    step({ view: '2d', build: 'none' });
+    check(opened === 1, 'the onboarding Pro screen then opens in the 2D editor');
+    check(!on.shouldShowExit3DWall(false, { ...free, onboardingPro: on.onboardingProSeenOrPending() }), 'an install shown the onboarding Pro screen never gets the 3d_exit wall');
+    check(on.shouldShowExit3DWall(false, { ...free, onboardingPro: false }) && on.shouldShowExit3DWall(false, free), 'other installs still get the 3d_exit wall as before');
+
+    // Another wall got there first: drop ours.
+    store.clear();
+    opened = 0;
+    on.requestOnboardingPro();
+    step({ upsellOpen: true });
+    check(opened === 0 && !on.onboardingProPending(), 'a Pro screen already open: the onboarding one is dropped, not stacked');
+
+    const tb = read('src/components/Toolbar.tsx');
+    check(/reviewAsked: reviewAskedThisSession\(\),\s*onboardingPro: onboardingProSeenOrPending\(\),\s*\}, \(\) => pro\.openUpsell\(null, '3d_exit'\)\);/.test(tb), 'the 2D toggle passes onboardingProSeenOrPending to the 3d_exit rule');
+    const sc = read('src/components/Viewer3D/Scene3D.tsx');
+    check(sc.includes("if (!scope) setBuildStatus(buildOn && !walkMode ? 'running' : 'idle');") && sc.includes("useEffect(() => () => { if (!scope) setBuildStatus('none'); }, [scope]);"),
+      'Scene3D reports running while BuildAnimation is on, idle after its onDone, none when it unmounts');
+    check(/onDone=\{\(\) => setBuildOn\(false\)\}/.test(sc), 'the end of the animation is BuildAnimation onDone (buildOn false)');
+    const app = read('src/App.tsx');
+    const first3d = app.indexOf('if (takeFirst3D(useDesign.getState().walls.length))');
+    const hook = app.indexOf('const due = onboardingProDue({');
+    check(first3d > 0 && hook > first3d, 'App decides after the first-3D switch, in the same tick');
+    check(app.slice(hook, hook + 400).includes('view: useDesign.getState().view,'), 'App reads the view live, so the starter plan\'s flip to 3D is seen');
+    check(app.includes("else if (due === 'open') openOnboardingPro(() => useProStore.getState().openUpsell(null, 'onboarding'));"), 'App opens it with trigger onboarding');
+  }
+
+  // ---- Follow-up 2: the questions wait for the intro video -------------------------
+  {
+    let heard = 0;
+    on.subscribeIntro(() => { heard++; });
+    check(!on.introSettled(), 'at launch the intro is not settled');
+    on.markIntroSettled(); on.markIntroSettled();
+    check(on.introSettled() && heard === 1, 'finished or skipped: settled, announced once');
+    const iv = read('src/components/IntroVideo.tsx');
+    check(/useEffect\(\(\) => \{\s*if \(!show\) markIntroSettled\(\);\s*\}, \[show\]\);/.test(iv), 'IntroVideo settles once it is gone: video ended, skipped, or never shown');
+    const ps = read('src/components/ProjectsScreen.tsx');
+    check(ps.includes('const introDone = useSyncExternalStore(subscribeIntro, introSettled);') && ps.includes('{onboarding && introDone && ('), 'the questions mount only once the intro is settled');
+    const ob = read('src/components/Onboarding.tsx');
+    check(/useEffect\(\(\) => \{\s*markOnboardingShown\(\);\s*trackEvent\('onboarding_shown', undefined, \{ once: true \}\);\s*\}, \[\]\);/.test(ob), 'onboarding_shown is sent (and shown written down) when the questions are visible');
   }
 
   const pkg = JSON.parse(read('package.json'));
