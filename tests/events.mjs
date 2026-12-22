@@ -485,4 +485,33 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(evs[1].event === 'export' && !('landing_path' in evs[1]), 'no other event carries landing_path');
   check(evs[2].event === 'app_first_open' && !('landing_path' in evs[2]), 'a junk landing path is not sent');
 }
+// HD 12314: pro_buy_tap, the web Buy / Continue tap on the Pro wall, by wall only.
+{
+  const { PRO_BUY_TAP_DETAILS, PRO_WALL_FROM, trackProBuyTap } = mod;
+  check(PRO_BUY_TAP_DETAILS.join() === [...PRO_WALL_FROM, 'other'].join(), 'pro_buy_tap details are the walls and other');
+  sent.length = 0;
+  trackProBuyTap('projects:new');
+  trackProBuyTap('projects:new');
+  trackProBuyTap('catalog:item');
+  trackProBuyTap('lifetime');
+  trackEvent('pro_buy_tap', 'yearly');
+  trackEvent('pro_buy_tap', 'projects:new:lifetime');
+  trackEvent('pro_buy_tap');
+  for (let i = 0; i < 3; i++) await flush();
+  const taps = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_buy_tap');
+  check(taps.map((e) => e.detail).join() === 'projects:new,projects:new,catalog:item,other', 'pro_buy_tap sends every tap with its wall, an unknown wall as other, and drops a plan or no detail');
+  check(taps.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_buy_tap event is only { event, detail }');
+  const ev = readFileSync('src/lib/events.ts', 'utf8');
+  check(/export function trackProBuyTap\(from: string\): void \{\s*if \(Capacitor\.isNativePlatform\(\)\) return;/.test(ev), 'trackProBuyTap is web only (Android has pro_wall_action buy_tap)');
+  const ts = (await import('typescript')).default;
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  const wfile = join(dir, 'worker-hd-events-buytap.mjs');
+  writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
+  const worker = await import(pathToFileURL(wfile).href);
+  check(worker.HD_EVENT_NAMES.has('pro_buy_tap') && [...worker.HD_EVENT_DETAILS.pro_buy_tap].sort().join() === PRO_BUY_TAP_DETAILS.map((d) => d.toLowerCase()).sort().join(),
+    'the worker allows exactly the client pro_buy_tap details');
+  const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
+  check(modal.includes("const wallFrom = upsellTrigger ?? upsellFeature ?? 'direct';") && modal.split('trackProBuyTap(wallFrom)').length === 3,
+    'the wall sends pro_buy_tap from its two buy buttons, with the wall pro_wall_shown names');
+}
 console.log(`events: ${checks} checks passed`);

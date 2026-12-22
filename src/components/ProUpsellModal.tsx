@@ -13,7 +13,7 @@ import { APP_NAME } from '../lib/appInfo';
 import { useI18n, useLang } from '../lib/i18n';
 import { choiceDialog, toast } from '../lib/ui';
 import * as projects from '../lib/projects';
-import { trackEvent, trackProWallDelete, trackProWallLater, trackProWallClose, PRO_WALL_REPLACE_FROM, type ProWallReplaceFrom } from '../lib/events';
+import { trackEvent, trackProBuyTap, trackProWallDelete, trackProWallLater, trackProWallClose, PRO_WALL_REPLACE_FROM, type ProWallReplaceFrom } from '../lib/events';
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
@@ -121,6 +121,11 @@ const CORE_BENEFITS: { icon: typeof Crown; label: string; legacy?: string; featu
  * menu). Looked up through t() like TRIGGER_COPY, so locales without a
  * translation show English. */
 const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
+
+/** The heading over the Pro list (HD 12314, R35 rec 2, Mr. Clawford's line in
+ * all 13 locales): what stays free, then what Pro adds. It replaces "Everything
+ * in Pro" rather than sitting above it, so the sheet does not get taller. */
+const FREE_LINE = 'Import, 2D and 3D walk-through stay free. Pro adds:';
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
@@ -311,6 +316,8 @@ export default function ProUpsellModal() {
     }
   };
   const onPrimaryAction = needsAccount ? signInFromWall : purchaseAndOfferLink;
+  // The wall this sheet was opened from, as pro_wall_shown named it.
+  const wallFrom = upsellTrigger ?? upsellFeature ?? 'direct';
   // A plan only carries `originalPriceLabel` when a discount is genuinely
   // applied to the price beside it, so the struck-through price disappears by
   // itself when the offer ends rather than needing a second edit here.
@@ -375,7 +382,7 @@ export default function ProUpsellModal() {
             </>
           )}
         </div>
-        <p className="pro-benefits-title">{t('Everything in Pro')}</p>
+        <p className="pro-benefits-title pro-free-line">{shown(FREE_LINE) ? t(FREE_LINE) : t('Everything in Pro')}</p>
         <ul className="pro-benefits">
           {benefits.map((b) => {
             const BenefitIcon = b.icon;
@@ -407,6 +414,9 @@ export default function ProUpsellModal() {
                   disabled={actionBusy}
                   aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
                   aria-pressed={selectedPlanID === plan.id}
+                  // 12314: the sheet opens with focus on the preselected plan (Lifetime),
+                  // not on Monthly, so the focus ring never sits on a plan that isn't chosen.
+                  data-autofocus={selectedPlanID === plan.id ? '' : undefined}
                 >
                   {plan.id === bestValueID && <span className="pro-plan-badge">{t('Best value')}</span>}
                   <span className="pro-plan-name">{t(plan.label)}</span>
@@ -426,7 +436,15 @@ export default function ProUpsellModal() {
               ))}
             </div>
           ) : !showSingleSignedOutPlan && (
-            <button className="btn primary pro-buy" onClick={() => onPrimaryAction()} disabled={actionBusy}>
+            <button
+              className="btn primary pro-buy"
+              onClick={() => {
+                // Web buy tap (12314): only where the web sells Pro, not the "Get the Android app" link.
+                if (webBilling) trackProBuyTap(wallFrom);
+                void onPrimaryAction();
+              }}
+              disabled={actionBusy}
+            >
               {actionBusy ? (
                 <span className="spin" />
               ) : (
@@ -441,7 +459,11 @@ export default function ProUpsellModal() {
             <>
               <button
                 className="btn primary pro-buy pro-continue"
-                onClick={() => (signedOutWall ? continueWithPlan(selectedPlan.id) : purchaseAndOfferLink(selectedPlan.id))}
+                onClick={() => {
+                  // Web only: Android counts this tap as pro_wall_action buy_tap:<wall> (proStore.purchase).
+                  if (!native) trackProBuyTap(wallFrom);
+                  void (signedOutWall ? continueWithPlan(selectedPlan.id) : purchaseAndOfferLink(selectedPlan.id));
+                }}
                 disabled={actionBusy}
               >
                 {actionBusy ? <span className="spin" /> : <Sparkles className="icon" />}

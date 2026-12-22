@@ -1005,6 +1005,7 @@ export const JA: Record<string, string> = {
   'Review every room name. Only checked names will be applied.': 'すべての部屋名を確認してください。チェックした名前のみが適用されます。',
   'Refresh preview': 'プレビューを更新',
   'Everything in Pro': 'Proに含まれるもの',
+  'Import, 2D and 3D walk-through stay free. Pro adds:': '読み込み・2Dプラン・3Dウォークスルーは無料のまま。Proでは：',
   'Cancel anytime.': 'いつでもキャンセルできます。',
   'Sharper, higher-resolution photos': 'より鮮明な高解像度の写真',
   'PDF, DXF & IFC plan export': 'PDF・DXF・IFC形式で図面を書き出し',

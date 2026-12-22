@@ -1070,6 +1070,7 @@ export const PL: Record<string, string> = {
   'Review every room name. Only checked names will be applied.': 'Sprawdź każdą nazwę pomieszczenia. Zastosowane zostaną tylko zaznaczone nazwy.',
   'Refresh preview': 'Odśwież podgląd',
   'Everything in Pro': 'Wszystko w Pro',
+  'Import, 2D and 3D walk-through stay free. Pro adds:': 'Import, plan 2D i spacer 3D zostają darmowe. Pro dodaje:',
   'Cancel anytime.': 'Anuluj w dowolnym momencie.',
   'Sharper, higher-resolution photos': 'Ostrzejsze zdjęcia w wyższej rozdzielczości',
   'PDF, DXF & IFC plan export': 'Eksport planów do PDF, DXF i IFC',

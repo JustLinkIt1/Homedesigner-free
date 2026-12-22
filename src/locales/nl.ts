@@ -1005,6 +1005,7 @@ export const NL: Record<string, string> = {
   'Review every room name. Only checked names will be applied.': 'Controleer elke kamernaam. Alleen aangevinkte namen worden toegepast.',
   'Refresh preview': 'Voorvertoning vernieuwen',
   'Everything in Pro': 'Alles in Pro',
+  'Import, 2D and 3D walk-through stay free. Pro adds:': 'Import, 2D-plan en 3D-rondlopen blijven gratis. Pro geeft:',
   'Cancel anytime.': 'Altijd opzegbaar.',
   'Sharper, higher-resolution photos': 'Scherpere foto\'s in hogere resolutie',
   'PDF, DXF & IFC plan export': 'Plattegronden exporteren als PDF, DXF en IFC',
