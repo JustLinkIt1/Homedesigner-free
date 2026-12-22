@@ -86,7 +86,34 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 15 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home'), 'fifteen event names (home since 1.22.95), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 17 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'seventeen event names (pro_buy_tap and pro_shown_after_purchase since 12314), pro_checkout among them');
+  // HD 12314: pro_buy_tap, the web Buy / Continue tap, carries only the wall (lowercase) or other.
+  {
+    const walls = ['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multifloor:add', 'multifloor:clone', 'multifloor:aiplan',
+      'pdfexport:pdf', 'pdfexport:dxf', 'pdfexport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
+      'cleanexport:saved', 'cleanexport:render', 'aiplans:short', '3d_exit', 'feed', 'multifloor', 'pdfexport', 'catalog', 'projects', 'airender', 'cleanexport', 'voicetour', 'aiplans',
+      'direct', 'other'];
+    check([...HD_EVENT_DETAILS.pro_buy_tap].sort().join() === [...walls].sort().join(), 'pro_buy_tap allows exactly the 30 wall slugs');
+    const n = count();
+    check((await post({ ...good, install: '6b3d8f20-1c4e-4a57-9d2b-8e0f3a6c5d19', events: walls.slice(0, 20).map((detail) => ({ event: 'pro_buy_tap', detail })) }, T)).status === 202 && count() === n + 20, 'pro_buy_tap wall details are stored');
+    for (const detail of ['lifetime', 'yearly', 'projects:new:lifetime', 'buy_tap:projects:new', '14.99', 'Projects:New x']) {
+      await bad({ ...good, events: [{ event: 'pro_buy_tap', detail }] }, `pro_buy_tap ${detail} is rejected`);
+    }
+    await bad({ ...good, events: [{ event: 'pro_buy_tap' }] }, 'pro_buy_tap without a detail is rejected');
+  }
+  // HD 12314: pro_shown_after_purchase carries only <platform>:<bucket> (or never).
+  {
+    const shown = ['android', 'web', 'ios'].flatMap((p) => ['s0-2', 's3-5', 's6-10', 's11-30', 's31-120', 's120plus', 'never'].map((b) => `${p}:${b}`));
+    check(shown.length === 21 && [...HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...shown].sort().join(), 'pro_shown_after_purchase allows exactly the 21 platform:bucket details');
+    const n = count();
+    check((await post({ ...good, install: '8d4e9a31-2b5f-4c68-ae3c-9f1a4b7d6e20', events: shown.slice(0, 14).map((detail) => ({ event: 'pro_shown_after_purchase', detail })) }, T)).status === 202
+      && (await post({ ...good, install: '9e5fab42-3c60-4d79-bf4d-a02b5c8e7f31', events: shown.slice(14).map((detail) => ({ event: 'pro_shown_after_purchase', detail })) }, T)).status === 202
+      && count() === n + 21, 'pro_shown_after_purchase details are stored');
+    for (const detail of ['android:7', 'android:7s', '7', 'android', 'android:s0-2:lifetime', 'web:s0-2:gpa.1234', 'mac:s0-2', 'android:s120', 'Android:S0-2 x', 'android:never:lifetime']) {
+      await bad({ ...good, events: [{ event: 'pro_shown_after_purchase', detail }] }, `pro_shown_after_purchase ${detail} is rejected`);
+    }
+    await bad({ ...good, events: [{ event: 'pro_shown_after_purchase' }] }, 'pro_shown_after_purchase without a detail is rejected');
+  }
   // 1.22.79: sun, the 3D "Time of day" slider was moved. Detail 'moved' and nothing else.
   {
     const sunInstall = '2f7c9e1b-5a3d-4b86-9e02-c4d8a1f6b3e5';
