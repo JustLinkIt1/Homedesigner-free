@@ -31,6 +31,12 @@ import { useDesignBounds, M } from './DesignScene';
 const RUN_MULT = 1.85;
 const LOOK_SPEED = 1.85;
 
+/** A dialog the visitor can see, which takes the keys (the saved photos, say).
+ * Only a visible one: the phone's Build sheet is on the page all the time,
+ * closed, and counting it left every computer unable to walk. */
+const dialogShown = () => [...document.querySelectorAll('[role="dialog"]')]
+  .some((d) => d.getAttribute('aria-hidden') !== 'true' && d.getClientRects().length > 0);
+
 /** Closest point on segment AB to point P (all in XZ), returned as {x,z,d2}. */
 function closestOnSeg(px: number, pz: number, s: WalkWallSegment) {
   const dx = s.bx - s.ax;
@@ -278,7 +284,7 @@ export default function WalkControls({
   useEffect(() => {
     if (isTouch) return;
     const down = (e: KeyboardEvent) => {
-      if (document.querySelector('[role="dialog"]')) return;
+      if (dialogShown()) return;
       if (e.code === 'Escape' && !document.pointerLockElement) {
         const close = document.querySelector<HTMLButtonElement>('.close-camera');
         if (close) close.click();

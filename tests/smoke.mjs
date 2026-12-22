@@ -2802,6 +2802,23 @@ await staleEditorPage.close();
   await gl.click('.view-toggle button:nth-child(2)');
   await gl.waitForTimeout(14000);
 
+  // A computer walks with the keys. The phone's Build sheet is on the page all
+  // the time, closed, and counted as an open dialog it swallowed every key: you
+  // could look round the home but not walk through it (web, 13-22 Dec 2026).
+  await gl.evaluate(() => window.useDesign.getState().setWalkMode(true));
+  const place = () => gl.evaluate(() => document.querySelector('.walk-map g')?.getAttribute('transform') ?? '');
+  await gl.waitForFunction(() => document.querySelector('.walk-map g')?.getAttribute('transform'));
+  const stood = await place();
+  await gl.keyboard.down('KeyW');
+  await gl.waitForFunction((was) => document.querySelector('.walk-map g').getAttribute('transform') !== was, stood, { timeout: 30000 }).catch(() => {});
+  await gl.keyboard.up('KeyW');
+  const walked = await place();
+  check('walk: W walks on a computer', walked !== stood, `${stood} -> ${walked}`);
+  await gl.keyboard.press('Escape');
+  await gl.waitForFunction(() => !document.querySelector('.walk-exit'), null, { timeout: 15000 }).catch(() => {});
+  check('walk: Esc leaves the walk on a computer', (await gl.locator('.walk-exit').count()) === 0);
+  await gl.waitForTimeout(3000);
+
   const lost = await gl.evaluate(() => {
     const canvas = [...document.querySelectorAll('canvas')].pop();
     const ctx = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
