@@ -999,6 +999,7 @@ export const RU: Record<string, string> = {
   'Review every room name. Only checked names will be applied.': 'Проверьте каждое название комнаты. Будут применены только отмеченные названия.',
   'Refresh preview': 'Обновить предпросмотр',
   'Everything in Pro': 'Всё в Pro',
+  'Import, 2D and 3D walk-through stay free. Pro adds:': 'Импорт, план 2D и прогулка в 3D — бесплатно. Pro добавляет:',
   'Cancel anytime.': 'Отмена в любой момент.',
   'Sharper, higher-resolution photos': 'Более чёткие фото в высоком разрешении',
   'PDF, DXF & IFC plan export': 'Экспорт планов в PDF, DXF и IFC',

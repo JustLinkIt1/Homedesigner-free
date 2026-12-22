@@ -1005,6 +1005,7 @@ export const KO: Record<string, string> = {
   'Review every room name. Only checked names will be applied.': '모든 방 이름을 검토하세요. 선택한 이름만 적용됩니다.',
   'Refresh preview': '미리보기 새로고침',
   'Everything in Pro': 'Pro에 포함된 모든 것',
+  'Import, 2D and 3D walk-through stay free. Pro adds:': '가져오기, 2D 평면, 3D 워크스루는 계속 무료. Pro 추가 기능:',
   'Cancel anytime.': '언제든지 해지할 수 있습니다.',
   'Sharper, higher-resolution photos': '더 선명한 고해상도 사진',
   'PDF, DXF & IFC plan export': 'PDF, DXF 및 IFC 도면 내보내기',

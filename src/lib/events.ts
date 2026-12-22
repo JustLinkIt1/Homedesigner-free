@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of fifteen fixed event names with a short slug. What is NEVER used: the
+// and one of sixteen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -16,7 +16,13 @@ import { playFailureStage, playTries } from './playFailure';
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
-  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home';
+  | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
+  | 'pro_buy_tap';
+
+// `pro_buy_tap` (HD 12314, web only): a Buy / Continue tap on the web Pro wall,
+// with the wall it came from (as pro_wall_shown names it; an unknown wall is
+// `other`). Never a plan, product, price or user id. Android keeps
+// `pro_wall_action` buy_tap:<wall> for the same tap.
 
 // `home` (1.22.95, EXEC cycle 653): use of the home screen added in 1.22.88.
 // Only fixed shapes: `tab:<tab>` (the user moved to that tab; not the tab the
@@ -173,6 +179,8 @@ export const PRO_WALL_FROM = [
   'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
   'direct',
 ] as const;
+/** The only details `pro_buy_tap` may carry: the wall, or `other`. */
+export const PRO_BUY_TAP_DETAILS: readonly string[] = [...PRO_WALL_FROM, 'other'];
 /** The walls that offer the free "Replace my current project" exit (part 59). */
 export const PRO_WALL_REPLACE_FROM = ['projects:new', 'projects:import'] as const;
 export type ProWallReplaceFrom = (typeof PRO_WALL_REPLACE_FROM)[number];
@@ -511,6 +519,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'email_optin' && !(EMAIL_OPTIN_DETAILS as readonly string[]).includes(detail ?? '')) return;
     // And for pro_wall_action: buy_tap[:<wall>], later:<wall>, replace:<wall> or a billing_error code, never purchase data.
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
+    // And for pro_buy_tap (12314): only the wall slug.
+    if (event === 'pro_buy_tap' && !PRO_BUY_TAP_DETAILS.includes(detail ?? '')) return;
     // And for ai_chat_opened: only where the plan chat was opened from.
     if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
     // And for ai_points: only <short|packs_open|pack_tap>:<dialog>.
@@ -558,6 +568,13 @@ function proWallSlug(from: string): string {
  * pro_wall_shown sends it). Android only; one event per tap (part 58). */
 export function trackProWallBuyTap(from: string): void {
   trackProWallAction(`buy_tap:${proWallSlug(from)}`);
+}
+
+/** A Buy / Continue tap on the web Pro wall `from` (12314). Web only: on
+ * Android the same tap is pro_wall_action buy_tap:<wall>. One event per tap. */
+export function trackProBuyTap(from: string): void {
+  if (Capacitor.isNativePlatform()) return;
+  trackEvent('pro_buy_tap', proWallSlug(from));
 }
 
 /** The buy tap on the Pro wall `from` reached the Google Play purchase sheet

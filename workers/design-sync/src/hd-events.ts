@@ -27,6 +27,9 @@ export const HD_EVENT_NAMES = new Set([
   // 1.22.95 (EXEC cycle 653): the home screen. Only tab:<tab>, news:<article id
   // from our own feed> or action:<feed target>; never user text or a user id.
   'home',
+  // HD 12314: a Buy / Continue tap on the WEB Pro wall, by wall (Android sends
+  // pro_wall_action buy_tap:<wall>). Only the wall slug; never a plan or price.
+  'pro_buy_tap',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -78,6 +81,16 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'packs_open:plan', 'packs_open:chat', 'packs_open:design', 'packs_open:render', 'packs_open:account',
     'pack_tap:plan', 'pack_tap:chat', 'pack_tap:design', 'pack_tap:render', 'pack_tap:account',
     'pack_sheet:plan', 'pack_sheet:chat', 'pack_sheet:design', 'pack_sheet:render', 'pack_sheet:account',
+  ]),
+  // Lowercase: the app slugs every detail to lowercase before sending.
+  pro_buy_tap: new Set([
+    'projects:new', 'projects:import', 'projects:sample', 'projects:duplicate',
+    'multifloor:add', 'multifloor:clone', 'multifloor:aiplan',
+    'pdfexport:pdf', 'pdfexport:dxf', 'pdfexport:ifc',
+    'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
+    'cleanexport:saved', 'cleanexport:render', 'aiplans:short', '3d_exit', 'feed',
+    'multifloor', 'pdfexport', 'catalog', 'projects', 'airender', 'cleanexport',
+    'voicetour', 'aiplans', 'direct', 'other',
   ]),
   email_optin: new Set(['shown:signin', 'shown:settings', 'yes:signin', 'no:signin', 'yes:settings', 'no:settings']),
   pro_wall_action: new Set([
