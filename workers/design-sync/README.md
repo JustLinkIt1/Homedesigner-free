@@ -24,6 +24,12 @@ Before deploying the billing cutover:
 4. Keep `REVENUECAT_SECRET_KEY` and `REVENUECAT_PROJECT_ID`; they remain the
    source of truth for Stripe-backed web purchases.
 
+Refunds: the daily cron (`17 3 * * *` UTC) reads `purchases.voidedpurchases`
+(type=1, last 3 days) and sets matching `play_purchases` rows to `revoked`, so a
+refunded or charged-back order loses Pro within 24 h. Preview against real data
+without writing anything: `node scripts/refund-sync-dry-run.mjs --sa <key.json>
+--rows <play_purchases export.json>` (see the script header for the export).
+
 Never add the service-account JSON file to this repository or to the client
 bundle. The Worker verifies Play purchase tokens with `purchases.productsv2`,
 acknowledges unacknowledged purchases, and stores only the verified receipt

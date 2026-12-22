@@ -32,6 +32,7 @@ import { stripeSignatureValid } from './stripe';
 import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
+import { PLAY_ENTITLED_ROWS_SQL, syncPlayRefunds } from './play-refunds';
 import { ownerDashboard, ownerSnapshotUpload } from './owner';
 import { ownerAsk } from './owner-ask';
 import {
@@ -2140,10 +2141,10 @@ async function revenueCatEntitled(env: Env, subject: string): Promise<boolean> {
 }
 
 async function playEntitled(env: Env, subject: string): Promise<boolean> {
-  const rows = await env.COMMUNITY.prepare(
-    `SELECT purchase_token, product_id, account_subject, status, last_verified_at
-     FROM play_purchases WHERE account_subject = ? AND status = 'active'`,
-  ).bind(subject).all<StoredPlayPurchase>();
+  // Only 'active' rows grant Pro. Refunds (daily voided-purchases sync) and
+  // failed re-verifies set 'revoked', which ends Pro for every Pro product.
+  const rows = await env.COMMUNITY.prepare(PLAY_ENTITLED_ROWS_SQL)
+    .bind(subject).all<StoredPlayPurchase>();
   if (rows.results.length === 0) return false;
 
   // Refunds must eventually revoke a cross-platform grant. Recheck stale
@@ -2159,6 +2160,18 @@ async function playEntitled(env: Env, subject: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** Scheduled: switch refunded/charged-back Play purchases off Pro. Logs counts
+ *  and error messages only; tokens and order ids never reach the logs. */
+async function runPlayRefundSync(env: Env): Promise<void> {
+  try {
+    const accessToken = await getPlayAccessToken(env);
+    const result = await syncPlayRefunds(env.COMMUNITY, fetch, accessToken, PLAY_PACKAGE_NAME);
+    console.log(`play refund sync: ${result.voided} voided, ${result.switchedOff} switched off`);
+  } catch (error) {
+    console.error(`play refund sync failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+  }
 }
 
 async function entitlement(request: Request, env: Env, subject: string): Promise<Response> {
@@ -2612,9 +2625,11 @@ export default {
       );
     }
   },
-  // Daily cron (wrangler.jsonc triggers.crons): 13-month retention for the
-  // anonymous app events.
+  // Daily cron (wrangler.jsonc triggers.crons, 03:17 UTC): 13-month retention
+  // for the anonymous app events, and Play refunds -> Pro off (last 3 days of
+  // voided purchases, idempotent, so a refunded order loses Pro within 24 h).
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(purgeOldHdEvents(env.COMMUNITY));
+    ctx.waitUntil(runPlayRefundSync(env));
   },
 } satisfies ExportedHandler<Env>;
