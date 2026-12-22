@@ -5665,7 +5665,8 @@ button.brand:hover .brand-name {
      (76px + 58px tall), above the paint strip when that is up (its top is at
      about 243px), and left of the
      zoom buttons. Other toasts up at the same time ride along, higher. */
-  .toaster:has(.toast.notice) {
+  .toaster:has(.toast.notice),
+  body:has(.mobile-selection-dock) .toaster {
     bottom: calc(max(var(--toast-lift, 0px), 142px) + env(safe-area-inset-bottom));
     left: calc(12px + env(safe-area-inset-left));
     transform: none;

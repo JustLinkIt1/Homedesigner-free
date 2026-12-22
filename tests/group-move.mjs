@@ -201,6 +201,10 @@ try {
   check('...all on the screen', ring.every((q) => q[0] > 22 && q[0] < 368), ring);
   await shot(phone, 'phone-ring');
   await phone.getByRole('button', { name: 'Select more' }).tap();
+  await phone.waitForTimeout(400);
+  const clear = await phone.evaluate(() => [document.querySelector('.toast'), document.querySelector('.mobile-selection-dock')].map((el) => el?.getBoundingClientRect()).map((r) => r && [Math.round(r.top), Math.round(r.bottom)]));
+  check('the hint does not cover the bar', !!clear[0] && !!clear[1] && clear[0][1] <= clear[1][0], clear);
+  await shot(phone, 'phone-hint');
   await phone.touchscreen.tap(...(await pat(360, 180)));
   await phone.waitForTimeout(400);
   await phone.touchscreen.tap(...(await pat(360, 320)));
