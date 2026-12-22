@@ -194,14 +194,20 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 try {
   const page = await browser.newPage();
   await page.addScriptTag({ content: outputFiles[0].text });
-  // Allow modest variation from canvas decoding and raster rounding.
-  const minimum = [[95, 94], [86, 91], [71, 91], [85, 98], [92, 97]];
+  // Speed limit (EXEC, 22 Dec 2026): every sample plan traces in under 15 s with
+  // the CPU slowed 4x, a stand-in for a weak phone.
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 4 });
+  const MAX_MS = 15000;
+  // Floors = the 22 Dec 2026 web release (coverage / precision 100/96.5,
+  // 90.4/94.0, 73.3/93.5, 87.4/100, 94.9/99.9) minus 2 points, rounded down (EXEC).
+  const minimum = [[98, 94], [88, 92], [71, 91], [85, 98], [92, 97]];
   for (const [i, reference] of references.entries()) {
     const name = `example${i ? i + 1 : ''}.png`;
     const response = await fetch(base + name, { signal: AbortSignal.timeout(30000) });
     if (!response.ok) throw new Error(`${name}: HTTP ${response.status}`);
     const data = Buffer.from(await response.arrayBuffer()).toString('base64');
-    const walls = await page.evaluate(async (png) => {
+    const { walls, ms } = await page.evaluate(async (png) => {
       const image = new Image();
       image.src = 'data:image/png;base64,' + png;
       await image.decode();
@@ -212,15 +218,18 @@ try {
       ctx.drawImage(image, 0, 0);
       const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height);
       const scale = 1200 / canvas.width;
+      const t0 = performance.now();
       const segments = TR.traceWallsAuto(pixels, { minLength: 40 / scale });
       const plan = TR.segmentsToPlan(segments, scale, { x: 0, y: 0 }, { height: 270, thickness: 10 });
-      return plan.walls.map(({ start, end }) =>
-        [start.x, start.y, end.x, end.y].map((v) => Math.round(v / scale)));
+      const ms = performance.now() - t0;
+      return { ms, walls: plan.walls.map(({ start, end }) =>
+        [start.x, start.y, end.x, end.y].map((v) => Math.round(v / scale))) };
     }, data);
     const recall = coverage(reference, walls);
     const precision = coverage(walls, reference);
-    console.log(`${name}  coverage ${recall.toFixed(1)}%  precision ${precision.toFixed(1)}%`);
+    console.log(`${name}  coverage ${recall.toFixed(1)}%  precision ${precision.toFixed(1)}%  ${(ms / 1000).toFixed(1)} s at 4x CPU`);
     if (recall < minimum[i][0] || precision < minimum[i][1]) process.exitCode = 1;
+    if (ms > MAX_MS) { console.log(`FAIL  ${name} took ${(ms / 1000).toFixed(1)} s at 4x CPU (limit 15 s)`); process.exitCode = 1; }
   }
 } finally {
   await browser.close();
