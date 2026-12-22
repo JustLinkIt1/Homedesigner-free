@@ -227,7 +227,8 @@ function RasterContent({
   const inside = useCameraInside();
   const rig = daylightRig(sun, !dollhouse && !inside, inside && !dollhouse, !mobile);
   const lawn = useSiteLawn();
-  setPlotHaze(center, radius, inside && !dollhouse && sun.moon === 0);
+  const fromRoom = inside && !dollhouse && sun.moon === 0;
+  setPlotHaze(center, radius, fromRoom);
   const sunDist = radius * 2.5 + 10;
   const sunPos: [number, number, number] = [
     center[0] + sun.dir[0] * sunDist,
@@ -251,7 +252,7 @@ function RasterContent({
           and the live 3D canvas underneath already applies it; a second copy
           double-defines the PCSS functions and fails to compile. */}
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
-      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={new THREE.Color(inside && !dollhouse && sun.moon === 0 ? INDOOR_SKY : sky.hemi).multiplyScalar(rig.hemiSky)} />
+      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={new THREE.Color(fromRoom ? INDOOR_SKY : sky.hemi).multiplyScalar(rig.hemiSky)} />
       <directionalLight
         // Aim at the design, not the world origin (the default target).
         ref={(light: THREE.DirectionalLight | null) => {
@@ -279,7 +280,7 @@ function RasterContent({
       </mesh>
 
       <Treeline center={center} radius={radius} day={sun.day} moon={sun.moon} indoors={inside && !dollhouse} />
-      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile || dollhouse ? 'glass' : 'full'} shade={mobile ? 'full' : 'light'} />
+      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile || dollhouse ? 'glass' : 'full'} shade={mobile ? 'full' : 'light'} fromRoom={fromRoom} />
 
       {!mobile && <EffectComposer ref={composerRef} multisampling={4} enableNormalPass>
         <N8AO aoRadius={0.6} intensity={1.35} distanceFalloff={1} halfRes />

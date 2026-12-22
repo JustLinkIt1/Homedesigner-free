@@ -65,13 +65,17 @@ const FRAGMENT_MAIN = /* glsl */ `
   float room = smoothstep(0.15, 0.45, f.g);
   float open = 1.0;
   float lit = 1.0;
+  bool overhead = !upright && vShadeAt.y > uShade.x + 0.3;
+  // A ceiling looked at from above is the lid of the house: its other side has
+  // nothing to do with the light in the rooms.
+  if (overhead && cameraPosition.y > vShadeAt.y) room = 0.0;
   if (upright) {
     // Only the wall's two long faces turn a corner; the reveal in a doorway or
     // round a window does not.
     if (vShadeFace > 0.5) open -= shadeCrease(d) - shadeCrease(0.5);
     open *= 1.0 - shadeCrease(max(0.0, vShadeAt.y - uShade.x)) * mix(uShadeRoom.y, 1.0, room);
     open *= 1.0 - shadeCrease(max(0.0, uShade.y - vShadeAt.y)) * 1.1 * uShadeRoom.x * room;
-  } else {
+  } else if (!overhead || cameraPosition.y <= vShadeAt.y) {
     open -= shadeCrease(d);
   }
   vec2 day = f.ba * 2.0 - 1.0;
@@ -82,7 +86,7 @@ const FRAGMENT_MAIN = /* glsl */ `
   vec3 daylight = mix(vec3(0.72, 0.7, 0.68), vec3(1.1, 1.1, 1.1), smoothstep(0.0, 0.95, lit));
   if (!upright) {
     // By day the ceiling only gets what comes back up off the floor.
-    daylight *= vShadeAt.y > uShade.x + 0.3 ? mix(1.0, 1.7, uShadeRoom.x) : mix(1.0, 1.02, uShadeRoom.x);
+    daylight *= overhead ? mix(1.0, 1.7, uShadeRoom.x) : mix(1.0, 1.02, uShadeRoom.x);
   } else {
     // Big pale surfaces light each other over and over; furniture does not get
     // that, so it is given to the room itself and the furniture keeps its contrast.

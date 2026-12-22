@@ -7,9 +7,18 @@
 // was cut off. This cuts the lower face away over the rooms.
 import * as THREE from 'three';
 import polygonClipping, { type MultiPolygon, type Ring } from 'polygon-clipping';
-import type { Room } from '../types';
+import { roomCeilingHeights } from './ceilings';
+import type { Room, Wall } from '../types';
 
 const M = 0.01; // cm -> m
+
+/** The indoor rooms whose ceiling is at or under the roof, which starts `eave` cm
+ *  up. A room built taller than the rest has its ceiling above the slab, so the
+ *  slab's lower face is what closes it and has to stay. */
+export function roomsUnderRoof(rooms: Room[], walls: Wall[], eave: number): Room[] {
+  const heights = roomCeilingHeights(rooms, walls);
+  return rooms.filter((r) => !r.outdoor && (heights.get(r.id) ?? 0) <= eave + 2);
+}
 
 /** `trim` (metres, y up) with its level and sloping faces removed over the
  *  indoor rooms (plan cm). Upright faces, the fascia, are kept as they are.

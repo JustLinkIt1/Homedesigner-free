@@ -52,7 +52,7 @@ const b64 = await page.evaluate(async () => {
   for (const s of storeys) {
     s.traverse((o) => {
       // Tap targets hide via material.visible, which GLTFExporter ignores.
-      if (o.isMesh && [].concat(o.material).every((m) => m.visible === false)) o.visible = false;
+      if (o.isMesh && [].concat(o.material).every((m) => m.visible === false || m.colorWrite === false)) o.visible = false;
       // Undo the dollhouse fade so every wall exports solid.
       const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
       for (const m of mats) if (m.opacity < 1 && m.userData?.fade !== false) { m.opacity = 1; m.transparent = false; }

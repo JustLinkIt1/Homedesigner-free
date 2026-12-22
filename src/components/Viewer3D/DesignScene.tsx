@@ -31,7 +31,8 @@ import { outdoorGroundTint } from './daylightRig';
 import { sunModel } from '../../lib/sun';
 import { LAWN_GREEN, sceneTexture } from '../../lib/sceneTextures';
 import { sameItems } from '../../lib/roomField';
-import { cutOverRooms } from '../../lib/roofUnderside';
+import { cutOverRooms, roomsUnderRoof } from '../../lib/roofUnderside';
+import { SITE_GAIN } from './plotHaze';
 import Flues from './Flues';
 import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, nightGlassMaterial, setWindowGlow } from './reflections';
 import { useNightGlow } from './ExteriorLights';
@@ -1374,16 +1375,26 @@ function explainCeiling() {
   });
 }
 
+/** Keeps the sun out of a room with no roof over it: only its shadow is seen. It
+ *  lies just over the ceiling: any lower, and a line of sun gets in along the
+ *  top of the walls. The ceiling takes no shadows itself, or it would lie in
+ *  this one seen from above; from below the sun never reaches it. */
+const UNSEEN = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide });
+const CASTS = tierCaps(activeTier()).shadows;
+
 /** Flat ceiling over a room at the given height (m), shown when not in dollhouse. */
 function CeilingMesh({ room, height, interactive }: { room: Room; height: number; interactive: boolean }) {
+  // The path tracer has no unseen materials (and no room shade): it gets the ceiling alone.
+  const casts = !!useContext(RoomShadeContext) && CASTS;
   const shade = useRoomShadeProps();
   const geometry = useMemo(() => new THREE.ShapeGeometry(roomShape(room)), [room.points]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
+    <>
+    {casts && <mesh name="ceiling-shadow" geometry={geometry} material={UNSEEN} rotation={[Math.PI / 2, 0, 0]} position={[0, height + 0.05, 0]} castShadow raycast={() => null} />}
     <mesh
       geometry={geometry}
       rotation={[Math.PI / 2, 0, 0]}
       position={[0, height, 0]}
-      receiveShadow
       onClick={interactive ? (e) => {
         if (e.delta > 4) return; // the end of an orbit drag, not a tap
         // Seen from inside the room it is just the ceiling overhead, and while
@@ -1398,6 +1409,7 @@ function CeilingMesh({ room, height, interactive }: { room: Room; height: number
     >
       <meshStandardMaterial color="#f4f1ea" roughness={0.95} metalness={0} side={THREE.DoubleSide} {...shade} />
     </mesh>
+    </>
   );
 }
 
@@ -1628,10 +1640,10 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
     if (!built) return null;
     const split = built.parts ? { top: built.parts.covering, trim: built.parts.trim } : splitRoof(built.geometry);
     // Indoors the ceiling is what you see, not the roof's lower face under it.
-    const trim = cutOverRooms(split.trim, rooms);
+    const trim = cutOverRooms(split.trim, roomsUnderRoof(rooms, walls, eaveY / M));
     if (trim !== split.trim) split.trim.dispose();
     return { top: split.top, trim };
-  }, [built, rooms]);
+  }, [built, rooms, walls, eaveY]);
   useEffect(() => () => {
     built?.geometry.dispose();
     built?.infill?.dispose();
@@ -1942,6 +1954,7 @@ function FloorContent({
   useRenderModels,
   stairCut,
   shadeMode,
+  fromRoom,
   ground,
   below,
 }: {
@@ -1975,6 +1988,8 @@ function FloorContent({
   useRenderModels: boolean;
   stairCut: 'planes' | 'geometry';
   shadeMode: RoomShadeMode;
+  /** By day, seen from inside a closed room (plotHaze.ts). */
+  fromRoom: boolean;
   /** The lowest storey: its outside walls stand on the ground. */
   ground: boolean;
   /** The storey this one stands on: its floor slab is that storey's ceiling. */
@@ -1986,7 +2001,8 @@ function FloorContent({
   const select = useDesign((s) => s.select);
   const polished = useMemo(() => polishedFloors(geom.rooms, stairsBelow), [geom.rooms, stairsBelow]);
   const sunTime = useDesign((s) => s.sunTime);
-  const groundTint = useMemo(() => outdoorGroundTint(sunModel(sunTime)), [sunTime]);
+  // What the user drew outside is as bright through a window as the site round it.
+  const groundTint = useMemo(() => outdoorGroundTint(sunModel(sunTime)).multiplyScalar(fromRoom ? SITE_GAIN : 1), [sunTime, fromRoom]);
   const lawns = useMemo(
     () => geom.rooms.filter((r) => r.outdoor && r.points.length >= 3 && FLOOR_BY_ID[r.floorMaterial]?.ground === 'grass').map((r) => r.points),
     [geom.rooms],
@@ -2063,6 +2079,13 @@ function FloorContent({
   // Each room's ceiling sits on that room's own walls, so raising one wall
   // does not lift every ceiling in the house off the rest.
   const roomCeilings = useMemo(() => roomCeilingHeights(geom.rooms, geom.walls), [geom.rooms, geom.walls]);
+  // A room built taller than the rest has the roof running through it: from
+  // inside, the roof's underside is its ceiling.
+  const raised = useMemo(() => {
+    if (!roof || dollhouse) return [];
+    const under = new Set(roomsUnderRoof(geom.rooms, geom.walls, eaveY / M));
+    return geom.rooms.filter((r) => !r.outdoor && r.points.length >= 3 && !under.has(r));
+  }, [roof, dollhouse, geom.rooms, geom.walls, eaveY]);
   // Ceiling lights hang from the ceiling of the room they are in.
   const fixtureCeilings = useMemo(() => {
     const m = new Map<string, number>();
@@ -2149,6 +2172,9 @@ function FloorContent({
         <WingRoof key={`wing-${r.id}`} room={r} top={riseTo * M + 0.1} />
       ))}
       {/* Seen from inside it is a ceiling like the room's next door. */}
+      {raised.map((r) => (
+        <CeilingMesh key={`raised-ceil-${r.id}`} room={r} height={eaveY - 0.006} interactive={false} />
+      ))}
       {riseTo != null && openWings.map((r) => (
         <CeilingMesh key={`wing-ceil-${r.id}`} room={r} height={riseTo * M - SLAB_T} interactive={false} />
       ))}
@@ -2256,6 +2282,7 @@ export default function DesignScene({
   reflections = 'glass',
   transmission = true,
   shade = 'off',
+  fromRoom = false,
 }: {
   interactive?: boolean;
   dollhouse?: boolean;
@@ -2277,6 +2304,8 @@ export default function DesignScene({
    *  nothing else shades the corners, 'light' beside the composer's AO, 'off'
    *  for the path tracer, which works both out for itself. */
   shade?: RoomShadeMode;
+  /** By day, seen from inside a closed room: the garden looks brighter. */
+  fromRoom?: boolean;
 }) {
   const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full', transmission }), [reflections, transmission]);
   // Subscribe once for the entire scene so a cached/fetched cloud manifest can
@@ -2419,6 +2448,7 @@ export default function DesignScene({
             useRenderModels={useRenderModels}
             stairCut={stairCut}
             shadeMode={shade}
+            fromRoom={fromRoom}
             ground={f.elevation <= groundElevation}
             below={belowByFloor.get(f.id)}
           />

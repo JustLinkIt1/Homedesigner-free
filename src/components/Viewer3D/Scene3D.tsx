@@ -1248,10 +1248,11 @@ export default function Scene3D({ onEditSelection, onRender }: {
   const outdoors = !dollhouse && !walkMode && !cameraInside;
   // Walking always has the ceilings on, whatever the Dollhouse switch says.
   const enclosed = cameraInside && (walkMode || !dollhouse);
-  setPlotHaze(center, radius, enclosed && sun.moon === 0);
+  const fromRoom = enclosed && sun.moon === 0;
+  setPlotHaze(center, radius, fromRoom);
   const rig = useMemo(() => daylightRig(sun, outdoors, enclosed, SHADOWED), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors, enclosed]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const hemiSky = useMemo(() => new THREE.Color(enclosed && sun.moon === 0 ? INDOOR_SKY : sky.hemi).multiplyScalar(rig.hemiSky), [enclosed, sun.moon, sky.hemi, rig.hemiSky]);
+  const hemiSky = useMemo(() => new THREE.Color(fromRoom ? INDOOR_SKY : sky.hemi).multiplyScalar(rig.hemiSky), [fromRoom, sky.hemi, rig.hemiSky]);
 
   // Touch input state shared between the HTML overlay and the in-Canvas controller.
   const moveRef = useRef({ x: 0, y: 0 });
@@ -1667,6 +1668,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
         dollhouseInstant={CAP_CONTINUOUS_FPS && lowPower}
         transmission={!noPost}
         shade={noPost ? 'full' : 'light'}
+        fromRoom={fromRoom}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
         // The floor mirror needs a ceiling over it. In the cut-away view there is
         // none, so polished floors mirrored the open sky: seen from low down they

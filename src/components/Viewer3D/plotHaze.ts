@@ -14,10 +14,13 @@ const uniforms = {
   uSiteGain: { value: 1 },
 };
 
+/** How much brighter the site is drawn when it is seen from a room. */
+export const SITE_GAIN = 1.75;
+
 /** `fromRoom`: by day an eye (or a camera) set for a room finds the garden
  *  through the window much brighter than it does standing out in it. */
 export function setPlotHaze(center: readonly number[], radius: number, fromRoom = false): void {
-  uniforms.uSiteGain.value = fromRoom ? 1.75 : 1;
+  uniforms.uSiteGain.value = fromRoom ? SITE_GAIN : 1;
   uniforms.uPlot.value.set(center[0], center[2], radius * 1.5 + 5, radius * 5 + 26);
 }
 
