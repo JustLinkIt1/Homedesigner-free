@@ -318,6 +318,18 @@ export interface ProPurchaseOpts {
    * repeat followed and the number of tries. Measurement only (the
    * billing_retry_ok event); it says nothing about what happened on the sheet. */
   onRetryOk?: (retriedAfter: unknown, tries: number) => void;
+  /** HD 12314, every provider: called at most once, the moment the store
+   * reports this purchase complete (Play PURCHASED, the web checkout's Pro
+   * entitlement, an App Store purchased transaction), before the app's own
+   * server check. Starts the pro_shown_after_purchase clock (src/lib/proShown.ts).
+   * Carries nothing. Must never change how the purchase ends. */
+  onPurchased?: () => void;
+}
+
+/** Call `opts.onPurchased`; a callback that throws must never change how the
+ * purchase ends. */
+function notePurchased(opts: ProPurchaseOpts): void {
+  try { opts.onPurchased?.(); } catch { /* measurement only */ }
 }
 
 export interface ProProvider {
@@ -1038,6 +1050,7 @@ class DirectPlayProvider implements ProProvider {
       await PlayBilling.resetPurchaseFlow().catch(() => {});
       const owned = await this.owned().catch(() => []);
       if (owned.length > 0) {
+        notePurchased(opts);
         await this.verifyOwned(owned);
         return true;
       }
@@ -1057,6 +1070,7 @@ class DirectPlayProvider implements ProProvider {
       throw codedError('Payment is pending in Google Play. Pro will unlock when payment completes.', 'PURCHASE_PENDING');
     }
     if (!isCompletedProPurchase(purchase)) return false;
+    notePurchased(opts);
     await this.verifyOwned([purchase]);
     return true;
   }
@@ -1251,7 +1265,7 @@ export class WebRevenueCatProvider implements ProProvider {
     return loadSignedOutWebPlans();
   }
 
-  async purchase(planID?: ProPlanID): Promise<boolean> {
+  async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
     // Keep older/unconfigured deployments useful until the Web Billing
     // provider and public key are enabled in RevenueCat.
     if (!isWebBillingConfigured()) {
@@ -1290,7 +1304,10 @@ export class WebRevenueCatProvider implements ProProvider {
       throw err;
     }
     const paid = hasProEntitlement(result.customerInfo);
-    if (paid) trackProCheckout('paid');
+    if (paid) {
+      notePurchased(opts);
+      trackProCheckout('paid');
+    }
     return paid;
   }
 
@@ -1426,7 +1443,10 @@ class AppleStoreProvider implements ProProvider {
       opts.onSheet?.();
       if (!(error instanceof Error) || error.message !== PURCHASE_TIMEOUT) throw error;
       const owned = await this.owned().catch(() => []);
-      if (owned.length > 0) return true;
+      if (owned.length > 0) {
+        notePurchased(opts);
+        return true;
+      }
       throw codedError("The App Store didn't answer. You were not charged; if that is wrong, tap Restore purchase.", 'PURCHASE_TIMEOUT');
     }
     opts.onSheet?.();
@@ -1435,6 +1455,7 @@ class AppleStoreProvider implements ProProvider {
     }
     if (result.status !== 'purchased' || !isOwnedPro(result.transaction)) return false;
     const transaction = result.transaction;
+    notePurchased(opts);
     await this.verifyOwned([transaction]);
     await AppStoreBilling.finish({ transactionId: transaction.transactionId }).catch(() => {});
     return true;

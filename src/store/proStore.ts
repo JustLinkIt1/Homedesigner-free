@@ -11,6 +11,7 @@ import {
 import { toast, useConfirm } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { billingErrorDetail, billingRetryOkDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
+import { notePurchaseFinished, noteProShown } from '../lib/proShown';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -390,8 +391,13 @@ export const useProStore = create<ProState>((set, get) => ({
           const rescued = billingRetryOkDetail(retriedAfter, tries);
           if (rescued) trackProWallAction(rescued);
         },
+        // The store reported the purchase complete (HD 12314): start the
+        // pro_shown_after_purchase clock, before the server check.
+        onPurchased: () => notePurchaseFinished(get().isPro),
       });
       if (ok) {
+        // A provider that did not call onPurchased: start it now (a no-op if it did).
+        notePurchaseFinished(get().isPro);
         // `settleStranded` may already have found this purchase on resume and
         // announced it. Setting the flag again is harmless; congratulating the
         // user twice for one payment is not.
@@ -497,3 +503,10 @@ export const useProStore = create<ProState>((set, get) => ({
     set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null });
   },
 }));
+
+// HD 12314: the first isPro false -> true flip after a completed purchase is
+// when Pro shows (the "Pro unlocked" toast and the closed wall come with the
+// same set()). noteProShown does nothing unless a purchase started the clock.
+useProStore.subscribe((state, prev) => {
+  if (state.isPro && !prev.isPro) noteProShown();
+});

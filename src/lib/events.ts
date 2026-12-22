@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of sixteen fixed event names with a short slug. What is NEVER used: the
+// and one of seventeen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -17,7 +17,14 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap';
+  | 'pro_buy_tap' | 'pro_shown_after_purchase';
+
+// `pro_shown_after_purchase` (HD 12314): how long after the store reported a
+// completed Pro purchase the app first showed Pro (the isPro flip, with the
+// app in view), as `<platform>:<bucket>`; `<platform>:never` when Pro had not
+// shown 120 s after the purchase and the app was still running. At most once
+// per app session (src/lib/proShown.ts). Never an order id, product, plan,
+// price, amount or any id of the user.
 
 // `pro_buy_tap` (HD 12314, web only): a Buy / Continue tap on the web Pro wall,
 // with the wall it came from (as pro_wall_shown names it; an unknown wall is
@@ -181,6 +188,32 @@ export const PRO_WALL_FROM = [
 ] as const;
 /** The only details `pro_buy_tap` may carry: the wall, or `other`. */
 export const PRO_BUY_TAP_DETAILS: readonly string[] = [...PRO_WALL_FROM, 'other'];
+/** `pro_shown_after_purchase` platforms: the Android app (Play), the web app,
+ * the iOS app (App Store). */
+export const PRO_SHOWN_PLATFORMS = ['android', 'web', 'ios'] as const;
+export type ProShownPlatform = (typeof PRO_SHOWN_PLATFORMS)[number];
+/** Seconds from the completed purchase to Pro on screen, in buckets, and
+ * `never` (not within PRO_SHOWN_NEVER_MS). Never the raw number. */
+export const PRO_SHOWN_BUCKETS = ['s0-2', 's3-5', 's6-10', 's11-30', 's31-120', 's120plus', 'never'] as const;
+export type ProShownBucket = (typeof PRO_SHOWN_BUCKETS)[number];
+/** Pro not on screen this long after the purchase: `<platform>:never`. */
+export const PRO_SHOWN_NEVER_MS = 120_000;
+/** The only details `pro_shown_after_purchase` may carry: `<platform>:<bucket>`. */
+export const PRO_SHOWN_DETAILS: readonly string[] = PRO_SHOWN_PLATFORMS.flatMap(
+  (platform) => PRO_SHOWN_BUCKETS.map((bucket) => `${platform}:${bucket}`),
+);
+/** The bucket for `ms` milliseconds (whole seconds, rounded down): 0-2, 3-5,
+ * 6-10, 11-30, 31-120, then more than 120. A negative or broken time (the clock
+ * moved, or Pro was already on screen) counts as 0. */
+export function proShownBucket(ms: number): Exclude<ProShownBucket, 'never'> {
+  const s = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  if (s <= 2) return 's0-2';
+  if (s <= 5) return 's3-5';
+  if (s <= 10) return 's6-10';
+  if (s <= 30) return 's11-30';
+  if (s <= 120) return 's31-120';
+  return 's120plus';
+}
 /** The walls that offer the free "Replace my current project" exit (part 59). */
 export const PRO_WALL_REPLACE_FROM = ['projects:new', 'projects:import'] as const;
 export type ProWallReplaceFrom = (typeof PRO_WALL_REPLACE_FROM)[number];
@@ -521,6 +554,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
     // And for pro_buy_tap (12314): only the wall slug.
     if (event === 'pro_buy_tap' && !PRO_BUY_TAP_DETAILS.includes(detail ?? '')) return;
+    // And for pro_shown_after_purchase (12314): only <platform>:<bucket>, never a time, order or product.
+    if (event === 'pro_shown_after_purchase' && !PRO_SHOWN_DETAILS.includes(detail ?? '')) return;
     // And for ai_chat_opened: only where the plan chat was opened from.
     if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
     // And for ai_points: only <short|packs_open|pack_tap>:<dialog>.
@@ -575,6 +610,13 @@ export function trackProWallBuyTap(from: string): void {
 export function trackProBuyTap(from: string): void {
   if (Capacitor.isNativePlatform()) return;
   trackEvent('pro_buy_tap', proWallSlug(from));
+}
+
+/** Pro first showed `ms` after a completed purchase on `platform`, or (`ms`
+ * null) had not shown PRO_SHOWN_NEVER_MS after it. Web, Android and iOS. At
+ * most one per app session, whichever comes first (src/lib/proShown.ts). */
+export function trackProShownAfterPurchase(platform: ProShownPlatform, ms: number | null): void {
+  trackEvent('pro_shown_after_purchase', `${platform}:${ms === null ? 'never' : proShownBucket(ms)}`, { once: true });
 }
 
 /** The buy tap on the Pro wall `from` reached the Google Play purchase sheet

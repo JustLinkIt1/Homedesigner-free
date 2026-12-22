@@ -23,7 +23,7 @@ globalThis.localStorage = {
   removeItem: (k) => { store.delete(k); },
 };
 const listeners = {};
-globalThis.document = { visibilityState: 'visible', addEventListener: (n, f) => { listeners[n] = f; } };
+globalThis.document = { visibilityState: 'visible', addEventListener: (n, f) => { listeners[n] = f; }, removeEventListener: (n, f) => { if (listeners[n] === f) delete listeners[n]; } };
 globalThis.window = { setTimeout, clearTimeout, addEventListener: () => {} };
 const sent = [];
 let online = true;
@@ -525,7 +525,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
   // 1.22.85: the provider's onSheet sends sheet:<same wall as buy_tap>, also for a resumed checkout (a real sheet).
   // 1.23.11: onRetrying (the "Connecting to Google Play…" label) follows it and sends nothing.
-  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*(\/\/[^\n]*\s*)?onRetrying: \(\) => \{ if \(get\(\)\.busy\) set\(\{ connecting: true \}\); \},\s*(\/\/[^\n]*\s*)?onRetryOk: \(retriedAfter, tries\) => \{\s*const rescued = billingRetryOkDetail\(retriedAfter, tries\);\s*if \(rescued\) trackProWallAction\(rescued\);\s*\},\s*\}\)/.test(body)
+  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*(\/\/[^\n]*\s*)?onRetrying: \(\) => \{ if \(get\(\)\.busy\) set\(\{ connecting: true \}\); \},\s*(\/\/[^\n]*\s*)?onRetryOk: \(retriedAfter, tries\) => \{\s*const rescued = billingRetryOkDetail\(retriedAfter, tries\);\s*if \(rescued\) trackProWallAction\(rescued\);\s*\},\s*(\/\/[^\n]*\s*)*onPurchased: \(\) => notePurchaseFinished\(get\(\)\.isPro\),\s*\}\)/.test(body)
     && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
   check(body.split('billingErrorDetail(').length === 2 && body.split('billingRetryOkDetail(').length === 2,
@@ -559,5 +559,102 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
   check(modal.includes("const wallFrom = upsellTrigger ?? upsellFeature ?? 'direct';") && modal.split('trackProBuyTap(wallFrom)').length === 3,
     'the wall sends pro_buy_tap from its two buy buttons, with the wall pro_wall_shown names');
+}
+// HD 12314: pro_shown_after_purchase, seconds from a completed purchase to Pro on screen, bucketed.
+{
+  const { PRO_SHOWN_DETAILS, PRO_SHOWN_PLATFORMS, PRO_SHOWN_BUCKETS, PRO_SHOWN_NEVER_MS, proShownBucket, trackProShownAfterPurchase } = mod;
+  check(PRO_SHOWN_PLATFORMS.join() === 'android,web,ios' && PRO_SHOWN_BUCKETS.join() === 's0-2,s3-5,s6-10,s11-30,s31-120,s120plus,never', 'pro_shown platforms and buckets');
+  check(PRO_SHOWN_DETAILS.length === 21 && PRO_SHOWN_DETAILS.every((d) => /^(android|web|ios):(s0-2|s3-5|s6-10|s11-30|s31-120|s120plus|never)$/.test(d)), 'pro_shown_after_purchase details are the 21 platform:bucket slugs');
+  check(PRO_SHOWN_NEVER_MS === 120_000, 'never after 120 s');
+  const cases = [[0, 's0-2'], [2999, 's0-2'], [3000, 's3-5'], [5999, 's3-5'], [6000, 's6-10'], [10_999, 's6-10'], [11_000, 's11-30'], [30_999, 's11-30'],
+    [31_000, 's31-120'], [120_999, 's31-120'], [121_000, 's120plus'], [3_600_000, 's120plus'], [-5000, 's0-2'], [NaN, 's0-2'], [Infinity, 's0-2']];
+  check(cases.every(([ms, b]) => proShownBucket(ms) === b), 'bucket edges: whole seconds 0-2, 3-5, 6-10, 11-30, 31-120, then 120plus; a negative or broken time is s0-2');
+  check(PRO_SHOWN_DETAILS.every((d) => d === d.toLowerCase()), 'details survive the lowercase slug unchanged');
+  sent.length = 0;
+  trackEvent('pro_shown_after_purchase', 'android:7');
+  trackEvent('pro_shown_after_purchase', '7432');
+  trackEvent('pro_shown_after_purchase', 'android:s0-2:lifetime');
+  trackEvent('pro_shown_after_purchase');
+  trackProShownAfterPurchase('android', 4200);
+  trackProShownAfterPurchase('web', null);
+  for (let i = 0; i < 3; i++) await flush();
+  const got = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_shown_after_purchase');
+  check(got.map((e) => e.detail).join() === 'android:s3-5', 'pro_shown_after_purchase: only allowlisted slugs, never a raw time; once per app session');
+  check(got.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_shown_after_purchase event is only { event, detail }');
+  const ev = readFileSync('src/lib/events.ts', 'utf8');
+  check(/'pro_buy_tap' \| 'pro_shown_after_purchase';/.test(ev) && /one of seventeen fixed event names/.test(ev), 'seventeen client event names');
+  check(/trackEvent\('pro_shown_after_purchase', `\$\{platform\}:\$\{ms === null \? 'never' : proShownBucket\(ms\)\}`, \{ once: true \}\);/.test(ev), 'one pro_shown_after_purchase per app session');
+  // The worker copy in this worktree accepts exactly these details.
+  const ts = (await import('typescript')).default;
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  const wfile = join(dir, 'worker-hd-events-shown.mjs');
+  writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
+  const worker = await import(pathToFileURL(wfile).href);
+  check(worker.HD_EVENT_NAMES.size === 17 && worker.HD_EVENT_NAMES.has('pro_shown_after_purchase')
+    && [...worker.HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...PRO_SHOWN_DETAILS].sort().join(), 'the worker allows exactly the client pro_shown_after_purchase details (17 names)');
+
+  // src/lib/proShown.ts, each scenario on a fresh copy (one event per app session).
+  const shownEntry = join(root, '.proshown-entry.tmp.ts');
+  writeFileSync(shownEntry, `export * from '${rootImport}/src/lib/proShown.ts';\nexport { flush } from '${rootImport}/src/lib/events.ts';`);
+  let copies = 0;
+  const fresh = async () => {
+    const o = join(dir, `proshown-${copies++}.mjs`);
+    await build({ entryPoints: [shownEntry], bundle: true, format: 'esm', platform: 'node', outfile: o, logLevel: 'error',
+      define: { 'import.meta.env.VITE_CLOUD_SYNC_URL': '"https://sync.example.test/"', __APP_VERSION__: '"1.23.0"' } });
+    return import(pathToFileURL(o).href);
+  };
+  const realNow = Date.now;
+  const realSetTimeout = globalThis.setTimeout;
+  let clock = 1_000_000;
+  let timers = [];
+  const startWatch = (m, ...args) => {
+    globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+    try { m.notePurchaseFinished(...args); } finally { globalThis.setTimeout = realSetTimeout; }
+  };
+  const run = async (scenario) => {
+    const m = await fresh();
+    timers = [];
+    sent.length = 0;
+    Date.now = () => clock;
+    try { await scenario(m); } finally { Date.now = realNow; }
+    for (let i = 0; i < 3; i++) await m.flush();
+    return sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_shown_after_purchase').map((e) => e.detail).join();
+  };
+  try {
+    check(await run(async (m) => { check(m.proShownPlatform() === 'web', 'node (not native) is the web platform'); startWatch(m, false); clock += 4_000; m.noteProShown(); clock += 200_000; m.noteProShown(); timers.forEach((t) => t.fn()); }) === 'web:s3-5',
+      'purchase done, Pro shows 4 s later: web:s3-5, once; the never timer then sends nothing');
+    check(timers.length === 1 && timers[0].ms === 120_000, 'one never timer, at 120 s');
+    check(await run(async (m) => { startWatch(m, false, 'android'); clock += 120_000; timers.forEach((t) => t.fn()); m.noteProShown(); }) === 'android:never',
+      'Pro never shown in 120 s: android:never at the timer, and a later flip sends nothing more');
+    check(await run(async (m) => { m.noteProShown(); clock += 1000; m.noteProShown(); }) === '', 'an isPro flip with no completed purchase (startup cache, restore, promo code) sends nothing');
+    check(await run(async (m) => { startWatch(m, true, 'ios'); clock += 5_000; m.noteProShown(); }) === 'ios:s0-2', 'Pro already on screen when the purchase reports complete (a resume found it first): s0-2');
+    check(await run(async (m) => {
+      startWatch(m, false, 'android'); clock += 1_000; document.visibilityState = 'hidden'; m.noteProShown();
+      clock += 11_000; document.visibilityState = 'visible'; listeners.visibilitychange?.();
+    }) === 'android:s11-30' && !listeners.visibilitychange, 'isPro flipped while the app was in the background: counted when it is back in view (12 s), listener removed');
+    check(await run(async (m) => {
+      startWatch(m, false, 'android'); clock += 2_000; m.noteProShown(); startWatch(m, false, 'android'); clock += 50_000; m.noteProShown(); timers.forEach((t) => t.fn());
+    }) === 'android:s0-2', 'a second purchase in the same session sends nothing more');
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    document.visibilityState = 'visible';
+    rmSync(shownEntry, { force: true });
+  }
+
+  // Wiring: the store starts the clock when the store reports the purchase, and every isPro flip ends it.
+  const ps = readFileSync('src/store/proStore.ts', 'utf8');
+  const pbody = ps.slice(ps.indexOf('purchase: async (planID, opts = {}) => {'), ps.indexOf('restore: async () => {'));
+  check(/onPurchased: \(\) => notePurchaseFinished\(get\(\)\.isPro\),/.test(pbody), 'proStore.purchase hands the provider onPurchased');
+  check(/if \(ok\) \{\s*(\/\/[^\n]*\s*)*notePurchaseFinished\(get\(\)\.isPro\);\s*(\/\/[^\n]*\s*)*const alreadyKnown = get\(\)\.isPro;\s*set\(\{ isPro: true/.test(pbody), 'a provider that resolved true without onPurchased still starts the clock, before isPro flips');
+  check(/useProStore\.subscribe\(\(state, prev\) => \{\s*if \(state\.isPro && !prev\.isPro\) noteProShown\(\);\s*\}\);/.test(ps), 'every isPro false -> true flip reports Pro shown');
+  check(ps.split('notePurchaseFinished(').length === 3 && ps.split('noteProShown(').length === 2, 'no other start or end');
+  const pro = readFileSync('src/lib/pro.ts', 'utf8');
+  check(pro.split('notePurchased(opts);').length === 6, 'five purchase-complete points call onPurchased: Play (sheet, timeout found it), web (paid), App Store (purchased, timeout found it)');
+  check(/if \(!isCompletedProPurchase\(purchase\)\) return false;\s*notePurchased\(opts\);\s*await this\.verifyOwned\(\[purchase\]\);/.test(pro), 'Play: the clock starts at PURCHASED, before the server check');
+  check(/if \(paid\) \{\s*notePurchased\(opts\);\s*trackProCheckout\('paid'\);/.test(pro), 'web: the clock starts with the paid step');
+  check(/const transaction = result\.transaction;\s*notePurchased\(opts\);\s*await this\.verifyOwned\(\[transaction\]\);/.test(pro), 'App Store: the clock starts at purchased, before the server check');
+  check(/function notePurchased\(opts: ProPurchaseOpts\): void \{\s*try \{ opts\.onPurchased\?\.\(\); \} catch/.test(pro), 'a throwing onPurchased cannot change how the purchase ends');
+  const shownSrc = readFileSync('src/lib/proShown.ts', 'utf8');
+  check(!/localStorage|Preferences|sessionStorage/.test(shownSrc), 'nothing is kept across launches, so a relaunch cannot send it again');
 }
 console.log(`events: ${checks} checks passed`);
