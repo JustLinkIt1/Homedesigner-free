@@ -86,5 +86,17 @@ check('no other app version is baked into the entry chunk', strays.size === 0,
 const glbs = files.filter((f) => /^base\/assets\/public\/models\/.+\.glb$/.test(f)).length;
 check('bundled models are present', glbs > 0, `${glbs} .glb`);
 
+// --- the upload signature ----------------------------------------------------
+// Play refuses an unsigned bundle ("All uploaded bundles must be signed"), and
+// Gradle builds one without a word when android/keystore.properties is missing,
+// as it is in a fresh git worktree. That is how the gated 12312 and 12313 AABs
+// went unsigned (22 Dec 2026), caught only by Play's refusal at upload.
+// jarsigner leaves MANIFEST.MF, a .SF and a signature block in META-INF/.
+const signatureBlocks = files.filter((f) => /^META-INF\/[^/]+\.(RSA|DSA|EC)$/i.test(f));
+const signatureFiles = files.filter((f) => /^META-INF\/[^/]+\.SF$/i.test(f));
+check('the AAB carries an upload signature',
+  signatureBlocks.length > 0 && signatureFiles.length > 0 && files.includes('META-INF/MANIFEST.MF'),
+  'no jarsigner signature in META-INF/ (android/keystore.properties missing?)');
+
 console.log(fails ? `\nAAB: ${fails} FAILED` : `\nAAB: all green (${expected} / ${expectedCode})`);
 process.exit(fails ? 1 : 0);
