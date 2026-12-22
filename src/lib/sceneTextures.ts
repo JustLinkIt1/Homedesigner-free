@@ -28,6 +28,14 @@ export function onSceneTexture(f: () => void): () => void {
   listeners.add(f);
   return () => { listeners.delete(f); };
 }
+export const announceTexture = () => listeners.forEach((f) => f());
+
+/** The photographed lawn's own green, for grass that has to match it. */
+export const LAWN_GREEN = '#6f794a';
+
+/** A picture that fails on a patchy connection is asked for again, a little
+ *  later each time, instead of leaving a flat lawn until the page is reloaded. */
+const RETRY_MS = [2000, 6000, 15000, 40000];
 
 export const sceneTextureUrl = (name: SceneTexture) => `${import.meta.env.BASE_URL}textures/scene_${name}.webp`;
 
@@ -47,11 +55,15 @@ export function sceneTexture(name: SceneTexture, use: string, repeatX: number, r
     t.colorSpace = THREE.SRGBColorSpace;
     t.needsUpdate = true;
     const img = new Image();
+    let tries = 0;
+    img.onerror = () => {
+      if (tries < RETRY_MS.length) setTimeout(() => { img.src = `${sceneTextureUrl(name)}?retry=${tries}`; }, RETRY_MS[tries++]);
+    };
     img.onload = () => {
       t.dispose(); // the GPU copy is one pixel; its size cannot change in place
       t.image = img;
       t.needsUpdate = true;
-      listeners.forEach((f) => f());
+      announceTexture();
     };
     img.src = sceneTextureUrl(name);
     cache.set(key, (tex = t));

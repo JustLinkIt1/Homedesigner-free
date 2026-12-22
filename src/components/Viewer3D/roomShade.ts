@@ -154,7 +154,8 @@ export function useRoomShade(geom: FloorGeom | undefined, opts: {
     return t;
   }, [field]);
   useEffect(() => () => texture?.dispose(), [texture]);
-  // One set of uniforms for the storey's lifetime, so an edit never recompiles.
+  // One set of uniforms for the storey's lifetime, so an edit never recompiles:
+  // not even the one that takes the last wall away or draws the first.
   const { props, uniforms } = useMemo(() => {
     const u: ShadeUniforms = {
       uShadeMap: { value: new THREE.Texture() },
@@ -165,7 +166,12 @@ export function useRoomShade(geom: FloorGeom | undefined, opts: {
     return { uniforms: u, props: shadeProps(u) };
   }, []);
   const shade = useMemo(() => ({ props, field }), [props, field]);
-  if (!field || !texture) return null;
+  if (mode === 'off' || !geom) return null;
+  if (!field || !texture) {
+    uniforms.uShade.value.set(0, 0, 0, 0);
+    uniforms.uShadeRoom.value.set(0, 0);
+    return shade;
+  }
   uniforms.uShadeMap.value = texture;
   uniforms.uShadeRect.value.set(field.x, field.z, 1 / field.w, 1 / field.d);
   // With the roof off the sky lights the room from above and evens it out.

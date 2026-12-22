@@ -91,8 +91,19 @@ const PAVED_M = 1.8;
 
 /** A flat slab of ground with a tiling texture at real scale. */
 function Slab({ kind, color, patch, x, z, w, d, top }: { kind: GroundKind; color: string; patch: number; x: number; z: number; w: number; d: number; top: number }) {
+  // Paving is one shared picture: its scale is in the slab's own UVs, so a path
+  // that grows as the plan is edited needs no texture of its own.
+  const geometry = useMemo(() => {
+    const g = new THREE.PlaneGeometry(w, d);
+    if (kind === 'paving') {
+      const uv = g.getAttribute('uv');
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (w / PAVED_M), uv.getY(i) * (d / PAVED_M));
+    }
+    return g;
+  }, [kind, w, d]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
   const map = useMemo(() => {
-    if (kind === 'paving') return sceneTexture('paving', `${w.toFixed(2)}x${d.toFixed(2)}`, w / PAVED_M, d / PAVED_M);
+    if (kind === 'paving') return sceneTexture('paving', 'slab', 1);
     // The cached texture is shared; this slab needs its own repeat.
     const t = getGroundTexture(kind, color, patch).clone();
     t.repeat.set(w / patch, d / patch);
@@ -101,8 +112,7 @@ function Slab({ kind, color, patch, x, z, w, d, top }: { kind: GroundKind; color
   }, [kind, color, patch, w, d]);
   useEffect(() => () => { if (kind !== 'paving') map.dispose(); }, [kind, map]);
   return (
-    <mesh position={[x, top, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={noRay}>
-      <planeGeometry args={[w, d]} />
+    <mesh geometry={geometry} position={[x, top, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={noRay}>
       <meshStandardMaterial map={map} roughness={0.92} {...PLOT_HAZE} />
     </mesh>
   );

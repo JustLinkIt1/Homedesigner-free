@@ -342,6 +342,30 @@ def join(name, parts):
     return o
 
 
+def tuck(parts, side=None, front=None):
+    """Draw bedclothes and cushions in to the catalogue box. The app scales a model until
+    its outline fits the item's footprint, so a duvet hanging 8 cm past the frame made the
+    whole bed 8 % smaller and left a gap at the wall. `side` and `front` are (from, limit)
+    in metres: what lies beyond `from` is closed up evenly so the furthest reaches `limit`.
+    One scale for all the parts, so a throw stays outside the duvet it lies on."""
+    bpy.context.view_layer.update()
+    pts = [p.matrix_world @ v.co for p in parts for v in p.data.vertices]
+    far = max(abs(q.x) for q in pts), max(-q.y for q in pts)
+
+    def close(v, span, most):
+        if not span or v <= span[0] or most <= span[1]:
+            return v
+        return span[0] + (v - span[0]) * (span[1] - span[0]) / (most - span[0])
+    for p in parts:
+        back = p.matrix_world.inverted()
+        for v in p.data.vertices:
+            q = p.matrix_world @ v.co
+            q.x = math.copysign(close(abs(q.x), side, far[0]), q.x)
+            q.y = -close(-q.y, front, far[1])
+            v.co = back @ q
+        p.data.update()
+
+
 def sofa(name, w, d, seats, fabric, leg_mat='oak', arm=0.18, leg_h=0.12, soft=0.05, chaise=None, right_arm=True):
     """Straight sofa, or an L-shape when `chaise` = (width, extra depth)."""
     back_t, base_h, seat_h, arm_h = 0.20, 0.20, 0.16, 0.50
@@ -371,6 +395,7 @@ def sofa(name, w, d, seats, fabric, leg_mat='oak', arm=0.18, leg_h=0.12, soft=0.
         for sx in (-1, 1):
             parts.append(cyl(0.028, leg_h, (cx + sx * (cw / 2 - 0.09), -d / 2 + 0.09), 0, leg_mat))
     x = x_l
+    soft_parts = len(parts)
     for i, sw in enumerate(widths):
         long = chaise and i == seats - 1
         y0 = (-d / 2 if long else y_front) + 0.015
@@ -378,6 +403,7 @@ def sofa(name, w, d, seats, fabric, leg_mat='oak', arm=0.18, leg_h=0.12, soft=0.
         parts.append(seat_cushion((sw - 0.012, sd, seat_h), (x + sw / 2, y0 + sd / 2), seat_z, fabric, seed=i + 1))
         parts.append(cushion((sw + 0.01, 0.25, 0.41), (x + sw / 2, y_seat_back - 0.105), seat_z + seat_h - 0.035, fabric, rot_x=math.radians(-10), plump=1.3, seed=i % 2 + 1, faces=900, chop=0.10))
         x += sw
+    tuck(parts[soft_parts:], side=(w / 2 - 0.07, w / 2 - 0.002), front=(d / 2 - 0.07, d / 2 - 0.002))
     return join(name, parts)
 
 
@@ -501,7 +527,10 @@ def bed(name, w, l, head_h, frame, head, throw, pillows=2, platform=False):
     dl = ml * 0.66
     duvet = drape((mw + 0.34, dl + 0.14), (0, my - ml / 2 + dl / 2 - 0.05), m_top + 0.05, 'linen', base, puff=0.028, seed=3, faces=3600)
     parts.append(duvet)
-    parts.append(drape((mw + 0.40, 0.58), (0, my - ml / 2 + 0.46), m_top + 0.11, throw, base + [duvet], seed=8, faces=1500))
+    cover = drape((mw + 0.40, 0.58), (0, my - ml / 2 + 0.46), m_top + 0.11, throw, base + [duvet], seed=8, faces=1500)
+    parts.append(cover)
+    reach = (w if platform else w + 0.06) / 2 - 0.002
+    tuck([duvet, cover], side=(mw / 2, reach), front=(ml / 2 - my, l / 2 - 0.002))
     pw = min(0.72, (mw - 0.10) / pillows)
     for i in range(pillows):
         px = (i - (pillows - 1) / 2) * (pw + 0.04)
@@ -542,6 +571,7 @@ def accent_chair(name, fabric='sage'):
     parts = legs(0.70, 0.72, 0.16, 'oak', inset=0.11, r=0.02)
     parts.append(box((0.62, 0.62, 0.10), (0, -0.02), 0.16, fabric, 0.03))
     parts.append(seat_cushion((0.50, 0.54, 0.14), (0, -0.075), 0.25, fabric, seed=2))
+    tuck(parts[-1:], front=(0.28, 0.345))
     parts.append(box((0.70, 0.14, 0.54), (0, 0.29), 0.26, fabric, 0.06, rot_x=math.radians(-6), segments=4))
     for sx in (-1, 1):
         parts.append(box((0.11, 0.56, 0.30), (sx * 0.295, -0.04), 0.26, fabric, 0.05, segments=4))

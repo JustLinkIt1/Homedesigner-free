@@ -195,6 +195,17 @@ check(
   offenders.length === 0,
   `${offenders.length} undersized: ${offenders.join(' | ')}`,
 );
+// Beds and sofas stand against a wall. One whose duvet or cushion hangs past its
+// catalogue box is shrunk to fit it, and a gap opens behind the headboard.
+const AGAINST_A_WALL = ['bed_king_upholstered', 'bed_platform_oak', 'bed_single_upholstered', 'sofa', 'sofa_bed', 'sofa_leather', 'sofa_loveseat', 'sofa_sectional_l', 'sofa_three_seat', 'slipcover_sofa', 'accent_chair'];
+const shrunk = AGAINST_A_WALL.flatMap((type) => {
+  const file = MODEL_FILE[type], entry = CATALOG_BY_TYPE[type];
+  if (!file || !entry || !present.has(file)) return [`${type}: no model`];
+  const [x, , z] = worldBox(join(modelsDir, `${file}.glb`));
+  const scale = Math.min(entry.width / 100 / x, entry.depth / 100 / z);
+  return scale < 0.98 ? [`${type} draws at ${(scale * 100).toFixed(1)}%`] : [];
+});
+check('beds and sofas fill their catalogue box', shrunk.length === 0, shrunk.join(' | '));
 // Keeps the backlog honest: a model that has been fixed must leave the list, so
 // it cannot silently regress later under cover of being "known".
 check(

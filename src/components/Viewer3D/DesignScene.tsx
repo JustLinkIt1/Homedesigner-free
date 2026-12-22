@@ -29,7 +29,8 @@ import Furniture3D from './Furniture3D';
 import GrassTufts from './GrassTufts';
 import { outdoorGroundTint } from './daylightRig';
 import { sunModel } from '../../lib/sun';
-import { sceneTexture } from '../../lib/sceneTextures';
+import { LAWN_GREEN, sceneTexture } from '../../lib/sceneTextures';
+import { sameItems } from '../../lib/roomField';
 import { cutOverRooms } from '../../lib/roofUnderside';
 import Flues from './Flues';
 import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, nightGlassMaterial, setWindowGlow } from './reflections';
@@ -323,7 +324,7 @@ function WallMesh({
     trimMats.plinth.dispose();
   }, [trimMats]);
 
-  // Register fade data with the parent's single loop; dispose material on unmount.
+  // Register fade data with the parent's single loop.
   useEffect(() => {
     if (fadeable) {
       register(wall.id, { mat, nx: normal.nx, nz: normal.nz, mx, mz });
@@ -337,14 +338,17 @@ function WallMesh({
         unregister(wall.id);
         unregister(`${wall.id}:cap`);
       }
-      faceMats.forEach((finishMat, i) => {
+      faceMats.forEach((_, i) => {
         if (fadeable) unregister(`${wall.id}:face:${i}`);
-        finishMat.dispose();
       });
-      mat.dispose();
-      capMat.dispose();
     };
   }, [wall.id, mat, capMat, faceMats, normal, mx, mz, fadeable, register, unregister]);
+  // Let go of a material only when it is replaced. Every edit moves the centre
+  // of the plan by a new array, and disposing here with the effect above threw
+  // the walls' shader away and compiled it again each time a chair moved.
+  useEffect(() => () => mat.dispose(), [mat]);
+  useEffect(() => () => capMat.dispose(), [capMat]);
+  useEffect(() => () => faceMats.forEach((m) => m.dispose()), [faceMats]);
 
   return (
     <group
@@ -1555,6 +1559,9 @@ const weathered = (color: string) => {
   return `#${c.lerp(new THREE.Color('#b9a58f'), 0.3 * Math.max(0, Math.min(1, (s - 0.12) / 0.3))).getHexString()}`;
 };
 
+/** The colour the roof is drawn in, and with it a fascia or porch set to match. */
+const roofTone = (roof: Roof) => (roof.covering === 'tile' && !roof.texture ? weathered(roof.color) : roof.color);
+
 function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wall[]; rooms: Room[]; roof: Roof; eaveY: number; aboveWalls?: Wall[]; riseTo?: number }) {
   const built = useMemo(() => {
     // The outlines and the parapet's walls (it stops at any wall on its line
@@ -1601,7 +1608,7 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [infill.texture?.src, infill.texture?.scaleCm]);
 
-  const tone = useMemo(() => (roof.covering === 'tile' ? weathered(roof.color) : roof.color), [roof.covering, roof.color]);
+  const tone = useMemo(() => roofTone(roof), [roof]);
   // Roof UVs are in metres, so repeat maps directly to tiles-per-metre.
   const customSrc = roof.texture?.src;
   const patternM = Math.max(0.05, (roof.texture?.scaleCm ?? roof.coveringScaleCm) * M);
@@ -1652,7 +1659,7 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
   }, [boarded]);
   const boards = useMemo(() => (roof.soffit === 'wood' ? soffitTexture() : null), [roof.soffit]);
   if (!built || !parts) return null;
-  const fasciaColor = roof.fascia === 'roof' ? roof.color : '#f1efea';
+  const fasciaColor = roof.fascia === 'roof' ? tone : '#f1efea';
   return (
     <>
       <mesh geometry={boarded ? boarded.fascia : parts.trim} castShadow receiveShadow>
@@ -1882,9 +1889,41 @@ export function useDesignBounds() {
   }, [floors, floorGeom, isolated]);
 }
 
+/** The storey with the walls, openings and rooms it had before, wherever nothing
+ *  in them changed. Every edit hands out new lists, so without this, turning a
+ *  chair worked out the roof, the bays and the floors under the doors again. */
+function useSteadyPlan(geom: FloorGeom): FloorGeom {
+  const kept = useRef(geom);
+  return useMemo(() => {
+    const was = kept.current;
+    kept.current = {
+      ...geom,
+      walls: sameItems(was.walls, geom.walls) ? was.walls : geom.walls,
+      openings: sameItems(was.openings, geom.openings) ? was.openings : geom.openings,
+      rooms: sameItems(was.rooms, geom.rooms) ? was.rooms : geom.rooms,
+    };
+    return kept.current;
+  }, [geom]);
+}
+
+const SPECK = new THREE.PlaneGeometry(0.01, 0.01);
+/** A see-through wall that is never drawn. The view's shaders are all compiled
+ *  before it opens; without this the faded walls' one was missed, and compiled
+ *  in the first frame instead. */
+function FadedWallProgram({ at }: { at: [number, number, number] }) {
+  const shade = useRoomShadeProps();
+  const material = useMemo(() => {
+    const m = wallMaterial('#ffffff', undefined, shade);
+    m.transparent = true;
+    return m;
+  }, [shade]);
+  useEffect(() => () => material.dispose(), [material]);
+  return <mesh name="faded-wall-program" visible={false} geometry={SPECK} material={material} position={at} receiveShadow />;
+}
+
 /** Walls + floors + furniture for one storey, positioned at its elevation. */
 function FloorContent({
-  geom,
+  geom: latest,
   stairsBelow,
   elevation,
   interactive,
@@ -1941,6 +1980,7 @@ function FloorContent({
   /** The storey this one stands on: its floor slab is that storey's ceiling. */
   below?: { geom: FloorGeom; elevation: number };
 }) {
+  const geom = useSteadyPlan(latest);
   const scope = useContext(RoomScope);
   const selection = useDesign((s) => s.selection);
   const select = useDesign((s) => s.select);
@@ -2102,11 +2142,15 @@ function FloorContent({
         const thickness = roof?.thickness ?? 14;
         // With the fascia in the roof's colour the canopy is the same band
         // carried on: one fascia line and one colour. Otherwise a pale slab.
-        const color = roof?.fascia === 'roof' ? roof.color : undefined;
+        const color = roof?.fascia === 'roof' ? roofTone(roof) : undefined;
         return <CanopyRoof key={`canopy-${r.id}`} room={r} stairs={canopyStairs} top={canopyTop(geom.walls, thickness) * M} depth={thickness * M} color={color} boarded={roof?.soffit === 'wood'} />;
       })}
       {riseTo != null && openWings.map((r) => (
         <WingRoof key={`wing-${r.id}`} room={r} top={riseTo * M + 0.1} />
+      ))}
+      {/* Seen from inside it is a ceiling like the room's next door. */}
+      {riseTo != null && openWings.map((r) => (
+        <CeilingMesh key={`wing-ceil-${r.id}`} room={r} height={riseTo * M - SLAB_T} interactive={false} />
       ))}
       </group>
       <group name="floors">
@@ -2122,9 +2166,10 @@ function FloorContent({
         <FloorMesh key={r.id} room={r} stairsBelow={NO_STAIRS} y={0.0015} />
       ))}
       <FloorGloss rooms={polished} />
-      <GrassTufts lawns={lawns} texture={getGroundTexture('grass', GROUND_DEFAULTS.grass.color, OUTDOOR_PATCH_M)} patchM={OUTDOOR_PATCH_M} tint={groundTint} />
+      <GrassTufts lawns={lawns} texture={getGroundTexture('grass', LAWN_GREEN, OUTDOOR_PATCH_M)} patchM={OUTDOOR_PATCH_M} tint={groundTint} />
       </group>
       <group name="walls">
+      <FadedWallProgram at={center} />
       {geom.walls.map((w) => (
         isFence(w) ? (
           // Fences take no part in the dollhouse fade — they are already open,

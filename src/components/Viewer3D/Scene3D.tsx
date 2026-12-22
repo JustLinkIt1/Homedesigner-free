@@ -6,7 +6,7 @@ import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber'
 import { AdaptiveDpr, OrbitControls, Grid, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
-import { daylightRig, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY, useCameraInside, CameraInsideProbe } from './daylightRig';
+import { daylightRig, INDOOR_SKY, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY, useCameraInside, CameraInsideProbe } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
@@ -216,10 +216,6 @@ function ContextLossGuard({
   }, [gl, invalidate, onLost, onRestored]);
   return null;
 }
-
-/** Light from above in a closed room comes off painted plaster, not the sky: it
- *  turned white linen blue. */
-const INDOOR_SKY = '#fffaf3';
 
 /** This device draws real sun shadows. Resolved once, like the tier itself. */
 const SHADOWED = tierCaps(activeTier()).shadows;
@@ -1250,7 +1246,8 @@ export default function Scene3D({ onEditSelection, onRender }: {
   // differs (see daylightRig).
   const cameraInside = useCameraInside();
   const outdoors = !dollhouse && !walkMode && !cameraInside;
-  const enclosed = cameraInside && !dollhouse;
+  // Walking always has the ceilings on, whatever the Dollhouse switch says.
+  const enclosed = cameraInside && (walkMode || !dollhouse);
   setPlotHaze(center, radius, enclosed && sun.moon === 0);
   const rig = useMemo(() => daylightRig(sun, outdoors, enclosed, SHADOWED), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors, enclosed]); // eslint-disable-line react-hooks/exhaustive-deps
 

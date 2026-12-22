@@ -63,6 +63,18 @@ try {
   check('fences and half walls alone make no map', bakeRoomField([wall('f', P(0, 0), P(300, 0), { kind: 'fence' }), wall('h', P(0, 0), P(300, 0), { halfWall: true })], [], []) === null);
   const same = [window_, door];
   check('the same plan is not baked twice', roomField(walls, same, rooms) === roomField(walls, same, rooms));
+  check('nor when an edit hands out new lists of the same walls', roomField(walls, same, rooms) === roomField([...walls], [...same], [...rooms]));
+  check('a moved wall is baked again', roomField(walls, same, rooms) !== roomField([{ ...walls[0], start: P(0, 5) }, ...walls.slice(1)], same, rooms));
+  // Rooms traced along the inside faces, as a hand-drawn plan has them, and a bay in the left wall.
+  const traced = [
+    room('a', [P(10, 10), P(390, 10), P(390, 390), P(10, 390)]),
+    room('b', [P(410, 10), P(790, 10), P(790, 390), P(410, 390)]),
+  ];
+  const g = bakeRoomField(walls, [{ ...window_, style: 'bay', width: 200 }, door], traced);
+  const inG = (x, z) => g.data[(Math.floor(((z - g.z) / g.d) * g.height) * g.width + Math.floor(((x - g.x) / g.w) * g.width)) * 4 + 1] / 127.5 - 1;
+  check('the strip under a doorway is indoors', inG(4, 2) > -0.1, inG(4, 2).toFixed(2));
+  check('a bay window is indoors, and lit', inG(-0.4, 2) > 0.3, inG(-0.4, 2).toFixed(2));
+  check('beside the bay is not', inG(-0.4, 0.4) < -0.9);
   const zero = bakeRoomField([wall('z', P(5, 5), P(5, 5)), ...walls], [], [room('bad', [P(0, 0)]), ...rooms]);
   check('a zero-length wall and a broken room do no harm', !!zero && zero.data.every(Number.isFinite));
   const big = bakeRoomField([wall('l', P(0, 0), P(20000, 0)), wall('m', P(0, 0), P(0, 9000))], [], []);

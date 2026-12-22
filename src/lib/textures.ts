@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { FloorKind } from '../data/furnitureCatalog';
+import { announceTexture } from './sceneTextures';
 
 // Procedural floor textures generated on a canvas and cached. Each texture
 // represents a fixed real-world patch (PATCH_M metres square) and is tiled via
@@ -836,8 +837,11 @@ export function derivedNormalTexture(src: string, strength = 1): THREE.Texture {
   img.crossOrigin = 'anonymous';
   img.onload = () => {
     try {
-      tex.image = sobelNormals(img, strength);
+      const relief = sobelNormals(img, strength);
+      tex.dispose(); // drawn already, its GPU copy is 4 x 4 and cannot grow in place
+      tex.image = relief;
       tex.needsUpdate = true;
+      announceTexture();
     } catch {
       /* tainted canvas or decode failure — keep the flat normal */
     }

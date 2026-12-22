@@ -6,6 +6,7 @@ import type { FurnitureItem } from '../types';
 import { ResilientGltfFurniture } from './Viewer3D/GltfFurniture';
 import { ShapeMesh } from './Viewer3D/Furniture3D';
 import KitchenUnit3D from './Viewer3D/KitchenUnit3D';
+import RedrawOnTexture from './Viewer3D/RedrawOnTexture';
 import { isKitchenUnit } from '../lib/kitchenUnits';
 import { UplightSlotsContext } from './Viewer3D/ExteriorLights';
 
@@ -49,6 +50,7 @@ export default function CatalogPreview({ entry }: { entry: CatalogEntry }) {
         camera={{ position: [2.6, 1.9, 2.6], fov: 38, near: 0.01, far: 100 }}
         gl={{ antialias: true, alpha: true, powerPreference: 'low-power' }}
       >
+        <RedrawOnTexture />
         <ambientLight intensity={1.7} />
         <directionalLight position={[3, 5, 4]} intensity={2.2} />
         <directionalLight position={[-3, 2, -2]} intensity={0.8} />

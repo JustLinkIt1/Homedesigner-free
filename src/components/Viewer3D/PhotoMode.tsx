@@ -3,7 +3,8 @@ import { Canvas, useThree, useFrame } from '@react-three/fiber';
 import { OrbitControls, ContactShadows } from '@react-three/drei';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
-import { daylightRig, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY } from './daylightRig';
+import RedrawOnTexture from './RedrawOnTexture';
+import { daylightRig, INDOOR_SKY, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY } from './daylightRig';
 import { ToneMappingMode } from 'postprocessing';
 import { Pathtracer, usePathtracer } from '@react-three/gpu-pathtracer';
 import { GradientEquirectTexture } from 'three-gpu-pathtracer';
@@ -240,6 +241,7 @@ function RasterContent({
 
   return (
     <>
+      <RedrawOnTexture />
       <GradientSky palette={sky} glowDir={sun.dir} glowColor={sun.sunColor} day={sun.day} moon={sun.moon} />
       {/* Haze from just beyond the plot, so the far lawn fades into the horizon
           instead of meeting the sky on a line. A photo is framed close; the live
@@ -249,7 +251,7 @@ function RasterContent({
           and the live 3D canvas underneath already applies it; a second copy
           double-defines the PCSS functions and fails to compile. */}
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
-      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={new THREE.Color(sky.hemi).multiplyScalar(rig.hemiSky)} />
+      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={new THREE.Color(inside && !dollhouse && sun.moon === 0 ? INDOOR_SKY : sky.hemi).multiplyScalar(rig.hemiSky)} />
       <directionalLight
         // Aim at the design, not the world origin (the default target).
         ref={(light: THREE.DirectionalLight | null) => {

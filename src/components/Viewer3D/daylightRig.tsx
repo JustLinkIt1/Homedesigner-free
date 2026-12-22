@@ -36,6 +36,10 @@ export interface DaylightRig {
   groundTint: THREE.Color;
 }
 
+/** Light from above in a closed room comes off painted plaster, not the sky,
+ *  which turned white linen blue. */
+export const INDOOR_SKY = '#fffaf3';
+
 /**
  * `outdoors`: looking AT the house with its roof on. The bounce that stands in
  * for second-hand light inside a room is far too much there (it lights the

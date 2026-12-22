@@ -14,9 +14,10 @@
 //   BA direction that daylight travels, as long as it is strong and one-sided
 //      (between two windows it shrinks), stored as v * 0.5 + 0.5
 // Pure plan data, so tests/room-field.mjs runs it in plain Node.
-import { isBay } from './bayWindow';
+import { bayParts, isBay } from './bayWindow';
 import { isFence, isHalfWall } from './fence';
 import { pointInPolygon } from './geometry';
+import { openingFloors } from './openingFloors';
 import type { Opening, Room, Wall } from '../types';
 
 const M = 0.01; // cm -> m
@@ -176,11 +177,18 @@ function blocked(x0: number, z0: number, x1: number, z1: number, list: Slab[]): 
   return false;
 }
 
+/** The same items in the same order. The store hands out new arrays on every
+ *  edit, but an item that did not change stays the same object. */
+export const sameItems = <T>(a: readonly T[], b: readonly T[]): boolean =>
+  a === b || (a.length === b.length && a.every((v, i) => v === b[i]));
+
 let last: { walls: Wall[]; openings: Opening[]; rooms: Room[]; field: RoomField | null }[] = [];
 /** The storey's map, or null when it has no walls to shade by. Kept for the last
- *  few storeys: the floor above asks for it too, to shade its underside. */
+ *  few storeys: the floor above asks for it too, to shade its underside. Moving
+ *  a chair must not bake it again, so the walls, openings and rooms themselves
+ *  are compared, not the lists they come in. */
 export function roomField(walls: Wall[], openings: Opening[], rooms: Room[]): RoomField | null {
-  const hit = last.find((e) => e.walls === walls && e.openings === openings && e.rooms === rooms);
+  const hit = last.find((e) => sameItems(e.walls, walls) && sameItems(e.openings, openings) && sameItems(e.rooms, rooms));
   if (hit) return hit.field;
   const field = bakeRoomField(walls, openings, rooms);
   last = [{ walls, openings, rooms, field }, ...last].slice(0, 6);
@@ -199,6 +207,10 @@ export function bakeRoomField(walls: Wall[], openings: Opening[], allRooms: Room
     }
   }
   x0 -= MARGIN; z0 -= MARGIN; x1 += MARGIN; z1 += MARGIN;
+  // The floor of a bay window and the strip under a doorway belong to no stored
+  // room, but they are indoors all the same.
+  const bays = bayParts(walls, openings, rooms).floors.map((f) => f.points);
+  const indoors = [...rooms.map((r) => r.points), ...bays, ...openingFloors(walls, openings, rooms).map((f) => f.points)];
   const texel = Math.max(TEXEL, (x1 - x0) / MAX_SIDE, (z1 - z0) / MAX_SIDE);
   const width = Math.max(4, Math.ceil((x1 - x0) / texel));
   const height = Math.max(4, Math.ceil((z1 - z0) / texel));
@@ -264,7 +276,8 @@ export function bakeRoomField(walls: Wall[], openings: Opening[], allRooms: Room
     }
     // Cells in a wall or outdoors take their neighbours' light, so nothing dark
     // bleeds into the floor beside a wall when the map is smoothed below.
-    for (let pass = 0; pass < 2; pass++) {
+    // One pass further where a bay runs out past the wall.
+    for (let pass = 0; pass < (bays.length ? 3 : 2); pass++) {
       const seen = known.slice();
       for (let j = 0; j < lh; j++) {
         for (let i = 0; i < lw; i++) {
@@ -287,8 +300,7 @@ export function bakeRoomField(walls: Wall[], openings: Opening[], allRooms: Room
   const byte = (v: number) => Math.max(0, Math.min(255, Math.round(v * 255)));
   const inside = new Uint8Array(width * height);
   // Row by row between the outline's crossings, rather than testing every texel.
-  for (const r of rooms) {
-    const pts = r.points;
+  for (const pts of indoors) {
     for (let j = 0; j < height; j++) {
       const pz = at(j, z0) / M;
       const cuts: number[] = [];

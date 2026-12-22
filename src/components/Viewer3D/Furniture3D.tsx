@@ -37,8 +37,12 @@ const M = 0.01; // cm -> m
 /** Battery saver tier has no shadow maps: floor-standing items carry a soft
  *  stand-in quad instead (see FakeShadows). Resolved once, not per item. */
 const FAKE_SHADE = !tierCaps(activeTier()).shadows;
-/** Tiers with shadow maps but no composer (phones): the contact shade only. */
-const CONTACT_SHADE = !FAKE_SHADE && !tierCaps(activeTier()).post;
+/** Tiers with shadow maps but no contact shadows (phones): the contact shade only. */
+const CONTACT_SHADE = !FAKE_SHADE && !tierCaps(activeTier()).contactShadows;
+/** Open underneath: they touch the ground at a few posts or a flight of steps,
+ *  so a soft dark rectangle under the middle would shade nothing. */
+const STANDS_ON_POSTS = new Set(['pergola', 'porch', 'parasol']);
+const standsOpen = (type: string, shape: string) => STANDS_ON_POSTS.has(type) || shape === 'parasol' || shape.startsWith('stairs');
 
 /** Metres of rug across the weave picture. */
 const RUG_TILE = 0.3;
@@ -48,6 +52,11 @@ const weaveRelief = () => {
   t.repeat.set(1 / RUG_TILE, 1 / RUG_TILE);
   return t;
 };
+
+/** React Three Fiber marks every texture passed as a prop as a colour picture.
+ *  A relief map is directions, not colour: read as colour it tilted the whole
+ *  rug, which went dark or bright as it was turned. Set back right after. */
+const RUG_RELIEF_PROPS = () => ({ normalMap: weaveRelief(), 'normalMap-colorSpace': THREE.NoColorSpace });
 
 const rugGeos = new Map<string, THREE.BufferGeometry>();
 /** A flat rug, 12 mm thick, with a woven border a shade darker set in from its
@@ -357,7 +366,7 @@ export default function Furniture3D({
       )}
       {/* Not in photo renders that ask for the render models: those are path
           traced or shadow mapped, and a painted shadow would double up. */}
-      {(FAKE_SHADE || (CONTACT_SHADE && shape !== 'tree')) && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
+      {(FAKE_SHADE || (CONTACT_SHADE && shape !== 'tree' && !standsOpen(item.type, shape))) && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
         <ItemShade
           w={w}
           d={d}
@@ -689,7 +698,7 @@ export function ShapeMesh({
     case 'rug':
       return (
         <mesh geometry={rugGeometry(w, d, round)} receiveShadow>
-          <meshStandardMaterial map={sceneTexture('weave', 'rug', 1 / RUG_TILE)} normalMap={RUG_RELIEF ? weaveRelief() : null} color={color} vertexColors roughness={1} {...floorShade} />
+          <meshStandardMaterial map={sceneTexture('weave', 'rug', 1 / RUG_TILE)} {...(RUG_RELIEF ? RUG_RELIEF_PROPS() : null)} color={color} vertexColors roughness={1} {...floorShade} />
         </mesh>
       );
     // ---- garden shapes ------------------------------------------------------
