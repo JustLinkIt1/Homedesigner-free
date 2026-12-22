@@ -138,6 +138,7 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, []);
   const selectedCount = useDesign((s) => s.selectedIds.length);
+  const picking = useDesign((s) => s.multiPick);
   const selectedFurnitureType = useDesign((s) =>
     s.selection.kind === 'furniture'
       ? s.furniture.find((item) => item.id === s.selection.id)?.type ?? null
@@ -1302,8 +1303,8 @@ export default function App() {
             <SlidersHorizontal className="icon" /> <span className="mt-label">{t('Edit')}</span>
           </button>
         </div>
-        {coarsePointer && !walkMode && !drawing && drawer === null && selection.id && selection.kind &&
-          contextualDockSelection && (view === '2d' || selection.kind !== 'furniture') && (
+        {coarsePointer && !walkMode && !drawing && drawer === null && (picking || selectedCount > 1 ||
+          (selection.id && selection.kind && contextualDockSelection && (view === '2d' || selection.kind !== 'furniture'))) && (
           <MobileSelectionDock
             onMore={() => {
               setDrawer('props');

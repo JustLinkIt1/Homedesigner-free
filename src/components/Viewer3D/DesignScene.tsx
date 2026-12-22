@@ -1998,6 +1998,7 @@ function FloorContent({
   const geom = useSteadyPlan(latest);
   const scope = useContext(RoomScope);
   const selection = useDesign((s) => s.selection);
+  const selectedIds = useDesign((s) => s.selectedIds);
   const select = useDesign((s) => s.select);
   const polished = useMemo(() => polishedFloors(geom.rooms, stairsBelow), [geom.rooms, stairsBelow]);
   const sunTime = useDesign((s) => s.sunTime);
@@ -2244,7 +2245,7 @@ function FloorContent({
         <Furniture3D
           key={f.id}
           item={f}
-          selected={interactive && selection.kind === 'furniture' && selection.id === f.id}
+          selected={interactive && ((selection.kind === 'furniture' && selection.id === f.id) || (!scope && selectedIds.includes(f.id)))}
           onSelect={() => interactive && select({ kind: 'furniture', id: f.id })}
           interactive={interactive}
           draggable={interactive}

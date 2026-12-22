@@ -1453,4 +1453,10 @@ export const TR: Record<string, string> = {
   'Open it to save a picture first': 'Önce açıp bir resim kaydet',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Bu artık ücretsiz projeniz. Daha sonra kendi planınıza başlamak için bunu silin veya Pro alın.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Ücretsiz sürüm bir proje saklar. Yenisine başlamak için onu silin veya daha fazlası için Pro alın.',
+  'Select more': 'Daha fazla seç',
+  'Tap more objects to add them, then drag one to move them all.': 'Eklemek için başka nesnelere dokunun, sonra birini sürükleyerek hepsini taşıyın.',
+  'Hold Shift and click to select several objects, or drag a box around them': 'Birden çok nesne seçmek için Shift tuşunu basılı tutup tıklayın veya çevrelerine bir kutu çizin',
+  'Tap an object, then Select more, to move or duplicate several at once': 'Birkaçını birden taşımak veya çoğaltmak için bir nesneye, sonra Daha fazla seç’e dokunun',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; serbest yerleştirmek için sürüklerken Alt tuşunu basılı tutun',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; ayırmak için sürüklemeye devam edin',
 };

@@ -1387,4 +1387,10 @@ export const KO: Record<string, string> = {
   'Open it to save a picture first': '먼저 열어서 이미지로 저장',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': '이제 이것이 무료 프로젝트입니다. 나중에 내 도면을 새로 시작하려면 이 프로젝트를 삭제하거나 Pro를 구매하세요.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': '무료는 프로젝트 하나만 보관합니다. 새로 시작하려면 삭제하거나, Pro로 더 많이 보관하세요.',
+  'Select more': '더 선택',
+  'Tap more objects to add them, then drag one to move them all.': '다른 개체를 탭해 추가한 다음 하나를 끌면 모두 함께 움직입니다.',
+  'Hold Shift and click to select several objects, or drag a box around them': 'Shift 키를 누른 채 클릭해 여러 개체를 선택하거나, 끌어서 상자로 둘러싸세요',
+  'Tap an object, then Select more, to move or duplicate several at once': '개체를 탭하고 더 선택을 누르면 여러 개를 한 번에 옮기거나 복제할 수 있습니다',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '의자는 테이블에, 가구는 벽에 맞춰집니다. Alt 키를 누른 채 끌면 자유롭게 놓을 수 있습니다',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '의자는 테이블에, 가구는 벽에 맞춰집니다. 계속 끌면 떨어집니다',
 };

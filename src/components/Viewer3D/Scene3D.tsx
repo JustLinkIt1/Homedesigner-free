@@ -10,7 +10,7 @@ import { daylightRig, INDOOR_SKY, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY,
 import { ToneMappingMode } from 'postprocessing';
 import { MoveVertical, Paintbrush, X } from 'lucide-react';
 import DesignScene, { useDesignBounds, type SurfaceTap } from './DesignScene';
-import { angleDeg, snapToGrid } from '../../lib/geometry';
+import { snapToGrid } from '../../lib/geometry';
 import { activeTier, liveSampling, markStruggled, tierCaps, nextAndroidFrame } from '../../lib/perfTier';
 import { Capacitor } from '@capacitor/core';
 import { buildSnapElements, nearestSnap, lockToAngle } from '../../lib/snapping';
@@ -45,7 +45,9 @@ import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
 import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl } from '../../data/materials';
 import { useI18n } from '../../lib/i18n';
+import { hangOnWall } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
+import { startMultiPick } from '../../lib/multiPick';
 import SelectionRing from '../SelectionRing';
 import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
@@ -727,14 +729,15 @@ function GuideStrip({ at, dir }: { at: Point; dir: number }) {
  * and a forced upward fan; an object right at the edge of the view can have
  * part of its fan clipped, which is the accepted trade for tracking the camera.
  */
+const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 function SelectionRing3D({ onEdit }: { onEdit: () => void }) {
   const selection = useDesign((s) => s.selection);
   const item = useDesign((s) =>
     s.selection.kind === 'furniture' ? s.furniture.find((f) => f.id === s.selection.id) : undefined);
-  const selectedIds = useDesign((s) => s.selectedIds);
+  const alone = useDesign((s) => s.selectedIds.length <= 1 && !s.multiPick);
   const floors = useDesign((s) => s.floors);
   const activeFloorId = useDesign((s) => s.activeFloorId);
-  if (selection.kind !== 'furniture' || !item || selectedIds.length > 1) return null;
+  if (selection.kind !== 'furniture' || !item || !alone) return null;
 
   const storey = (floors.find((f) => f.id === activeFloorId)?.elevation ?? 0) * M3;
   // Sit just above the object so the fan clears it rather than passing through.
@@ -762,12 +765,40 @@ function SelectionRing3D({ onEdit }: { onEdit: () => void }) {
             }),
           },
           { id: 'duplicate', run: () => st.duplicateSelection() },
+          ...(COARSE ? [{ id: 'more' as const, run: startMultiPick }] : []),
           { id: 'edit', run: onEdit },
           { id: 'delete', run: () => st.deleteSelected() },
         ]}
       />
     </Html>
   );
+}
+
+/** The 2D plan's keys for whatever is selected, in 3D too. */
+function SelectionKeys() {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target;
+      if (el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLTextAreaElement) return;
+      const st = useDesign.getState();
+      const ctrl = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (key === 'escape') st.clearSelection();
+      else if (key === 'delete' || key === 'backspace') {
+        if (!st.selection.id && !st.selectedIds.length) return;
+        st.deleteSelected();
+      } else if (ctrl && key === 'z') {
+        if (e.shiftKey) st.redo();
+        else st.undo();
+      } else if (ctrl && key === 'd') st.duplicateSelection();
+      else if (ctrl && key === 'a') st.setSelectedIds(st.furniture.map((f) => f.id));
+      else return;
+      if (key !== 'escape') e.preventDefault();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+  return null;
 }
 
 /**
@@ -785,7 +816,7 @@ function SelectionRing3D({ onEdit }: { onEdit: () => void }) {
 function HeightHandle3D() {
   const t = useI18n();
   const item = useDesign((s) =>
-    s.selection.kind === 'furniture' && s.selectedIds.length <= 1
+    s.selection.kind === 'furniture' && s.selectedIds.length <= 1 && !s.multiPick
       ? s.furniture.find((f) => f.id === s.selection.id)
       : undefined);
   const units = useDesign((s) => s.units);
@@ -1421,8 +1452,9 @@ export default function Scene3D({ onEditSelection, onRender }: {
             ? tap.elevation - entry.height / 2
             : entry.mountY ?? 110;
           const maxBase = Math.max(0, wall.height - entry.height);
-          const id = st.addFurniture(pending, tap.position, {
-            rotation: angleDeg(wall.start, wall.end),
+          const { position, rotation } = hangOnWall(wall, tap.position, entry.depth);
+          const id = st.addFurniture(pending, position, {
+            rotation,
             elevation: Math.max(0, Math.min(maxBase, preferredBase)),
           });
           st.select({ kind: 'furniture', id });
@@ -1445,6 +1477,8 @@ export default function Scene3D({ onEditSelection, onRender }: {
       setPaintTap(null);
       return;
     }
+    // Choosing several pieces: a missed tap must not open the paint palette.
+    if (st.multiPick) return;
     setPaintTap(tap);
   };
 
@@ -1625,7 +1659,8 @@ export default function Scene3D({ onEditSelection, onRender }: {
             // A tap on the ground outside the house lets go of whatever is
             // selected, as a tap on empty paper does in 2D. Not at the end of
             // an orbit drag, and not while an object is waiting to be placed.
-            if (e.delta <= 4 && !useDesign.getState().pendingFurnitureType) {
+            if (e.delta <= 4 && !useDesign.getState().pendingFurnitureType && !useDesign.getState().multiPick
+              && !e.nativeEvent.shiftKey) {
               useDesign.getState().clearSelection();
               setPaintTap(null);
             }
@@ -1691,6 +1726,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
           had too, so gating it would have removed rotate from 3D on desktop. */}
       {!scope && !walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
       {!scope && !walkMode && !armedTool() && <HeightHandle3D />}
+      {!scope && !walkMode && !armedTool() && <SelectionKeys />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>

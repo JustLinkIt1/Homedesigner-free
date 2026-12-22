@@ -56,11 +56,13 @@ import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } fr
 /** Konva's default line height is 1.0, which crowds a wrapped room name. */
 const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
+import { startMultiPick } from '../../lib/multiPick';
+import { hangOnWall, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
 import Loupe from './Loupe';
-import type { Point, Selection, Wall } from '../../types';
+import type { FurnitureItem, Point, Selection, Wall } from '../../types';
 import {
   resizeBox,
   scaleBox,
@@ -244,6 +246,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     deleteById: st.deleteById,
     setSelectedIds: st.setSelectedIds,
     toggleSelected: st.toggleSelected,
+    multiPick: st.multiPick,
+    setMultiPick: st.setMultiPick,
     moveFurnitureGroup: st.moveFurnitureGroup,
     duplicateSelection: st.duplicateSelection,
     copySelection: st.copySelection,
@@ -280,6 +284,16 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // A finger is drawing (drag-draw tools on touch): shows the magnifier.
   const [fingerDrawing, setFingerDrawing] = useState(false);
   const roomDragStartRef = useRef<Point | null>(null);
+  /** The box drawn with Shift held, in plan space. */
+  const [marquee, setMarquee] = useState<{ a: Point; b: Point } | null>(null);
+  const marqueeRef = useRef(marquee);
+  marqueeRef.current = marquee;
+  /** The furniture drag in progress: every piece as it was when picked up. */
+  const furnDrag = useRef<{ item: FurnitureItem; pieces: FurnitureItem[]; key: string } | null>(null);
+  /** Line-up guides, moved imperatively during a drag. */
+  const guideRefs = useRef<(Konva.Line | null)[]>([]);
+  /** The piece under a mouse press, and whether it was selected before it. */
+  const furnPress = useRef<{ id: string; was: boolean } | null>(null);
   // Tape-measure tool: first click sets A, second click freezes the A–B span
   // and shows the result card; 'Set scale' from there opens the calibration
   // card. State machine in lib/typedLength.ts (measureReducer).
@@ -1004,8 +1018,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             toast.info(tr('Tap a wall to place this object.'));
             return;
           }
-          position = lerp(hit.wall.start, hit.wall.end, hit.t);
-          rotation = angleDeg(hit.wall.start, hit.wall.end);
+          // On the face of the wall that was tapped, not in the middle of it.
+          ({ position, rotation } = hangOnWall(hit.wall, p, catalogEntry.depth));
           elevation = catalogEntry.mountY ?? 110;
         } else if (isSurfacePlaceable(catalogEntry)) {
           elevation = supportElevationAt(position, s.furniture);
@@ -1051,6 +1065,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       setIsPanning(true);
       // Anchor immediately so the very first mousemove already pans.
       lastPan.current = { x: e.evt.clientX, y: e.evt.clientY };
+      return;
+    }
+    if (tool === 'select' && e.evt.shiftKey && e.evt.button === 0) {
+      // Shift keeps what is selected; dragging draws a box around more.
+      setMarquee({ a: p, b: p });
       return;
     }
     if (tool === 'room' && e.evt.button === 0) {
@@ -1642,6 +1661,111 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     viewportChangedRef.current = false;
   };
 
+  // The Shift box, on window listeners for the same reason as panning below.
+  const marqueeOn = marquee !== null;
+  useEffect(() => {
+    if (!marqueeOn) return;
+    const mm = (ev: MouseEvent) => {
+      const b = clientToWorld(ev.clientX, ev.clientY);
+      if (b) setMarquee((m) => (m ? { a: m.a, b } : m));
+    };
+    const mu = () => {
+      const m = marqueeRef.current;
+      setMarquee(null);
+      if (!m) return;
+      const st = useDesign.getState();
+      const [l, r] = [Math.min(m.a.x, m.b.x), Math.max(m.a.x, m.b.x)];
+      const [t, b] = [Math.min(m.a.y, m.b.y), Math.max(m.a.y, m.b.y)];
+      const inside = st.furniture.filter((f) => !st.selectedIds.includes(f.id)
+        && f.position.x >= l && f.position.x <= r && f.position.y >= t && f.position.y <= b);
+      if (inside.length) st.setSelectedIds([...st.selectedIds, ...inside.map((f) => f.id)]);
+    };
+    window.addEventListener('mousemove', mm);
+    window.addEventListener('mouseup', mu);
+    return () => {
+      window.removeEventListener('mousemove', mm);
+      window.removeEventListener('mouseup', mu);
+    };
+  }, [marqueeOn]);
+
+  // ---- dragging furniture ----
+  // Pure Konva until release: the pieces' own nodes are moved, React is not
+  // involved, so a drag stays smooth on slow phones.
+  const furnNode = (id: string) => layerRef.current?.findOne<Konva.Group>((n: Konva.Node) => n.id() === `furn-${id}`);
+  const showGuides = (guides: SnapGuide[]) => {
+    guideRefs.current.forEach((line, i) => {
+      const g = guides[i];
+      line?.visible(!!g);
+      if (g) line?.points([g.from.x, g.from.y, g.to.x, g.to.y]);
+    });
+  };
+  const startFurnDrag = (f: FurnitureItem) => {
+    const st = useDesign.getState();
+    if (st.multiPick && !st.selectedIds.includes(f.id)) st.toggleSelected(f.id);
+    const now = useDesign.getState().selectedIds;
+    const ids = now.includes(f.id) ? now : [f.id];
+    furnDrag.current = { item: f, pieces: st.furniture.filter((x) => ids.includes(x.id)), key: '' };
+  };
+  const moveFurnDrag = (e: Konva.KonvaEventObject<DragEvent>) => {
+    const d = furnDrag.current;
+    if (!d) return;
+    const raw = { x: e.target.x(), y: e.target.y() };
+    const step = showGrid ? gridSize / 2 : 1;
+    const grid = (p: Point) => snapToGrid(p, step);
+    // About the same distance on screen at any zoom.
+    const tol = IS_COARSE
+      ? Math.max(10, Math.min(28, 18 / zoomRef.current))
+      : Math.max(8, Math.min(22, 12 / zoomRef.current));
+    const free = e.evt.altKey; // Alt: place it exactly where the mouse is
+    let key = '';
+    if (d.pieces.length > 1) {
+      const from = d.item.position;
+      const delta = { x: raw.x - from.x, y: raw.y - from.y };
+      const onGrid = (by: Point) => {
+        const p = grid({ x: from.x + by.x, y: from.y + by.y });
+        return { x: p.x - from.x, y: p.y - from.y };
+      };
+      const to = free ? { delta, key } : snapGroup(d.pieces, delta, walls, tol, onGrid);
+      key = to.key;
+      for (const piece of d.pieces) {
+        furnNode(piece.id)?.position({ x: piece.position.x + to.delta.x, y: piece.position.y + to.delta.y });
+      }
+    } else {
+      const to = free
+        ? { position: snapToGrid(raw, 1), rotation: d.item.rotation, key, guides: [] }
+        : snapFurniture(d.item, raw, { walls, furniture }, tol, grid);
+      key = to.key;
+      e.target.position(to.position);
+      e.target.rotation(to.rotation);
+      showGuides(to.guides);
+    }
+    if (key && key !== d.key) selectionTick();
+    d.key = key;
+  };
+  const endFurnDrag = (e: Konva.KonvaEventObject<DragEvent>) => {
+    const d = furnDrag.current;
+    furnDrag.current = null;
+    showGuides([]);
+    if (!d) return;
+    // A pinch cancelled this drag: put everything back.
+    if (pinch.current) {
+      for (const piece of d.pieces) {
+        const node = furnNode(piece.id);
+        node?.position({ ...piece.position });
+        node?.rotation(piece.rotation);
+      }
+      return;
+    }
+    const position = { x: e.target.x(), y: e.target.y() };
+    const dx = position.x - d.item.position.x;
+    const dy = position.y - d.item.position.y;
+    const rotation = d.pieces.length > 1 ? d.item.rotation : norm360(e.target.rotation());
+    const still = Math.abs(dx) < 0.01 && Math.abs(dy) < 0.01;
+    if (still && rotation === norm360(d.item.rotation)) return; // back where it was: nothing to undo
+    if (d.pieces.length > 1) s.moveFurnitureGroup(d.pieces.map((p) => p.id), dx, dy);
+    else s.updateFurniture(d.item.id, { position, ...(rotation !== norm360(d.item.rotation) ? { rotation } : {}) });
+  };
+
   // Mouse panning runs on window listeners so the drag keeps working when the
   // cursor crosses the side panels or leaves the canvas — releasing anywhere
   // ends it. (Touch panning stays in the stage handlers: fingers can't hover.)
@@ -1844,7 +1968,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         return;
       }
     }
-    s.clearSelection();
+    if (!useDesign.getState().multiPick) s.clearSelection();
   };
 
   const eraseAt = (p: Point) => {
@@ -2202,7 +2326,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   textureScaleCm={textureScaleCm}
                   selectionColor={C.selection}
                   zoom={zoom}
-                  onSelect={() => tool === 'select' && s.select({ kind: 'room', id: r.id })}
+                  onSelect={(e) => tool === 'select' && !e.evt.shiftKey && s.select({ kind: 'room', id: r.id })}
                 />
               </Group>
             );
@@ -2294,7 +2418,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   // Body drag translates both endpoints together.
                   draggable={editing}
                   hitStrokeWidth={Math.max(w.thickness, 16 / zoom)}
-                  onMouseDown={() => tool === 'select' && s.select({ kind: 'wall', id: w.id })}
+                  onMouseDown={(e) => tool === 'select' && !e.evt.shiftKey && s.select({ kind: 'wall', id: w.id })}
                   onDragStart={() => {
                     s.select({ kind: 'wall', id: w.id });
                     setWallEdit({ id: w.id, start: w.start, end: w.end });
@@ -2423,7 +2547,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                 x={c.x}
                 y={c.y}
                 rotation={ang}
-                onMouseDown={() => tool === 'select' && s.select({ kind: 'opening', id: o.id })}
+                onMouseDown={(e) => tool === 'select' && !e.evt.shiftKey && s.select({ kind: 'opening', id: o.id })}
               >
                 {/* cut the wall */}
                 <Rect x={-wd / 2} y={-t / 2 - 1} width={wd} height={t + 2} fill="#f1f1ec" />
@@ -2634,6 +2758,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             return (
               <Group key={f.id}>
                 <Group
+                  id={`furn-${f.id}`}
                   x={position.x}
                   y={position.y}
                   rotation={rotation}
@@ -2646,34 +2771,35 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   onMouseDown={(e) => {
                     if (tool !== 'select') return;
                     e.cancelBubble = true; // don't let the stage re-select
-                    if (e.evt.shiftKey) s.toggleSelected(f.id);
-                    else if (!selectedIds.includes(f.id)) s.select({ kind: 'furniture', id: f.id });
+                    // Shift (or Ctrl / Cmd) adds; taking one out again waits for
+                    // the click, so a drag that starts on it moves the group.
+                    const add = e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey || s.multiPick;
+                    const was = selectedIds.includes(f.id);
+                    furnPress.current = { id: f.id, was };
+                    if (was) return;
+                    if (add) s.toggleSelected(f.id);
+                    else s.select({ kind: 'furniture', id: f.id });
+                  }}
+                  onClick={(e) => {
+                    const press = furnPress.current;
+                    furnPress.current = null;
+                    if (tool !== 'select' || e.evt.button !== 0 || !press?.was || press.id !== f.id) return;
+                    if (e.evt.shiftKey || e.evt.ctrlKey || e.evt.metaKey || s.multiPick) s.toggleSelected(f.id);
+                    else if (multi) s.select({ kind: 'furniture', id: f.id });
                   }}
                   onDragStart={(e) => {
                     draggingFurn.current = e.target;
+                    startFurnDrag(f);
                     // One render to hide this item's handles; after that the drag
                     // is pure Konva (no React) until release — this is the fix
                     // for choppy object-moving on slower phones.
                     setDraggingFurnId(f.id);
                   }}
-                  onDragMove={(e) => {
-                    // Snap the node in place; deliberately no setState here.
-                    e.target.position(snapToGrid({ x: e.target.x(), y: e.target.y() }, showGrid ? gridSize / 2 : 1));
-                  }}
+                  onDragMove={moveFurnDrag}
                   onDragEnd={(e) => {
                     draggingFurn.current = null;
                     setDraggingFurnId(null);
-                    // A pinch cancelled this drag — discard it so the object stays put.
-                    if (pinch.current) {
-                      e.target.position({ x: f.position.x, y: f.position.y });
-                      return;
-                    }
-                    const np = { x: e.target.x(), y: e.target.y() };
-                    if (multi && selectedIds.includes(f.id)) {
-                      s.moveFurnitureGroup(selectedIds, np.x - f.position.x, np.y - f.position.y);
-                    } else {
-                      s.updateFurniture(f.id, { position: np });
-                    }
+                    endFurnDrag(e);
                   }}
                 >
                   <FurnitureItemGraphic
@@ -2706,7 +2832,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     units={units}
                   />
                 )}
-                {editing && draggingFurnId !== f.id && (
+                {/* Not with several selected: the first chair's handles would lie
+                    over the next one to pick. */}
+                {editing && !multi && !s.multiPick && draggingFurnId !== f.id && (
                   <FurnitureHandles
                     box={{ position, width, depth }}
                     rotation={rotation}
@@ -2892,6 +3020,31 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
             </Group>
           )}
 
+          {[0, 1].map((i) => (
+            <Line
+              key={i}
+              ref={(n: Konva.Line | null) => { guideRefs.current[i] = n; }}
+              visible={false}
+              stroke={C.selection}
+              strokeWidth={1.5 / zoom}
+              dash={[6 / zoom, 4 / zoom]}
+              listening={false}
+            />
+          ))}
+          {marquee && (
+            <Rect
+              x={Math.min(marquee.a.x, marquee.b.x)}
+              y={Math.min(marquee.a.y, marquee.b.y)}
+              width={Math.abs(marquee.b.x - marquee.a.x)}
+              height={Math.abs(marquee.b.y - marquee.a.y)}
+              fill={C.selection}
+              opacity={0.18}
+              stroke={C.selection}
+              strokeWidth={1.5 / zoom}
+              listening={false}
+            />
+          )}
+
           {/* Tape measure (live A→cursor, or frozen A→B) */}
           {tool === 'measure' && (measureSeg || (measureA && cursor)) && (
             <MeasureView
@@ -2908,7 +3061,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           thing you had just selected. Single furniture selection only: a
           multi-selection has no one anchor, and walls/rooms/openings are edited
           through Properties where their own controls live. */}
-      {IS_COARSE && tool === 'select' && !multi && draft.length === 0 && ringAnchor &&
+      {IS_COARSE && tool === 'select' && !multi && !s.multiPick && draft.length === 0 && ringAnchor &&
         !isStairs(s.furniture.find((item) => item.id === ringAnchor.id)) && (
         <SelectionRing
           x={ringAnchor.x}
@@ -2928,6 +3081,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               }),
             },
             { id: 'duplicate', run: () => s.duplicateSelection() },
+            { id: 'more', run: startMultiPick },
             { id: 'edit', run: () => onEditSelection?.() },
             { id: 'delete', run: () => s.deleteSelected() },
           ]}
@@ -3261,6 +3415,7 @@ function ContextMenu({
         <>
           {(menu.kind === 'furniture' || menu.kind === 'wall' || menu.kind === 'opening') &&
             item(t('Duplicate'), () => s.duplicateSelection(), { sub: '⌘D' })}
+          {menu.kind === 'furniture' && IS_COARSE && item(t('Select more'), startMultiPick)}
           {menu.kind === 'furniture' && item(t('Copy'), () => s.copySelection(), { sub: '⌘C' })}
           {menu.kind === 'furniture' && !multi && (
             <>
@@ -3617,7 +3772,7 @@ function RoomFloorFill({
   textureScaleCm: number;
   selectionColor: string;
   zoom: number;
-  onSelect: () => void;
+  onSelect: (e: Konva.KonvaEventObject<MouseEvent>) => void;
 }) {
   const img = useHtmlImage(textureSrc);
   const textured = !!(textureSrc && img && img.width > 0);

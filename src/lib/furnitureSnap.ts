@@ -1,0 +1,359 @@
+import { CATALOG_BY_TYPE } from '../data/furnitureCatalog';
+import type { FurnitureItem, Point, Wall } from '../types';
+import { isWallPlaceable } from './furniturePlacement';
+
+/**
+ * Where a piece settles while it is being dragged, shared by the 2D plan and
+ * the 3D view so both feel the same:
+ *
+ *  - a dining chair or a stool goes to the nearest place at a table and turns
+ *    to face it;
+ *  - a piece with a back (sofa, bed, wardrobe, desk...) sits flush on the face
+ *    of the wall and turns its back to it when it is pushed against it, and
+ *    slides into the corner when a second wall is near;
+ *  - otherwise edges and centres line up with the furniture around it.
+ *
+ * Everything is worked out from where the finger or mouse has the piece
+ * (`raw`), never from the last snapped place, so nothing sticks or flickers.
+ * Plan space in cm, y down; at rotation 0 the back of every catalogue piece is
+ * its -y side.
+ */
+type Piece = Pick<FurnitureItem, 'type' | 'position' | 'rotation' | 'width' | 'depth'>
+  & Partial<Pick<FurnitureItem, 'id' | 'height' | 'elevation'>>;
+
+export interface SnapGuide { from: Point; to: Point }
+export interface SnapResult {
+  position: Point;
+  rotation: number;
+  /** Changes when the piece settles somewhere new: the cue for a haptic tick. */
+  key: string;
+  guides: SnapGuide[];
+}
+
+const EPS = 1e-6;
+const dot = (a: Point, b: Point) => a.x * b.x + a.y * b.y;
+const plus = (a: Point, b: Point, k = 1): Point => ({ x: a.x + b.x * k, y: a.y + b.y * k });
+const minus = (a: Point, b: Point): Point => ({ x: a.x - b.x, y: a.y - b.y });
+const norm = (deg: number) => { const r = ((deg % 360) + 360) % 360; return r > 359.999 ? 0 : r; };
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+/** Local +x and +y of a turned piece, in plan space. */
+const axesOf = (deg: number): [Point, Point] => {
+  const a = (deg * Math.PI) / 180;
+  return [{ x: Math.cos(a), y: Math.sin(a) }, { x: -Math.sin(a), y: Math.cos(a) }];
+};
+/** How far a turned piece reaches from its centre along `dir`. */
+const reach = (f: Pick<Piece, 'width' | 'depth'>, deg: number, dir: Point) => {
+  const [u, v] = axesOf(deg);
+  return (Math.abs(dot(u, dir)) * f.width + Math.abs(dot(v, dir)) * f.depth) / 2;
+};
+/** The turn that puts a piece's back towards `dir`. */
+const backTo = (dir: Point) => norm((Math.atan2(dir.x, -dir.y) * 180) / Math.PI);
+const sameTurn = (a: number, b: number) => { const d = norm(a - b); return d < 1 || d > 359; };
+const squareTo = (a: number, b: number) => { const d = norm(a - b) % 90; return d < 1 || d > 89; };
+
+const shapeOf = (f: Pick<Piece, 'type'>) => CATALOG_BY_TYPE[f.type]?.shape ?? 'box';
+const CEILING = new Set(['pendant', 'ceiling_light', 'hung', 'spotlight', 'cove_light']);
+/** Canopies, drawn shapes and ceiling pieces pass freely over walls. */
+const IGNORES_WALLS = new Set([...CEILING, 'led_strip', 'tree', 'parasol', 'slab', 'disc']);
+const BACK_SHAPES = new Set([
+  'sofa', 'bed', 'crib', 'tv', 'fridge', 'toilet', 'bathtub', 'bookshelf', 'shelf', 'showcase', 'shoe_rack', 'mirror',
+  'curtains', 'stove', 'sink', 'cabinets', 'counter', 'dishwasher', 'oven', 'microwave', 'hood', 'washer', 'vanity',
+  'exhaust_fan', 'ac_split', 'ac_outdoor', 'radiator', 'sconce', 'wall_art', 'ext_wall_light',
+  'elec_socket', 'elec_socket_double', 'elec_switch', 'elec_data', 'elec_light', 'elec_panel',
+]);
+const BACK_TYPES = new Set([
+  'desk', 'metal_desk', 'console', 'walnut_console', 'sideboard', 'chest_of_drawers', 'dresser', 'dressing_table',
+  'nightstand', 'wardrobe', 'wine_cabinet', 'display_cabinet', 'fireplace_modern', 'piano_upright', 'wood_stove',
+  'filing_cabinet', 'outdoor_bin',
+]);
+const ISLANDS = new Set(['island', 'shaker_island']);
+const hasBack = (f: Piece) => !ISLANDS.has(f.type) && (BACK_TYPES.has(f.type) || BACK_SHAPES.has(shapeOf(f)));
+
+/** Dining, desk and garden chairs and stools. Armchairs are not pulled to tables. */
+export const isSeat = (f: Pick<Piece, 'type' | 'width'>) =>
+  (shapeOf(f) === 'stool' || (shapeOf(f) === 'chair' && f.type !== 'rocking_chair')) && f.width <= 66;
+/** A table (or, for stools, an island) people sit at. Sets that already carry
+ *  their own seats, and low coffee tables, are not. */
+const seatsPeople = (table: Piece, seat: Piece) => {
+  if (ISLANDS.has(table.type)) return shapeOf(seat) === 'stool';
+  const h = table.height ?? CATALOG_BY_TYPE[table.type]?.height ?? 0;
+  return shapeOf(table) === 'table' && h >= 65 && h <= 115 && Math.min(table.width, table.depth) >= 50
+    && table.type !== 'patio_table' && table.type !== 'picnic_table';
+};
+
+/** The place at a table for a chair held at `raw`, or null when none is near. */
+function atTable(seat: Piece, raw: Point, others: Piece[], tol: number): SnapResult | null {
+  const pull = Math.max(35, tol);
+  let best: (SnapResult & { off: number }) | null = null;
+  for (const table of others) {
+    if (!seatsPeople(table, seat)) continue;
+    const tuck = Math.min(10, seat.depth * 0.2);
+    const out = seat.depth / 2 - tuck;
+    const taken = (p: Point) => others.some((o) => isSeat(o) && Math.hypot(o.position.x - p.x, o.position.y - p.y) < seat.width * 0.7);
+    const rel = minus(raw, table.position);
+    if (table.type.startsWith('round')) {
+      const r = Math.hypot(rel.x, rel.y);
+      const R = Math.min(table.width, table.depth) / 2;
+      if (r < 1 || r > R + seat.depth / 2 + pull) continue;
+      // Eighths of the circle hold it gently; anywhere between them is fine too.
+      let a = (Math.atan2(rel.y, rel.x) * 180) / Math.PI - table.rotation;
+      const eighth = Math.round(a / 45) * 45;
+      const spot = (deg: number) => {
+        const q = ((deg + table.rotation) * Math.PI) / 180;
+        return plus(table.position, { x: Math.cos(q), y: Math.sin(q) }, R + out);
+      };
+      if (Math.abs(a - eighth) < 10 && !taken(spot(eighth))) a = eighth;
+      const position = spot(a);
+      const off = Math.abs(r - R - out);
+      if (best && best.off <= off) continue;
+      best = { position, rotation: backTo(minus(position, table.position)), key: `table:${table.id}:${Math.round(a / 45)}`, guides: [], off };
+      continue;
+    }
+    const [u, v] = axesOf(table.rotation);
+    const x = dot(rel, u), y = dot(rel, v);
+    const sides: [Point, Point, number, number, number, number][] = [
+      // outward, along, half depth to the edge, side length, distance out, place along
+      [{ x: -v.x, y: -v.y }, u, table.depth / 2, table.width, -y, x],
+      [v, u, table.depth / 2, table.width, y, x],
+      [u, v, table.width / 2, table.depth, x, y],
+      [{ x: -u.x, y: -u.y }, v, table.width / 2, table.depth, -x, y],
+    ];
+    sides.forEach(([n, along, half, length, away, at], side) => {
+      const off = Math.abs(away - half - out);
+      if (away < 0 || away > half + seat.depth / 2 + pull || Math.abs(at) > length / 2 + 10 || (best && best.off <= off)) return;
+      const place = (s: number) => plus(plus(table.position, n, half + out), along, s);
+      // About 60 cm of table for each person; a desk has one place, its middle.
+      const count = /desk/.test(table.type) ? 1 : Math.max(1, Math.floor(length / 60));
+      let s = clamp(Math.round(at), -Math.max(0, (length - seat.width) / 2), Math.max(0, (length - seat.width) / 2));
+      let slot = -1, near = 16;
+      for (let i = 0; i < count; i++) {
+        const c = ((i + 0.5) / count - 0.5) * length;
+        if (Math.abs(at - c) < near && !taken(place(c))) { near = Math.abs(at - c); s = c; slot = i; }
+      }
+      best = { position: place(s), rotation: backTo(n), key: `table:${table.id}:${side}:${slot}`, guides: [], off };
+    });
+  }
+  return best && { position: best.position, rotation: best.rotation, key: best.key, guides: [] };
+}
+
+interface Face { wall: Wall; n: Point; t: Point; d: number; s: number; len: number }
+/** The face of a wall that a point looks at: `n` points from the point to it. */
+function faceFrom(wall: Wall, p: Point, side?: number): Face | null {
+  const e = minus(wall.end, wall.start);
+  const len = Math.hypot(e.x, e.y);
+  if (len < 1) return null;
+  const t = { x: e.x / len, y: e.y / len };
+  const rel = minus(p, wall.start);
+  const signed = rel.x * -t.y + rel.y * t.x;
+  const k = side ?? (signed >= 0 ? 1 : -1);
+  return { wall, t, n: { x: t.y * k, y: -t.x * k }, d: signed * k - wall.thickness / 2, s: dot(rel, t), len };
+}
+/** Does the piece stand in front of this stretch of wall, not past its end? */
+const infront = (f: Face, half: number) => {
+  const pad = f.wall.thickness / 2;
+  return Math.min(f.len + pad, f.s + half) - Math.max(-pad, f.s - half) >= Math.min(20, half);
+};
+
+function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResult & { free: Point | null }) | null {
+  const shape = shapeOf(piece);
+  if (IGNORES_WALLS.has(shape)) return null;
+  const back = hasBack(piece);
+  const mounted = isWallPlaceable(CATALOG_BY_TYPE[piece.type]);
+  const [, front] = axesOf(piece.rotation);
+  type Hit = { face: Face; rotation: number; gap: number; rank: number };
+  const hits: Hit[] = [];
+  for (const wall of walls) {
+    // Something hung on a wall may have its centre inside the wall: the way it
+    // faces then says which side it is on.
+    let face = faceFrom(wall, raw);
+    if (!face) continue;
+    if (mounted && face.d < 0 && Math.abs(dot(front, face.t)) < 0.05) {
+      const along = face.t.x * front.y - face.t.y * front.x; // +1: faces the wall's +normal side
+      face = faceFrom(wall, raw, along > 0 ? 1 : -1)!;
+    }
+    const wanted = backTo(face.n);
+    const backed = back && sameTurn(piece.rotation, wanted);
+    const gap = face.d - reach(piece, piece.rotation, face.n);
+    if (!infront(face, reach(piece, piece.rotation, face.t))) continue;
+    const deep = -(gap - face.d) + EPS;
+    if (backed) {
+      if (gap <= tol && gap >= -deep - wall.thickness) hits.push({ face, rotation: wanted, gap: face.d - piece.depth / 2, rank: 0 });
+      continue;
+    }
+    // A side it stood against when it was picked up stays against that wall: a
+    // bed placed along a wall must not swing round on the next small move.
+    const home = faceFrom(wall, piece.position);
+    const settled = !mounted && !!home && Math.abs(home.d - reach(piece, piece.rotation, home.n)) <= 3;
+    if (back && !settled && gap <= (mounted ? tol : 5)) hits.push({ face, rotation: wanted, gap: face.d - piece.depth / 2, rank: 1 });
+    else if (Math.abs(gap) <= tol) hits.push({ face, rotation: piece.rotation, gap, rank: 2 });
+  }
+  if (!hits.length) return null;
+  hits.sort((a, b) => a.rank - b.rank || a.face.d - b.face.d);
+  const first = hits[0];
+  const { n, t } = first.face;
+  let position = plus(raw, n, first.gap);
+  let key = `wall:${first.face.wall.id}`;
+  let free: Point | null = t;
+  if (!mounted) {
+    let corner: { move: number; id: string } | null = null;
+    for (const wall of walls) {
+      const face = faceFrom(wall, position);
+      if (!face || wall === first.face.wall) continue;
+      const lean = dot(t, face.n);
+      if (Math.abs(lean) < 0.5) continue;
+      const gap = face.d - reach(piece, first.rotation, face.n);
+      if (gap > tol || gap < -(back ? reach(piece, first.rotation, face.n) : tol) || !infront(face, reach(piece, first.rotation, face.t))) continue;
+      const move = gap / lean;
+      if (!corner || Math.abs(move) < Math.abs(corner.move)) corner = { move, id: wall.id };
+    }
+    if (corner) {
+      position = plus(position, t, corner.move);
+      key += `+${corner.id}`;
+      free = null;
+    }
+  }
+  return { position, rotation: first.rotation, key, guides: [], free: free && squareTo(first.rotation, backTo(n)) ? free : null };
+}
+
+const LAYERLESS = (f: Piece) => shapeOf(f) === 'rug' || CEILING.has(shapeOf(f));
+
+/** Slide along `axis` so an edge or the centre lines up with a neighbour. */
+function lineUp(piece: Piece, at: Point, rotation: number, axis: Point, others: Piece[], tol: number) {
+  const perp = { x: -axis.y, y: axis.x };
+  const mA = reach(piece, rotation, axis), mB = reach(piece, rotation, perp);
+  let best: { move: number; cost: number; id: string; guide: SnapGuide } | null = null;
+  for (const o of others) {
+    if (!squareTo(o.rotation, rotation) || (o.elevation ?? 0) > 0 !== (piece.elevation ?? 0) > 0) continue;
+    if (isWallPlaceable(CATALOG_BY_TYPE[o.type]) !== isWallPlaceable(CATALOG_BY_TYPE[piece.type])) continue;
+    const rel = minus(o.position, at);
+    const a = dot(rel, axis), b = dot(rel, perp);
+    const hA = reach(o, o.rotation, axis), hB = reach(o, o.rotation, perp);
+    const loose = LAYERLESS(piece) || LAYERLESS(o);
+    const beside = Math.abs(b) - mB - hB; // < 0: they overlap across the axis
+    if (beside > 250) continue;
+    const consider = (move: number, weight: number, id: string, line: number) => {
+      const cost = Math.abs(move) * weight;
+      if (Math.abs(move) > tol || (best && best.cost <= cost)) return;
+      const from = plus(plus(at, axis, line), perp, b > 0 ? -mB : mB);
+      const to = plus(plus(at, axis, line), perp, b + (b > 0 ? hB : -hB));
+      best = { move, cost, id: `${o.id}:${id}`, guide: { from, to } };
+    };
+    if (!loose && beside < -1) {
+      const k = a > 0 ? 1 : -1;
+      consider(a - k * (mA + hA), 1, 'side', a - k * hA);
+    }
+    consider(a, 1.3, 'centre', a);
+    if (!loose && beside < 120) {
+      consider(a + hA - mA, 1.6, 'end', a + hA);
+      consider(a - hA + mA, 1.6, 'start', a - hA);
+    }
+  }
+  return best as { move: number; cost: number; id: string; guide: SnapGuide } | null;
+}
+
+/** Where one dragged piece settles. `tol` is the magnet's reach in cm. */
+export function snapFurniture(
+  piece: Piece,
+  raw: Point,
+  scene: { walls: Wall[]; furniture: Piece[] },
+  tol: number,
+  grid: (p: Point) => Point = (p) => p,
+): SnapResult {
+  const others = scene.furniture.filter((f) => f.id !== piece.id);
+  // Something standing on a desk or a shelf only follows the pointer.
+  const raised = (piece.elevation ?? 0) > 0 && !isWallPlaceable(CATALOG_BY_TYPE[piece.type]);
+  if (raised) return { position: grid(raw), rotation: piece.rotation, key: '', guides: [] };
+  if (isSeat(piece)) {
+    const seat = atTable(piece, raw, others, tol);
+    if (seat) return seat;
+  }
+  const wall = atWall(piece, raw, scene.walls, tol);
+  const rotation = wall?.rotation ?? piece.rotation;
+  let position = wall ? wall.position : grid(raw);
+  let key = wall?.key ?? '';
+  const guides: SnapGuide[] = [];
+  if (IGNORES_WALLS.has(shapeOf(piece)) && !CEILING.has(shapeOf(piece))) return { position, rotation, key, guides };
+  const axes = wall ? (wall.free ? [wall.free] : []) : axesOf(rotation);
+  const start = wall ? position : raw;
+  for (const axis of axes) {
+    const hit = lineUp(piece, start, rotation, axis, others, tol * 0.6);
+    if (!hit) continue;
+    // Set this axis exactly, whatever the grid did to it.
+    position = plus(position, axis, dot(minus(start, position), axis) + hit.move);
+    key += `|${hit.id}`;
+    guides.push(hit.guide);
+  }
+  return { position, rotation, key, guides };
+}
+
+/** How far several pieces move together: `delta` as dragged, nudged so the
+ *  outermost one lands flush on a wall. The arrangement itself never changes. */
+export function snapGroup(
+  pieces: Piece[], delta: Point, walls: Wall[], tol: number, grid: (p: Point) => Point = (p) => p,
+): { delta: Point; key: string } {
+  const solid = pieces.filter((p) => !IGNORES_WALLS.has(shapeOf(p)) && shapeOf(p) !== 'rug');
+  const settle = (from: Point, only?: Point) => {
+    let best: { move: Point; size: number; id: string; n: Point } | null = null;
+    for (const wall of walls) {
+      let gap = Infinity, n: Point | null = null, mixed = false;
+      for (const p of solid) {
+        const face = faceFrom(wall, plus(p.position, from));
+        if (!face || !infront(face, reach(p, p.rotation, face.t))) continue;
+        if (n && dot(n, face.n) < 0) mixed = true;
+        n = face.n;
+        gap = Math.min(gap, face.d - reach(p, p.rotation, face.n));
+      }
+      if (!n || mixed || Math.abs(gap) > tol) continue;
+      const along = only ? dot(only, n) : 1;
+      if (Math.abs(along) < 0.5) continue;
+      const move = only ? plus({ x: 0, y: 0 }, only, gap / along) : plus({ x: 0, y: 0 }, n, gap);
+      const size = Math.hypot(move.x, move.y);
+      if (!best || size < best.size) best = { move, size, id: wall.id, n };
+    }
+    return best;
+  };
+  const first = settle(delta);
+  if (!first) return { delta: grid(delta), key: '' };
+  const once = plus(delta, first.move);
+  const second = settle(once, { x: -first.n.y, y: first.n.x });
+  return second && second.id !== first.id
+    ? { delta: plus(once, second.move), key: `${first.id}+${second.id}` }
+    : { delta: once, key: first.id };
+}
+
+/** Hang something on the wall face nearest to `p`, its back to the wall. */
+export function hangOnWall(wall: Wall, p: Point, depth: number): { position: Point; rotation: number } {
+  const face = faceFrom(wall, p)!;
+  const s = clamp(face.s, 0, face.len);
+  const foot = plus(wall.start, face.t, s);
+  return { position: plus(foot, face.n, -(wall.thickness + depth) / 2), rotation: backTo(face.n) };
+}
+
+/** How far to put a copy from its original: right beside it (or the group) on
+ *  whichever side is free, so the copy is seen and can be picked up. */
+export function copyOffset(pieces: Piece[], furniture: Piece[], walls: Wall[]): Point {
+  const box = (f: Piece, by: Point = { x: 0, y: 0 }) => {
+    const x = reach(f, f.rotation, { x: 1, y: 0 }), y = reach(f, f.rotation, { x: 0, y: 1 });
+    return { l: f.position.x + by.x - x, r: f.position.x + by.x + x, t: f.position.y + by.y - y, b: f.position.y + by.y + y };
+  };
+  if (!pieces.length) return { x: 30, y: 30 };
+  const boxes = pieces.map((p) => box(p));
+  const w = Math.max(...boxes.map((b) => b.r)) - Math.min(...boxes.map((b) => b.l)) + 10;
+  const h = Math.max(...boxes.map((b) => b.b)) - Math.min(...boxes.map((b) => b.t)) + 10;
+  const solids = furniture.filter((f) => !LAYERLESS(f)).map((f) => box(f));
+  const free = (by: Point) => pieces.every((p) => {
+    const m = box(p, by);
+    if (solids.some((s) => m.l < s.r - 1 && m.r > s.l + 1 && m.t < s.b - 1 && m.b > s.t + 1)) return false;
+    // Not through a wall: neither standing in it nor carried across it.
+    const to = plus(p.position, by);
+    return walls.every((wall) => {
+      const a = faceFrom(wall, p.position), b = faceFrom(wall, to);
+      if (!a || !b) return true;
+      const inPlace = b.d < reach(p, p.rotation, b.n) - 1 && infront(b, reach(p, p.rotation, b.t));
+      const crossed = dot(a.n, b.n) < 0 && infront(b, reach(p, p.rotation, b.t));
+      return !inPlace && !crossed;
+    });
+  });
+  const tries = [{ x: w, y: 0 }, { x: -w, y: 0 }, { x: 0, y: h }, { x: 0, y: -h }];
+  return tries.find(free) ?? { x: 30, y: 30 };
+}

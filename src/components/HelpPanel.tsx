@@ -41,6 +41,16 @@ const SECTIONS: { title: string; rows: Row[] }[] = [
     title: 'Editing',
     rows: [
       { text: 'Drag a wall to move it; drag an endpoint to move the whole corner' },
+      {
+        keys: ['Shift'],
+        text: 'Hold Shift and click to select several objects, or drag a box around them',
+        touchText: 'Tap an object, then Select more, to move or duplicate several at once',
+      },
+      {
+        keys: ['Alt'],
+        text: 'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely',
+        touchText: 'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free',
+      },
       { keys: ['Del'], text: 'Delete selection', touchText: 'Select an item, then tap Delete in the Edit panel' },
       { keys: ['Ctrl', 'Z'], text: 'Undo (add Shift to redo)', touchText: 'Use the undo / redo arrows in the top bar' },
       { keys: ['Ctrl', 'C'], text: 'Copy furniture (V pastes at the cursor, D duplicates)', desktopOnly: true },

@@ -22,6 +22,7 @@ import { uid, dist, boundsOf, rotatePoint } from '../lib/geometry';
 import { exteriorFaces } from '../lib/exteriorFaces';
 import { withFaceFinish } from '../lib/wallFaces';
 import { paintRoomFace } from '../lib/roomPlanner';
+import { copyOffset } from '../lib/furnitureSnap';
 import { CATALOG_BY_TYPE, DEFAULT_WALL_THICKNESS } from '../data/furnitureCatalog';
 import { findKitchenCorner, kitchenRunUnits, kitchenUpperUnits, type CornerSpot } from '../lib/kitchenRun';
 import { applyFrontColorToAll, applyHandlesToAll, applyWorktopToAll, swapUnit } from '../lib/kitchenUnits';
@@ -125,6 +126,9 @@ interface DesignState extends DesignSnapshot {
   pendingFurnitureType: string | null;
   fitRequest: number; // bump to ask the 2D canvas to frame the design
   selectedIds: string[]; // multi-selected furniture ids
+  /** Touch "Select more": each tapped piece joins or leaves the selection
+   *  until Done. Shift does the same with a mouse. Not saved. */
+  multiPick: boolean;
   savedTick: number; // bumped after each autosave (for the "Saved" cue)
   units: Units; // display units (metric/imperial); not part of undo history
 
@@ -202,6 +206,7 @@ interface DesignState extends DesignSnapshot {
   // multi-select + clipboard + arrange
   setSelectedIds: (ids: string[]) => void;
   toggleSelected: (id: string) => void;
+  setMultiPick: (on: boolean) => void;
   moveFurnitureGroup: (ids: string[], dx: number, dy: number) => void;
   alignSelected: (edge: 'left' | 'hcenter' | 'right' | 'top' | 'vmiddle' | 'bottom') => void;
   distributeSelected: (axis: 'h' | 'v') => void;
@@ -601,6 +606,7 @@ export const useDesign = create<DesignState>((set, get) => {
     pendingFurnitureType: null,
     fitRequest: 0,
     selectedIds: [],
+    multiPick: false,
     savedTick: 0,
     wallAngleLock: loadSettings().wallAngleLock,
     units: loadSettings().units,
@@ -611,7 +617,11 @@ export const useDesign = create<DesignState>((set, get) => {
     _future: [],
 
     setTool: (t) =>
-      set({ tool: t, pendingFurnitureType: t === 'furniture' ? get().pendingFurnitureType : null }),
+      set((s) => ({
+        tool: t,
+        pendingFurnitureType: t === 'furniture' ? s.pendingFurnitureType : null,
+        multiPick: t === 'select' && s.multiPick,
+      })),
     setView: (v) => set({ view: v }),
     setZoom: (z) => set({ zoom: Math.max(0.05, Math.min(4, z)) }),
     setPan: (p) => set({ pan: p }),
@@ -677,14 +687,25 @@ export const useDesign = create<DesignState>((set, get) => {
       set({ street: b });
     },
     requestFit: () => set((st) => ({ fitRequest: st.fitRequest + 1 })),
-    select: (sel) =>
-      set({ selection: sel, selectedIds: sel.kind === 'furniture' && sel.id ? [sel.id] : [] }),
-    clearSelection: () => set({ selection: { kind: null, id: null }, selectedIds: [] }),
+    select: (sel) => {
+      if (get().multiPick) {
+        // Choosing several pieces: a wall or a floor under the finger must not
+        // throw the group away.
+        if (sel.kind === 'furniture' && sel.id) get().toggleSelected(sel.id);
+        return;
+      }
+      set({ selection: sel, selectedIds: sel.kind === 'furniture' && sel.id ? [sel.id] : [] });
+    },
+    clearSelection: () => set({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false }),
+    setMultiPick: (on) => {
+      // Done with a single piece left is a normal selection again.
+      set({ multiPick: on && get().tool === 'select' });
+    },
     setPendingFurniture: (type) => {
       // Feed the catalog's "Recent" row — furniture only, never openings
       // (doors/windows arm from the dock flyout and would pollute the row).
       if (type && CATALOG_BY_TYPE[type] && !CATALOG_BY_TYPE[type].opening) recordRecent(type);
-      set({ pendingFurnitureType: type, tool: type ? 'furniture' : get().tool });
+      set({ pendingFurnitureType: type, tool: type ? 'furniture' : get().tool, ...(type ? { multiPick: false } : {}) });
     },
 
     addWall: (start, end, kind) => {
@@ -1017,7 +1038,7 @@ export const useDesign = create<DesignState>((set, get) => {
         commit((d) => {
           d.furniture = d.furniture.filter((f) => !ids.has(f.id));
         });
-        set({ selection: { kind: null, id: null }, selectedIds: [] });
+        set({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false });
         undoable(`${t('Deleted')} ${count}`);
         return;
       }
@@ -1109,13 +1130,15 @@ export const useDesign = create<DesignState>((set, get) => {
       const ids = selectedIds.length ? selectedIds : selection.kind === 'furniture' && selection.id ? [selection.id] : [];
       if (ids.length) {
         const newIds: string[] = [];
+        const originals = furniture.filter((x) => ids.includes(x.id));
+        // Beside the original, not half on top of it: on a phone a copy that
+        // covers its original looks as if nothing happened.
+        const by = copyOffset(originals, furniture, walls);
         commit((d) => {
-          for (const id of ids) {
-            const f = furniture.find((x) => x.id === id);
-            if (!f) continue;
+          for (const f of originals) {
             const nid = uid();
             newIds.push(nid);
-            d.furniture.push({ ...f, id: nid, position: { x: f.position.x + 30, y: f.position.y + 30 } });
+            d.furniture.push({ ...f, id: nid, position: { x: f.position.x + by.x, y: f.position.y + by.y } });
           }
         });
         if (newIds.length) set({ selectedIds: newIds, selection: { kind: 'furniture', id: newIds[newIds.length - 1] } });
@@ -1214,7 +1237,7 @@ export const useDesign = create<DesignState>((set, get) => {
         d.openings = a.openings;
         d.background = a.background;
       });
-      set((s) => ({ selection: { kind: null, id: null }, selectedIds: [], fitRequest: s.fitRequest + 1 }));
+      set((s) => ({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false, fitRequest: s.fitRequest + 1 }));
     },
 
     rotateDesign: (deg) => {
@@ -1265,7 +1288,7 @@ export const useDesign = create<DesignState>((set, get) => {
       });
       // The roof is rebuilt from the wall outline every render, and pitch /
       // overhang / thickness are all rotation-invariant, so it follows for free.
-      set((s) => ({ selection: { kind: null, id: null }, selectedIds: [], fitRequest: s.fitRequest + 1 }));
+      set((s) => ({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false, fitRequest: s.fitRequest + 1 }));
     },
 
     moveCorner: (from, to, tol = 4) =>
@@ -1291,6 +1314,7 @@ export const useDesign = create<DesignState>((set, get) => {
         ...next,
         selection: { kind: null, id: null },
         selectedIds: [],
+        multiPick: false,
         fitRequest: s.fitRequest + 1,
       }));
     },
@@ -1310,7 +1334,7 @@ export const useDesign = create<DesignState>((set, get) => {
         d.openings = [];
         d.background = null;
       });
-      set({ selection: { kind: null, id: null }, selectedIds: [] });
+      set({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false });
     },
 
     applyRoomStyle: (roomId, styleId, includeOutdoor = true) => {
@@ -1444,7 +1468,7 @@ export const useDesign = create<DesignState>((set, get) => {
         d.openings = clone.openings;
         d.background = clone.background;
       });
-      set((s) => ({ selection: { kind: null, id: null }, selectedIds: [], fitRequest: s.fitRequest + 1 }));
+      set((s) => ({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false, fitRequest: s.fitRequest + 1 }));
     },
 
     removeFloor: (id) => {
@@ -1466,7 +1490,7 @@ export const useDesign = create<DesignState>((set, get) => {
         d.openings = g.openings;
         d.background = g.background;
       });
-      set({ selection: { kind: null, id: null }, selectedIds: [], fitRequest: get().fitRequest + 1 });
+      set({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false, fitRequest: get().fitRequest + 1 });
     },
 
     renameFloor: (id, name) =>
@@ -1713,6 +1737,7 @@ export const useDesign = create<DesignState>((set, get) => {
         ...empty,
         selection: { kind: null, id: null },
         selectedIds: [],
+        multiPick: false,
         _past: [],
         _future: [],
       });
@@ -1726,6 +1751,7 @@ export const useDesign = create<DesignState>((set, get) => {
         ...snap,
         selection: { kind: null, id: null },
         selectedIds: [],
+        multiPick: false,
         _past: [],
         _future: [],
         view: '2d',
@@ -1767,6 +1793,7 @@ export const useDesign = create<DesignState>((set, get) => {
         ...full,
         selection: { kind: null, id: null },
         selectedIds: [],
+        multiPick: false,
         _past: [],
         _future: [],
         fitRequest: st.fitRequest + 1,
@@ -1784,6 +1811,8 @@ export const useDesign = create<DesignState>((set, get) => {
         _past: s._past.slice(0, -1),
         _future: [current, ...s._future].slice(0, 100),
         selection: { kind: null, id: null },
+        selectedIds: [],
+        multiPick: false,
       }));
     },
 
@@ -1798,6 +1827,8 @@ export const useDesign = create<DesignState>((set, get) => {
         _past: [...s._past, current].slice(-100),
         _future: s._future.slice(1),
         selection: { kind: null, id: null },
+        selectedIds: [],
+        multiPick: false,
       }));
     },
 

@@ -1387,4 +1387,10 @@ export const RU: Record<string, string> = {
   'Open it to save a picture first': 'Сначала открыть и сохранить картинку',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Теперь это ваш бесплатный проект. Чтобы позже начать собственный план, удалите этот проект или оформите Pro.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Бесплатно хранится один проект. Удалите его, чтобы начать новый, или оформите Pro, чтобы хранить больше.',
+  'Select more': 'Выбрать ещё',
+  'Tap more objects to add them, then drag one to move them all.': 'Коснитесь других объектов, чтобы добавить их, затем перетащите один, чтобы переместить все.',
+  'Hold Shift and click to select several objects, or drag a box around them': 'Удерживайте Shift и щёлкайте, чтобы выбрать несколько объектов, или обведите их рамкой',
+  'Tap an object, then Select more, to move or duplicate several at once': 'Коснитесь объекта, затем «Выбрать ещё», чтобы переместить или скопировать сразу несколько',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Стулья притягиваются к столам, а мебель к стенам; удерживайте Alt при перетаскивании, чтобы ставить свободно',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Стулья притягиваются к столам, а мебель к стенам; тяните дальше, чтобы отцепить',
 };

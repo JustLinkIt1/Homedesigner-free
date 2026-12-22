@@ -1387,4 +1387,10 @@ export const JA: Record<string, string> = {
   'Open it to save a picture first': '先に開いて画像を保存する',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'これがあなたの無料プロジェクトになりました。あとで自分の図面を新しく始めるには、これを削除するかProを入手してください。',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': '無料版で保存できるプロジェクトは1つです。新しく始めるには削除するか、Proで数を増やせます。',
+  'Select more': 'さらに選択',
+  'Tap more objects to add them, then drag one to move them all.': '他のオブジェクトをタップして追加し、どれか1つをドラッグするとまとめて移動できます。',
+  'Hold Shift and click to select several objects, or drag a box around them': 'Shiftキーを押しながらクリックすると複数のオブジェクトを選択できます。ドラッグで囲んでも選べます',
+  'Tap an object, then Select more, to move or duplicate several at once': 'オブジェクトをタップして「さらに選択」を選ぶと、複数をまとめて移動や複製ができます',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子はテーブルに、家具は壁に吸着します。Altキーを押しながらドラッグすると自由に配置できます',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子はテーブルに、家具は壁に吸着します。さらにドラッグすると離れます',
 };

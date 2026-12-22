@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Copy, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Copy, ListChecks, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { tapLight } from '../lib/haptics';
 
@@ -18,7 +18,7 @@ import { tapLight } from '../lib/haptics';
  * edge, which is most of the time on a phone.
  */
 export interface SelectionAction {
-  id: 'rotate' | 'duplicate' | 'delete' | 'edit';
+  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit';
   run: () => void;
   /** Optional press-and-drag behaviour, in addition to tapping.
    *
@@ -34,11 +34,11 @@ export interface SelectionAction {
  *  These two are load-bearing together: adjacent buttons sit a chord of
  *  2*RADIUS*sin(step/2) apart, and that must exceed BUTTON or they overlap and
  *  the outer ones swallow taps meant for the inner ones. At 62/112 the chord
- *  was ~40px against 44px buttons, and Delete ate Rotate's taps. 72/150 gives
- *  ~61px. Changing either without checking the chord will reintroduce it —
+ *  was ~40px against 44px buttons, and Delete ate Rotate's taps. 72/180 gives
+ *  ~55px with five. Changing either without checking the chord will reintroduce it —
  *  tests/smoke.mjs asserts the buttons do not overlap. */
 const RADIUS = 72;
-const SPREAD = 150; // total degrees covered by the fan
+const SPREAD = 180; // total degrees covered by the fan
 const BUTTON = 44; // must match .sel-ring button in index.css
 /** Keep the whole fan clear of the screen edges and the bottom tab bar. */
 const EDGE = 10;
@@ -74,10 +74,11 @@ export default function SelectionRing({
   const label: Record<SelectionAction['id'], string> = {
     rotate: t('Rotate — drag to set any angle'),
     duplicate: t('Duplicate'),
+    more: t('Select more'),
     delete: t('Delete'),
     edit: t('Edit'),
   };
-  const Icon = { rotate: RotateCw, duplicate: Copy, delete: Trash2, edit: SlidersHorizontal };
+  const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal };
 
   // Fan upward by default; flip below when the object sits near the top. The
   // bottom reserve keeps it off the tab bar rather than merely on screen.

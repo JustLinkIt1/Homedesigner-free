@@ -1387,4 +1387,10 @@ export const ZH: Record<string, string> = {
   'Open it to save a picture first': '先打开它保存一张图片',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': '这现在是您的免费项目。以后想开始自己的平面图，请删除此项目或购买 Pro。',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': '免费版只保留一个项目。删除它即可新建，或购买 Pro 保留更多。',
+  'Select more': '选择更多',
+  'Tap more objects to add them, then drag one to move them all.': '点按更多物品进行添加，然后拖动其中一个即可全部移动。',
+  'Hold Shift and click to select several objects, or drag a box around them': '按住 Shift 并点击可选择多个物品，也可拖出方框将它们框选',
+  'Tap an object, then Select more, to move or duplicate several at once': '点按一个物品，再点“选择更多”，即可同时移动或复制多个物品',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子会吸附到桌子，家具会吸附到墙面；拖动时按住 Alt 可自由放置',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子会吸附到桌子，家具会吸附到墙面；继续拖动即可脱离',
 };

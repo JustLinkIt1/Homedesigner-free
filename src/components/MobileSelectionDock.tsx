@@ -2,6 +2,7 @@ import type { LucideIcon } from 'lucide-react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
+  Check,
   Copy,
   MoreHorizontal,
   RotateCw,
@@ -43,6 +44,8 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
   const s = useDesign(useShallow((state) => ({
     selection: state.selection,
     selectedIds: state.selectedIds,
+    multiPick: state.multiPick,
+    clearSelection: state.clearSelection,
     furniture: state.furniture,
     openings: state.openings,
     updateFurniture: state.updateFurniture,
@@ -51,11 +54,12 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
     deleteSelected: state.deleteSelected,
   })));
   const t = useI18n();
-  const multi = s.selectedIds.length > 1;
-  const item = !multi && s.selection.kind === 'furniture'
+  const count = s.selectedIds.length;
+  const multi = s.multiPick || count > 1;
+  const item = s.selection.kind === 'furniture'
     ? s.furniture.find((entry) => entry.id === s.selection.id)
     : undefined;
-  const opening = !multi && s.selection.kind === 'opening'
+  const opening = s.selection.kind === 'opening'
     ? s.openings.find((entry) => entry.id === s.selection.id)
     : undefined;
   const flippableDoor = opening?.type === 'door' && !['passage', 'arch', 'garage', 'shutter'].includes(opening.style ?? '');
@@ -65,11 +69,22 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
     action();
   };
 
+  // Several pieces: how many, what can be done with all of them, and a way out.
+  if (multi) {
+    return (
+      <nav className="mobile-selection-dock" aria-label={t('Selected object actions')}>
+        <span className="dock-count" role="status"><strong>{count}</strong> {t('items')}</span>
+        {count > 0 && <DockAction icon={Copy} label={t('Duplicate')} onClick={act(s.duplicateSelection)} />}
+        {count > 0 && <DockAction icon={Trash2} label={t('Delete')} onClick={s.deleteSelected} danger />}
+        {count > 1 && <DockAction icon={MoreHorizontal} label={t('More')} onClick={act(onMore)} />}
+        <DockAction icon={Check} label={t('Done')} onClick={act(s.clearSelection)} />
+      </nav>
+    );
+  }
+
   return (
     <nav className="mobile-selection-dock" aria-label={t('Selected object actions')}>
-      {multi ? (
-        <DockAction icon={Copy} label={t('Duplicate')} onClick={act(s.duplicateSelection)} />
-      ) : item ? (
+      {item ? (
         <>
           <DockAction
             icon={isStairs(item) ? ArrowUpDown : RotateCw}

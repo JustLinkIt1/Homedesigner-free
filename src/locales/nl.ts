@@ -1387,4 +1387,10 @@ export const NL: Record<string, string> = {
   'Open it to save a picture first': 'Eerst openen om een afbeelding op te slaan',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Dit is nu je gratis project. Wil je later een eigen plattegrond beginnen, verwijder dan dit project of neem Pro.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'Gratis bewaart één project. Verwijder het om een nieuw te beginnen, of neem Pro voor meer.',
+  'Select more': 'Meer selecteren',
+  'Tap more objects to add them, then drag one to move them all.': 'Tik op meer objecten om ze toe te voegen en sleep er één om ze allemaal te verplaatsen.',
+  'Hold Shift and click to select several objects, or drag a box around them': 'Houd Shift ingedrukt en klik om meerdere objecten te selecteren, of trek er een kader omheen',
+  'Tap an object, then Select more, to move or duplicate several at once': 'Tik op een object en dan op Meer selecteren om er meerdere tegelijk te verplaatsen of dupliceren',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Stoelen klikken vast aan tafels en meubels aan muren; houd Alt ingedrukt tijdens het slepen om vrij te plaatsen',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Stoelen klikken vast aan tafels en meubels aan muren; sleep verder om ze los te trekken',
 };

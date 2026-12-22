@@ -1452,4 +1452,10 @@ export const PT: Record<string, string> = {
   'Open it to save a picture first': 'Abrir primeiro para salvar uma imagem',
   'This is now your free project. To start your own plan later, delete this one or get Pro.': 'Este agora é seu projeto gratuito. Para começar sua própria planta depois, exclua este ou obtenha o Pro.',
   'Free keeps one project. Delete it to start a new one, or get Pro for more.': 'A versão gratuita guarda um projeto. Exclua-o para começar um novo ou obtenha o Pro para ter mais.',
+  'Select more': 'Selecionar mais',
+  'Tap more objects to add them, then drag one to move them all.': 'Toque em mais objetos para os adicionar e arraste um para mover todos.',
+  'Hold Shift and click to select several objects, or drag a box around them': 'Mantenha Shift premido e clique para selecionar vários objetos, ou desenhe uma caixa à volta deles',
+  'Tap an object, then Select more, to move or duplicate several at once': 'Toque num objeto e depois em Selecionar mais para mover ou duplicar vários de uma vez',
+  'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'As cadeiras encaixam nas mesas e os móveis nas paredes; mantenha Alt premido ao arrastar para colocar livremente',
+  'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'As cadeiras encaixam nas mesas e os móveis nas paredes; continue a arrastar para os soltar',
 };

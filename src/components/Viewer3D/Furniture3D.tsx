@@ -1,7 +1,8 @@
 import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
 import { snapPiece } from '../../lib/roomPlanner';
-import { tapMedium } from '../../lib/haptics';
+import { snapFurniture, snapGroup } from '../../lib/furnitureSnap';
+import { selectionTick, tapMedium } from '../../lib/haptics';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { CATALOG_BY_TYPE, type Shape3D } from '../../data/furnitureCatalog';
@@ -233,7 +234,20 @@ export default function Furniture3D({
   const groupRef = useRef<THREE.Group>(null);
   const controls = useThree((st) => st.controls) as { enabled: boolean } | null;
   const invalidate = useThree((st) => st.invalidate);
-  const drag = useRef<{ plane: THREE.Plane; grab: THREE.Vector3; moved: boolean } | null>(null);
+  const drag = useRef<{
+    plane: THREE.Plane; grab: THREE.Vector3; moved: boolean;
+    /** Where the press started on screen, and how far it may wander as a tap. */
+    x: number; y: number; slop: number;
+    /** Every piece that moves, as it was when picked up. */
+    pieces: FurnitureItem[];
+    key: string;
+  } | null>(null);
+  /** The press the coming click belongs to. */
+  const press = useRef<{ was: boolean; moved: boolean } | null>(null);
+  const adds = (e: ThreeEvent<PointerEvent | MouseEvent>) =>
+    e.nativeEvent.shiftKey || e.nativeEvent.ctrlKey || e.nativeEvent.metaKey || useDesign.getState().multiPick;
+  /** The scene node of a piece standing in the same storey. */
+  const nodeOf = (id: string) => groupRef.current?.parent?.children.find((c) => c.userData.furnitureId === id);
 
   // While a build tool is armed, furniture must not swallow taps — the tap
   // belongs to the floor beneath (draft points). Read at event time (R3F
@@ -245,6 +259,7 @@ export default function Furniture3D({
 
   const beginDrag = (e: ThreeEvent<PointerEvent>) => {
     const g = groupRef.current;
+    press.current = null;
     // Non-interactive storeys keep normal camera behaviour over furniture.
     // moveLock: objects stay put so the camera can be navigated freely.
     const st = useDesign.getState();
@@ -252,14 +267,27 @@ export default function Furniture3D({
     if (st.pendingFurnitureType || scope?.placing()) return; // click may be placing décor on this object
     if (!draggable || !g || st.walkMode || (st.moveLock && !scope)) return;
     e.stopPropagation();
-    onSelect();
+    // Shift adds a piece; taking one out again waits for the click, so a drag
+    // that starts on a selected piece moves the whole group.
+    const was = !scope && st.selectedIds.includes(item.id);
+    press.current = { was, moved: false };
+    if (!was) {
+      if (!scope && adds(e)) st.toggleSelected(item.id);
+      else onSelect();
+    }
     const wp = new THREE.Vector3();
     g.getWorldPosition(wp);
     const plane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -wp.y);
     const hit = new THREE.Vector3();
     if (!e.ray.intersectPlane(plane, hit)) return;
     (e.target as Element | null)?.setPointerCapture?.(e.pointerId);
-    drag.current = { plane, grab: hit.sub(wp), moved: false };
+    const ids = scope ? [item.id] : useDesign.getState().selectedIds;
+    drag.current = {
+      plane, grab: hit.sub(wp), moved: false,
+      x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, slop: e.nativeEvent.pointerType === 'touch' ? 10 : 3,
+      pieces: ids.includes(item.id) ? st.furniture.filter((f) => ids.includes(f.id)) : [item],
+      key: '',
+    };
     if (controls) controls.enabled = false; // orbit pauses while dragging
   };
 
@@ -268,6 +296,8 @@ export default function Furniture3D({
     const g = groupRef.current;
     if (!st || !g || !g.parent) return;
     e.stopPropagation();
+    // A tap wobbles by a pixel or two; that must not move anything.
+    if (!st.moved && Math.hypot(e.nativeEvent.clientX - st.x, e.nativeEvent.clientY - st.y) < st.slop) return;
     const hit = new THREE.Vector3();
     if (!e.ray.intersectPlane(st.plane, hit)) return;
     // World position the group origin should take, then into parent space.
@@ -276,8 +306,31 @@ export default function Furniture3D({
       const point = snapPiece(scope.geom, item, { x: local.x / M, y: local.z / M });
       if (!point) return;
       g.position.set(point.x * M, mountY, point.y * M);
-    } else g.position.set(local.x, mountY, local.z);
+    } else {
+      const { walls, furniture } = useDesign.getState();
+      const raw = { x: local.x / M, y: local.z / M };
+      const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
+      const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
+      let key = '';
+      if (st.pieces.length > 1) {
+        const delta = { x: raw.x - item.position.x, y: raw.y - item.position.y };
+        const to = free ? { delta, key } : snapGroup(st.pieces, delta, walls, tol);
+        key = to.key;
+        for (const piece of st.pieces) {
+          const node = nodeOf(piece.id);
+          node?.position.set((piece.position.x + to.delta.x) * M, node.position.y, (piece.position.y + to.delta.y) * M);
+        }
+      } else {
+        const to = free ? { position: raw, rotation: item.rotation, key } : snapFurniture(item, raw, { walls, furniture }, tol);
+        key = to.key;
+        g.position.set(to.position.x * M, mountY, to.position.y * M);
+        g.rotation.y = (-to.rotation * Math.PI) / 180;
+      }
+      if (key && key !== st.key) selectionTick();
+      st.key = key;
+    }
     st.moved = true;
+    if (press.current) press.current.moved = true;
     // The orbit view uses frameloop="demand". This transform is an imperative
     // ref mutation, so React Three Fiber cannot know that it needs to draw.
     // Explicit invalidation keeps the object attached to the pointer instead
@@ -294,8 +347,16 @@ export default function Furniture3D({
       const p = groupRef.current.position;
       if (scope) tapMedium();
       const position = { x: p.x / M, y: p.z / M };
-      useDesign.getState().updateFurniture(item.id, {
+      const by = { x: position.x - item.position.x, y: position.y - item.position.y };
+      const turn = ((((-groupRef.current.rotation.y * 180) / Math.PI - item.rotation) % 360) + 360) % 360;
+      const turned = turn > 0.01 && turn < 359.99;
+      if (!scope && !turned && Math.abs(by.x) < 0.01 && Math.abs(by.y) < 0.01) {
+        // Back where it was: nothing to save, nothing to undo.
+      } else if (st.pieces.length > 1) {
+        useDesign.getState().moveFurnitureGroup(st.pieces.map((f) => f.id), by.x, by.y);
+      } else useDesign.getState().updateFurniture(item.id, {
         position,
+        ...(turned ? { rotation: Math.round((item.rotation + turn) * 100) / 100 % 360 } : {}),
         ...(scope && isSurfacePlaceable(entry)
           ? { elevation: supportElevationAt(position, scope.geom.furniture, item.id) } : {}),
       });
@@ -306,6 +367,7 @@ export default function Furniture3D({
   return (
     <group
       ref={groupRef}
+      userData={{ furnitureId: item.id }}
       position={[item.position.x * M, mountY, item.position.y * M]}
       rotation={[0, (-item.rotation * Math.PI) / 180, 0]}
     >
@@ -334,7 +396,11 @@ export default function Furniture3D({
               return;
             }
             e.stopPropagation();
-            onSelect();
+            const p = press.current;
+            press.current = null;
+            if (p?.moved || (p && !p.was)) return; // a drag, or chosen on the way down
+            if (!scope && adds(e)) st.toggleSelected(item.id);
+            else if (!p || st.selectedIds.length > 1) onSelect();
           }}
           onPointerDown={beginDrag}
           onPointerMove={moveDrag}
