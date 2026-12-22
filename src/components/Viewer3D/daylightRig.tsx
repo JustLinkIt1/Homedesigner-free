@@ -8,7 +8,8 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { useDesign } from '../../store/designStore';
 import { pointInPolygon } from '../../lib/geometry';
-import { getGroundTexture, getGroundMacroTexture, GROUND_DEFAULTS } from '../../lib/textures';
+import { getGroundMacroTexture, GROUND_DEFAULTS } from '../../lib/textures';
+import { sceneTexture } from '../../lib/sceneTextures';
 import type { sunModel } from '../../lib/sun';
 
 type Sun = ReturnType<typeof sunModel>;
@@ -19,12 +20,16 @@ export interface DaylightRig {
   ambient: number;
   ambientColor: string;
   hemi: number;
+  /** Sky side of the hemisphere light, on top of the sky's own tint. */
+  hemiSky: number;
   /** Ground side of the hemisphere light: by day, the bounce off sunlit ground. */
   hemiGround: THREE.Color;
   sun: number;
   shadow: number;
   /** Cool directional fill from the side opposite the sun. */
   skyFill: number;
+  /** The windows' own light in a closed room (WindowLight); 0 elsewhere. */
+  windowKey: number;
   /** Multiplier on the baked studio environment. */
   envGain: number;
   /** Tint for the site lawn, which sinks back at night. */
@@ -42,8 +47,12 @@ export interface DaylightRig {
  * a stop darker than the same room seen from above; the fill comes up to make
  * up for it, the way an eye (or a camera) opens up indoors. By day only: after
  * dark the lamps light the room, as before.
+ *
+ * `shadowed`: a real shadow map is on. Indoors the sun then only reaches what
+ * the windows let it reach, so it can be as strong as sunlight on a floor is.
+ * Without one it shines through the roof, so in a room it is all but put out.
  */
-export function daylightRig(sun: Sun, outdoors: boolean, enclosed = false): DaylightRig {
+export function daylightRig(sun: Sun, outdoors: boolean, enclosed = false, shadowed = false): DaylightRig {
   // After dark the white fill turns moonlit blue and the lawn sinks back, so
   // the lit rooms carry the picture.
   const nightMix = (to: string) => new THREE.Color('#ffffff').lerp(new THREE.Color(to), sun.moon);
@@ -55,21 +64,27 @@ export function daylightRig(sun: Sun, outdoors: boolean, enclosed = false): Dayl
   // lawn. It reaches walls, ceilings and the sides of furniture but not
   // upward-facing floors, which keeps walls bright while cast shadows on the
   // floor stay dark. Colour values above 1 are intentional.
-  const lift = enclosed && !outdoors ? 1.55 : 1;
-  const bounce = new THREE.Color('#fff4e8').multiplyScalar((outdoors ? 0.6 : 2 * lift) / hemi);
+  // Less than what comes from above, always: it was once seven times more, and
+  // every chair was lit like a face over a torch, its seat darker than its front.
+  const room = enclosed && !outdoors;
+  const up = outdoors ? 0.6 : room ? 0.75 : 1.3;
+  const down = room ? 1.15 : outdoors ? hemi : 0.7;
+  const bounce = new THREE.Color('#fff4e8').multiplyScalar(up / hemi);
   return {
     keyed,
-    ambient: (sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed) * (lift > 1 ? 1 + 1.4 * keyed : 1),
+    ambient: (sun.ambient * 1.2 + 0.06) * (1 - (outdoors ? 0.55 : 0.4) * keyed) * (room ? 1 + 0.25 * keyed : 1),
     ambientColor: `#${nightMix('#a9bcee').getHexString()}`,
     hemi,
+    hemiSky: 1 + (down / hemi - 1) * keyed,
     hemiGround: new THREE.Color('#4d4840').lerp(bounce, keyed * keyed),
-    sun: sun.sunIntensity * (1 + (outdoors ? 0.6 : 0.38) * keyed),
+    sun: sun.sunIntensity * (1 + (outdoors ? 0.6 : 0.38) * keyed) * (room ? 1 + (shadowed ? 1.1 : -0.8) * keyed : 1),
     shadow: 0.8 + 0.12 * keyed,
     skyFill: (0.1 + sun.light * 0.24) * (1 - 0.6 * keyed),
+    windowKey: room ? 1.75 * keyed : 0,
     envGain: 1 - 0.6 * keyed,
     // The lawn's albedo is chosen for full daylight; the tint lifts it back as
     // the daylight contrast fades toward dusk.
-    groundTint: nightMix('#6f84ad').multiplyScalar(1 + 0.7 * (1 - keyed)),
+    groundTint: nightMix('#7c87a6').multiplyScalar(1 + 0.7 * (1 - keyed)),
   };
 }
 
@@ -130,9 +145,6 @@ export function StudioEnvironment({ day, envResolution, gain }: { day: number; e
   );
 }
 
-/** Site lawn albedo. Separate from GROUND_DEFAULTS.grass (a drawn lawn area),
- *  so a garden the user lays out still reads against the surrounding ground. */
-const SITE_GRASS = '#59785b';
 /** Metres. Runs past the camera's far plane, so the lawn always reaches full
  *  fog (the sky's horizon colour) and never ends in a visible edge. */
 const GROUND_SIZE = 2400;
@@ -143,14 +155,12 @@ const GROUND_SIZE = 2400;
 export const LAWN_GEOMETRY: [number, number, number, number] = [GROUND_SIZE, GROUND_SIZE, 32, 32];
 
 /** Textures for the lawn the plot sits in: a fine grass tile and a broad
- *  light/dark drift over it (37 m, deliberately not a multiple of the 4 m tile). */
+ *  light/dark drift over it (37 m, deliberately not a multiple of the tile). */
 export function useSiteLawn() {
   const map = useMemo(() => {
-    const patchM = 4;
-    const t = getGroundTexture('grass', SITE_GRASS, patchM);
+    const patchM = 3.4;
     // The plane's UVs are 0..1, so repeat = size / patch.
-    t.repeat.set(GROUND_SIZE / patchM, GROUND_SIZE / patchM);
-    return t;
+    return sceneTexture('lawn', 'site', GROUND_SIZE / patchM);
   }, []);
   const macro = useMemo(() => {
     const t = getGroundMacroTexture();

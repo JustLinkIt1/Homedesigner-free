@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { streetPlan, type StreetPlan } from '../../lib/streetPlan';
 import { getGroundTexture, type GroundKind } from '../../lib/textures';
+import { sceneTexture } from '../../lib/sceneTextures';
+import { PLOT_HAZE } from './plotHaze';
 
 const M = 0.01; // cm -> m
 const STREET_LENGTH = 180; // m, well past the fog
@@ -27,34 +29,81 @@ function geometryOf(positions: number[]): THREE.BufferGeometry {
   return g;
 }
 
-/** Bake the shaded base and sunlit tips into the existing hedge vertices.
- * The top face has its own normals, so it catches the light separately. */
-function hedgeGeometry(positions: number[]) {
-  const g = geometryOf(positions);
-  const root = new THREE.Color('#203c35');
-  const tip = new THREE.Color('#536f49');
-  const colors = new Float32Array(positions.length);
-  for (let i = 0; i < positions.length; i += 3) {
-    (positions[i + 1] > 0 ? tip : root).toArray(colors, i);
+/** Half a clipped hedge's outline, foot to crown, as shares of its half width and
+ *  height: slightly battered sides and rounded shoulders. */
+const HEDGE_PROFILE: [number, number][] = [[1, 0], [1.02, 0.35], [0.97, 0.78], [0.8, 0.95], [0.42, 1.0]];
+
+/** One clipped hedge from a to b (metres, on the ground) added to the lists. The
+ *  outline wanders a little along its length, as a real one does. */
+function hedge(out: { pos: number[]; uv: number[]; col: number[] }, ax: number, az: number, bx: number, bz: number, width: number, height: number) {
+  const len = Math.hypot(bx - ax, bz - az);
+  if (len < 0.1) return;
+  const ux = (bx - ax) / len, uz = (bz - az) / len;
+  const ring = [...HEDGE_PROFILE, ...[...HEDGE_PROFILE].reverse().map(([x, y]): [number, number] => [-x, y])];
+  const steps = Math.max(1, Math.round(len / 0.7));
+  const at = (i: number, k: number) => {
+    const t = (len * i) / steps;
+    const [px, py] = ring[k];
+    const wx = ax + ux * t, wz = az + uz * t;
+    const n = Math.sin(wx * 2.3 + wz * 1.7 + k) * 0.6 + Math.sin(wx * 5.1 - wz * 4.3 + k * 2.1) * 0.4;
+    const side = px * (width / 2) * (1 + 0.09 * n * Math.min(1, py * 3));
+    const y = py * height * (1 + 0.035 * n * py);
+    return { p: [wx - uz * side, y, wz + ux * side], t, y, py };
+  };
+  // Distance round the outline, so the leaves keep their size over the top.
+  const round = [0];
+  for (let k = 1; k < ring.length; k++) round.push(round[k - 1] + Math.hypot((ring[k][0] - ring[k - 1][0]) * width / 2, (ring[k][1] - ring[k - 1][1]) * height));
+  const LEAF = 1.25; // metres of hedge across the picture
+  const push = (v: ReturnType<typeof at>, k: number) => {
+    out.pos.push(v.p[0], v.p[1], v.p[2]);
+    out.uv.push(v.t / LEAF, round[k] / LEAF);
+    const lit = 0.5 + 0.62 * v.py ** 0.8; // dark at the foot, sun on the crown
+    out.col.push(lit * 1.02, lit, lit * 0.94);
+  };
+  for (let i = 0; i < steps; i++) {
+    for (let k = 0; k + 1 < ring.length; k++) {
+      const a = at(i, k), b = at(i + 1, k), c = at(i + 1, k + 1), d = at(i, k + 1);
+      push(a, k); push(b, k); push(c, k + 1);
+      push(a, k); push(c, k + 1); push(d, k + 1);
+    }
   }
-  g.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  for (const i of [0, steps]) {
+    for (let k = 1; k + 1 < ring.length; k++) {
+      const [q, r] = i ? [k + 1, k] : [k, k + 1];
+      push(at(i, 0), 0); push(at(i, q), q); push(at(i, r), r);
+    }
+  }
+}
+
+function hedgesOf(list: Parameters<typeof hedge> extends [unknown, ...infer R] ? R[] : never): THREE.BufferGeometry {
+  const out = { pos: [] as number[], uv: [] as number[], col: [] as number[] };
+  for (const h of list) hedge(out, ...h);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(out.pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(out.uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(out.col, 3));
+  g.computeVertexNormals();
   return g;
 }
+
+/** Metres across the paving picture on the pavement and the path. */
+const PAVED_M = 1.8;
 
 /** A flat slab of ground with a tiling texture at real scale. */
 function Slab({ kind, color, patch, x, z, w, d, top }: { kind: GroundKind; color: string; patch: number; x: number; z: number; w: number; d: number; top: number }) {
   const map = useMemo(() => {
+    if (kind === 'paving') return sceneTexture('paving', `${w.toFixed(2)}x${d.toFixed(2)}`, w / PAVED_M, d / PAVED_M);
     // The cached texture is shared; this slab needs its own repeat.
     const t = getGroundTexture(kind, color, patch).clone();
     t.repeat.set(w / patch, d / patch);
     t.needsUpdate = true;
     return t;
   }, [kind, color, patch, w, d]);
-  useEffect(() => () => map.dispose(), [map]);
+  useEffect(() => () => { if (kind !== 'paving') map.dispose(); }, [kind, map]);
   return (
     <mesh position={[x, top, z]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow raycast={noRay}>
       <planeGeometry args={[w, d]} />
-      <meshStandardMaterial map={map} roughness={0.92} />
+      <meshStandardMaterial map={map} roughness={0.92} {...PLOT_HAZE} />
     </mesh>
   );
 }
@@ -95,17 +144,20 @@ function Street({ plan }: { plan: StreetPlan }) {
     const roadMid = ((plan.road[0] + plan.road[1]) / 2) * M;
     for (let x = -STREET_LENGTH / 2; x < STREET_LENGTH / 2; x += 9) box(dashes, plotMid + x + 1.5, 0.016, roadMid, 3, 0.004, 0.1);
     const back = plan.back * M;
-    const hedges: number[] = [];
-    const sideLen = edge - back;
-    for (const x of [plan.plot[0] * M, plan.plot[1] * M]) box(hedges, x, 0.65, (edge + back) / 2, 0.6, 1.3, sideLen);
-    box(hedges, plotMid, 0.65, back, (plan.plot[1] - plan.plot[0]) * M + 0.6, 1.3, 0.6);
-    // A hedge along the far side of the street closes the view.
-    box(hedges, plotMid, 1.1, plan.farPavement[1] * M + 0.6, STREET_LENGTH, 2.2, 1.0);
+    const [left, right] = [plan.plot[0] * M, plan.plot[1] * M];
+    const far = plan.farPavement[1] * M + 0.6;
+    const hedges = hedgesOf([
+      [left, edge, left, back, 0.75, 1.3],
+      [right, edge, right, back, 0.75, 1.3],
+      [left - 0.3, back, right + 0.3, back, 0.75, 1.3],
+      // A hedge along the far side of the street closes the view.
+      [plotMid - STREET_LENGTH / 2, far, plotMid + STREET_LENGTH / 2, far, 1.1, 2.2],
+    ]);
     return {
       pavement: cm(plan.pavement), road: cm(plan.road), far: cm(plan.farPavement), plotMid, edge,
       fence: fenceGeometry(plan.plot[0] * M, plan.plot[1] * M, edge, gaps),
       dashes: geometryOf(dashes),
-      hedges: hedgeGeometry(hedges),
+      hedges,
     };
   }, [plan]);
   useEffect(() => () => {
@@ -123,9 +175,9 @@ function Street({ plan }: { plan: StreetPlan }) {
   const yaw = Math.atan2(-plan.right.y, plan.right.x);
   return (
     <group name="street" position={[plan.origin.x * M, 0, plan.origin.y * M]} rotation={[0, yaw, 0]}>
-      <Slab kind="asphalt" color="#45464a" patch={4} x={s.plotMid} z={s.road.mid} w={STREET_LENGTH} d={s.road.size} top={0.012} />
+      <Slab kind="asphalt" color="#6b6864" patch={4} x={s.plotMid} z={s.road.mid} w={STREET_LENGTH} d={s.road.size} top={0.012} />
       <mesh geometry={s.dashes} raycast={noRay}>
-        <meshStandardMaterial color="#e6e5df" roughness={0.8} />
+        <meshStandardMaterial color="#e6e5df" roughness={0.8} {...PLOT_HAZE} />
       </mesh>
       {[s.pavement, s.far].map((band, i) => (
         <group key={i}>
@@ -133,21 +185,21 @@ function Street({ plan }: { plan: StreetPlan }) {
           {/* Kerb: the raised edge of the pavement, on its road side. */}
           <mesh position={[s.plotMid, 0.045, i === 0 ? band.mid + band.size / 2 : band.mid - band.size / 2]} receiveShadow raycast={noRay}>
             <boxGeometry args={[STREET_LENGTH, 0.09, 0.14]} />
-            <meshStandardMaterial color="#a3a19a" roughness={0.9} />
+            <meshStandardMaterial color="#a3a19a" roughness={0.9} {...PLOT_HAZE} />
           </mesh>
           <mesh position={[s.plotMid, 0.045, i === 0 ? band.mid - band.size / 2 : band.mid + band.size / 2]} raycast={noRay}>
             <boxGeometry args={[STREET_LENGTH, 0.09, 0.04]} />
-            <meshStandardMaterial color="#a3a19a" roughness={0.9} />
+            <meshStandardMaterial color="#a3a19a" roughness={0.9} {...PLOT_HAZE} />
           </mesh>
         </group>
       ))}
       {strip(plan.path, 'paving', '#c4c0b6', 0.9, 0.02)}
       {plan.drive && strip(plan.drive, 'gravel', '#a39f95', 1.6, 0.018)}
       <mesh geometry={s.fence} castShadow receiveShadow raycast={noRay}>
-        <meshStandardMaterial color="#f1efe9" roughness={0.7} />
+        <meshStandardMaterial color="#f1efe9" roughness={0.7} {...PLOT_HAZE} />
       </mesh>
       <mesh geometry={s.hedges} castShadow receiveShadow raycast={noRay}>
-        <meshStandardMaterial vertexColors roughness={1} />
+        <meshStandardMaterial map={sceneTexture('hedge', 'street', 1)} vertexColors roughness={1} {...PLOT_HAZE} />
       </mesh>
     </group>
   );

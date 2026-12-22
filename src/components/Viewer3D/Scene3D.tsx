@@ -36,6 +36,10 @@ import { sunModel } from '../../lib/sun';
 import { GradientSky, horizonHaze, skyPalette } from './GradientSky';
 import { SunShade, shadeStrength } from './FakeShadows';
 import StreetScene from './StreetScene';
+import { PLOT_HAZE, setPlotHaze } from './plotHaze';
+import Treeline from './Treeline';
+import WindowLight from './WindowLight';
+import { onSceneTexture } from '../../lib/sceneTextures';
 import OpeningPopover from './OpeningPopover';
 import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
@@ -213,6 +217,13 @@ function ContextLossGuard({
   return null;
 }
 
+/** Light from above in a closed room comes off painted plaster, not the sky: it
+ *  turned white linen blue. */
+const INDOOR_SKY = '#fffaf3';
+
+/** This device draws real sun shadows. Resolved once, like the tier itself. */
+const SHADOWED = tierCaps(activeTier()).shadows;
+
 /** Coarse pointer (no hover) → treat as touch and show on-screen controls. */
 const IS_TOUCH =
   typeof window !== 'undefined' &&
@@ -221,7 +232,7 @@ const IS_TOUCH =
 
 function LawnMaterial({ tint }: { tint: THREE.Color }) {
   const lawn = useSiteLawn();
-  return <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={tint} roughness={lawn.roughness} />;
+  return <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={tint} roughness={lawn.roughness} {...PLOT_HAZE} />;
 }
 
 function FrameRoom({ center, radius, roomId }: { center: number[]; radius: number; roomId: string }) {
@@ -1013,6 +1024,13 @@ class PostFXBoundary extends Component<{ onFail: () => void; children: ReactNode
   }
 }
 
+/** Draws again when one of the scene's own pictures arrives. */
+function SceneTextureWake() {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => onSceneTexture(() => invalidate()), [invalidate]);
+  return null;
+}
+
 /** Reports the first drawn frame of the 3D view (an import seen in 3D is a good moment). */
 function RenderedBeacon() {
   const done = useRef(false);
@@ -1233,7 +1251,10 @@ export default function Scene3D({ onEditSelection, onRender }: {
   const cameraInside = useCameraInside();
   const outdoors = !dollhouse && !walkMode && !cameraInside;
   const enclosed = cameraInside && !dollhouse;
-  const rig = useMemo(() => daylightRig(sun, outdoors, enclosed), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors, enclosed]); // eslint-disable-line react-hooks/exhaustive-deps
+  setPlotHaze(center, radius, enclosed && sun.moon === 0);
+  const rig = useMemo(() => daylightRig(sun, outdoors, enclosed, SHADOWED), [sun.day, sun.light, sun.moon, sun.ambient, sun.sunIntensity, outdoors, enclosed]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const hemiSky = useMemo(() => new THREE.Color(enclosed && sun.moon === 0 ? INDOOR_SKY : sky.hemi).multiplyScalar(rig.hemiSky), [enclosed, sun.moon, sky.hemi, rig.hemiSky]);
 
   // Touch input state shared between the HTML overlay and the in-Canvas controller.
   const moveRef = useRef({ x: 0, y: 0 });
@@ -1528,7 +1549,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
           immediately after the camera jumps between orbit and eye level. */}
       <CameraInsideProbe key={walkMode ? 'walk' : 'orbit'} />
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
-      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
+      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={hemiSky} />
       {/* Sun key light — position, colour and intensity track time of day, so
           shadows and the light spilling through windows match the sky. */}
       <directionalLight
@@ -1562,12 +1583,8 @@ export default function Scene3D({ onEditSelection, onRender }: {
         // light now sits sunDist away, so scale the far plane past it.
         shadow-camera-far={sunDist + radius * 2 + 20}
       />
-      {/* Cool sky fill from the opposite side (fades at night). */}
-      <directionalLight
-        position={[center[0] - sun.dir[0] * 14, 12, center[2] - sun.dir[2] * 10]}
-        intensity={rig.skyFill}
-        color="#cdd8ff"
-      />
+      {/* Cool sky fill outside; in a room, the light of its windows. */}
+      <WindowLight center={center} sunDir={sun.dir} outside={rig.skyFill} indoors={rig.windowKey} />
       <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={caps.envResolution} gain={rig.envGain} />
 
       {/* ContactShadows renders the scene and four blur passes outside
@@ -1645,11 +1662,14 @@ export default function Scene3D({ onEditSelection, onRender }: {
       {/* Not in walk mode: indoors it is out of sight, and it is not walkable ground. */}
       {CAP_CONTINUOUS_FPS && <AndroidDraw />}
       {!scope && !walkMode && <StreetScene />}
+      {!scope && <Treeline center={center} radius={radius} day={sun.day} moon={sun.moon} indoors={enclosed} />}
+      <SceneTextureWake />
       <DesignScene
         interactive={!walkMode}
         dollhouse={walkMode ? false : dollhouse}
         dollhouseInstant={CAP_CONTINUOUS_FPS && lowPower}
         transmission={!noPost}
+        shade={noPost ? 'full' : 'light'}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
         // The floor mirror needs a ceiling over it. In the cut-away view there is
         // none, so polished floors mirrored the open sky: seen from low down they
@@ -1676,7 +1696,9 @@ export default function Scene3D({ onEditSelection, onRender }: {
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
           <EffectComposer ref={composerRef} multisampling={4} enableNormalPass>
-            <N8AO aoRadius={1.1} intensity={2.1} distanceFalloff={1} halfRes />
+            {/* Tight and light: at 1.1 m and twice the strength the corners of a pale
+                room went grey, as if the paint were dirty. */}
+            <N8AO aoRadius={0.75} intensity={1.5} distanceFalloff={1} halfRes />
             {/* Lamps and lit shades glow more as daylight fades. */}
             <Bloom mipmapBlur intensity={0.16 + (1 - sun.day) * 0.26} luminanceThreshold={1.0} />
             <Vignette offset={0.3} darkness={0.38} />

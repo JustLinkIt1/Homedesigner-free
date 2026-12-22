@@ -32,6 +32,7 @@ function PreviewObject({ entry }: { entry: CatalogEntry }) {
       d={entry.depth / 100}
       h={entry.height / 100}
       color={entry.color}
+      round={entry.type === 'round_rug'}
     />
   );
   return <ResilientGltfFurniture item={item} fallback={fallback} />;

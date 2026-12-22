@@ -18,8 +18,8 @@ from mathutils import Vector
 ROOT = globals().get('HD_ROOT') or os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 _g = {'HD_ROOT': ROOT, 'HD_LIB': True, '__name__': 'pack'}
 exec(compile(open(os.path.join(ROOT, 'tools', 'blender', 'furniture_pack.py'), encoding='utf-8').read(), 'furniture_pack.py', 'exec'), _g)
-material, box_uv, MATS, finish, rbox, box, cyl, join, TEX, OUT = (
-    _g[k] for k in ('material', 'box_uv', 'MATS', 'finish', 'rbox', 'box', 'cyl', 'join', 'TEX', 'OUT'))
+material, box_uv, MATS, finish, rbox, box, cyl, join, cushion, seat_cushion, TEX, OUT = (
+    _g[k] for k in ('material', 'box_uv', 'MATS', 'finish', 'rbox', 'box', 'cyl', 'join', 'cushion', 'seat_cushion', 'TEX', 'OUT'))
 
 # name: (texture file or None, metres per repeat, roughness, metallic, plain colour)
 MATS.update({
@@ -27,7 +27,7 @@ MATS.update({
     'rush': ('rush_seat.jpg', 1.0, 0.9, 0.0, None),
     'rattan': ('rattan.jpg', 0.11, 0.85, 0.0, None),
     'linen_grey': ('linen_grey.jpg', 0.40, 0.95, 0.0, None),
-    'rattan_rib': (None, 1.0, 0.8, 0.0, (0.30, 0.17, 0.07, 1)),
+    'rattan_rib': (None, 1.0, 0.8, 0.0, (0.20, 0.115, 0.06, 1)),
     'shaker': (None, 1.0, 0.55, 0.0, (0.74, 0.74, 0.71, 1)),
     'cream_enamel': (None, 1.0, 0.18, 0.0, (0.88, 0.85, 0.76, 1)),
     'shadow': (None, 1.0, 0.9, 0.0, (0.02, 0.02, 0.02, 1)),
@@ -144,17 +144,17 @@ def wrap_uv(o, turns, rows, height):
     return o
 
 
-def hang(parts, top, drop, rose_r=0.05, cord_r=0.004, chain=False):
-    """Cord (or chain) and ceiling rose from the top of a shade at height `top` up to `drop`."""
+def hang(parts, top, drop, cord_r=0.004, chain=False):
+    """Cord (or chain) from the top of a shade at height `top` up to `drop`. The ceiling rose
+    is the app's (Furniture3D CeilingRose): it stays on the ceiling when a lamp is hung lower."""
     if chain:
-        n = int((drop - top - 0.02) / 0.03)
+        n = math.ceil((drop - top - 0.03) / 0.03)
         for i in range(n):
             z = top + 0.015 + i * 0.03
             link = rbox((0.016 if i % 2 else 0.005, 0.005 if i % 2 else 0.016, 0.034), (0, 0, z), 'brass', 0.002, segments=1)
             parts.append(link)
     else:
-        parts.append(rod((0, 0, top), (0, 0, drop - 0.02), cord_r, 'metal', verts=6))
-    parts.append(cyl(rose_r, 0.022, (0, 0), drop - 0.022, 'brass' if chain else 'metal'))
+        parts.append(rod((0, 0, top), (0, 0, drop), cord_r, 'metal', verts=6))
     return parts
 
 
@@ -177,9 +177,8 @@ def slipcover_sofa(name, w=1.80, d=0.95):
     for i in range(2):
         x = -inner / 2 + sw * (i + 0.5)
         sd = y_back - y_front
-        parts.append(box((sw - 0.010, sd, seat_h), (x, y_front + sd / 2), base_h - 0.02, f, 0.05, segments=4))
-        parts.append(box((sw - 0.03, 0.20, 0.34), (x, y_back - 0.115), base_h + seat_h - 0.05, f, 0.075,
-                         rot_x=math.radians(-9), segments=4))
+        parts.append(seat_cushion((sw - 0.010, sd, seat_h), (x, y_front + sd / 2), base_h - 0.02, f, seed=i + 1))
+        parts.append(cushion((sw + 0.01, 0.28, 0.37), (x, y_back - 0.12), base_h + seat_h - 0.055, f, rot_x=math.radians(-11), plump=1.3, seed=i + 1, faces=900, chop=0.10))
     # Piping where the skirt meets the seat deck, and a hem shadow at the floor.
     parts.append(rbox((w - 0.022, d - 0.022, 0.010), (0, 0, base_h - 0.004), f, 0.004, segments=1))
     parts.append(rbox((w - 0.06, d - 0.06, 0.012), (0, 0, 0.006), 'shadow', 0.0))
@@ -194,8 +193,8 @@ def woven_pendant(name, drop=1.10):
     parts = []
     shade = wrap_uv(lathe(SHADE, 'rattan', steps=10, smooth=False), 5, 1, 0.50)
     lit = next(n for n in shade.data.materials[0].node_tree.nodes if n.type == 'BSDF_PRINCIPLED')
-    lit.inputs['Emission Color'].default_value = (1.0, 0.62, 0.28, 1)     # the lamp glows through the weave
-    lit.inputs['Emission Strength'].default_value = 0.22
+    lit.inputs['Emission Color'].default_value = (1.0, 0.66, 0.38, 1)     # the lamp glows through the weave
+    lit.inputs['Emission Strength'].default_value = 0.06
     parts.append(shade)
     for k in range(10):                                                     # the cane ribs on each arris
         a = k / 10 * math.tau

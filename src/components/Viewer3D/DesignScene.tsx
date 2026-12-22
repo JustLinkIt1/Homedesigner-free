@@ -29,9 +29,12 @@ import Furniture3D from './Furniture3D';
 import GrassTufts from './GrassTufts';
 import { outdoorGroundTint } from './daylightRig';
 import { sunModel } from '../../lib/sun';
+import { sceneTexture } from '../../lib/sceneTextures';
+import { cutOverRooms } from '../../lib/roofUnderside';
 import Flues from './Flues';
 import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, nightGlassMaterial, setWindowGlow } from './reflections';
 import { useNightGlow } from './ExteriorLights';
+import { RoomShadeContext, useRoomShade, useRoomShadeProps, type RoomShade, type RoomShadeMode } from './roomShade';
 import type { CustomTexture, FloorGeom, FurnitureItem, Opening, Point, Roof, Room, Wall, WallFaceFinish, WallFaceRange } from '../../types';
 
 export const M = 0.01; // cm -> m
@@ -108,8 +111,9 @@ export type SurfaceTap = {
   wallFace?: WallFaceRange;
 };
 
-function wallMaterial(color: string, texture?: CustomTexture): THREE.MeshStandardMaterial {
+function wallMaterial(color: string, texture?: CustomTexture, shade?: Partial<RoomShade['props']>): THREE.MeshStandardMaterial {
   const material = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.92, metalness: 0 });
+  Object.assign(material, shade);
   if (texture) {
     const map = customTexture(texture.src);
     const patternM = Math.max(0.02, texture.scaleCm * M);
@@ -257,17 +261,18 @@ function WallMesh({
     return { 1: cm(1), [-1]: cm(-1) } as Record<1 | -1, [number, number][]>;
   }, [wall, rooms]);
 
+  const shade = useRoomShadeProps();
   // One material shared by every span of this wall (no per-span clones). When
   // the wall has a custom paint image, the material carries the map + the
   // per-span geometry has UVs baked in metres so pattern scale is uniform.
   const mat = useMemo(
-    () => wallMaterial(wall.color, wall.texture),
-    [wall.color, wall.texture?.src, wall.texture?.scaleCm, wall.texture?.roughness, wall.texture?.metalness], // eslint-disable-line react-hooks/exhaustive-deps
+    () => wallMaterial(wall.color, wall.texture, shade),
+    [shade, wall.color, wall.texture?.src, wall.texture?.scaleCm, wall.texture?.roughness, wall.texture?.metalness], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const faceFinishes = wall.faceFinishes ?? NO_FACE_FINISHES;
   const faceMats = useMemo(
-    () => faceFinishes.map((finish) => wallMaterial(finish.color, finish.texture)),
-    [faceFinishes],
+    () => faceFinishes.map((finish) => wallMaterial(finish.color, finish.texture, shade)),
+    [faceFinishes, shade],
   );
 
   // Outward-facing horizontal normal (points away from the building centre).
@@ -284,12 +289,12 @@ function WallMesh({
     return { nx, nz };
   }, [dxCm, dzCm, mx, mz, center]);
 
-  // Planner-style cap on the cut top of the wall — reads as a floor-plan edge
-  // from above and makes the dollhouse view look "rendered". A warm charcoal
-  // (rather than a cold blue-grey) keeps the whole scene feeling inviting.
+  // The cut top of the wall. A pale plaster tone, as in an architect's model:
+  // it still reads as a plan edge against any floor, and a dark one drew a
+  // heavy outline round every room that no real wall has.
   // Registered with the fade loop so it disappears with its wall.
   const capMat = useMemo(
-    () => new THREE.MeshStandardMaterial({ color: '#4a453e', roughness: 0.6, metalness: 0.04 }),
+    () => new THREE.MeshStandardMaterial({ color: '#d9d2c6', roughness: 0.8, metalness: 0 }),
     [],
   );
 
@@ -500,7 +505,7 @@ function WallMesh({
             return pieces.map(([a, b], j) => (
               <mesh key={`bb${side}-${i}-${j}`} position={[((a + b) / 2) * M, 0.045, side * (t / 2 + 0.004)]} castShadow receiveShadow>
                 <boxGeometry args={[(b - a) * M, 0.09, 0.012]} />
-                <meshStandardMaterial color="#efeae0" roughness={0.7} metalness={0} />
+                <meshStandardMaterial color="#efeae0" roughness={0.7} metalness={0} {...shade} />
               </mesh>
             ));
           }),
@@ -1335,14 +1340,14 @@ function roomShape(room: Room, stairsBelow: FurnitureItem[] = []): THREE.Shape[]
  * of the storey below) — without it, stacked floors float and you see clean
  * through between storeys.
  */
-function SlabMesh({ room, stairsBelow }: { room: Room; stairsBelow: FurnitureItem[] }) {
+function SlabMesh({ room, stairsBelow, shade }: { room: Room; stairsBelow: FurnitureItem[]; /** The storey below's: this slab is its ceiling. */ shade: RoomShade | null }) {
   const geometry = useMemo(() => {
     const geo = new THREE.ExtrudeGeometry(roomShape(room, stairsBelow), { depth: SLAB_T, bevelEnabled: false });
     return geo;
   }, [room.points, stairsBelow]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <mesh geometry={geometry} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, 0]} castShadow receiveShadow>
-      <meshStandardMaterial color="#ded9cf" roughness={0.9} metalness={0} />
+      <meshStandardMaterial color="#ded9cf" roughness={0.9} metalness={0} {...shade?.props} />
     </mesh>
   );
 }
@@ -1367,6 +1372,7 @@ function explainCeiling() {
 
 /** Flat ceiling over a room at the given height (m), shown when not in dollhouse. */
 function CeilingMesh({ room, height, interactive }: { room: Room; height: number; interactive: boolean }) {
+  const shade = useRoomShadeProps();
   const geometry = useMemo(() => new THREE.ShapeGeometry(roomShape(room)), [room.points]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <mesh
@@ -1386,7 +1392,7 @@ function CeilingMesh({ room, height, interactive }: { room: Room; height: number
         explainCeiling();
       } : undefined}
     >
-      <meshStandardMaterial color="#f4f1ea" roughness={0.95} metalness={0} side={THREE.DoubleSide} />
+      <meshStandardMaterial color="#f4f1ea" roughness={0.95} metalness={0} side={THREE.DoubleSide} {...shade} />
     </mesh>
   );
 }
@@ -1541,6 +1547,14 @@ function RoofWindow({ light, lift = 0 }: { light: RoofLight; lift?: number }) {
   );
 }
 
+/** A fired clay tile after a few summers: the picked colour, dusted with lime.
+ *  The stronger the colour the more it fades; a grey or black tile stays put. */
+const weathered = (color: string) => {
+  const c = new THREE.Color(color);
+  const { s } = c.getHSL({ h: 0, s: 0, l: 0 }, THREE.SRGBColorSpace);
+  return `#${c.lerp(new THREE.Color('#b9a58f'), 0.3 * Math.max(0, Math.min(1, (s - 0.12) / 0.3))).getHexString()}`;
+};
+
 function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wall[]; rooms: Room[]; roof: Roof; eaveY: number; aboveWalls?: Wall[]; riseTo?: number }) {
   const built = useMemo(() => {
     // The outlines and the parapet's walls (it stops at any wall on its line
@@ -1587,14 +1601,15 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [infill.texture?.src, infill.texture?.scaleCm]);
 
+  const tone = useMemo(() => (roof.covering === 'tile' ? weathered(roof.color) : roof.color), [roof.covering, roof.color]);
   // Roof UVs are in metres, so repeat maps directly to tiles-per-metre.
   const customSrc = roof.texture?.src;
   const patternM = Math.max(0.05, (roof.texture?.scaleCm ?? roof.coveringScaleCm) * M);
   const map = useMemo(() => {
-    const t = customSrc ? customTexture(customSrc) : getRoofTexture(roof.covering, roof.color);
+    const t = customSrc ? customTexture(customSrc) : getRoofTexture(roof.covering, tone);
     t.repeat.set(1 / patternM, 1 / patternM);
     return t;
-  }, [customSrc, roof.covering, roof.color, patternM]);
+  }, [customSrc, roof.covering, tone, patternM]);
   const normal = useMemo(() => {
     if (!RELIEF || !customSrc) return null; // procedural coverings paint their own shading
     const n = derivedNormalTexture(customSrc, 1);
@@ -1604,8 +1619,12 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
 
   const parts = useMemo(() => {
     if (!built) return null;
-    return built.parts ? { top: built.parts.covering, trim: built.parts.trim } : splitRoof(built.geometry);
-  }, [built]);
+    const split = built.parts ? { top: built.parts.covering, trim: built.parts.trim } : splitRoof(built.geometry);
+    // Indoors the ceiling is what you see, not the roof's lower face under it.
+    const trim = cutOverRooms(split.trim, rooms);
+    if (trim !== split.trim) split.trim.dispose();
+    return { top: split.top, trim };
+  }, [built, rooms]);
   useEffect(() => () => {
     built?.geometry.dispose();
     built?.infill?.dispose();
@@ -1651,7 +1670,7 @@ function RoofMesh({ walls, rooms, roof, eaveY, aboveWalls, riseTo }: { walls: Wa
             <meshStandardMaterial color={deckColor} roughness={0.9} side={THREE.DoubleSide} />
           </mesh>
           <mesh geometry={tiles} receiveShadow>
-            <meshStandardMaterial color={roof.color} vertexColors roughness={0.82} />
+            <meshStandardMaterial color={tone} vertexColors roughness={0.82} />
           </mesh>
         </>
       ) : (
@@ -1706,6 +1725,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
     return new THREE.ShapeGeometry(roomShape(room, stairsBelow));
   }, [room.points, stairsBelow]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const shade = useRoomShadeProps();
   const mat = FLOOR_BY_ID[room.floorMaterial];
   const kind = mat?.kind ?? 'wood';
   const color = mat?.color ?? room.color;
@@ -1716,6 +1736,8 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
   const groundDef = ground ? GROUND_DEFAULTS[ground] : null;
   const groundTex = useMemo(() => {
     if (!ground) return null;
+    if (ground === 'grass') return sceneTexture('lawn', 'drawn', 1 / OUTDOOR_PATCH_M);
+    if (ground === 'paving') return sceneTexture('paving', 'drawn', 1 / OUTDOOR_PATCH_M);
     const t = getGroundTexture(ground, groundDef?.color ?? color, OUTDOOR_PATCH_M);
     // Room ShapeGeometry UVs are in world metres, so repeat == tiles per metre.
     t.repeat.set(1 / OUTDOOR_PATCH_M, 1 / OUTDOOR_PATCH_M);
@@ -1800,6 +1822,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
         metalness={groundTex ? 0 : metalness}
         color={tint ?? WHITE}
         side={THREE.DoubleSide}
+        {...shade}
       />
     </mesh>
   );
@@ -1879,6 +1902,9 @@ function FloorContent({
   onSurfaceTap,
   useRenderModels,
   stairCut,
+  shadeMode,
+  ground,
+  below,
 }: {
   geom: FloorGeom;
   stairsBelow: FurnitureItem[];
@@ -1909,6 +1935,11 @@ function FloorContent({
   onSurfaceTap?: (tap: SurfaceTap) => void;
   useRenderModels: boolean;
   stairCut: 'planes' | 'geometry';
+  shadeMode: RoomShadeMode;
+  /** The lowest storey: its outside walls stand on the ground. */
+  ground: boolean;
+  /** The storey this one stands on: its floor slab is that storey's ceiling. */
+  below?: { geom: FloorGeom; elevation: number };
 }) {
   const scope = useContext(RoomScope);
   const selection = useDesign((s) => s.selection);
@@ -1969,6 +2000,23 @@ function FloorContent({
   // Ceiling only matters for the top storey (lower storeys get the slab of
   // the storey above); hidden in dollhouse so you can look inside from above.
   const ceilingHeight = storeyTop(geom.walls) * M;
+  const sun = sunModel(sunTime);
+  const shade = useRoomShade(geom, {
+    mode: shadeMode,
+    elevation: elevation * M,
+    ceiling: riseTo != null ? riseTo * M - SLAB_T : ceilingHeight,
+    closed: !dollhouse,
+    ground,
+    daylight: Math.min(1, sun.day * 2.5),
+  });
+  const shadeBelow = useRoomShade(below?.geom, {
+    mode: shadeMode,
+    elevation: (below?.elevation ?? 0) * M,
+    ceiling: (elevation - (below?.elevation ?? 0)) * M - SLAB_T,
+    closed: true,
+    ground: false,
+    daylight: Math.min(1, sun.day * 2.5),
+  });
   // The roof and its parapet sit on the height most of the walls are built to;
   // a taller wall rises through the roof (EXEC cycle 213).
   const eaveY = useMemo(() => roofEaveHeight(geom.walls) * M, [geom.walls]);
@@ -2033,10 +2081,11 @@ function FloorContent({
   return (
     // The named groups are identity transforms. They only label each kind of
     // part so a scene export (tools/export-web-model.mjs) can tell them apart.
+    <RoomShadeContext.Provider value={shade}>
     <group name="storey" position={[0, elevation * M, 0]}>
       <group name="slabs">
-      {elevation > 0 && geom.rooms.filter((r) => !r.outdoor).map((r) => <SlabMesh key={`slab-${r.id}`} room={r} stairsBelow={stairsBelow} />)}
-      {elevation > 0 && bayFloors.map((r) => <SlabMesh key={`slab-${r.id}`} room={r} stairsBelow={NO_STAIRS} />)}
+      {elevation > 0 && geom.rooms.filter((r) => !r.outdoor).map((r) => <SlabMesh key={`slab-${r.id}`} room={r} stairsBelow={stairsBelow} shade={shadeBelow} />)}
+      {elevation > 0 && bayFloors.map((r) => <SlabMesh key={`slab-${r.id}`} room={r} stairsBelow={NO_STAIRS} shade={shadeBelow} />)}
       </group>
       <group name="ceilings">
       {isTop && !dollhouse && geom.rooms.filter((r) => !r.outdoor).map((r) => (
@@ -2143,6 +2192,7 @@ function FloorContent({
       ))}
       </group>
     </group>
+    </RoomShadeContext.Provider>
   );
 }
 
@@ -2160,6 +2210,7 @@ export default function DesignScene({
   stairCut = 'planes',
   reflections = 'glass',
   transmission = true,
+  shade = 'off',
 }: {
   interactive?: boolean;
   dollhouse?: boolean;
@@ -2177,6 +2228,10 @@ export default function DesignScene({
    *  floors ('full', a second scene render). 'off' for the path tracer. */
   reflections?: 'off' | 'glass' | 'full';
   transmission?: boolean;
+  /** Corner shade and window daylight in the rooms (roomShade.ts). 'full' where
+   *  nothing else shades the corners, 'light' beside the composer's AO, 'off'
+   *  for the path tracer, which works both out for itself. */
+  shade?: RoomShadeMode;
 }) {
   const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full', transmission }), [reflections, transmission]);
   // Subscribe once for the entire scene so a cached/fetched cloud manifest can
@@ -2254,6 +2309,14 @@ export default function DesignScene({
     });
     return result;
   }, [orderedFloors, floorGeom]);
+  const belowByFloor = useMemo(() => {
+    const result = new Map<string, { geom: FloorGeom; elevation: number }>();
+    orderedFloors.forEach((floor, index) => {
+      const prev = orderedFloors[index - 1];
+      if (prev && floorGeom[prev.id]) result.set(floor.id, { geom: floorGeom[prev.id], elevation: prev.elevation });
+    });
+    return result;
+  }, [orderedFloors, floorGeom]);
   // The storey directly above each storey, among all of them (hidden ones too):
   // a stair is cut by the floor that is really there, drawn or not.
   const nextStoreyByFloor = useMemo(() => {
@@ -2310,6 +2373,9 @@ export default function DesignScene({
             unregister={unregister}
             useRenderModels={useRenderModels}
             stairCut={stairCut}
+            shadeMode={shade}
+            ground={f.elevation <= groundElevation}
+            below={belowByFloor.get(f.id)}
           />
         );
       })}

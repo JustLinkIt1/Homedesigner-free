@@ -308,7 +308,7 @@ export const GROUND_DEFAULTS: Record<GroundKind, { color: string; roughness: num
   gravel: { color: '#d3cab8', roughness: 0.95 },
   paving: { color: '#c9c5bd', roughness: 0.7 },
   decking: { color: '#9c7a52', roughness: 0.75 },
-  asphalt: { color: '#4a4a4d', roughness: 0.9 },
+  asphalt: { color: '#64625f', roughness: 0.9 },
   plain: { color: '#eceae4', roughness: 1 },
 };
 

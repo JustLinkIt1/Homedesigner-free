@@ -23,6 +23,9 @@ const BUNDLED_MODEL_WINS = new Set([
   // The built-in television (media unit, 16:9 set, the app's advert on screen) replaces
   // the cloud model, which is a bare set standing on the floor with a blank screen.
   'tv_stand',
+  // The cloud rugs are painted pink and ignored the colour the plan shows them in.
+  // Rugs are woven in the app instead (Furniture3D rugGeometry), in their own colour.
+  'rug', 'round_rug',
 ]);
 const MAX_MANIFEST_BYTES = 2_000_000;
 const MAX_ENTRIES = 5_000;

@@ -31,7 +31,8 @@ function rng(seed: number) {
 
 let skyMap: THREE.Texture | null = null;
 
-/** A painted sky (blue to a pale horizon, loose cloud, a tree line, lawn below)
+/** A painted sky (blue to a pale horizon, loose cloud, a tree line, dull ground below:
+ *  a green one turned every window green)
  *  as a panorama, used only as what glass reflects. Built once. */
 export function skyReflectionMap(): THREE.Texture {
   if (skyMap) return skyMap;
@@ -47,8 +48,8 @@ export function skyReflectionMap(): THREE.Texture {
   g.fillStyle = sky;
   g.fillRect(0, 0, W, H / 2);
   const ground = g.createLinearGradient(0, H / 2, 0, H);
-  ground.addColorStop(0, '#5c6650');
-  ground.addColorStop(1, '#2f352c');
+  ground.addColorStop(0, '#55544d');
+  ground.addColorStop(1, '#2b2a27');
   g.fillStyle = ground;
   g.fillRect(0, H / 2, W, H / 2);
   const rand = rng(41);
@@ -73,7 +74,7 @@ export function skyReflectionMap(): THREE.Texture {
     }
   }
   // A tree line on the horizon: what a real window shows against the sky.
-  g.fillStyle = '#3c5233';
+  g.fillStyle = '#39402f';
   g.beginPath();
   g.moveTo(0, H / 2 + 2);
   let h = 6;
@@ -116,7 +117,7 @@ export function glassSheenMaterial(): THREE.MeshPhysicalMaterial {
 export function outsideGlassMaterial(): THREE.MeshStandardMaterial {
   if (!pane) {
     pane = new THREE.MeshStandardMaterial({
-      color: '#27333d', transparent: true, opacity: 0.66, roughness: 0.08, metalness: 0.55,
+      color: '#2b2f32', transparent: true, opacity: 0.8, roughness: 0.08, metalness: 0.55,
       envMap: skyReflectionMap(), envMapIntensity: PANE_GAIN * daylight, depthWrite: false,
     });
   }

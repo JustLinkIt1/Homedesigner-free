@@ -15,6 +15,9 @@ import { slugify } from '../../lib/appInfo';
 import { sunModel } from '../../lib/sun';
 import { pointInPolygon } from '../../lib/geometry';
 import { GradientSky, skyPalette, horizonHaze } from './GradientSky';
+import { PLOT_HAZE, setPlotHaze } from './plotHaze';
+import Treeline from './Treeline';
+import WindowLight from './WindowLight';
 import { useDesign } from '../../store/designStore';
 import { useProStore } from '../../store/proStore';
 import { applyWatermark } from '../../lib/watermark';
@@ -221,8 +224,9 @@ function RasterContent({
   // framed in. Standing in a room switches to the interior balance (more
   // bounce off the floor, a softer sun), the way a camera opens up indoors.
   const inside = useCameraInside();
-  const rig = daylightRig(sun, !dollhouse && !inside);
+  const rig = daylightRig(sun, !dollhouse && !inside, inside && !dollhouse, !mobile);
   const lawn = useSiteLawn();
+  setPlotHaze(center, radius, inside && !dollhouse && sun.moon === 0);
   const sunDist = radius * 2.5 + 10;
   const sunPos: [number, number, number] = [
     center[0] + sun.dir[0] * sunDist,
@@ -245,7 +249,7 @@ function RasterContent({
           and the live 3D canvas underneath already applies it; a second copy
           double-defines the PCSS functions and fails to compile. */}
       <ambientLight intensity={rig.ambient} color={rig.ambientColor} />
-      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={sky.hemi} />
+      <hemisphereLight intensity={rig.hemi} groundColor={rig.hemiGround} color={new THREE.Color(sky.hemi).multiplyScalar(rig.hemiSky)} />
       <directionalLight
         // Aim at the design, not the world origin (the default target).
         ref={(light: THREE.DirectionalLight | null) => {
@@ -261,19 +265,19 @@ function RasterContent({
         shadow-camera-left={-shadowExtent} shadow-camera-right={shadowExtent}
         shadow-camera-top={shadowExtent} shadow-camera-bottom={-shadowExtent}
         shadow-camera-far={sunDist + radius * 2 + 20} />
-      {/* Cool sky fill from the opposite side (fades at night). */}
-      <directionalLight position={[center[0] - sun.dir[0] * 14, 12, center[2] - sun.dir[2] * 10]}
-        intensity={rig.skyFill} color="#cdd8ff" />
+      {/* Cool sky fill outside; in a room, the light of its windows. */}
+      <WindowLight center={center} sunDir={sun.dir} outside={rig.skyFill} indoors={rig.windowKey} />
       <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={mobile ? 64 : 256} gain={rig.envGain} />
       {!mobile && <ContactShadows position={[center[0], 0.015, center[2]]} scale={Math.max(20, radius * 2)}
         resolution={1024} blur={2} far={2.2} opacity={0.55} color="#100d0a" />}
       {/* The plot sits in a lawn that runs to the horizon and fades into the sky. */}
       <mesh name="site-lawn" rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[2]]} receiveShadow>
         <planeGeometry args={LAWN_GEOMETRY} />
-        <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} />
+        <meshStandardMaterial map={lawn.map} aoMap={lawn.macro} aoMapIntensity={0.8} color={rig.groundTint} roughness={lawn.roughness} {...PLOT_HAZE} />
       </mesh>
 
-      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile || dollhouse ? 'glass' : 'full'} />
+      <Treeline center={center} radius={radius} day={sun.day} moon={sun.moon} indoors={inside && !dollhouse} />
+      <DesignScene interactive={false} dollhouse={dollhouse} dollhouseInstant useRenderModels={!mobile} reflections={mobile || dollhouse ? 'glass' : 'full'} shade={mobile ? 'full' : 'light'} />
 
       {!mobile && <EffectComposer ref={composerRef} multisampling={4} enableNormalPass>
         <N8AO aoRadius={0.6} intensity={1.35} distanceFalloff={1} halfRes />

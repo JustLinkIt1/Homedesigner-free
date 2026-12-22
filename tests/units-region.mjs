@@ -139,7 +139,7 @@ try {
   restore = setDevice(['en-US'], 'America/Chicago');
   mem.clear();
   s = await load();
-  check('fresh install: other defaults unchanged', s.showGrid === true && s.moveLock === false && s.sunTime === 13 && s.wallAngleLock === '45');
+  check('fresh install: other defaults unchanged', s.showGrid === true && s.moveLock === false && s.sunTime === 15 && s.wallAngleLock === '45');
   restore();
 } finally {
   rmSync(dir, { recursive: true, force: true });

@@ -1,15 +1,19 @@
-import { useEffect, useLayoutEffect, useMemo } from 'react';
+import { useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { isFence } from '../../lib/fence';
 import { sunModel } from '../../lib/sun';
 import { pointInPolygon } from '../../lib/geometry';
+import { clearRun, daylightAt, inRoom } from '../../lib/roomField';
+import { RoomShadeContext } from './roomShade';
 import type { FloorGeom } from '../../types';
 
 /**
  * Shadow stand-ins for the Battery saver tier (no shadow maps, no post), which
- * is what the Android app runs by default. Nothing here adds a render pass or
+ * is what the Android app runs by default. Phones that do have shadow maps use
+ * ItemShade too, for the contact shade alone: nothing else on a touch tier
+ * grounds the furniture under a roof, where the sun's map is all shadow. Nothing here adds a render pass or
  * a per-frame cost beyond a few alpha-blended quads:
  *
  *  - SunShade: the walls' cast shadows, drawn on the CPU into one small canvas
@@ -343,6 +347,8 @@ export function ItemShade({
   d,
   h,
   rotationDeg,
+  at,
+  contactOnly = false,
   canopy,
 }: {
   w: number;
@@ -350,14 +356,25 @@ export function ItemShade({
   h: number;
   /** The item's plan rotation, to turn the sun into its local frame. */
   rotationDeg: number;
+  /** Where the item stands (world x, z in metres). */
+  at: [number, number];
+  /** Only the soft shade where the item meets the floor: a real shadow map
+   *  already draws the sun's part. */
+  contactOnly?: boolean;
   canopy?: { height: number; radius: number };
 }) {
+  const field = useContext(RoomShadeContext)?.field;
+  const closed = useDesign((s) => s.walkMode || !s.dollhouse);
   const sunTime = useDesign((s) => s.sunTime);
   const sun = sunModel(sunTime);
   const k = shadeStrength(sun.sunIntensity, sun.dir[1]);
   // World ground offset per metre of height, turned into the group's frame
   // (the group is rotated by -rotationDeg about Y).
-  const [wx, wz] = shadowSlope(sun.dir, canopy ? 2.4 : 1.6);
+  // Under a roof the sun does not reach it: what is left is the shade the item
+  // keeps from the windows, a soft one, on its far side.
+  const indoors = !!field && inRoom(field, at[0], at[1]);
+  const window_ = closed && indoors && sun.moon === 0 ? daylightAt(field, at[0], at[1]) : null;
+  const [wx, wz] = window_ ? [window_[0] * 0.75, window_[1] * 0.75] : shadowSlope(sun.dir, canopy ? 2.4 : 1.6);
   const th = (-rotationDeg * Math.PI) / 180;
   const lx = wx * Math.cos(th) - wz * Math.sin(th);
   const lz = wx * Math.sin(th) + wz * Math.cos(th);
@@ -401,18 +418,41 @@ export function ItemShade({
   // rounds the two corners a true hexagon would not have. Unlike the cast
   // shadows above it keeps a floor of opacity at any hour: that part is the
   // contact shade under the item, which lamps and dusk light leave in place.
-  const lift = Math.min(h, 1.5);
+  // It stops at the wall: a wardrobe upstairs used to throw its shade out
+  // through the outside wall, a dark smear on the brickwork above the garden.
+  const contact = contactOnly || (closed && indoors);
+  let lift = window_ ? Math.min(h, 0.9) : contact ? 0 : Math.min(h, 1.5);
+  const throwLen = Math.hypot(wx, wz) * lift;
+  if (field && throwLen > 0.05) {
+    const edge = (Math.abs(lx) * w + Math.abs(lz) * d) / 2 / Math.hypot(lx, lz);
+    const dx = wx / Math.hypot(wx, wz);
+    const dz = wz / Math.hypot(wx, wz);
+    lift *= clearRun(field, at[0] + dx * edge, at[1] + dz * edge, dx, dz, throwLen) / throwLen;
+  }
   const ox = lx * lift;
   const oz = lz * lift;
-  const pad = 0.1 + 0.1 * Math.min(1, h);
+  const pad = contact ? 0.08 + 0.14 * Math.min(1, h) : 0.1 + 0.1 * Math.min(1, h);
+  // The soft edge gives way to a wall as well, side by side: local box, then
+  // how far each side may still feather out before it would show outdoors.
+  const x0 = -w / 2 + Math.min(0, ox), x1 = w / 2 + Math.max(0, ox);
+  const z0 = -d / 2 + Math.min(0, oz), z1 = d / 2 + Math.max(0, oz);
+  const cosR = Math.cos(th), sinR = -Math.sin(th);
+  const feather = (x: number, z: number, ax: number, az: number) => {
+    if (!field) return pad;
+    return clearRun(field, at[0] + x * cosR - z * sinR, at[1] + x * sinR + z * cosR,
+      ax * cosR - az * sinR, ax * sinR + az * cosR, pad);
+  };
+  const xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+  const left = x0 - feather(x0, zm, -1, 0), right = x1 + feather(x1, zm, 1, 0);
+  const back = z0 - feather(xm, z0, 0, -1), front = z1 + feather(xm, z1, 0, 1);
   return (
     <mesh
       geometry={floorQuad()}
-      position={[ox / 2, SHADE_Y + 0.002, oz / 2]}
-      scale={[w + Math.abs(ox) + pad * 2, 1, d + Math.abs(oz) + pad * 2]}
+      position={[(left + right) / 2, SHADE_Y + 0.002, (back + front) / 2]}
+      scale={[right - left, 1, front - back]}
       raycast={NO_RAYCAST}
     >
-      {mat('rect', 0.18 + 0.26 * k)}
+      {mat('rect', contact ? 0.42 : 0.18 + 0.26 * k)}
     </mesh>
   );
 }

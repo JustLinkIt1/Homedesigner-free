@@ -41,12 +41,14 @@ export function sunModel(t: number) {
   const sinceSunset = (((t - 18) % 24) + 24) % 24;
   const moon = day > 0 ? 0 : Math.max(0, Math.min(1, sinceSunset, 12 - sinceSunset));
   const dir: [number, number, number] = moon > 0 ? MOON_DIR : sunDir;
-  // Warmth: amber at low sun, neutral-cool at noon.
-  const warm = 1 - day; // 1 at dawn/dusk
+  // Warmth: amber at low sun, close to white for most of the day. It used to
+  // fall straight from noon to dusk, so by mid-afternoon the sun was already
+  // orange: lawns went olive, clay roofs luminous and shaded stone violet.
+  const warm = Math.pow(1 - day, 1.6); // 1 at dawn/dusk
   const sunColor =
     moon > 0
       ? 'rgb(172,196,255)'
-      : `rgb(${Math.round(255)},${Math.round(238 - warm * 60)},${Math.round(210 - warm * 110)})`;
+      : `rgb(255,${Math.round(245 - warm * 67)},${Math.round(230 - warm * 130)})`;
   // Slightly convex in `day` so the golden hour still reads as sunlit.
   const sunIntensity = moon > 0 ? 0.04 + moon * 0.34 : 0.04 + Math.pow(day, 0.6) * 1.81;
   // Fill-light level. Rises faster than `day` (which is the sun's height), the

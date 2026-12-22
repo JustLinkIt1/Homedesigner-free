@@ -17,7 +17,7 @@ export interface SkyPalette {
 }
 
 const KEYS = {
-  noon: { zenith: '#3f83d6', horizon: '#cfe2f3', hemi: '#f1f6ff' },
+  noon: { zenith: '#5f97d3', horizon: '#dbe9f3', hemi: '#f4f7fb' },
   dusk: { zenith: '#465a92', horizon: '#f6b785', hemi: '#ffdcba' },
   night: { zenith: '#070b17', horizon: '#18233d', hemi: '#2a3654' },
 } as const;
@@ -50,7 +50,7 @@ const treeLineColor = (day: number, moon: number) =>
  * lawn and the trees). Use it as the scene fog colour.
  */
 export function horizonHaze(palette: SkyPalette, day: number, moon: number): string {
-  return `#${treeLineColor(day, moon).lerp(new THREE.Color(palette.horizon), 0.42).getHexString()}`;
+  return `#${treeLineColor(day, moon).lerp(new THREE.Color(palette.horizon), 0.58).getHexString()}`;
 }
 
 const VERT = /* glsl */ `
@@ -72,7 +72,7 @@ uniform float uDisc;
 uniform float uCloud;
 uniform vec3 uCloudColor;
 uniform vec3 uTreeColor;
-const float TREE_HAZE = 0.42;
+const float TREE_HAZE = 0.58;
 varying vec3 vDir;
 // Value noise, four octaves: loose fair-weather cloud. Fixed, not animated, so a
 // still frame and the next one match.
@@ -96,8 +96,10 @@ void main() {
   if (uCloud > 0.0 && d.y > 0.02) {
     // A flat cloud deck seen from below: project the view ray onto it.
     vec2 p = d.xz / (d.y + 0.12) * 1.15;
-    float n = fbm(p + vec2(3.7, 1.3));
-    float cover = smoothstep(0.52, 0.78, n);
+    // Drawn out along one axis and broken up by a finer layer: wisps, not blobs.
+    vec2 q = vec2(p.x * 0.62 + p.y * 0.2, p.y * 1.5);
+    float n = fbm(q + vec2(3.7, 1.3)) * 0.72 + fbm(q * 4.3 + vec2(9.1, 4.7)) * 0.28;
+    float cover = smoothstep(0.47, 0.8, n);
     // Thin out to nothing at the horizon (haze) and a little overhead.
     cover *= smoothstep(0.02, 0.2, d.y) * (1.0 - 0.35 * smoothstep(0.6, 1.0, d.y));
     // Lit side toward the sun, a grey base away from it.

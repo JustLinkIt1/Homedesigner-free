@@ -249,6 +249,8 @@ export interface TierCaps {
   shadowMapSize: number;
   /** drei SoftShadows (PCSS) — desktop-class only, it's a shader-heavy patch. */
   softShadows: boolean;
+  /** drei ContactShadows: draws the scene again plus blur passes, every frame.
+   *  Touch tiers paint the same shade under each item instead (ItemShade). */
   contactShadows: boolean;
   /** N8AO + Bloom + ACES composer. */
   post: boolean;
@@ -269,7 +271,7 @@ export function tierCaps(tier: PerfTier, touch = isTouch(), ipad = isIPad()): Ti
     case 'mid':
       return {
         tier, shadows: true, shadowMapSize: 1024, softShadows: false,
-        contactShadows: true, post: false, envResolution: 128,
+        contactShadows: !touch, post: false, envResolution: 128,
         // A 10-13" iPad at full retina size is ~3.5 million pixels a frame.
         derivedNormals: true, maxDpr: ipad ? 1.5 : 2,
       };
@@ -281,7 +283,7 @@ export function tierCaps(tier: PerfTier, touch = isTouch(), ipad = isIPad()): Ti
         // PCSS and the composer stay off on touch even at 'high': they are the
         // two things that have actually broken drivers in the field.
         softShadows: !touch,
-        contactShadows: true,
+        contactShadows: !touch,
         post: !touch,
         envResolution: touch ? 128 : 256,
         derivedNormals: true,

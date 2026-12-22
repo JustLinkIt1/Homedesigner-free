@@ -30,6 +30,8 @@ MATS = {
     'foliage': ('foliage.jpg', 1.20, 0.85, 0.0, None),   # tree canopies
     'leaf': ('foliage.jpg', 0.45, 0.6, 0.0, None),       # house plants
     'leafcard': ('leafcard.png', 1.0, 0.7, 0.0, None),   # cut-out leaf sprays (make_leafcard.py)
+    'leafcard_tree': ('leafcard_tree.png', 1.0, 0.8, 0.0, None),   # photographed sprays (make_leafcard_photo.py)
+    'canopy': ('canopy.jpg', 0.9, 0.95, 0.0, None),      # the dark leaves deep inside a tree's crown
     # --- for the pieces modelled in forma (tools/forma, finished by forma_finish.py)
     'marble': ('marble.jpg', 1.20, 0.2, 0.0, None),
     'slate': ('slate.jpg', 0.90, 0.8, 0.0, None),
@@ -75,7 +77,7 @@ def material(name):
         node = nodes.new('ShaderNodeTexImage')
         node.image = img
         mat.node_tree.links.new(node.outputs['Color'], bsdf.inputs['Base Color'])
-        if name == 'leafcard':
+        if name.startswith('leafcard'):
             mat.node_tree.links.new(node.outputs['Alpha'], bsdf.inputs['Alpha'])
     else:
         bsdf.inputs['Base Color'].default_value = colour
@@ -135,6 +137,174 @@ def box(size, centre, z0, mat, bevel=0.03, rot_x=0.0, segments=3):
     o.scale = size
     o.rotation_euler.x = rot_x
     return finish(o, mat, bevel, segments)
+
+
+_blown = {}
+
+
+def _inflate(aspect, plump, seed):
+    """Two square panels sewn round the edge and blown up by the cloth solver: the seams
+    pucker, the corners stay thin and pointed, the middle domes. Unit width; kept, so a
+    sofa's cushions cost one run each shape."""
+    key = (round(aspect, 1), round(plump, 1), seed)
+    if key in _blown:
+        return _blown[key].copy()
+    n = 26
+    nz = max(10, round(n * aspect))
+    random.seed(seed)
+    bm = bmesh.new()
+    front, back = {}, {}
+    for i in range(n + 1):
+        for k in range(nz + 1):
+            x, z = i / n - 0.5, (k / nz - 0.5) * aspect
+            rim = i in (0, n) or k in (0, nz)
+            j = random.uniform(-0.002, 0.002)
+            front[i, k] = bm.verts.new((x, 0.0 if rim else -0.012 + j, z))
+            back[i, k] = front[i, k] if rim else bm.verts.new((x, 0.012 + j, z))
+    for i in range(n):
+        for k in range(nz):
+            q = [(i, k), (i + 1, k), (i + 1, k + 1), (i, k + 1)]
+            bm.faces.new([front[c] for c in q])
+            bm.faces.new([back[c] for c in reversed(q)])
+    me = bpy.data.meshes.new('blown')
+    bm.to_mesh(me)
+    bm.free()
+    o = bpy.data.objects.new('blown', me)
+    bpy.context.collection.objects.link(o)
+    sc = bpy.context.scene
+    grav, sc.use_gravity = sc.use_gravity, False
+    m = o.modifiers.new('cloth', 'CLOTH')
+    st = m.settings
+    st.quality, st.mass = 8, 0.25
+    st.tension_stiffness = st.compression_stiffness = 28
+    st.shear_stiffness, st.bending_stiffness = 12, 0.12
+    st.use_pressure, st.uniform_pressure_force = True, 5.0 * plump
+    st.air_damping = 4
+    m.point_cache.frame_start, m.point_cache.frame_end = 1, 45
+    sc.frame_start, sc.frame_end = 1, 45
+    for f in range(1, 46):
+        sc.frame_set(f)
+    out = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    sc.frame_set(1)
+    sc.use_gravity = grav
+    bpy.data.objects.remove(o, do_unlink=True)
+    _blown[key] = out
+    return out.copy()
+
+
+def cushion(size, centre, z0, mat, rot_x=0.0, rot_z=0.0, plump=1.0, seed=1, faces=820, chop=0.0):
+    """A loose cushion or pillow `size` (x, y thick, z tall), standing on z0. `chop` presses
+    the top edge down in the middle, the way a dressed cushion sits."""
+    w, t, h = size
+    me = _inflate(h / w, plump, seed)
+    vs = me.vertices
+    lo = [min(v.co[a] for v in vs) for a in range(3)]
+    hi = [max(v.co[a] for v in vs) for a in range(3)]
+    for v in vs:
+        p = [(v.co[a] - (lo[a] + hi[a]) / 2) / max(1e-6, hi[a] - lo[a]) for a in range(3)]
+        # Blown square, the sides draw in and the corners stand out like ears. A sewn
+        # cushion is cut fuller along its sides, so give most of that back.
+        u, k = 2 * p[0], 2 * p[2]
+        ear = 1 - 0.09 * (abs(u * k)) ** 5
+        p[0], p[2] = p[0] * (1 + 0.24 * (1 - k * k)) * ear, p[2] * (1 + 0.24 * (1 - u * u)) * ear
+        dent = chop * max(0.0, 1 - (p[0] / 0.32) ** 2) * max(0.0, p[2] + 0.1) / 0.6
+        v.co = (p[0] * w, p[1] * t * (1 + dent), p[2] * h - dent * h * 0.34)
+    o = bpy.data.objects.new('cushion', me)
+    bpy.context.collection.objects.link(o)
+    o.location = (centre[0], centre[1], z0 + h / 2)
+    bpy.context.view_layer.objects.active = o
+    bpy.ops.object.select_all(action='DESELECT')
+    o.select_set(True)
+    m = o.modifiers.new('even', 'SMOOTH')      # stuffing evens out the small puckers
+    m.factor, m.iterations = 0.5, 7
+    bpy.ops.object.modifier_apply(modifier=m.name)
+    d = o.modifiers.new('thin', 'DECIMATE')
+    d.ratio = min(1.0, faces / (len(me.polygons) * 2))
+    bpy.ops.object.modifier_apply(modifier=d.name)
+    o = finish(o, mat, 0.0)     # the weave is laid on before it is tilted, so it follows
+    o.rotation_euler = (rot_x, 0.0, rot_z)
+    return o
+
+
+def seat_cushion(size, centre, z0, mat, seed=1, crown=0.028):
+    """A box cushion for sitting on: soft square edges, a domed top, a front that swells a
+    little, light creases by the corners, and piping round the top seam."""
+    w, d, h = size
+    nx, ny, nz = max(6, round(w / 0.07)), max(6, round(d / 0.07)), 4
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(centre[0], centre[1], z0 + h / 2))
+    o = bpy.context.active_object
+    bm = bmesh.new()
+    seen = {}
+    def vert(p):
+        key = tuple(round(c, 5) for c in p)
+        if key not in seen:
+            seen[key] = bm.verts.new(p)
+        return seen[key]
+    r = min(0.045, h * 0.32)
+    def shape(u, v, s):          # -1..1 each
+        p = [u * w / 2, v * d / 2, s * h / 2]
+        half = (w / 2, d / 2, h / 2)
+        inner = [max(-(half[a] - r), min(half[a] - r, p[a])) for a in range(3)]
+        off = Vector([p[a] - inner[a] for a in range(3)])
+        if off.length > r:
+            off = off.normalized() * r
+        x, y, z = (inner[a] + off[a] for a in range(3))
+        dome = max(0.0, 1 - u ** 4) * max(0.0, 1 - v ** 4)
+        z += (crown if s > 0 else 0.0) * dome * max(0.0, s) + 0.006 * noise.noise(Vector((x * 7 + seed, y * 7, seed * 2.1))) * max(0.0, s)
+        swell = 0.014 * (1 - s * s)
+        x += swell * u ** 5 * max(0.0, 1 - v ** 4) * 0.4
+        y += swell * v ** 5 * max(0.0, 1 - u ** 4)
+        edge = max(abs(u), abs(v)) ** 6          # gathers where the panels are sewn
+        z += edge * 0.0035 * math.sin((x + y) * 95 + seed) * (1 if s > 0 else 0)
+        return (x, y, z)
+    grid = lambda n: [-1 + 2 * i / n for i in range(n + 1)]
+    gx, gy, gz = grid(nx), grid(ny), grid(nz)
+    def sheet(A, B, f, flip):
+        for i in range(len(A) - 1):
+            for k in range(len(B) - 1):
+                q = [f(A[i], B[k]), f(A[i + 1], B[k]), f(A[i + 1], B[k + 1]), f(A[i], B[k + 1])]
+                vs = [vert(shape(*c)) for c in (reversed(q) if flip else q)]
+                if len(set(vs)) == 4:
+                    bm.faces.new(vs)
+    sheet(gx, gy, lambda a, b: (a, b, 1), False)
+    sheet(gx, gz, lambda a, b: (a, -1, b), False)
+    sheet(gx, gz, lambda a, b: (a, 1, b), True)
+    sheet(gy, gz, lambda a, b: (1, a, b), False)
+    sheet(gy, gz, lambda a, b: (-1, a, b), True)
+    bm.to_mesh(o.data)
+    bm.free()
+    o = finish(o, mat, 0.0)
+    # Piping, a cord sewn into the top seam.
+    ring, c = [], r * 0.72
+    zt = h / 2 - r * 0.30
+    for sx, sy, a0 in ((1, -1, -90), (1, 1, 0), (-1, 1, 90), (-1, -1, 180)):
+        for s in range(4):
+            a = math.radians(a0 + s * 30)
+            ring.append((sx * (w / 2 - r) + math.cos(a) * (r * 0.98), sy * (d / 2 - r) + math.sin(a) * (r * 0.98 + 0.004), zt))
+    cu = bpy.data.curves.new('pipe', 'CURVE')
+    cu.dimensions, cu.bevel_depth, cu.bevel_resolution = '3D', 0.0045, 0
+    sp = cu.splines.new('POLY')
+    sp.points.add(len(ring) - 1)
+    for p, co in zip(sp.points, ring):
+        p.co = (*co, 1)
+    sp.use_cyclic_u = True
+    tmp = bpy.data.objects.new('pipe', cu)
+    bpy.context.collection.objects.link(tmp)
+    bpy.context.view_layer.update()
+    pipe = bpy.data.objects.new('piping', bpy.data.meshes.new_from_object(tmp.evaluated_get(bpy.context.evaluated_depsgraph_get())))
+    bpy.data.objects.remove(tmp, do_unlink=True)
+    bpy.context.collection.objects.link(pipe)
+    pipe.location = o.location
+    pipe.data.materials.clear()
+    pipe = finish(pipe, mat, 0.0)
+    bpy.ops.object.select_all(action='DESELECT')
+    pipe.select_set(True)
+    o.select_set(True)
+    bpy.context.view_layer.objects.active = o
+    for q in (o, pipe):
+        q.data.uv_layers[0].name = 'UVMap'
+    bpy.ops.object.join()
+    return bpy.context.active_object
 
 
 def cyl(r, h, centre, z0, mat, rot=(0, 0, 0), bevel=0.0):
@@ -205,8 +375,8 @@ def sofa(name, w, d, seats, fabric, leg_mat='oak', arm=0.18, leg_h=0.12, soft=0.
         long = chaise and i == seats - 1
         y0 = (-d / 2 if long else y_front) + 0.015
         sd = y_seat_back - y0
-        parts.append(box((sw - 0.012, sd, seat_h), (x + sw / 2, y0 + sd / 2), seat_z, fabric, soft, segments=4))
-        parts.append(box((sw - 0.03, 0.17, 0.36), (x + sw / 2, y_seat_back - 0.10), seat_z + seat_h - 0.02, fabric, 0.07, rot_x=math.radians(-8), segments=4))
+        parts.append(seat_cushion((sw - 0.012, sd, seat_h), (x + sw / 2, y0 + sd / 2), seat_z, fabric, seed=i + 1))
+        parts.append(cushion((sw + 0.01, 0.25, 0.41), (x + sw / 2, y_seat_back - 0.105), seat_z + seat_h - 0.035, fabric, rot_x=math.radians(-10), plump=1.3, seed=i % 2 + 1, faces=900, chop=0.10))
         x += sw
     return join(name, parts)
 
@@ -220,8 +390,90 @@ def sofa_bed(name, w, d, fabric, accent):
     for sx in (-1, 1):
         parts.append(cyl(0.10, d - 0.34, (sx * (w / 2 - 0.14), -0.12), leg_h + 0.34, fabric, rot=(math.radians(90), 0, 0), bevel=0.03))
     for sx in (-1, 1):
-        parts.append(box((0.42, 0.14, 0.40), (sx * 0.38, d / 2 - 0.36), leg_h + 0.34, accent, 0.06, rot_x=math.radians(-18), segments=4))
+        parts.append(cushion((0.48, 0.20, 0.46), (sx * 0.38, d / 2 - 0.36), leg_h + 0.33, accent, rot_x=math.radians(-18), rot_z=math.radians(sx * 5), seed=2 + sx, chop=0.16))
     return join(name, parts)
+
+
+def drape(size, centre, z, mat, onto, puff=0.0, seed=1, faces=2600, cells=0.035):
+    """A sheet of cloth `size` (x, y) let fall from height `z` over the solids in `onto`
+    by Blender's cloth solver, then thinned to about `faces` triangles. A little too big
+    for what it lies on, so it settles into folds. `puff` blows a duvet up a touch."""
+    scene = bpy.context.scene
+    nx, ny = max(8, round(size[0] / cells)), max(8, round(size[1] / cells))
+    bpy.ops.mesh.primitive_grid_add(x_subdivisions=nx, y_subdivisions=ny, size=1, location=(centre[0], centre[1], z))
+    o = bpy.context.active_object
+    o.scale = (size[0], size[1], 1)
+    bpy.ops.object.transform_apply(scale=True)
+    random.seed(seed)
+    for v in o.data.vertices:   # nobody lays a sheet dead flat: this is where folds start
+        v.co.z += 0.018 * noise.noise(Vector((v.co.x * 3.1 + seed, v.co.y * 2.3, seed))) + random.uniform(-0.001, 0.001)
+    helpers = []
+    for s in onto:              # collide with copies, so the real parts stay untouched
+        c = s.copy()
+        c.data = s.data.copy()
+        bpy.context.collection.objects.link(c)
+        c.modifiers.new('hit', 'COLLISION')
+        c.collision.thickness_outer = 0.008
+        c.collision.cloth_friction = 18
+        helpers.append(c)
+    m = o.modifiers.new('cloth', 'CLOTH')
+    st = m.settings
+    st.quality, st.mass = 7, 0.35
+    st.tension_stiffness = st.compression_stiffness = 14
+    st.shear_stiffness, st.bending_stiffness = 6, 0.9 if puff else 0.35
+    st.shrink_min = -0.045      # the cloth is 4.5 % bigger than its cut: slack for wrinkles
+    if puff:
+        st.use_pressure, st.uniform_pressure_force = False, 0
+    m.collision_settings.distance_min = 0.006
+    m.collision_settings.use_self_collision = True
+    m.collision_settings.self_distance_min = 0.006
+    m.point_cache.frame_start, m.point_cache.frame_end = 1, 70
+    scene.frame_start, scene.frame_end = 1, 70
+    for f in range(1, 71):
+        scene.frame_set(f)
+    me = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    old = o.data
+    o.modifiers.clear()
+    o.data = me
+    bpy.data.meshes.remove(old)
+    for c in helpers:
+        bpy.data.objects.remove(c, do_unlink=True)
+    scene.frame_set(1)
+    # The solver leaves the top almost ironed. Slept-in creases: thin ridges along
+    # the warped contours of a noise field, deeper on a duvet than on a throw.
+    depth = 0.013 if puff else 0.006
+    for v in o.data.vertices:
+        x, y = v.co.x, v.co.y
+        wx = x + 0.22 * noise.noise(Vector((x * 1.7, y * 1.7, seed + 3.0)))
+        wy = y + 0.22 * noise.noise(Vector((x * 1.7, y * 1.7, seed + 9.0)))
+        crease = 0.0
+        for k, (fx, fy, amp) in enumerate(((2.6, 1.1, 1.0), (1.3, 3.4, 0.7), (5.2, 3.9, 0.35))):
+            n = noise.noise(Vector((wx * fx, wy * fy, seed * 1.3 + k * 5.0)))
+            crease += amp * (max(0.0, 1.0 - abs(n) * 5.0) ** 2 + 0.6 * n)
+        v.co.z += depth * crease
+    bpy.context.view_layer.objects.active = o
+    if puff:
+        t = o.modifiers.new('thick', 'SOLIDIFY')
+        t.thickness, t.offset = puff, 1
+        s = o.modifiers.new('soft', 'SMOOTH')
+        s.factor, s.iterations = 0.4, 3
+    d = o.modifiers.new('thin', 'DECIMATE')
+    tris = len(o.data.polygons) * 2 * (2 if puff else 1)
+    d.ratio = min(1.0, faces / tris)
+    for mod in list(o.modifiers):
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    # Flat, metre-true UVs from above: the folds are shallow enough.
+    uv = o.data.uv_layers[0] if o.data.uv_layers else o.data.uv_layers.new()
+    uv.name = 'UVMap'
+    tile = MATS[mat][1]
+    for loop in o.data.loops:
+        co = o.data.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (co.x / tile, (co.y + co.z) / tile)
+    o.data.materials.clear()
+    o.data.materials.append(material(mat))
+    for p in o.data.polygons:
+        p.use_smooth = True
+    return o
 
 
 def bed(name, w, l, head_h, frame, head, throw, pillows=2, platform=False):
@@ -240,20 +492,24 @@ def bed(name, w, l, head_h, frame, head, throw, pillows=2, platform=False):
     head_face = y_head - (0.05 if platform else 0.12)
     mw, ml = w - (0.10 if platform else 0.08), l - (0.14 if platform else 0.20)
     my = head_face - 0.02 - ml / 2
-    parts.append(box((mw, ml, 0.24), (0, my), top, 'linen', 0.06, segments=4))
+    mattress = box((mw, ml, 0.24), (0, my), top, 'linen', 0.06, segments=4)
+    parts.append(mattress)
+    # What the bedclothes can come to rest on besides the mattress: the frame under it.
+    base = [p for p in parts if p.dimensions.x > w * 0.9 and p.dimensions.y > l * 0.7]
     m_top = top + 0.24
     # Duvet over the lower two thirds, and a coloured throw across the foot.
     dl = ml * 0.66
-    parts.append(box((mw + 0.05, dl, 0.07), (0, my - ml / 2 + dl / 2 - 0.01), m_top - 0.02, 'linen', 0.03, segments=3))
-    parts.append(box((mw + 0.07, 0.55, 0.035), (0, my - ml / 2 + 0.45), m_top + 0.045, throw, 0.015))
+    duvet = drape((mw + 0.34, dl + 0.14), (0, my - ml / 2 + dl / 2 - 0.05), m_top + 0.05, 'linen', base, puff=0.028, seed=3, faces=3600)
+    parts.append(duvet)
+    parts.append(drape((mw + 0.40, 0.58), (0, my - ml / 2 + 0.46), m_top + 0.11, throw, base + [duvet], seed=8, faces=1500))
     pw = min(0.72, (mw - 0.10) / pillows)
     for i in range(pillows):
         px = (i - (pillows - 1) / 2) * (pw + 0.04)
         # Propped upright against the headboard, top leaning back onto it.
-        parts.append(box((pw, 0.15, 0.42), (px, head_face - 0.14), m_top - 0.03, 'linen', 0.065, rot_x=math.radians(-18), segments=4))
+        parts.append(cushion((pw + 0.02, 0.23, 0.46), (px, head_face - 0.15), m_top - 0.045, 'linen', rot_x=math.radians(-20), rot_z=math.radians((-2, 3)[i % 2]), plump=1.2, seed=i + 1, faces=800, chop=0.07))
     # Scatter cushions rest against the pillows instead of standing on their own.
     for sx in ((-1, 1) if pillows > 1 else (0.6,)):
-        parts.append(box((0.40, 0.12, 0.34), (sx * 0.27, head_face - 0.29), m_top - 0.02, throw, 0.055, rot_x=math.radians(-25), segments=4))
+        parts.append(cushion((0.43, 0.18, 0.41), (sx * 0.27, head_face - 0.33), m_top - 0.035, throw, rot_x=math.radians(-27), rot_z=math.radians(-sx * 6), seed=4 + (sx > 0), chop=0.20))
     return join(name, parts)
 
 
@@ -285,7 +541,7 @@ def blob(radius, loc, mat, subdiv=2, squash=0.88, seed=0.0):
 def accent_chair(name, fabric='sage'):
     parts = legs(0.70, 0.72, 0.16, 'oak', inset=0.11, r=0.02)
     parts.append(box((0.62, 0.62, 0.10), (0, -0.02), 0.16, fabric, 0.03))
-    parts.append(box((0.50, 0.52, 0.12), (0, -0.07), 0.26, fabric, 0.05, segments=4))
+    parts.append(seat_cushion((0.50, 0.54, 0.14), (0, -0.075), 0.25, fabric, seed=2))
     parts.append(box((0.70, 0.14, 0.54), (0, 0.29), 0.26, fabric, 0.06, rot_x=math.radians(-6), segments=4))
     for sx in (-1, 1):
         parts.append(box((0.11, 0.56, 0.30), (sx * 0.295, -0.04), 0.26, fabric, 0.05, segments=4))
@@ -348,7 +604,7 @@ def snake_plant(name):
     return join(name, parts)
 
 
-def leaf_cards(sprays, centre):
+def leaf_cards(sprays, centre, mat='leafcard'):
     """Cut-out leaf sprays as one mesh. Each spray is (stalk point, direction it grows,
     the way it faces, size). Normals fan out from `centre`, so the canopy shades as one
     soft mass instead of a pile of flat cards."""
@@ -367,7 +623,7 @@ def leaf_cards(sprays, centre):
     o = bpy.data.objects.new('cards', me)
     bpy.context.collection.objects.link(o)
     me.uv_layers[0].name = 'UVMap'  # the same layer as every other part, or the join keeps two
-    me.materials.append(material('leafcard'))
+    me.materials.append(material(mat))
     me.normals_split_custom_set_from_vertices([(v.co - centre).normalized() for v in me.vertices])
     return o
 
@@ -444,7 +700,7 @@ def tree(name, radius, height, trunk_r, subdiv=2, seed=1):
         lumps.append((lead + Vector((math.cos(az) * dist, math.sin(az) * dist, z)), radius * random.uniform(0.34, 0.42)))
     lumps.append((lead + Vector((radius * 0.05, -radius * 0.04, centre + radius * 0.42)), radius * 0.4))
     for i, (c, r) in enumerate(lumps):
-        parts.append(blob(r, tuple(c), 'foliage', subdiv, seed=seed + i))
+        parts.append(blob(r * 0.93, tuple(c), 'canopy', subdiv, seed=seed + i))
     # Limbs from the trunk out to the side lumps, where they show through the leaves.
     fork = spine((centre - radius * 0.55) / trunk_h)
     for c, r in lumps[1:7:2]:
@@ -478,7 +734,7 @@ def tree(name, radius, height, trunk_r, subdiv=2, seed=1):
                 facing = (out + jitter * 0.45).normalized()
                 up = facing.cross(jitter).normalized()
                 sprays.append((p - up * size * 0.5, up, facing, size))
-    parts.append(leaf_cards(sprays, c0))
+    parts.append(leaf_cards(sprays, c0, 'leafcard_tree'))
     return fit(join(name, parts), radius * 2, height)
 
 
@@ -698,7 +954,7 @@ PACK = [
 ]
 
 
-def cut_out(path, names=('hd_leafcard',)):
+def cut_out(path, names=('hd_leafcard', 'hd_leafcard_tree')):
     """Mark the leaf-spray material in an exported GLB as an alpha cut-out seen from
     both sides. Done on the file so it does not depend on the exporter's version."""
     import json, struct

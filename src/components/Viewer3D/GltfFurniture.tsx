@@ -7,6 +7,8 @@ import { CATALOG_BY_TYPE, type CatalogEntry } from '../../data/furnitureCatalog'
 import { MODEL_CORRECTIONS, MODEL_FILE, MODEL_YAW, MODEL_FIT } from '../../data/furnitureModels';
 
 const M = 0.01; // cm -> m
+/** A pendant reaches this many times its own height up to the ceiling: shade and cord. */
+export const PENDANT_REACH = 1.9;
 
 /**
  * Manifest of real glTF furniture models, keyed by catalog type. Only types
@@ -114,6 +116,14 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
         -box.min.y * scale + (def.offsetY ?? 0) * M,
         -center.z * scale,
       );
+    }
+
+    // A pendant hangs: whatever drop its model was built with, its top belongs at
+    // the ceiling, not its foot at a set height. The catalogue's standard one is
+    // 24 cm shorter than its box and floated that far under the ceiling.
+    if (CATALOG_BY_TYPE[item.type]?.shape === 'pendant') {
+      const top = clone.position.y + box.max.y * clone.scale.y;
+      clone.position.y += item.height * M * PENDANT_REACH - top;
     }
 
     // A rug whose colour was chosen (a showcase home's, or one recoloured in

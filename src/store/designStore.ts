@@ -286,7 +286,7 @@ const SETTINGS_KEY = 'homedesigner.settings.v1';
 /** Load persisted display settings (units, lighting) from their own key — kept
  *  out of the undo snapshot so changing them never pollutes history. */
 const loadSettings = (): { units: Units; sunTime: number; lightsOn: boolean; street: boolean; wallAngleLock: WallAngleLock; showGrid: boolean; showTextures: boolean; moveLock: boolean; showFloorBelow: boolean; gridSize: number } => {
-  const def = { units: 'metric' as Units, sunTime: 13, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, showTextures: true, moveLock: false, showFloorBelow: true, gridSize: 25 };
+  const def = { units: 'metric' as Units, sunTime: 15, lightsOn: true, street: true, wallAngleLock: '45' as WallAngleLock, showGrid: true, showTextures: true, moveLock: false, showFloorBelow: true, gridSize: 25 };
   try {
     const raw = localStorage.getItem(SETTINGS_KEY);
     if (raw) {

@@ -5,7 +5,7 @@ import { tapMedium } from '../../lib/haptics';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
 import { CATALOG_BY_TYPE, type Shape3D } from '../../data/furnitureCatalog';
-import { ResilientGltfFurniture } from './GltfFurniture';
+import { ResilientGltfFurniture, PENDANT_REACH } from './GltfFurniture';
 import KitchenUnit3D from './KitchenUnit3D';
 import { isKitchenUnit, unitHeightCm } from '../../lib/kitchenUnits';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -15,10 +15,12 @@ import { tvScreenTexture } from './tvScreen';
 import { useRetainedTexture } from './sharedTexture';
 import Radiator from './Radiator3D';
 import Flames, { FIRES } from './Flames';
-import { getFoliageTexture, getBarkTexture } from '../../lib/textures';
+import { getFoliageTexture, getBarkTexture, derivedNormalTexture } from '../../lib/textures';
+import { sceneTexture, sceneTextureUrl } from '../../lib/sceneTextures';
 import { activeTier, tierCaps } from '../../lib/perfTier';
 import { sunModel } from '../../lib/sun';
 import { ItemShade } from './FakeShadows';
+import { useRoomShadeProps } from './roomShade';
 import type { FurnitureItem } from '../../types';
 import { isSurfacePlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
@@ -35,6 +37,73 @@ const M = 0.01; // cm -> m
 /** Battery saver tier has no shadow maps: floor-standing items carry a soft
  *  stand-in quad instead (see FakeShadows). Resolved once, not per item. */
 const FAKE_SHADE = !tierCaps(activeTier()).shadows;
+/** Tiers with shadow maps but no composer (phones): the contact shade only. */
+const CONTACT_SHADE = !FAKE_SHADE && !tierCaps(activeTier()).post;
+
+/** Metres of rug across the weave picture. */
+const RUG_TILE = 0.3;
+const RUG_RELIEF = tierCaps(activeTier()).derivedNormals;
+const weaveRelief = () => {
+  const t = derivedNormalTexture(sceneTextureUrl('weave'), 0.7);
+  t.repeat.set(1 / RUG_TILE, 1 / RUG_TILE);
+  return t;
+};
+
+const rugGeos = new Map<string, THREE.BufferGeometry>();
+/** A flat rug, 12 mm thick, with a woven border a shade darker set in from its
+ *  edge. Rings of vertices round a rectangle or an oval, colours in the
+ *  vertices, so one mesh and one material whatever the design. */
+function rugGeometry(w: number, d: number, round: boolean): THREE.BufferGeometry {
+  const key = `${w.toFixed(2)}:${d.toFixed(2)}:${round}`;
+  const hit = rugGeos.get(key);
+  if (hit) return hit;
+  const T = 0.012;
+  const n = round ? 48 : 4;
+  const min = Math.min(w, d);
+  const a = Math.min(0.14, min * 0.08), b = a + Math.min(0.07, min * 0.05);
+  const outline = (inset: number): [number, number][] => Array.from({ length: n }, (_, i) => {
+    if (!round) return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, z]): [number, number] => [x * (w / 2 - inset), z * (d / 2 - inset)])[i];
+    const t = (i / n) * Math.PI * 2;
+    return [Math.cos(t) * (w / 2 - inset), Math.sin(t) * (d / 2 - inset)];
+  });
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [];
+  const put = (x: number, y: number, z: number, nx: number, ny: number, nz: number, c: number) => {
+    pos.push(x, y, z); nor.push(nx, ny, nz); uv.push(x, z + y); col.push(c, c, c);
+  };
+  const band = (o: [number, number][], i: [number, number][], c: number) => {
+    for (let k = 0; k < n; k++) {
+      const m = (k + 1) % n;
+      for (const p of [o[k], i[k], i[m], o[k], i[m], o[m]]) put(p[0], T, p[1], 0, 1, 0, c);
+    }
+  };
+  const [o0, o1, o2] = [outline(0), outline(a), outline(b)];
+  // The weave picture averages 0.6 in light, so 1.2 brings a rug to its chosen colour.
+  band(o0, o1, 1.2);
+  band(o1, o2, 0.87);
+  for (let k = 0; k < n; k++) for (const p of [[0, 0], o2[(k + 1) % n], o2[k]]) put(p[0], T, p[1], 0, 1, 0, 1.2);
+  for (let k = 0; k < n; k++) {
+    const p = o0[k], q = o0[(k + 1) % n];
+    const l = Math.hypot(q[0] - p[0], q[1] - p[1]) || 1;
+    const nx = (q[1] - p[1]) / l, nz = -(q[0] - p[0]) / l;
+    for (const [v, y] of [[p, 0], [p, T], [q, T], [p, 0], [q, T], [q, 0]] as [[number, number], number][]) put(v[0], y, v[1], nx, 0, nz, 1.2);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  if (rugGeos.size > 60) rugGeos.clear();
+  rugGeos.set(key, g);
+  return g;
+}
+
+/** White for an item left at its catalogue colour, else its colour made light
+ *  enough to tint a picture that already carries the usual one. */
+function tintOver(color: string, usual: string): THREE.Color {
+  if (color.toLowerCase() === usual) return new THREE.Color('#ffffff');
+  const c = new THREE.Color(color), u = new THREE.Color(usual);
+  return new THREE.Color(Math.min(2, c.r / u.r), Math.min(2, c.g / u.g), Math.min(2, c.b / u.b));
+}
 
 /** Lighten (amt>0) / darken (amt<0) a hex color by an integer amount. */
 function shade(hex: string, amt: number): string {
@@ -57,6 +126,39 @@ const MODEL_LAMP: Record<string, { y: number; intensity: number; distance: numbe
   woven_pendant: { y: 0.04, intensity: 2.2, distance: 4 },
   brass_pendant: { y: -0.04, intensity: 3, distance: 4 },
 };
+
+let roseGeo: THREE.LatheGeometry | null = null;
+/** A ceiling rose: 15 cm across, a stepped rim, a domed face and the cord grip.
+ *  Its flat back is at y = 0, so it is placed at the ceiling itself. */
+function roseGeometry(): THREE.LatheGeometry {
+  roseGeo ??= new THREE.LatheGeometry(
+    [[0.0001, -0.055], [0.009, -0.055], [0.013, -0.04], [0.036, -0.035], [0.06, -0.025], [0.067, -0.014], [0.077, -0.012], [0.077, 0.002]]
+      .map(([x, y]) => new THREE.Vector2(x, y)),
+    28,
+  );
+  return roseGeo;
+}
+
+/** Where a hanging lamp meets the ceiling. `top` is the end of the lamp's own
+ *  cord and `ceiling` the ceiling, both above the lamp's origin; a lamp hung
+ *  lower than it reaches gets the rest of its cord too. */
+function CeilingRose({ top, ceiling, brass }: { top: number; ceiling: number; brass: boolean }) {
+  const gap = ceiling - top;
+  const metal = brass
+    ? <meshStandardMaterial color="#b08a45" roughness={0.3} metalness={0.85} side={THREE.DoubleSide} />
+    : <meshStandardMaterial color="#232325" roughness={0.5} metalness={0.2} side={THREE.DoubleSide} />;
+  return (
+    <group>
+      <mesh geometry={roseGeometry()} position={[0, ceiling, 0]}>{metal}</mesh>
+      {gap > 0.01 && (
+        <mesh position={[0, top + gap / 2 - 0.02, 0]}>
+          <cylinderGeometry args={[0.004, 0.004, gap + 0.04, 6]} />
+          {metal}
+        </mesh>
+      )}
+    </group>
+  );
+}
 
 export default function Furniture3D({
   item,
@@ -110,7 +212,7 @@ export default function Furniture3D({
     ? item.elevation * M
     : CEILING_SHAPES.has(shape)
     ? shape === 'pendant'
-      ? ceilingHeight - h * 1.9
+      ? ceilingHeight - h * PENDANT_REACH
       : ceilingHeight - h
     : entry?.mountY != null
       ? entry.mountY * M // wall-mounted (e.g. upper cabinets) — base above floor
@@ -255,12 +357,14 @@ export default function Furniture3D({
       )}
       {/* Not in photo renders that ask for the render models: those are path
           traced or shadow mapped, and a painted shadow would double up. */}
-      {FAKE_SHADE && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
+      {(FAKE_SHADE || (CONTACT_SHADE && shape !== 'tree')) && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
         <ItemShade
           w={w}
           d={d}
           h={h}
           rotationDeg={item.rotation}
+          contactOnly={CONTACT_SHADE}
+          at={[item.position.x * M, item.position.y * M]}
           canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
         />
       )}
@@ -270,8 +374,11 @@ export default function Furniture3D({
         <ResilientGltfFurniture
           item={item}
           preferRender={preferRenderModel}
-          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} supports={item.supports !== false} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} ghost={ghost} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
+          fallback={<ShapeMesh shape={shape} w={w} d={d} h={h} color={color} outline={item.outline} floorDrop={mountY} mirrored={!!item.mirrored} railing={item.railing} supports={item.supports !== false} clipY={clipY} cutY={cutY == null ? undefined : cutY - mountY} ghost={ghost} round={item.type === 'round_rug'} seed={item.position.x * 0.013 + item.position.y * 0.029} />}
         />
+      )}
+      {(shape === 'pendant' || MODEL_LAMP[item.type]) && (
+        <CeilingRose top={shape === 'pendant' ? h * PENDANT_REACH : h} ceiling={ceilingHeight - mountY} brass={item.type === 'brass_pendant'} />
       )}
       {MODEL_LAMP[item.type] && (
         <LampLight position={[0, h * MODEL_LAMP[item.type].y, 0]} intensity={MODEL_LAMP[item.type].intensity} distance={MODEL_LAMP[item.type].distance} />
@@ -375,8 +482,8 @@ function LampLight({
   // brickwork, so from outside the lamps all but go out until dusk.
   // From outside they are also gone earlier: by mid-afternoon the old curve
   // still left them at a third, which was the glow.
-  const dim = outdoors ? 0.97 : 0.75;
-  const t = Math.max(0, Math.min(1, outdoors ? (day - 0.08) / 0.25 : (day - 0.3) / 0.5));
+  const dim = outdoors ? 0.97 : 0.92;
+  const t = Math.max(0, Math.min(1, outdoors ? (day - 0.08) / 0.25 : (day - 0.25) / 0.4));
   const daylight = 1 - dim * t * t * (3 - 2 * t);
   return <pointLight position={position} intensity={intensity * daylight} distance={distance} color={color} castShadow={castShadow} />;
 }
@@ -440,8 +547,10 @@ function ExtrudedOutline({ points, h, color, ghost = false }: { points: Point[];
 const GHOST_OPACITY = 0.18;
 
 export function ShapeMesh({
-  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, supports = true, clipY, cutY, floorDrop = 0, ghost = false,
+  shape, w, d, h, color, outline, seed = 0, mirrored = false, railing, supports = true, clipY, cutY, floorDrop = 0, ghost = false, round = false,
 }: {
+  /** A rug: oval instead of rectangular. */
+  round?: boolean;
   shape: Shape3D; w: number; d: number; h: number; color: string;
   /** User shapes: the drawn outline in -0.5..0.5 of width/depth. */
   outline?: Point[];
@@ -462,6 +571,8 @@ export function ShapeMesh({
   /** Stairs: cut the geometry at this height (m, the stair's own frame) instead. */
   cutY?: number;
 }) {
+  // A rug lies in the floor's light: same corners, same windows.
+  const floorShade = useRoomShadeProps();
   switch (shape) {
     case 'sofa': {
       const seatTop = h * 0.45;
@@ -577,9 +688,8 @@ export function ShapeMesh({
       );
     case 'rug':
       return (
-        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-          <planeGeometry args={[w, d]} />
-          <meshStandardMaterial color={color} roughness={1} />
+        <mesh geometry={rugGeometry(w, d, round)} receiveShadow>
+          <meshStandardMaterial map={sceneTexture('weave', 'rug', 1 / RUG_TILE)} normalMap={RUG_RELIEF ? weaveRelief() : null} color={color} vertexColors roughness={1} {...floorShade} />
         </mesh>
       );
     // ---- garden shapes ------------------------------------------------------
@@ -614,12 +724,12 @@ export function ShapeMesh({
       );
     }
     case 'hedge': {
-      const leaf = getFoliageTexture(color);
+      const leaf = sceneTexture('hedge', 'item', 1.1);
       // One softly rounded, slightly lumpy block (see hedgeGeometry) instead
       // of a sharp box with a lid: a clipped hedge, not a painted crate.
       return (
         <mesh geometry={hedgeGeometry(w, h, d)} castShadow receiveShadow>
-          <meshStandardMaterial map={leaf} vertexColors roughness={1} />
+          <meshStandardMaterial map={leaf} color={tintOver(color, '#3f6b3a')} vertexColors roughness={1} />
         </mesh>
       );
     }
@@ -797,7 +907,7 @@ export function ShapeMesh({
     case 'pendant':
       return (
         <group>
-          {/* cord from ceiling */}
+          {/* cord up to the ceiling rose */}
           <mesh position={[0, h * 1.2, 0]}>
             <cylinderGeometry args={[0.006, 0.006, h * 1.4, 6]} />
             <meshStandardMaterial color="#222" />
