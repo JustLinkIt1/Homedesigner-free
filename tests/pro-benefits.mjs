@@ -1,6 +1,7 @@
-// Pro sheet "Everything in Pro" order (EXEC cycle 646/650, option B of
-// drafts/hd-pro-bullets-export-first-2026-12-08.md): plan export first, then
-// the bullet that matches the wall, then the rest in list order.
+// Pro sheet "Everything in Pro" order (EXEC decision, HD 12314; replaces the
+// export-first order of EXEC cycle 646/650 and the cycle 651 AI plan exception):
+// "Unlimited floors & projects" first on every wall, then the bullet that
+// matches the wall, then the rest in list order.
 //
 //   node tests/pro-benefits.mjs
 import assert from 'node:assert/strict';
@@ -30,26 +31,34 @@ const VOICE = { label: 'AI voice tours of your home' };
 const full = [...core, AI, VOICE];
 const order = (feature, list = full) => orderBenefits(list, feature).map((b) => b.feature ?? b.label);
 
+const FIRST = 'projects'; // "Unlimited floors & projects" (today "Unlimited projects and floors")
 const EXPORT = 'pdfExport';
-// Export first on every wall.
-for (const f of [null, 'projects', 'multiFloor', 'catalog', 'cleanExport', 'pdfExport', 'aiRender', 'voiceTour']) {
-  check(order(f)[0] === EXPORT, `export first on the ${f ?? 'no-feature'} wall`);
-  check(order(f).length === full.length, `${f ?? 'no-feature'}: nothing dropped or repeated`);
+const PHOTOS = 'Sharper, higher-resolution photos';
+// "Unlimited floors & projects" first on every wall, export no longer forced first.
+for (const f of [null, 'projects', 'multiFloor', 'catalog', 'cleanExport', 'pdfExport', 'aiRender', 'voiceTour', 'aiPlans']) {
+  check(order(f)[0] === FIRST, `unlimited floors & projects first on the ${f ?? 'no-feature'} wall`);
+  check(order(f).length === full.length && new Set(order(f)).size === full.length, `${f ?? 'no-feature'}: nothing dropped or repeated`);
 }
+check(core[0].label === 'Unlimited projects and floors' && core[0].feature === FIRST && /legacy: 'Unlimited floors & projects', feature: 'projects'/.test(src),
+  'the first bullet is the projects line, "Unlimited floors & projects" in its legacy wording');
+// List order (no matched bullet): projects, catalog, clean export, photos, export, AI plans, voice tours.
+const LIST = [FIRST, 'catalog', 'cleanExport', PHOTOS, EXPORT, 'aiPlans', VOICE.label];
+check(order(null).join() === LIST.join(), 'no-feature wall (3D exit, direct): list order, projects first, export 5th');
+check(order('projects').join() === LIST.join(), 'new project wall: projects once, then list order');
+check(order('multiFloor').join() === LIST.join(), 'multi-floor wall: its bullet is projects, already first');
+check(order('aiRender').join() === LIST.join(), 'AI render wall has no bullet of its own: list order');
 // The matched bullet second, the rest in list order.
-check(order('projects').join() === [EXPORT, 'projects', 'catalog', 'cleanExport', 'Sharper, higher-resolution photos', 'aiPlans', VOICE.label].join(), 'new project wall: export, projects, then the rest');
-check(order('multiFloor')[1] === 'projects', 'multi-floor wall: projects second');
-check(order('catalog')[1] === 'catalog', 'catalog wall: catalog second');
+check(order('pdfExport').join() === [FIRST, EXPORT, 'catalog', 'cleanExport', PHOTOS, 'aiPlans', VOICE.label].join(), 'export wall: projects, export, then the rest');
+check(order('catalog').join() === [FIRST, 'catalog', 'cleanExport', PHOTOS, EXPORT, 'aiPlans', VOICE.label].join(), 'catalog wall: projects, catalog, then the rest');
 check(order('cleanExport')[1] === 'cleanExport', 'clean export wall: watermark-free second');
-check(order('aiPlans').join() === ['aiPlans', EXPORT, 'projects', 'catalog', 'cleanExport', 'Sharper, higher-resolution photos', VOICE.label].join(),
-  'AI plan wall (exception, EXEC cycle 651): "N AI plans included" 1st, export 2nd, then list order');
-check(order('aiPlans').length === full.length, 'AI plan wall: nothing dropped or repeated');
 check(order('voiceTour')[1] === VOICE.label, 'voice tour wall: voice tours second');
-check(order('pdfExport').join() === [EXPORT, 'projects', 'catalog', 'cleanExport', 'Sharper, higher-resolution photos', 'aiPlans', VOICE.label].join(), 'export wall: export once, then list order');
-check(order(null).join() === order('pdfExport').join(), 'no-feature wall (3D exit, direct): same as the export wall');
-check(order('aiRender')[1] === 'projects', 'AI render wall has no bullet of its own: list order after export');
+// The cycle 651 AI plan exception is gone with export-first: the AI plans line is 2nd, as the matched bullet.
+check(order('aiPlans').join() === [FIRST, 'aiPlans', 'catalog', 'cleanExport', PHOTOS, EXPORT, VOICE.label].join(),
+  'AI plan wall: projects 1st, "N AI plans included" 2nd, then list order');
 // Without the server's bundle the AI plans line is simply absent.
-check(!order('aiPlans', [...core, VOICE]).includes('aiPlans') && order('aiPlans', [...core, VOICE])[0] === EXPORT, 'no bundle: no AI plans line, export still first');
+check(!order('aiPlans', [...core, VOICE]).includes('aiPlans') && order('aiPlans', [...core, VOICE])[0] === FIRST, 'no bundle: no AI plans line, projects still first');
+// Export is no longer pinned first anywhere except where it is the matched bullet (2nd).
+check([null, 'projects', 'catalog', 'aiPlans', 'voiceTour'].every((f) => order(f)[0] !== EXPORT && order(f)[1] !== EXPORT), 'export is not pinned to the top any more');
 // The component uses the helper, and no new string is added.
 check(/orderBenefits\(benefitList, feature\)/.test(src), 'ProUpsellModal orders the list with orderBenefits');
 console.log(`PRO BENEFITS: all green (${n} checks)`);

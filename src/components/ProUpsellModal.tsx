@@ -334,7 +334,7 @@ export default function ProUpsellModal() {
     ...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),
     ...(voiceTours ? [{ icon: Mic, label: 'AI voice tours of your home' }] : []),
   ];
-  // Plan export first, then the bullet that matches the wall the user hit, then the rest (orderBenefits).
+  // "Unlimited floors & projects" first, then the bullet that matches the wall the user hit, then the rest (orderBenefits).
   const benefits = [
     ...orderBenefits(benefitList, feature),
     // Only claim what is on sale (Fable 25 Nov): several plans -> the choice; one Lifetime plan, or

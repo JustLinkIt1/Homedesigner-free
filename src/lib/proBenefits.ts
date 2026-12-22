@@ -15,19 +15,18 @@ export function benefitIsFor(b: ProBenefit, feature: ProFeature | null): boolean
 }
 
 /**
- * The order of "Everything in Pro" (EXEC cycle 646/650, option B of
- * drafts/hd-pro-bullets-export-first-2026-12-08.md): plan export (PDF, DXF &
- * IFC) always first, because export is the one reason paying users name; then
- * the bullet that matches the wall the user hit; then the rest in list order.
- * On an export wall the matched bullet is export itself, so nothing changes there.
- * Exception (EXEC cycle 651): on the AI plan walls (feature aiPlans, the Boss's
- * 1.22.86 "Pro includes N AI plans" card) the "N AI plans included" bullet
- * stays 1st and export comes 2nd: whoever lands there came for AI plans.
+ * The order of "Everything in Pro" (EXEC decision, HD 12314): "Unlimited
+ * floors & projects" (the `projects` bullet, today worded "Unlimited projects
+ * and floors") always first, on every wall; then the bullet that matches the
+ * wall the user hit; then the rest in list order. On a projects or multi-floor
+ * wall the matched bullet is that first one, so the rest follow in list order.
+ * This replaces the export-first order of EXEC cycle 646/650 and its AI plan
+ * wall exception (cycle 651): on an AI plan wall "N AI plans included" is now
+ * 2nd, as the matched bullet, and plan export is back in its list place.
  */
 export function orderBenefits<T extends ProBenefit>(list: readonly T[], feature: ProFeature | null): T[] {
-  const exportFirst = list.filter((b) => b.feature === 'pdfExport');
-  const matched = list.filter((b) => !exportFirst.includes(b) && benefitIsFor(b, feature));
-  const rest = list.filter((b) => !exportFirst.includes(b) && !matched.includes(b));
-  if (feature === 'aiPlans') return [...matched, ...exportFirst, ...rest];
-  return [...exportFirst, ...matched, ...rest];
+  const first = list.filter((b) => b.feature === 'projects');
+  const matched = list.filter((b) => !first.includes(b) && benefitIsFor(b, feature));
+  const rest = list.filter((b) => !first.includes(b) && !matched.includes(b));
+  return [...first, ...matched, ...rest];
 }
