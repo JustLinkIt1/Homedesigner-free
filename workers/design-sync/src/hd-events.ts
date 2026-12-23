@@ -35,7 +35,7 @@ export const HD_EVENT_NAMES = new Set([
   // Only that bucket; never a time, order id, product, plan, price or user id.
   'pro_shown_after_purchase',
   // Exploded view (EXEC 22 Dec): the 3D storeys were pulled apart, once per
-  // toggle-on. Only the storey count (floors:1..floors:4, floors:5+).
+  // toggle-on. Only the storey count (floors:1..floors:4, floors:5plus).
   'view_exploded',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
@@ -76,7 +76,7 @@ const BILLING_RETRY_DETAILS: readonly string[] = [
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
-  view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5+']),
+  view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
   home: new Set([
     'tab:home', 'tab:templates', 'tab:projects', 'tab:settings',
