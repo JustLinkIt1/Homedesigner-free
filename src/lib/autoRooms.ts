@@ -36,6 +36,7 @@ export function syncAutoRooms(rooms: Room[], walls: Wall[]): { rooms: Room[]; ad
   const used = new Set<string>();
   const next: Room[] = [...manual];
   let added = 0;
+  const unnamed: Room[] = [];
   for (const poly of polys) {
     if (manual.some((r) => roomMatches(poly, r.points))) continue;
     const size = area(poly);
@@ -47,24 +48,31 @@ export function syncAutoRooms(rooms: Room[], walls: Wall[]): { rooms: Room[]; ad
     if (match && !used.has(match.id)) {
       used.add(match.id);
       next.push({ ...match, points: poly });
-    } else if (match) {
-      next.push({ ...match, id: uid(), name: `Room ${next.length + 1}`, points: poly });
-    } else {
-      next.push({
-        id: uid(),
-        name: `Room ${next.length + 1}`,
-        points: poly,
-        floorMaterial: AUTO_FLOORS[added++ % AUTO_FLOORS.length],
-        color: '#f3ede2',
-        auto: true,
-      });
+      continue;
     }
+    const room: Room = match ? { ...match, id: uid(), name: '', points: poly } : {
+      id: uid(),
+      name: '',
+      points: poly,
+      floorMaterial: AUTO_FLOORS[added++ % AUTO_FLOORS.length],
+      color: '#f3ede2',
+      auto: true,
+    };
+    next.push(room);
+    unnamed.push(room);
   }
   // Rooms nothing matched any more keep their floor, unless one now covers them.
   const fresh = [...next];
   for (const r of old) {
     if (used.has(r.id) || fresh.some((n) => roomMatches(r.points, n.points))) continue;
     next.push(r);
+  }
+  // Numbered last: the rooms that stayed keep their names, and no two are the same.
+  const taken = new Set(next.map((r) => r.name));
+  let n = 0;
+  for (const r of unnamed) {
+    do n++; while (taken.has(`Room ${n}`));
+    r.name = `Room ${n}`;
   }
   return { rooms: next, added };
 }

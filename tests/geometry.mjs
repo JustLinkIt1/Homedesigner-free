@@ -1452,6 +1452,9 @@ const clLen = (c) => Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
   const kitchen = picked.find((r) => r.name === 'Kitchen');
   const halves = split.filter((r) => r.floorMaterial === kitchen.floorMaterial);
   check('rooms: a room split in two passes its floor to both halves', split.length === 3 && halves.length === 2, JSON.stringify(split.map((r) => r.floorMaterial)));
+  // The new half takes the next free number, never one a room already has.
+  const numbers = syncAutoRooms(first, [...walls, W(0, 200, 400, 200), W(400, 200, 800, 200)]).rooms.map((r) => r.name).sort();
+  check('rooms: no two rooms get the same number', numbers.join() === 'Room 1,Room 2,Room 3,Room 4', numbers.join());
   // Open a room up (its walls no longer close): its floor stays.
   const opened = syncAutoRooms(picked, walls.filter((w) => !(w.start.x === 800 && w.end.x === 800))).rooms;
   check('rooms: a room whose walls no longer close keeps its floor', opened.length === 2 && opened.some((r) => r.name === 'Kitchen'), JSON.stringify(opened.map((r) => r.name)));
