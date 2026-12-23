@@ -30,6 +30,9 @@ export const HD_EVENT_NAMES = new Set([
   // HD 12314: a Buy / Continue tap on the WEB Pro wall, by wall (Android sends
   // pro_wall_action buy_tap:<wall>). Only the wall slug; never a plan or price.
   'pro_buy_tap',
+  // HD exploded view: the 3D Exploded view toggle was turned on, with only the
+  // project's storey count (floors:1..4, floors:5+). Nothing about the plan.
+  'view_exploded',
 ]);
 /**
  * Events whose detail must be one of a fixed list (anything else, or no detail,
@@ -46,6 +49,7 @@ export const HD_EVENT_NAMES = new Set([
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
+  view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5+']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
   home: new Set([
     'tab:home', 'tab:templates', 'tab:projects', 'tab:settings',

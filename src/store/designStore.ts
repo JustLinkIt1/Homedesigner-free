@@ -111,6 +111,9 @@ interface DesignState extends DesignSnapshot {
   wallAngleLock: WallAngleLock;
   showDimensions: boolean; // 2D: architectural dimension annotations
   dollhouse: boolean; // 3D: fade walls between camera and interior
+  /** 3D: lift the storeys (and the roof) apart so every floor shows at once.
+   *  View state only: never saved into the project or the undo history. */
+  exploded: boolean;
   walkMode: boolean; // 3D: first-person walk-through mode
   /** Lock objects: selection still works but nothing can be dragged/moved, so
    *  the view can be navigated without accidentally shifting furniture. */
@@ -149,6 +152,7 @@ interface DesignState extends DesignSnapshot {
   setShowDimensions: (b: boolean) => void;
   setUnits: (u: Units) => void;
   setDollhouse: (b: boolean) => void;
+  setExploded: (b: boolean) => void;
   setWalkMode: (b: boolean) => void;
   setMoveLock: (b: boolean) => void;
   setSunTime: (t: number) => void;
@@ -599,6 +603,7 @@ export const useDesign = create<DesignState>((set, get) => {
     floorMovePick: null,
     showDimensions: true,
     dollhouse: true,
+    exploded: false,
     walkMode: false,
     moveLock: loadSettings().moveLock,
     defaultWallHeight: 270,
@@ -651,7 +656,9 @@ export const useDesign = create<DesignState>((set, get) => {
       roofHidDollhouse = false; // a choice made by hand stands
       set({ dollhouse: b });
     },
-    setWalkMode: (b) => set({ walkMode: b }),
+    setExploded: (b) => set({ exploded: b }),
+    // Walking is at eye level inside the real house: the storeys settle back.
+    setWalkMode: (b) => set(b ? { walkMode: true, exploded: false } : { walkMode: false }),
     setFloorMovePick: (v) => set({ floorMovePick: v }),
     setGridSize: (cm) => {
       if (!(cm >= 1 && cm <= 500)) return;
