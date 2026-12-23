@@ -175,8 +175,10 @@ def cmd_listing(api, args):
     ed = Edit(api)
     try:
         for lang in langs:
-            ed.e.listings().update(packageName=PACKAGE, editId=ed.id, language=lang,
-                                   body=dict(listings[lang], language=lang)).execute()
+            # patch, not update: update replaces the whole listing and would drop the
+            # promo video (and anything else not in the file); patch sends only these fields.
+            ed.e.listings().patch(packageName=PACKAGE, editId=ed.id, language=lang,
+                                  body=dict(listings[lang], language=lang)).execute()
             print('  %-7s %s' % (lang, listings[lang]['title']))
         print('%d listing(s) updated in the edit.' % len(langs))
         ed.finish(args.commit, args.no_review)
