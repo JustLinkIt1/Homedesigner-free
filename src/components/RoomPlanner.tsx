@@ -21,6 +21,7 @@ import './roomPlanner.css';
 import { isUnit } from '../lib/kitchenDrawing';
 import { swapTargets } from '../lib/kitchenUnits';
 import { requirePro } from '../lib/pro';
+import Free3DClock, { open3DWall } from './Free3DClock';
 
 const KitchenDrawings = lazy(() => import('./KitchenDrawings'));
 const Scene3D = lazy(() => import('./Viewer3D/Scene3D'));
@@ -31,8 +32,10 @@ const floorStyle = (id: string) => {
   return { backgroundColor: mat?.color, backgroundImage: mat?.texture ? 'url(' + materialUrl(mat.texture) + ')' : undefined };
 };
 
-export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
+export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimited3D }: {
   room: Room; rooms: Room[]; choose: (id: string) => void; close: () => void; webgl: boolean;
+  /** The competition home: 3D time is not counted (App.tsx). */
+  unlimited3D: boolean;
 }) {
   const t = useI18n();
   const floor = useDesign(s => s.activeFloorId);
@@ -126,6 +129,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl }: {
       <button className="rp-done" aria-label={t('Done')} onClick={close}><Check size={20} /></button>
     </header>
     <div className="rp-stage">
+      <Free3DClock active={view === '3d' && !unlimited3D} onSpent={() => { setView('2d'); open3DWall(); }} />
       {view === '2d' ? <RoomPlan2D geom={geom} selected={selected} placing={!!pending} select={select} place={place} /> :
         <RoomScope.Provider value={scope}>
           <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}><Scene3D /></Suspense>

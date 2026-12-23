@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ChevronRight, Globe, Home, Lightbulb, Newspaper, Plus, Sparkles } from 'lucide-react';
+import { ChevronRight, Globe, Home, Lightbulb, Newspaper, Plus, Sparkles, Upload } from 'lucide-react';
 import { useI18n, useLang } from '../../lib/i18n';
 import { cachedFeed, feedImageUrl, loadFeed, type Feed, type FeedItem, type FeedKind } from '../../lib/feed';
 import type { ProjectMeta } from '../../lib/projects';
@@ -26,7 +26,7 @@ export function KindIcon({ kind }: { kind: FeedKind }) {
  * from homedesignerapp.com. The top card never waits for the network.
  */
 export default function HomeTab({
-  recent, onContinue, onShowcase, onProjects, onStart, onArticle, competition, onCompetition,
+  recent, onContinue, onShowcase, onProjects, onStart, onImport, onArticle, competition, onCompetition,
 }: {
   /** The most recently edited project, if there is one. */
   recent: ProjectMeta | null;
@@ -35,6 +35,8 @@ export default function HomeTab({
   onProjects: () => void;
   /** Opens the chooser for a project of your own: with AI, from a plan, or from scratch. */
   onStart: () => void;
+  /** Set where bringing your own plan leads (the web): the first button. */
+  onImport?: () => void;
   onArticle: (item: FeedItem, feedLang: string) => void;
   /** The design competition, while one is running or just decided. */
   competition?: Competition | null;
@@ -91,7 +93,10 @@ export default function HomeTab({
           </Pic>
           <div className="hs-start-body">
             <PathLine done={[false, false, false, false, false]} label />
-            <button className="hs-btn is-primary" onClick={() => onShowcase(home.id)}>
+            {onImport && (
+              <button className="hs-btn is-primary" onClick={onImport}><Upload className="icon" />{t('Import a 2D plan')}</button>
+            )}
+            <button className={`hs-btn ${onImport ? 'is-tonal hs-newbtn' : 'is-primary'}`} onClick={() => onShowcase(home.id)}>
               <Home className="icon" />{t('Start with this home')}
             </button>
             <button className="hs-btn is-tonal hs-newbtn" onClick={onStart}><Plus className="icon" />{t('Start a new project')}</button>

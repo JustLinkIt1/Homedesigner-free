@@ -20,7 +20,7 @@ export const COMPARE_PATH = '/compare/';
 
 /** Our column, the same on every page. */
 export const OURS = {
-  free: 'Draw, import and furnish your first project, walk through it in 3D, export a PNG with a small watermark. No credits, no ads, no account needed.',
+  free: 'Draw, import and furnish your first project, walk through it in 3D, export a PNG with a small watermark. On the web, free 3D lasts 3 minutes. No credits, no ads, no account needed.',
   upload: 'Free: PDF, image or DXF, walls traced for you. No points used.',
   export: 'PNG free (small watermark). PDF, DXF and IFC with Pro.',
   ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan and one AI edit after a free Google sign-in; more as one-time point packs. On the web and Android.',
@@ -46,7 +46,7 @@ export const RIVALS = [
     description:
       'Looking for a free Planner 5D alternative? Compare free plans, plan upload, export and prices. HomeDesigner imports your PDF or photo plan for free.',
     opener: 'Pick Planner 5D if you want a much larger furniture catalog and HD or 4K photo renders on its paid plans. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
-    lead: "Planner 5D is a big, polished home design app. If what you need is to get a floor plan into 2D and 3D, furnish it and share it, HomeDesigner does that free, including importing a plan you already have.",
+    lead: "Planner 5D is a big, polished home design app. If what you need is to get a floor plan into 2D and 3D, furnish it and share it, HomeDesigner does that free, including importing a plan you already have. On the web, free 3D lasts 3 minutes.",
     them: {
       free: 'Free plan: unlimited projects on web and mobile. No monthly credits; credit packs are sold separately.',
       upload: '"Upload a plan" to 3D is not in the free plan; it is part of Premium.',
@@ -108,9 +108,9 @@ export const RIVALS = [
     pricing: 'https://floorplanner.com/pricing',
     title: 'Free Floorplanner Alternative: HomeDesigner vs Floorplanner',
     description:
-      'Compare HomeDesigner and Floorplanner: free projects, watermarks, export quality and credits. Draw or import your plan and see it in 3D, free.',
+      'Compare HomeDesigner and Floorplanner: free projects, watermarks, export quality and credits. Draw or import your plan and see it in 3D, free to start.',
     opener: 'Pick Floorplanner if you want several floors and up to 5 projects on the free plan, or renders up to 8K for credits. Pick HomeDesigner if you already have a plan as a PDF, photo or DXF and want to see it in 3D, free to start.',
-    lead: "Floorplanner is a long-running browser floor planner with a credit system. HomeDesigner is free to draw, import and walk through in 3D, and it's also an iPhone, iPad and Android app.",
+    lead: "Floorplanner is a long-running browser floor planner with a credit system. HomeDesigner is free to draw, import and walk through in 3D, and it's also an iPhone, iPad and Android app. On the web, free 3D lasts 3 minutes.",
     them: {
       free: 'Up to 5 free projects, each with up to 3 floors and 3 designs.',
       upload: 'Not listed on its pricing page.',

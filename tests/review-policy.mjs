@@ -324,7 +324,7 @@ const openOn = (target, n) => { for (let i = 0; i < n; i++) { target.env.now = d
   check('ProjectsScreen.openSample discards before loadSample',
     /noteNotAnImport\(\);[^]*?loadSample\(sampleId\)/.test(screen.slice(screen.indexOf('const openSample')))
     && screen.indexOf('noteNotAnImport()', screen.indexOf('const openSample')) < screen.indexOf('loadSample(sampleId)'));
-  check('App first-3D auto-open discards', /if \(takeFirst3D\(.*\)\) \{\s*noteNotAnImport\(\);/.test(app));
+  check('App first-3D auto-open discards', /if \((?:!free3DUsedUp\(\) && )?takeFirst3D\(.*\)\) \{\s*noteNotAnImport\(\);/.test(app));
 }
 
 console.log(failures === 0 ? '\nAll review-policy checks passed.' : `\n${failures} review-policy check(s) FAILED.`);

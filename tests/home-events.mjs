@@ -144,7 +144,7 @@ try {
 } finally {
   // 1.23.6: Submit entry, only in the competition home's 3D view (R20 rec 1).
   const app = readFileSync('src/App.tsx', 'utf8');
-  check(/const onCompetitionHome = !!competition && competitionStage\(competition\) === 'open' && !!competitionHomeId\s*&& screen === 'editor' && view === '3d' && projects\.getActiveId\(\) === competitionHomeId;/.test(app), 'Submit entry shows only while entries are open, in the competition home (its id must exist), in the editor, in 3D');
+  check(/const inCompetitionHome = !!competition && competitionStage\(competition\) === 'open' && !!competitionHomeId\s*&& screen === 'editor' && projects\.getActiveId\(\) === competitionHomeId;\s*const onCompetitionHome = inCompetitionHome && view === '3d';/.test(app), 'Submit entry shows only while entries are open, in the competition home (its id must exist), in the editor, in 3D');
   const sub = app.slice(app.indexOf('const submitCompetitionEntry'), app.indexOf('const submitCompetitionEntry') + 260);
   check(sub.indexOf("trackHomeCompetition('submit')") > 0 && sub.indexOf("trackHomeCompetition('submit')") < sub.indexOf('handleRender(2)')
     && /if \(await handleRender\(2\)\) void openForumPage\(competitionEntryUrl\(competition\)\)/.test(sub), 'the tap is counted, saves the 3D picture, then opens the Showcase post page (only if saved)');

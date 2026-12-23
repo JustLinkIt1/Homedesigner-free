@@ -6616,6 +6616,34 @@ input[type='checkbox']:disabled {
   width: 18px;
   height: 18px;
 }
+/* Web: 3D is a step they choose, so its button is a real one. */
+.view3d-nudge.is-big .view3d-nudge-go { height: 54px; padding: 0 14px 0 16px; font-size: 17px; }
+.view3d-nudge.is-big .view3d-nudge-go .icon { width: 24px; height: 24px; }
+.view3d-nudge-go small { display: block; margin-top: 1px; font-size: 12px; font-weight: 600; opacity: 0.85; }
+.free3d-clock {
+  position: absolute;
+  z-index: 25;
+  /* Above the view controls, clear of the Objects and Render image buttons. */
+  bottom: 88px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(12, 20, 36, 0.86);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.free3d-clock .icon { width: 16px; height: 16px; }
+@media (max-width: 767px) {
+  .free3d-clock { bottom: auto; top: 124px; }
+}
 .view3d-nudge-x {
   position: relative;
   display: grid;

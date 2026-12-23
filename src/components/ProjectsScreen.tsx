@@ -29,6 +29,7 @@ import TemplatesTab, { TemplateDetail } from './home/TemplatesTab';
 import ProjectsTab, { type StartWay } from './home/ProjectsTab';
 import NewsArticle from './home/NewsArticle';
 import Modal from './Modal';
+import { free3DLimited } from './Free3DClock';
 import { CompetitionSheet, useCompetition } from './home/Competition';
 import { competitionProjectId, rememberCompetitionProject } from '../lib/competition';
 import { COMPETITION_PLAN_NAME, buildCompetitionPlan } from '../data/competitionPlan';
@@ -370,6 +371,7 @@ export default function ProjectsScreen({
             onShowcase={(id) => { setTab('templates'); setDetail(SHOWCASE_BY_ID[id] ?? null); }}
             onProjects={() => setTab('projects')}
             onStart={() => setStartOpen(true)}
+            onImport={free3DLimited() ? startImport : undefined}
             onArticle={(item, lang) => { trackHomeNews(item.id); setArticle({ item, lang }); }}
             competition={competition}
             onCompetition={() => { trackHomeCompetition('card'); setCompetitionOpen(true); }}

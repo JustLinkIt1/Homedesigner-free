@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useState } from 'react';
 import { Box, X } from 'lucide-react';
+import { FREE_3D_MS, free3DLeft } from '../lib/free3d';
 import { useI18n } from '../lib/i18n';
 
 const KEY = 'homedesigner.seen3d.v1';
@@ -20,6 +21,15 @@ export function markSeen3D(): void {
   }
 }
 
+/** A plan of their own was just imported: offer 3D for it too. */
+export function forgetSeen3D(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* best-effort */
+  }
+}
+
 /**
  * One-time pointer at the 3D switch on phones. A template opens as a flat plan,
  * and the switch that turns it into a house is an unlabelled cube icon in the
@@ -27,7 +37,12 @@ export function markSeen3D(): void {
  * nothing blocked. It goes away on its own, on dismissal, or for good the
  * first time 3D is opened.
  */
-export default function View3DNudge({ onOpen, onDismiss }: { onOpen: () => void; onDismiss: () => void }) {
+export default function View3DNudge({ onOpen, onDismiss, freeMinutes }: {
+  onOpen: () => void;
+  onDismiss: () => void;
+  /** On the web 3D is free for a few minutes: say so, and stay until answered. */
+  freeMinutes?: boolean;
+}) {
   const t = useI18n();
   const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
 
@@ -51,16 +66,17 @@ export default function View3DNudge({ onOpen, onDismiss }: { onOpen: () => void;
   }, []);
 
   useEffect(() => {
+    if (freeMinutes) return;
     const id = window.setTimeout(onDismiss, 12000);
     return () => window.clearTimeout(id);
-  }, [onDismiss]);
+  }, [onDismiss, freeMinutes]);
 
   if (!pos) return null;
   return (
-    <div className="view3d-nudge" style={{ top: pos.top, right: pos.right }} role="status">
+    <div className={`view3d-nudge${freeMinutes ? ' is-big' : ''}`} style={{ top: pos.top, right: pos.right }} role="status">
       <button className="view3d-nudge-go" onClick={onOpen}>
         <Box className="icon" />
-        <span>{t('See it in 3D')}</span>
+        <span>{t('See it in 3D')}{freeMinutes && free3DLeft() >= FREE_3D_MS && <small>{t('3 minutes free')}</small>}</span>
       </button>
       <button className="view3d-nudge-x" onClick={onDismiss} aria-label={t('Close')}>
         <X className="icon" />

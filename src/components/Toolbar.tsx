@@ -43,6 +43,7 @@ import { useAuthStore } from '../store/authStore';
 import { usePointsStore } from '../store/pointsStore';
 import { useConfirm } from '../lib/ui';
 import { noteLeft3D } from '../lib/exit3dWall';
+import { free3DLimited } from './Free3DClock';
 import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
@@ -385,6 +386,8 @@ export default function Toolbar({
             const from = s.view;
             s.setView('2d');
             // First exit from 3D on a free install: the Pro wall, once (lib/exit3dWall.ts).
+            // Not on the web, where the wall comes when the free 3D time is up.
+            if (free3DLimited()) return;
             const pro = useProStore.getState();
             noteLeft3D({
               from,

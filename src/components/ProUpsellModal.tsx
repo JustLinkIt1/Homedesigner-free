@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { accountsAvailable } from '../lib/platform';
 import {
-  Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles, Trash2,
+  Box, Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles, Trash2,
 } from 'lucide-react';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
@@ -18,6 +18,7 @@ import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
 import Modal from './Modal';
+import { free3DLimited } from './Free3DClock';
 
 const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blurb: string }> = {
   // Opened from the AI plan dialog when the balance is below one plan (1.22.86).
@@ -126,6 +127,15 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
  * all 13 locales): what stays free, then what Pro adds. It replaces "Everything
  * in Pro" rather than sitting above it, so the sheet does not get taller. */
 const FREE_LINE = 'Import, 2D and 3D walk-through stay free. Pro adds:';
+/** The same line on the web, where 3D is free for three minutes (lib/free3d.ts). */
+const FREE_LINE_WEB = 'Import and 2D planning stay free. Pro adds:';
+const UNLIMITED_3D = { icon: Box, label: 'Unlimited 3D view and walk-through' };
+/** Headline and blurb when that time is up. */
+const TIME_UP_COPY = {
+  icon: Box,
+  title: 'Keep going in 3D',
+  blurb: 'Your 3 free minutes in 3D are up. Your plan is saved, and 2D stays free.',
+};
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
@@ -296,7 +306,10 @@ export default function ProUpsellModal() {
   }, [shownPlans]);
   const lang = useLang((s) => s.lang);
   const shown = (en: string) => lang === 'en' || t(en) !== en;
-  const copy = resolveUpsellCopy(feature, trigger, shown);
+  const limited3D = free3DLimited();
+  const timeUp = limited3D && trigger === '3d_exit';
+  const copy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
+  const freeLine = limited3D ? FREE_LINE_WEB : FREE_LINE;
   const Icon = copy?.icon;
   const buyLabel = needsAccount
     ? t('Sign in with Google')
@@ -331,11 +344,13 @@ export default function ProUpsellModal() {
   const bundlePlans = usePointsStore((s) => proBundlePlans(s.state));
   const benefitList: { icon: typeof Crown; label: string; legacy?: string; feature?: ProFeature; plans?: number }[] = [
     ...CORE_BENEFITS,
+    ...(limited3D && !timeUp ? [UNLIMITED_3D] : []),
     ...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),
     ...(voiceTours ? [{ icon: Mic, label: 'AI voice tours of your home' }] : []),
   ];
   // "Unlimited floors & projects" first, then the bullet that matches the wall the user hit, then the rest (orderBenefits).
   const benefits = [
+    ...(timeUp ? [UNLIMITED_3D] : []),
     ...orderBenefits(benefitList, feature),
     // Only claim what is on sale (Fable 25 Nov): several plans -> the choice; one Lifetime plan, or
     // native with its one-time unlock -> one-time; a single subscription or no prices -> no claim.
@@ -378,11 +393,11 @@ export default function ProUpsellModal() {
                 <Crown className="icon" />
               </span>
               <h2>{t('Unlock Pro')}</h2>
-              {shown(NO_FEATURE_SUBLINE) && <p>{t(NO_FEATURE_SUBLINE)}</p>}
+              {!limited3D && shown(NO_FEATURE_SUBLINE) && <p>{t(NO_FEATURE_SUBLINE)}</p>}
             </>
           )}
         </div>
-        <p className="pro-benefits-title pro-free-line">{shown(FREE_LINE) ? t(FREE_LINE) : t('Everything in Pro')}</p>
+        <p className="pro-benefits-title pro-free-line">{shown(freeLine) ? t(freeLine) : t('Everything in Pro')}</p>
         <ul className="pro-benefits">
           {benefits.map((b) => {
             const BenefitIcon = b.icon;

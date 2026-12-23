@@ -15,6 +15,7 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
+import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
 import { nudgeWatermarkedExport } from './lib/watermarkNudge';
 import WelcomeTour from './components/WelcomeTour';
@@ -212,14 +213,14 @@ export default function App() {
   // Declared before the event below so the flag is set when that one reads it.
   useEffect(() => {
     if (screen !== 'editor') return;
-    if (takeFirst3D(useDesign.getState().walls.length)) {
+    if (!free3DUsedUp() && takeFirst3D(useDesign.getState().walls.length)) {
       noteNotAnImport(); // the first-3D auto-open (a sample, a reopened project) is never a review moment
       markSeen3D(); // no "try 3D" nudge for someone who is already there
       setView('3d');
     }
   }, [screen, setView]);
   useEffect(() => {
-    if (screen === 'editor' && view === '3d') {
+    if (screen === 'editor' && view === '3d' && !free3DUsedUp()) {
       trackEvent('view_3d_opened', wasAuto3D() ? 'auto' : 'user', { once: true });
       notePathStep(2);
     }
@@ -246,7 +247,7 @@ export default function App() {
   const [nudge3d, setNudge3d] = useState(false);
   useEffect(() => {
     if (view === '3d') markSeen3D();
-    if (screen !== 'editor' || view !== '2d' || !coarsePointer || hasSeen3D()) {
+    if (screen !== 'editor' || view !== '2d' || showImport || !(coarsePointer || free3DLimited()) || hasSeen3D()) {
       setNudge3d(false);
       return;
     }
@@ -254,7 +255,7 @@ export default function App() {
       if (useDesign.getState().walls.length > 0) setNudge3d(true);
     }, 1800);
     return () => window.clearTimeout(id);
-  }, [screen, view, coarsePointer]);
+  }, [screen, view, coarsePointer, showImport]);
   const dismissNudge3d = useCallback(() => {
     markSeen3D();
     setNudge3d(false);
@@ -555,8 +556,9 @@ export default function App() {
   // Entries open only, and only the competition home itself: both ids must exist
   // (a new user has neither, and null === null must not show it; build-manager review).
   const competitionHomeId = competition ? competitionProjectId(competition) : null;
-  const onCompetitionHome = !!competition && competitionStage(competition) === 'open' && !!competitionHomeId
-    && screen === 'editor' && view === '3d' && projects.getActiveId() === competitionHomeId;
+  const inCompetitionHome = !!competition && competitionStage(competition) === 'open' && !!competitionHomeId
+    && screen === 'editor' && projects.getActiveId() === competitionHomeId;
+  const onCompetitionHome = inCompetitionHome && view === '3d';
   const submitCompetitionEntry = async () => {
     if (!competition) return;
     trackHomeCompetition('submit');
@@ -645,7 +647,7 @@ export default function App() {
   }
 
   if (plannerRoom) return <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}>
-    <RoomPlanner room={plannerRoom} rooms={plannable} choose={setPlannerId} close={closePlanner} webgl={webglOk} />
+    <RoomPlanner room={plannerRoom} rooms={plannable} choose={setPlannerId} close={closePlanner} webgl={webglOk} unlimited3D={inCompetitionHome} />
     <ProUpsellModal />
   </Suspense>;
 
@@ -738,6 +740,16 @@ export default function App() {
             </Suspense>
           )}
 
+          {/* Free 3D time on the web (lib/free3d.ts). The competition home is not
+              limited: its entry is a 3D picture, and entering is free. */}
+          <Free3DClock
+            active={screen === 'editor' && view === '3d' && walls.length > 0 && !inCompetitionHome}
+            onSpent={() => {
+              setPhotoMode(false);
+              setView('2d');
+              open3DWall();
+            }}
+          />
           {view === '2d' && <ToolDock />}
           {view === '2d' && tip && !tipsDismissed && (
             <div className="tip">
@@ -1337,7 +1349,8 @@ export default function App() {
         }}
       />
 
-      {offerTour && view === '2d' && !showImport && !photoMode && (
+      {/* Only while the plan is blank: an import that filled it leads on to 3D. */}
+      {offerTour && walls.length === 0 && view === '2d' && !showImport && !photoMode && (
         <WelcomeTour
           onStart={() => {
             setOfferTour(false);
@@ -1347,8 +1360,8 @@ export default function App() {
         />
       )}
 
-      {nudge3d && !offerTour && !showTour && !showImport && !photoMode && drawer === null && !selection.id && (
-        <View3DNudge onOpen={() => { dismissNudge3d(); setView('3d'); }} onDismiss={dismissNudge3d} />
+      {nudge3d && !(offerTour && walls.length === 0) && !showTour && !showImport && !photoMode && drawer === null && !selection.id && (
+        <View3DNudge freeMinutes={!isPro && free3DLimited()} onOpen={() => { dismissNudge3d(); setView('3d'); }} onDismiss={dismissNudge3d} />
       )}
       {showTour && view === '2d' && !showImport && !photoMode && (
         <CoachMarks

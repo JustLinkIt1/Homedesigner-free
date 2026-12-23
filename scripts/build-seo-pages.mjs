@@ -278,7 +278,7 @@ const TOPICS = [
         ['Furnish and check in 3D', 'Place furniture to scale, then walk through the result.'],
       ],
       faq: [
-        ['Is the floor plan maker free?', 'Yes. You can draw, furnish and view plans in 3D for free, on Android and in the web app. HomeDesigner Pro adds several storeys, the complete catalog, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
+        ['Is the floor plan maker free?', 'Yes. You can draw, furnish and view plans in 3D for free, on Android and in the web app. On the web, free 3D lasts 3 minutes. HomeDesigner Pro adds several storeys, the complete catalog, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
         ['Can I draw a floor plan to scale?', 'Yes. Every wall has a real length. Type the measurement you want, or drag and read the live dimension. Areas are calculated for each room.'],
         ['Can I use it on a computer?', 'Yes. The web app runs in the browser with nothing to install, and it is the same editor as the Android app.'],
         ['Can I turn an existing plan into an editable one?', 'Yes. Import a PDF, image or DXF, set the scale from one measurement, and trace the walls. Clean drawings can be traced automatically.'],
@@ -325,7 +325,7 @@ const TOPICS = [
         ['Einrichten und in 3D prüfen', 'Stelle Möbel maßstabsgetreu auf und geh dann durch das Ergebnis.'],
       ],
       faq: [
-        ['Ist der Grundriss-Planer kostenlos?', 'Ja. Zeichnen, Einrichten und die 3D-Ansicht sind kostenlos, in der Android-App und in der Web-App. HomeDesigner Pro bietet zusätzlich mehrere Etagen, den kompletten Katalog, PDF-Export, Bilder ohne Wasserzeichen und unbegrenzt viele gespeicherte Projekte.'],
+        ['Ist der Grundriss-Planer kostenlos?', 'Ja. Zeichnen, Einrichten und die 3D-Ansicht sind kostenlos, in der Android-App und in der Web-App. Im Browser ist 3D 3 Minuten lang kostenlos. HomeDesigner Pro bietet zusätzlich mehrere Etagen, den kompletten Katalog, PDF-Export, Bilder ohne Wasserzeichen und unbegrenzt viele gespeicherte Projekte.'],
         ['Kann ich einen Grundriss maßstabsgetreu zeichnen?', 'Ja. Jede Wand hat eine echte Länge. Tippe das gewünschte Maß ein oder ziehe die Wand und lies das mitlaufende Maß ab. Die Fläche wird für jeden Raum berechnet.'],
         ['Kann ich den Grundriss am Computer erstellen?', 'Ja. Die Web-App läuft im Browser, ohne Installation, und ist derselbe Editor wie in der Android-App.'],
         ['Kann ich einen vorhandenen Plan bearbeitbar machen?', 'Ja. Importiere ein PDF, ein Bild oder eine DXF-Datei, lege den Maßstab über ein Maß fest und zeichne die Wände nach. Saubere Zeichnungen lassen sich automatisch nachzeichnen.'],
@@ -373,7 +373,7 @@ const TOPICS = [
         ['Meublez et vérifiez en 3D', 'Placez les meubles à l’échelle, puis parcourez le résultat.'],
       ],
       faq: [
-        ['Le créateur de plans est-il gratuit ?', 'Oui. Vous pouvez dessiner, meubler et voir vos plans en 3D gratuitement, sur Android et dans l’appli web. HomeDesigner Pro ajoute plusieurs étages, le catalogue complet, l’export PDF, des images sans filigrane et un nombre illimité de projets enregistrés.'],
+        ['Le créateur de plans est-il gratuit ?', 'Oui. Vous pouvez dessiner, meubler et voir vos plans en 3D gratuitement, sur Android et dans l’appli web. Sur le web, la 3D est gratuite pendant 3 minutes. HomeDesigner Pro ajoute plusieurs étages, le catalogue complet, l’export PDF, des images sans filigrane et un nombre illimité de projets enregistrés.'],
         ['Puis-je dessiner un plan à l’échelle ?', 'Oui. Chaque mur a une longueur réelle. Saisissez la mesure voulue, ou faites glisser le mur et lisez la cote en direct. La surface de chaque pièce est calculée.'],
         ['Puis-je l’utiliser sur un ordinateur ?', 'Oui. L’appli web fonctionne dans le navigateur, sans rien installer, et c’est le même éditeur que l’appli Android.'],
         ['Puis-je rendre modifiable un plan existant ?', 'Oui. Importez un PDF, une image ou un DXF, réglez l’échelle à partir d’une mesure, puis tracez les murs. Les dessins nets peuvent être tracés automatiquement.'],
@@ -421,7 +421,7 @@ const TOPICS = [
         ['Amuebla y revisa en 3D', 'Coloca los muebles a escala y recorre el resultado.'],
       ],
       faq: [
-        ['¿El creador de planos es gratis?', 'Sí. Puedes dibujar, amueblar y ver los planos en 3D gratis, en Android y en la app web. HomeDesigner Pro añade varias plantas, el catálogo completo, la exportación en PDF, imágenes sin marca de agua y proyectos guardados ilimitados.'],
+        ['¿El creador de planos es gratis?', 'Sí. Puedes dibujar, amueblar y ver los planos en 3D gratis, en Android y en la app web. En la web, el 3D gratis dura 3 minutos. HomeDesigner Pro añade varias plantas, el catálogo completo, la exportación en PDF, imágenes sin marca de agua y proyectos guardados ilimitados.'],
         ['¿Puedo dibujar un plano a escala?', 'Sí. Cada pared tiene una longitud real. Escribe la medida que quieras, o arrastra y lee la cota en tiempo real. La superficie se calcula para cada habitación.'],
         ['¿Puedo usarlo en un ordenador?', 'Sí. La app web funciona en el navegador sin instalar nada, y es el mismo editor que la app de Android.'],
         ['¿Puedo convertir un plano existente en uno editable?', 'Sí. Importa un PDF, una imagen o un DXF, fija la escala con una medida y traza las paredes. Los dibujos limpios se pueden trazar automáticamente.'],
@@ -477,7 +477,7 @@ const TOPICS = [
         ['Save a picture', 'Take a photo of the view, or turn it into an AI render.'],
       ],
       faq: [
-        ['Is HomeDesigner a free 3D home design app?', 'Yes. Drawing, furnishing and the 3D view are free. Pro removes the watermark from saved images and adds several storeys, the full catalog and PDF export.'],
+        ['Is HomeDesigner a free 3D home design app?', 'Yes. Drawing, furnishing and the 3D view are free. On the web, free 3D lasts 3 minutes. Pro removes the watermark from saved images and adds several storeys, the full catalog and PDF export.'],
         ['Does 3D work on my phone?', 'Yes. The Android app picks a quality level that suits the phone, and you can raise or lower it in the settings.'],
         ['Can I design a house with more than one floor?', 'Yes, with Pro. Add upper floors and basements, connect them with stairs, and move between them in 3D.'],
         ['Can I get a realistic picture of my design?', 'Yes. Photo mode saves the 3D view as an image, and the AI render turns that view into a photo-like picture.'],
@@ -524,7 +524,7 @@ const TOPICS = [
         ['Bild speichern', 'Mach ein Foto der Ansicht oder verwandle sie in ein KI-Rendering.'],
       ],
       faq: [
-        ['Ist HomeDesigner ein kostenloser 3D-Hausplaner?', 'Ja. Zeichnen, Einrichten und die 3D-Ansicht sind kostenlos. Pro entfernt das Wasserzeichen aus gespeicherten Bildern und bringt mehrere Etagen, den kompletten Katalog und den PDF-Export.'],
+        ['Ist HomeDesigner ein kostenloser 3D-Hausplaner?', 'Ja. Zeichnen, Einrichten und die 3D-Ansicht sind kostenlos. Im Browser ist 3D 3 Minuten lang kostenlos. Pro entfernt das Wasserzeichen aus gespeicherten Bildern und bringt mehrere Etagen, den kompletten Katalog und den PDF-Export.'],
         ['Läuft 3D auf meinem Handy?', 'Ja. Die Android-App wählt eine Qualitätsstufe, die zum Handy passt. In den Einstellungen kannst du sie erhöhen oder senken.'],
         ['Kann ich ein Haus mit mehreren Etagen planen?', 'Ja, mit Pro. Füge Obergeschosse und Keller hinzu, verbinde sie mit Treppen und wechsle in 3D zwischen den Etagen.'],
         ['Bekomme ich ein realistisches Bild von meinem Entwurf?', 'Ja. Der Fotomodus speichert die 3D-Ansicht als Bild, und das KI-Rendering macht aus dieser Ansicht ein fotoähnliches Bild.'],
@@ -572,7 +572,7 @@ const TOPICS = [
         ['Enregistrez une image', 'Prenez une photo de la vue, ou transformez-la en rendu IA.'],
       ],
       faq: [
-        ['HomeDesigner est-il une appli de maison 3D gratuite ?', 'Oui. Le dessin, l’ameublement et la vue 3D sont gratuits. Pro retire le filigrane des images enregistrées et ajoute plusieurs étages, le catalogue complet et l’export PDF.'],
+        ['HomeDesigner est-il une appli de maison 3D gratuite ?', 'Oui. Le dessin, l’ameublement et la vue 3D sont gratuits. Sur le web, la 3D est gratuite pendant 3 minutes. Pro retire le filigrane des images enregistrées et ajoute plusieurs étages, le catalogue complet et l’export PDF.'],
         ['La 3D fonctionne-t-elle sur mon téléphone ?', 'Oui. L’appli Android choisit un niveau de qualité adapté au téléphone, et vous pouvez l’augmenter ou le réduire dans les réglages.'],
         ['Puis-je concevoir une maison à plusieurs niveaux ?', 'Oui, avec Pro. Ajoutez des étages et des sous-sols, reliez-les par des escaliers et passez de l’un à l’autre en 3D.'],
         ['Puis-je obtenir une image réaliste de mon projet ?', 'Oui. Le mode photo enregistre la vue 3D sous forme d’image, et le rendu IA transforme cette vue en image photoréaliste.'],
@@ -620,7 +620,7 @@ const TOPICS = [
         ['Guarda una imagen', 'Haz una foto de la vista o conviértela en un render con IA.'],
       ],
       faq: [
-        ['¿HomeDesigner es una app gratuita de diseño de casas en 3D?', 'Sí. Dibujar, amueblar y la vista 3D son gratis. Pro quita la marca de agua de las imágenes guardadas y añade varias plantas, el catálogo completo y la exportación en PDF.'],
+        ['¿HomeDesigner es una app gratuita de diseño de casas en 3D?', 'Sí. Dibujar, amueblar y la vista 3D son gratis. En la web, el 3D gratis dura 3 minutos. Pro quita la marca de agua de las imágenes guardadas y añade varias plantas, el catálogo completo y la exportación en PDF.'],
         ['¿El 3D funciona en mi teléfono?', 'Sí. La app de Android elige un nivel de calidad adecuado para el teléfono, y puedes subirlo o bajarlo en los ajustes.'],
         ['¿Puedo diseñar una casa de más de una planta?', 'Sí, con Pro. Añade plantas superiores y sótanos, conéctalos con escaleras y muévete entre ellos en 3D.'],
         ['¿Puedo conseguir una imagen realista de mi diseño?', 'Sí. El modo foto guarda la vista 3D como imagen, y el render con IA convierte esa vista en una imagen fotorrealista.'],
@@ -731,7 +731,7 @@ const TOPICS = [
         ['In 3D ansehen', 'Prüfe die Aufteilung und speichere ein Bild fürs Küchenstudio.'],
       ],
       faq: [
-        ['Ist der Küchenplaner kostenlos?', 'Ja. Du kannst eine Küche kostenlos planen und in 3D ansehen, in der Android-App und in der Web-App. Einige Katalogartikel und Bilder ohne Wasserzeichen gehören zu HomeDesigner Pro.'],
+        ['Ist der Küchenplaner kostenlos?', 'Ja. Du kannst eine Küche kostenlos planen und in 3D ansehen, in der Android-App und in der Web-App. Im Browser ist 3D 3 Minuten lang kostenlos. Einige Katalogartikel und Bilder ohne Wasserzeichen gehören zu HomeDesigner Pro.'],
         ['Kann ich Einbaugeräte einplanen?', 'Ja. Es gibt Schränke für Einbaubackofen, Backofen-Hochschrank, Induktions- und Gaskochfeld, integrierten Kühlschrank, Einbaumikrowelle, Geschirrspüler, Spüle und Dunstabzugshaube.'],
         ['Kann ich das Material der Arbeitsplatte ändern?', 'Ja. Wähle zwischen Arbeitsplatten aus Stein, Holz, Beton und Edelstahl und übernimm die Auswahl in einem Schritt für die ganze Küche.'],
         ['Kann ich eigene Schrankbreiten festlegen?', 'Ja. Jeder Schrank lässt sich in der Größe anpassen, passend zu den Maßen, die dein Küchenhersteller anbietet.'],
@@ -781,7 +781,7 @@ const TOPICS = [
         ['Regardez le résultat en 3D', 'Vérifiez l’agencement, puis enregistrez une image à montrer au cuisiniste.'],
       ],
       faq: [
-        ['Le planificateur de cuisine est-il gratuit ?', 'Oui. Vous pouvez concevoir une cuisine et la voir en 3D gratuitement dans l’appli Android et dans l’appli web. Certains éléments du catalogue et les images sans filigrane font partie de HomeDesigner Pro.'],
+        ['Le planificateur de cuisine est-il gratuit ?', 'Oui. Vous pouvez concevoir une cuisine et la voir en 3D gratuitement dans l’appli Android et dans l’appli web. Sur le web, la 3D est gratuite pendant 3 minutes. Certains éléments du catalogue et les images sans filigrane font partie de HomeDesigner Pro.'],
         ['Puis-je prévoir des appareils encastrés ?', 'Oui. Il existe des meubles pour un four encastré, une colonne four, des plaques à induction et à gaz, un réfrigérateur intégré, un micro-ondes encastré, un lave-vaisselle, un évier et une hotte aspirante.'],
         ['Puis-je changer le matériau du plan de travail ?', 'Oui. Choisissez parmi des plans de travail en pierre, en bois, en béton et en inox, et appliquez votre choix à toute la cuisine en une seule fois.'],
         ['Puis-je définir mes propres largeurs de meubles ?', 'Oui. Chaque meuble se redimensionne, ce qui permet de reprendre les dimensions proposées par votre cuisiniste.'],
@@ -831,7 +831,7 @@ const TOPICS = [
         ['Mírala en 3D', 'Revisa la distribución y guarda una imagen para llevarla a la tienda.'],
       ],
       faq: [
-        ['¿El planificador de cocinas es gratis?', 'Sí. Puedes diseñar una cocina y verla en 3D gratis en la app de Android y en la app web. Algunos elementos del catálogo y las imágenes sin marca de agua forman parte de HomeDesigner Pro.'],
+        ['¿El planificador de cocinas es gratis?', 'Sí. Puedes diseñar una cocina y verla en 3D gratis en la app de Android y en la app web. En la web, el 3D gratis dura 3 minutos. Algunos elementos del catálogo y las imágenes sin marca de agua forman parte de HomeDesigner Pro.'],
         ['¿Puedo incluir electrodomésticos integrados?', 'Sí. Hay módulos para horno integrado, columna de horno, placas de inducción y de gas, frigorífico integrado, microondas integrado, lavavajillas, fregadero y campana extractora.'],
         ['¿Puedo cambiar el material de la encimera?', 'Sí. Elige entre encimeras de piedra, madera, hormigón y acero, y aplica la elección a toda la cocina en un solo paso.'],
         ['¿Puedo definir el ancho de los muebles?', 'Sí. Todos los módulos se pueden redimensionar, así puedes ajustarlos a las medidas que ofrece tu proveedor de cocinas.'],
@@ -887,7 +887,7 @@ const TOPICS = [
         ['Look at it in 3D', 'Walk through the room and save a picture of the view.'],
       ],
       faq: [
-        ['Is the room planner free?', 'Yes. You can draw a room, furnish it and view it in 3D for free, on Android and in the web app. HomeDesigner Pro adds the complete catalog, several storeys, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
+        ['Is the room planner free?', 'Yes. You can draw a room, furnish it and view it in 3D for free, on Android and in the web app. On the web, free 3D lasts 3 minutes. HomeDesigner Pro adds the complete catalog, several storeys, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
         ['Which rooms can I plan?', 'Any room. The catalog has furniture for the living room, bedroom, bathroom, kitchen and office, as well as lighting and garden furniture.'],
         ['Is the furniture to scale?', 'Yes. The room is drawn with real measurements, and every piece of furniture has a real size that you can change, so the layout on screen matches the room.'],
         ['Do I need an account?', 'No. You can start without an account, and designs are saved on your device. Sign in with Google if you want to sync projects across devices.'],
@@ -935,7 +935,7 @@ const TOPICS = [
         ['In 3D ansehen', 'Geh durch das Zimmer und speichere ein Bild der Ansicht.'],
       ],
       faq: [
-        ['Ist der Raumplaner kostenlos?', 'Ja. Zimmer zeichnen, einrichten und in 3D ansehen ist kostenlos, in der Android-App und in der Web-App. HomeDesigner Pro bietet zusätzlich den kompletten Katalog, mehrere Etagen, PDF-Export, Bilder ohne Wasserzeichen und unbegrenzt viele gespeicherte Projekte.'],
+        ['Ist der Raumplaner kostenlos?', 'Ja. Zimmer zeichnen, einrichten und in 3D ansehen ist kostenlos, in der Android-App und in der Web-App. Im Browser ist 3D 3 Minuten lang kostenlos. HomeDesigner Pro bietet zusätzlich den kompletten Katalog, mehrere Etagen, PDF-Export, Bilder ohne Wasserzeichen und unbegrenzt viele gespeicherte Projekte.'],
         ['Welche Räume kann ich planen?', 'Jeden Raum. Der Katalog enthält Möbel für Wohnzimmer, Schlafzimmer, Bad, Küche und Büro sowie Leuchten und Gartenmöbel.'],
         ['Sind die Möbel maßstabsgetreu?', 'Ja. Der Raum wird mit echten Maßen gezeichnet, und jedes Möbelstück hat eine echte Größe, die du anpassen kannst. Die Aufteilung auf dem Bildschirm entspricht also dem Zimmer.'],
         ['Brauche ich ein Konto?', 'Nein. Du kannst ohne Konto starten, und deine Entwürfe werden auf dem Gerät gespeichert. Melde dich mit Google an, wenn du Projekte geräteübergreifend synchronisieren möchtest.'],
@@ -983,7 +983,7 @@ const TOPICS = [
         ['Regardez le résultat en 3D', 'Parcourez la pièce et enregistrez une image de la vue.'],
       ],
       faq: [
-        ['Le planificateur de pièces est-il gratuit ?', 'Oui. Vous pouvez dessiner une pièce, la meubler et la voir en 3D gratuitement, sur Android et dans l’appli web. HomeDesigner Pro ajoute le catalogue complet, plusieurs étages, l’export PDF, des images sans filigrane et un nombre illimité de projets enregistrés.'],
+        ['Le planificateur de pièces est-il gratuit ?', 'Oui. Vous pouvez dessiner une pièce, la meubler et la voir en 3D gratuitement, sur Android et dans l’appli web. Sur le web, la 3D est gratuite pendant 3 minutes. HomeDesigner Pro ajoute le catalogue complet, plusieurs étages, l’export PDF, des images sans filigrane et un nombre illimité de projets enregistrés.'],
         ['Quelles pièces puis-je aménager ?', 'Toutes. Le catalogue propose des meubles pour le salon, la chambre, la salle de bain, la cuisine et le bureau, ainsi que des luminaires et du mobilier de jardin.'],
         ['Les meubles sont-ils à l’échelle ?', 'Oui. La pièce est dessinée avec ses mesures réelles et chaque meuble a une taille réelle que vous pouvez modifier : l’agencement à l’écran correspond donc à la pièce.'],
         ['Faut-il créer un compte ?', 'Non. Vous pouvez commencer sans compte, et vos projets sont enregistrés sur l’appareil. Connectez-vous avec Google si vous voulez synchroniser vos projets entre vos appareils.'],
@@ -1031,7 +1031,7 @@ const TOPICS = [
         ['Mírala en 3D', 'Recorre la habitación y guarda una imagen de la vista.'],
       ],
       faq: [
-        ['¿El planificador de habitaciones es gratis?', 'Sí. Puedes dibujar una habitación, amueblarla y verla en 3D gratis, en Android y en la app web. HomeDesigner Pro añade el catálogo completo, varias plantas, la exportación en PDF, imágenes sin marca de agua y proyectos guardados ilimitados.'],
+        ['¿El planificador de habitaciones es gratis?', 'Sí. Puedes dibujar una habitación, amueblarla y verla en 3D gratis, en Android y en la app web. En la web, el 3D gratis dura 3 minutos. HomeDesigner Pro añade el catálogo completo, varias plantas, la exportación en PDF, imágenes sin marca de agua y proyectos guardados ilimitados.'],
         ['¿Qué habitaciones puedo planificar?', 'Cualquiera. El catálogo tiene muebles para el salón, el dormitorio, el baño, la cocina y la oficina, además de iluminación y muebles de jardín.'],
         ['¿Los muebles están a escala?', 'Sí. La habitación se dibuja con medidas reales y cada mueble tiene un tamaño real que puedes cambiar, así que la distribución en pantalla se corresponde con la habitación.'],
         ['¿Necesito una cuenta?', 'No. Puedes empezar sin cuenta, y los diseños se guardan en tu dispositivo. Inicia sesión con Google si quieres sincronizar tus proyectos entre dispositivos.'],
@@ -1513,7 +1513,7 @@ const HOUSE_DESIGN = {
       ['Walk through it in 3D', 'Switch to 3D and save a picture of any view.'],
     ],
     faq: [
-      ['Is HomeDesigner a free house design app?', 'Yes. Drawing the plan, furnishing it and the 3D view are free, on Android and in the web app. Pro adds several storeys, the full catalog, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
+      ['Is HomeDesigner a free house design app?', 'Yes. Drawing the plan, furnishing it and the 3D view are free, on Android and in the web app. On the web, free 3D lasts 3 minutes. Pro adds several storeys, the full catalog, PDF export, watermark-free images, and lets you keep as many projects as you like.'],
       ['Can I import the house plan I already have?', 'Yes. Import a PDF or a photo of the plan and HomeDesigner traces the walls for you, then adjust the lengths to match your measurements.'],
       ['Can I design a house with more than one floor?', 'Yes, with Pro. Add upper floors and basements, connect them with stairs, and move between them in 3D.'],
       ['Does it work on my phone?', 'Yes. HomeDesigner runs on Android and in your browser on a phone, tablet or computer.'],
@@ -1988,7 +1988,7 @@ const UPLOAD_FREE = {
   ],
   freeTitle: "What's free and what's Pro",
   free: [
-    ['Free:', 'importing and tracing your plan, drawing and editing walls, the core furniture catalog, 3D walk-through, PNG export (with a HomeDesigner watermark). No points are used for import.'],
+    ['Free:', 'importing and tracing your plan, drawing and editing walls, the core furniture catalog, 3D walk-through, PNG export (with a HomeDesigner watermark). On the web, free 3D lasts 3 minutes. No points are used for import.'],
     ['Pro:', 'more than one project (including a second imported plan), several floors, the full catalog, PDF/DXF export and watermark-free images.'],
   ],
   ai: {
@@ -2290,7 +2290,7 @@ function renderRival(r) {
     faq: [
       ...r.faq,
       ['Do I need an account?', 'No. Your design is saved on your device. Sign in with Google only to sync across devices or to use AI.'],
-      ['Is HomeDesigner really free?', 'Drawing, plan import, furnishing your first project, the 3D walk-through and PNG export (with a small watermark) are free, with no ads. Pro adds more projects and floors, the full catalog, PDF/DXF/IFC export and watermark-free images.'],
+      ['Is HomeDesigner really free?', 'Drawing, plan import, furnishing your first project, the 3D walk-through and PNG export (with a small watermark) are free, with no ads. On the web, free 3D lasts 3 minutes. Pro adds more projects and floors, the full catalog, PDF/DXF/IFC export and watermark-free images.'],
     ],
   });
 }
@@ -2329,7 +2329,7 @@ function renderCompareHub() {
     campaign: 'compare',
     body: table,
     faq: [
-      ['Which home design app is free?', 'Most have a free plan with limits. In HomeDesigner, drawing, plan import, your first project in 3D and PNG export (with a small watermark) are free, with no ads and no credits.'],
+      ['Which home design app is free?', 'Most have a free plan with limits. In HomeDesigner, drawing, plan import, your first project in 3D and PNG export (with a small watermark) are free, with no ads and no credits. On the web, free 3D lasts 3 minutes.'],
       ['Which app can import my existing floor plan for free?', 'HomeDesigner imports PDF, image and DXF plans for free and traces the walls. In the other apps compared here, plan upload is a paid feature or limited to one conversion.'],
     ],
   });

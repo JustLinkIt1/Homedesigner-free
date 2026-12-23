@@ -1,6 +1,6 @@
 # HomeDesigner
 
-> HomeDesigner is a floor plan and 3D home design app that runs in the browser (homedesignerapp.com/app/), on iPhone and iPad, and on Android. You import a floor plan (PDF, image or DXF), it traces the walls automatically, and you design in 2D, walk through in 3D and make photo-real renders. It's free to start; without Pro you keep one project at a time.
+> HomeDesigner is a floor plan and 3D home design app that runs in the browser (homedesignerapp.com/app/), on iPhone and iPad, and on Android. You import a floor plan (PDF, image or DXF), it traces the walls automatically, and you design in 2D, walk through in 3D and make photo-real renders. It's free to start; without Pro you keep one project at a time, and on the web 3D is free for 3 minutes (2D stays free).
 
 ## Start
 - [Open the web app](https://homedesignerapp.com/app/): no install. Start from a sample house or import your own plan.
@@ -15,5 +15,5 @@
 - Imports: PDF and image (JPG/PNG) floor plans on all platforms, and DXF on the web and Android, with automatic wall tracing.
 - Views: 2D plan, 3D dollhouse, first-person walk-through, renders.
 - AI features are on the web and Android.
-- Free to start; without Pro you keep one project at a time. Pro adds more projects and floors.
+- Free to start; without Pro you keep one project at a time, and on the web 3D is free for 3 minutes (2D stays free). Pro adds more projects and floors.
 - Available in 13 languages.

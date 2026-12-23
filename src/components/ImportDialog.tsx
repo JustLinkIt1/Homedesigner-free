@@ -15,12 +15,25 @@ import { scanToPlan } from '../lib/roomScan';
 import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
 import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
-import { openFirst3DAfterImport } from '../lib/first3d';
+import { openFirst3DAfterImport, skipFirst3D } from '../lib/first3d';
+import { free3DLimited } from './Free3DClock';
+import { forgetSeen3D } from './View3DNudge';
 import { useImportScaleCheck } from '../lib/importScaleCheck';
 import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, metresFromFeet } from '../lib/units';
 import Modal from './Modal';
 
 type Stage = 'pick' | 'raster' | 'dxf' | 'busy';
+
+/** On the web a fresh import shows in 2D with the way to 3D pointed out: 3D
+ *  time is limited there, and it starts when they ask for it. */
+function viewAfterImport(): '2d' | '3d' {
+  if (free3DLimited()) {
+    skipFirst3D();
+    forgetSeen3D();
+    return '2d';
+  }
+  return openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d';
+}
 
 export default function ImportDialog({ onClose }: { onClose: () => void }) {
   // Narrow selection: this dialog only needs defaults + actions, so it must
@@ -274,7 +287,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.importWalls(walls, replace, openings);
     s.detectRoomsFromWalls(); // auto-create floors from the traced walls
     s.requestFit();
-    s.setView(openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d');
+    s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
     noteImportDone();
     offerScaleCheck();
@@ -301,7 +314,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       s.importWalls(plan.walls, true, plan.openings);
       s.detectRoomsFromWalls();
       s.requestFit();
-      s.setView(openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d');
+      s.setView(viewAfterImport());
       trackEvent('import_result', 'ok');
       noteImportDone();
       toast.success(t('Room scanned'));
@@ -347,7 +360,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       toast.success(`${t('Imported')} ${storeys.length} ${t('floors')}`);
     }
     s.requestFit();
-    s.setView(openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d');
+    s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
     noteImportDone();
     onClose();
