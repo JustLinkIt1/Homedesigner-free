@@ -1402,4 +1402,5 @@ export const ZH: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': '点按一个物品，再点“选择更多”，即可同时移动或复制多个物品',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子会吸附到桌子，家具会吸附到墙面；拖动时按住 Alt 可自由放置',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子会吸附到桌子，家具会吸附到墙面；继续拖动即可脱离',
+  'Exploded view': '分解视图',
 };

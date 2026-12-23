@@ -1402,4 +1402,5 @@ export const JA: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': 'オブジェクトをタップして「さらに選択」を選ぶと、複数をまとめて移動や複製ができます',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子はテーブルに、家具は壁に吸着します。Altキーを押しながらドラッグすると自由に配置できます',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子はテーブルに、家具は壁に吸着します。さらにドラッグすると離れます',
+  'Exploded view': '分解ビュー',
 };

@@ -1,4 +1,4 @@
-import { Component, Suspense, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { Component, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
@@ -34,6 +34,7 @@ import { sameItems } from '../../lib/roomField';
 import { cutOverRooms, roomsUnderRoof } from '../../lib/roofUnderside';
 import { SITE_GAIN } from './plotHaze';
 import Flues from './Flues';
+import { EXPLODE_GAP_MIN, easeInOut, explodeGap, explodeStep, explodedExtraHeight, explodedZoom, storeyOffsets } from '../../lib/explodedView';
 import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, nightGlassMaterial, setWindowGlow } from './reflections';
 import { useNightGlow } from './ExteriorLights';
 import { RoomShadeContext, useRoomShade, useRoomShadeProps, type RoomShade, type RoomShadeMode } from './roomShade';
@@ -1946,6 +1947,8 @@ function FloorContent({
   roof,
   trim,
   dollhouse,
+  exploded = false,
+  lift = 0,
   ghostAbove,
   center,
   register,
@@ -1978,6 +1981,13 @@ function FloorContent({
   /** Facade trim for this storey's outside walls. */
   trim?: { plinth: boolean; band: boolean };
   dollhouse: boolean;
+  /** Exploded view is open (or still settling back): the roof and the top
+   *  ceilings are drawn even with Dollhouse on, so they can lift off, and wall
+   *  tops get their caps, as nothing sits on them. */
+  exploded?: boolean;
+  /** How far (m) the exploded view lifts this storey when fully open; 0 when
+   *  closed. The stair cut-offs are world-space planes, so they rise with it. */
+  lift?: number;
   /** Dollhouse is on: a drawn shape whose top is above this height (cm above
    *  this storey's floor) goes see-through. Undefined with Dollhouse off. */
   ghostAbove?: number;
@@ -2060,15 +2070,17 @@ function FloorContent({
   const sun = sunModel(sunTime);
   const shade = useRoomShade(geom, {
     mode: shadeMode,
-    elevation: elevation * M,
+    // World heights in the shader: the exploded lift moves them too.
+    elevation: elevation * M + lift,
     ceiling: riseTo != null ? riseTo * M - SLAB_T : ceilingHeight,
-    closed: !dollhouse,
+    closed: !dollhouse && !exploded,
     ground,
     daylight: Math.min(1, sun.day * 2.5),
   });
   const shadeBelow = useRoomShade(below?.geom, {
     mode: shadeMode,
-    elevation: (below?.elevation ?? 0) * M,
+    // This storey's slab is that storey's ceiling, and it rides with this storey.
+    elevation: (below?.elevation ?? 0) * M + lift,
     ceiling: (elevation - (below?.elevation ?? 0)) * M - SLAB_T,
     closed: true,
     ground: false,
@@ -2082,11 +2094,14 @@ function FloorContent({
   const roomCeilings = useMemo(() => roomCeilingHeights(geom.rooms, geom.walls), [geom.rooms, geom.walls]);
   // A room built taller than the rest has the roof running through it: from
   // inside, the roof's underside is its ceiling.
+  // The lid: the roof and the top ceilings. Dollhouse takes it off; the
+  // exploded view puts a roof back on so it can be seen lifting off.
+  const lidOn = !dollhouse || (exploded && !!roof);
   const raised = useMemo(() => {
-    if (!roof || dollhouse) return [];
+    if (!roof || !lidOn) return [];
     const under = new Set(roomsUnderRoof(geom.rooms, geom.walls, eaveY / M));
     return geom.rooms.filter((r) => !r.outdoor && r.points.length >= 3 && !under.has(r));
-  }, [roof, dollhouse, geom.rooms, geom.walls, eaveY]);
+  }, [roof, lidOn, geom.rooms, geom.walls, eaveY]);
   // Ceiling lights hang from the ceiling of the room they are in.
   const fixtureCeilings = useMemo(() => {
     const m = new Map<string, number>();
@@ -2129,10 +2144,10 @@ function FloorContent({
       if (!isStairs(item)) continue;
       const capY = stairCapY(item, { walls: geom.walls, roof, riseTo: nextStorey?.rise, roomsAbove: nextStorey?.rooms });
       if (capY == null) continue;
-      (map ??= new Map()).set(item.id, elevation * M + capY);
+      (map ??= new Map()).set(item.id, elevation * M + lift + capY);
     }
     return map;
-  }, [furniture, geom.walls, roof, nextStorey, elevation]);
+  }, [furniture, geom.walls, roof, nextStorey, elevation, lift]);
 
   // The stairs a covered room's canopy is cut around: this storey's own, but
   // not one already cut off under the roof or the floor above (stairClipY).
@@ -2152,15 +2167,15 @@ function FloorContent({
       {elevation > 0 && bayFloors.map((r) => <SlabMesh key={`slab-${r.id}`} room={r} stairsBelow={NO_STAIRS} shade={shadeBelow} />)}
       </group>
       <group name="ceilings">
-      {isTop && !dollhouse && geom.rooms.filter((r) => !r.outdoor).map((r) => (
+      {isTop && lidOn && geom.rooms.filter((r) => !r.outdoor).map((r) => (
         <CeilingMesh key={`ceil-${r.id}`} room={r} height={(roomCeilings.get(r.id) ?? storeyTop(geom.walls)) * M} interactive={interactive} />
       ))}
       </group>
       <group name="roof">
-      {roof && !dollhouse && (
+      {roof && lidOn && (
         <RoofMesh walls={geom.walls} rooms={geom.rooms} roof={roof} eaveY={eaveY} aboveWalls={above?.walls} riseTo={riseTo} />
       )}
-      {!dollhouse && geom.rooms.filter((r) => r.covered && r.points.length >= 3).map((r) => {
+      {lidOn && geom.rooms.filter((r) => r.covered && r.points.length >= 3).map((r) => {
         // On the main roof's eave, as thick as it, and a hair lower so the two
         // never fight where a covered room also sits under a flat roof.
         const thickness = roof?.thickness ?? 14;
@@ -2214,7 +2229,7 @@ function FloorContent({
             fadeable={!isHalfWall(w)}
             fillTo={isHalfWall(w) ? undefined : riseTo}
             skirt={elevation > 0 ? SLAB_T : 0}
-            roofed={!!roof && !dollhouse && !isHalfWall(w)}
+            roofed={!!roof && !dollhouse && !exploded && !isHalfWall(w)}
             trim={isHalfWall(w) ? undefined : trim}
             onTap={onTap}
           />
@@ -2253,7 +2268,7 @@ function FloorContent({
           preferRenderModel={useRenderModels}
           clipY={stairClipY?.get(f.id)}
           // Storey-local height of the same cut, for the path tracer.
-          cutY={stairCut === 'geometry' && stairClipY?.has(f.id) ? stairClipY.get(f.id)! - elevation * M : undefined}
+          cutY={stairCut === 'geometry' && stairClipY?.has(f.id) ? stairClipY.get(f.id)! - elevation * M - lift : undefined}
           // Dollhouse opens the storey being edited: a drawn shape that stands
           // or hangs above head height there (a wall panel, a lifted slab) goes
           // see-through with the walls instead of blocking the view in. That
@@ -2284,6 +2299,7 @@ export default function DesignScene({
   transmission = true,
   shade = 'off',
   fromRoom = false,
+  exploded = false,
 }: {
   interactive?: boolean;
   dollhouse?: boolean;
@@ -2307,6 +2323,10 @@ export default function DesignScene({
   shade?: RoomShadeMode;
   /** By day, seen from inside a closed room: the garden looks brighter. */
   fromRoom?: boolean;
+  /** Exploded view (live 3D view only): every storey lifts apart, the roof
+   *  lifts off the top one, and the orbit camera backs off to frame the stack.
+   *  View-only while open: nothing can be tapped, moved or painted. */
+  exploded?: boolean;
 }) {
   const reflect = useMemo(() => ({ glass: reflections !== 'off', floors: reflections === 'full', transmission }), [reflections, transmission]);
   // Subscribe once for the entire scene so a cached/fetched cloud manifest can
@@ -2316,7 +2336,7 @@ export default function DesignScene({
   const { floors, floorGeom } = useVisibleFloors();
   const activeFloorId = useDesign((s) => s.activeFloorId);
   const walkMode = useDesign((s) => s.walkMode);
-  const { center } = useDesignBounds();
+  const { center, radius } = useDesignBounds();
 
   // One place computes the dollhouse fade for every wall (all storeys), per frame.
   const fades = useRef(new Map<string, WallFade>());
@@ -2369,7 +2389,13 @@ export default function DesignScene({
   // and hiding the upper storeys there made a two-storey house read as a
   // bungalow: the roof sat on the ground floor and the first floor was missing
   // entirely. Walk mode has always kept the whole building for the same reason.
-  const cutaway = dollhouse && !walkMode;
+  // Exploded view. `open` holds while the storeys settle back too, so the
+  // cutaway does not hide the upper ones (or the roof) half-way down.
+  const explodeOn = exploded && !walkMode;
+  const [settling, setSettling] = useState(explodeOn);
+  if (explodeOn && !settling) setSettling(true);
+  const open = explodeOn || settling;
+  const cutaway = dollhouse && !walkMode && !open;
   // Floors the user hid from the floor menu stay hidden, except the one being
   // edited: hiding what you are working on would only look like a bug.
   const shown = floors.filter((f) => !f.hidden || f.id === activeFloorId);
@@ -2407,6 +2433,66 @@ export default function DesignScene({
   const gl = useThree((s) => s.gl);
   useEffect(() => { gl.localClippingEnabled = true; }, [gl]);
   const topElevation = Math.max(...visible.map((x) => x.elevation));
+
+  // Exploded view: each drawn storey lifts by its rank times one gap, and the
+  // roof and top ceilings ("ceilings"/"roof" groups) one gap more. The lift is
+  // set on the three.js objects in useFrame, so the animation costs no React
+  // render and allocates nothing per frame (lib/explodedView.ts has the maths).
+  const visibleKey = visible.map((f) => `${f.id}@${f.elevation}`).join('|');
+  const explode = useMemo(() => {
+    let minX = Infinity, minZ = Infinity, maxX = -Infinity, maxZ = -Infinity;
+    for (const f of visible) {
+      for (const w of floorGeom[f.id]?.walls ?? []) {
+        for (const p of [w.start, w.end]) {
+          minX = Math.min(minX, p.x); maxX = Math.max(maxX, p.x);
+          minZ = Math.min(minZ, p.y); maxZ = Math.max(maxZ, p.y);
+        }
+      }
+    }
+    const gap = minX <= maxX ? explodeGap(Math.min(maxX - minX, maxZ - minZ) * M) : EXPLODE_GAP_MIN;
+    const elevations = visible.map((f) => f.elevation);
+    return { gap, ids: visible.map((f) => f.id), offsets: storeyOffsets(elevations, gap), extra: explodedExtraHeight(elevations, gap) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- visibleKey stands for `visible`
+  }, [visibleKey, floorGeom]);
+  const storeyGroups = useRef(new Map<string, THREE.Group>());
+  const lift = useRef(0); // 0 = together, 1 = fully exploded (linear time)
+  const applied = useRef(0); // eased lift last set on the objects and the camera
+  const camOffset = useMemo(() => new THREE.Vector3(), []);
+  const invalidateScene = useThree((s) => s.invalidate);
+  useEffect(() => { invalidateScene(); }, [explodeOn, invalidateScene]);
+  useFrame((state, delta) => {
+    const target = explodeOn ? 1 : 0;
+    // Low-power phones (and progressive renders) snap, as the dollhouse fade does.
+    if (lift.current !== target) lift.current = explodeStep(lift.current, target, delta, dollhouseInstant || walkMode);
+    const e = easeInOut(lift.current);
+    const prev = applied.current;
+    if (e === 0 && prev === 0) {
+      if (settling && !explodeOn) setSettling(false);
+      return;
+    }
+    const { gap, ids, offsets, extra } = explode;
+    for (let i = 0; i < ids.length; i++) {
+      const g = storeyGroups.current.get(ids[i]);
+      if (!g) continue;
+      g.position.y = offsets[i] * e;
+      const storey = g.children[0];
+      if (!storey) continue;
+      for (const c of storey.children) if (c.name === 'ceilings' || c.name === 'roof') c.position.y = gap * e;
+    }
+    // Frame the whole stack: the orbit target rises with the stack's middle
+    // and the camera backs off in proportion, keeping the angle the user chose.
+    const controls = state.controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
+    if (e !== prev && !walkMode && controls?.target) {
+      const k = explodedZoom(extra, radius);
+      camOffset.copy(state.camera.position).sub(controls.target).multiplyScalar((1 + k * e) / (1 + k * prev));
+      controls.target.y += (extra * (e - prev)) / 2;
+      state.camera.position.copy(controls.target).add(camOffset);
+      controls.update?.();
+    }
+    applied.current = e;
+    if (lift.current !== target) state.invalidate();
+    else if (target === 0 && settling) setSettling(false);
+  });
   // Facade trim: the plinth goes round the lowest storey only.
   const facade = facadeOf(floors);
   const groundElevation = Math.min(...floors.map((x) => x.elevation));
@@ -2421,17 +2507,25 @@ export default function DesignScene({
   }
   return (
     <ReflectionsContext.Provider value={reflect}>
-      {visible.map((f) => {
+      {visible.map((f, i) => {
         const geom = floorGeom[f.id];
         if (!geom) return null;
         const stairsBelow = stairsBelowByFloor.get(f.id) ?? NO_STAIRS;
+        const id = f.id;
         return (
+          // Carries the exploded view's lift; an identity transform otherwise.
+          <group
+            key={id}
+            ref={(g) => { if (g) storeyGroups.current.set(id, g); else storeyGroups.current.delete(id); }}
+            position-y={(explode.offsets[i] ?? 0) * applied.current}
+          >
           <FloorContent
-            key={f.id}
             geom={geom}
             stairsBelow={stairsBelow}
             elevation={f.elevation}
-            interactive={interactive && f.id === activeFloorId}
+            // Exploded is view-only: taps and drags work out heights from the
+            // storey's real elevation, which the lift would throw off.
+            interactive={interactive && f.id === activeFloorId && !open}
             isTop={f.elevation >= topElevation}
             riseTo={riseByFloor.get(f.id)}
             above={aboveByFloor.get(f.id)}
@@ -2441,7 +2535,12 @@ export default function DesignScene({
             // Dollhouse fade cuts open only the storey being edited; the
             // storeys below stay solid (context, not subject).
             dollhouse={dollhouse && f.id === activeFloorId}
-            ghostAbove={dollhouse ? activeElevation + DOLLHOUSE_GHOST_CM - f.elevation : undefined}
+            exploded={open}
+            // The full lift while open (also while settling back): a stair cut
+            // is a fixed plane, so it sits where the storey ends up, and the
+            // storey above is clear of it throughout the move.
+            lift={open ? explode.offsets[i] ?? 0 : 0}
+            ghostAbove={dollhouse && !open ? activeElevation + DOLLHOUSE_GHOST_CM - f.elevation : undefined}
             center={center}
             onSurfaceTap={onSurfaceTap}
             register={register}
@@ -2453,9 +2552,12 @@ export default function DesignScene({
             ground={f.elevation <= groundElevation}
             below={belowByFloor.get(f.id)}
           />
+          </group>
         );
       })}
-      <Flues floors={floors} floorGeom={floorGeom} activeFloorId={activeFloorId} cutOpen={cutaway} />
+      {/* A flue runs through the storeys and out of the roof: pulled apart, it
+          would hang in the gaps, so it leaves while the view is exploded. */}
+      {!open && <Flues floors={floors} floorGeom={floorGeom} activeFloorId={activeFloorId} cutOpen={cutaway} />}
     </ReflectionsContext.Provider>
   );
 }

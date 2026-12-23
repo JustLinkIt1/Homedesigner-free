@@ -1402,4 +1402,5 @@ export const NL: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': 'Tik op een object en dan op Meer selecteren om er meerdere tegelijk te verplaatsen of dupliceren',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Stoelen klikken vast aan tafels en meubels aan muren; houd Alt ingedrukt tijdens het slepen om vrij te plaatsen',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Stoelen klikken vast aan tafels en meubels aan muren; sleep verder om ze los te trekken',
+  'Exploded view': 'Explosieweergave',
 };
