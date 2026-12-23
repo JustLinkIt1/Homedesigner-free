@@ -25,5 +25,8 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
+      # tests/trace-examples.mjs traces in a real browser canvas.
+      - name: Browser for the tracing suite
+        run: npx playwright install --with-deps --only-shell chromium
       - name: Deterministic test suites (PR gate)
         run: npm run test:ci

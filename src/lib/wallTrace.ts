@@ -19,6 +19,9 @@
 
 import type { PixelSegment } from './autoTrace';
 import { autoThreshold } from './autoTrace';
+import { cleanPhoto, type CleanPhoto } from './photoPlan';
+import { traceStrokes } from './strokeTrace';
+import { wallsFromStrokes } from './photoWalls';
 
 export interface TraceConfig {
   /** Luminance threshold 0..255; pixels darker than this are ink. */
@@ -1620,6 +1623,10 @@ export function traceWallsV2(img: ImageData, options: Partial<TraceConfig> = {})
  * and keep the first that yields walls.
  */
 export function traceWallsAuto(img: ImageData, options: Partial<TraceConfig> = {}): PixelSegment[] {
+  if (options.threshold === undefined) {
+    const photo = tracePhoto(img, options);
+    if (photo) return photo;
+  }
   const first = options.threshold ?? autoThreshold(img);
   let best = traceWallsV2(img, { ...options, threshold: first });
   if (best.length > 0) return best;
@@ -1629,4 +1636,43 @@ export function traceWallsAuto(img: ImageData, options: Partial<TraceConfig> = {
     if (best.length > 0) return best;
   }
   return best;
+}
+
+/** The dialog traces the same picture again for every slider step and once
+ *  more on import; what does not depend on the options is kept with it. */
+const photos = new WeakMap<ImageData, { clean: CleanPhoto; walls: PixelSegment[] } | null>();
+
+/**
+ * A photographed sheet: evened out and cleaned first (lib/photoPlan.ts), then
+ * read by its pen strokes when its walls are outlined, or by the general
+ * tracer when they are filled in. Null when the picture is not a photo.
+ */
+function tracePhoto(img: ImageData, options: Partial<TraceConfig>): PixelSegment[] | null {
+  let photo = photos.get(img);
+  if (photo === undefined) {
+    const clean = cleanPhoto(img);
+    if (!clean) photo = null;
+    else {
+      const { width: w, height: h } = clean.image;
+      const ink = { dark: clean.dark, w, h };
+      const walls = clean.filled ? [] : wallsFromStrokes(traceStrokes(clean.dark, w, h, 0.012 * Math.max(w, h)), ink);
+      // A building, or a few lines that happened to run side by side?
+      const length = walls.reduce((sum, s) => sum + Math.hypot(s.x2 - s.x1, s.y2 - s.y1), 0);
+      photo = { clean, walls: walls.length >= 4 && length >= 0.8 * Math.max(w, h) ? walls : [] };
+    }
+    photos.set(img, photo);
+  }
+  if (!photo) return null;
+  const k = photo.clean.scale;
+  const minLength = options.minLength ?? DEFAULT_CONFIG.minLength;
+  const found = photo.walls.length > 0
+    ? photo.walls.filter((s) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * k >= minLength)
+    : traceWallsV2(photo.clean.image as ImageData, {
+        // Already thinned of small marks and cut to size, so finer strokes count
+        // here than on a raw image.
+        minHalfThickness: 2, maxDim: 1200, ...options, threshold: 200, minLength: minLength / k,
+      });
+  return found.length === 0 ? null : found.map((s) => ({
+    ...s, x1: s.x1 * k, y1: s.y1 * k, x2: s.x2 * k, y2: s.y2 * k, thickness: s.thickness * k,
+  }));
 }
