@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
-import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy } from 'lucide-react';
+import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy, UnfoldVertical } from 'lucide-react';
 import Toolbar from './components/Toolbar';
 import { floorBelowId } from './lib/floorUnderlay';
 import ToolDock from './components/ToolDock';
@@ -54,6 +54,7 @@ import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
 import { useI18n, t as translate } from './lib/i18n';
 import { trackEvent, trackHomeCompetition, trackProWallClose } from './lib/events';
+import { explodedFloorsDetail } from './lib/explodedView';
 import { useCompetition } from './components/home/Competition';
 import { competitionEntryUrl, competitionProjectId, competitionStage, openForumPage } from './lib/competition';
 import { accountsAvailable } from './lib/platform';
@@ -75,7 +76,7 @@ const AiChatDialog = lazy(() => import('./components/AiChatDialog'));
 export default function App() {
   const {
     view, setView, walls, tool, setTool, zoom, showGrid, showTextures, setShowTextures, setZoom, setShowGrid,
-    showDimensions, setShowDimensions, dollhouse, setDollhouse,
+    showDimensions, setShowDimensions, dollhouse, setDollhouse, exploded, setExploded, floorCount,
     walkMode, setWalkMode, pendingFurnitureType, setPendingFurniture, selection,
     units, setUnits,
     sunTime, setSunTime, lightsOn, setLightsOn, street, setStreet,
@@ -106,6 +107,9 @@ export default function App() {
     setShowDimensions: s.setShowDimensions,
     dollhouse: s.dollhouse,
     setDollhouse: s.setDollhouse,
+    exploded: s.exploded,
+    setExploded: s.setExploded,
+    floorCount: s.floors.length,
     walkMode: s.walkMode,
     setWalkMode: s.setWalkMode,
     pendingFurnitureType: s.pendingFurnitureType,
@@ -173,6 +177,12 @@ export default function App() {
   const [lightingOpen, setLightingOpen] = useState(false);
   const lightingRef = useRef<HTMLDivElement>(null);
   const [viewOpen, setViewOpen] = useState(false); // phone "View" popover (dollhouse/walk/lighting)
+  // Exploded view (3D): view state only. Logged once per toggle-on, with the
+  // storey count; it does not touch the web 3D time limit.
+  const toggleExploded = (on: boolean) => {
+    setExploded(on);
+    if (on) trackEvent('view_exploded', explodedFloorsDetail(floorCount));
+  };
   const viewRef = useRef<HTMLDivElement>(null);
   const [drawer, setDrawer] = useState<null | 'catalog' | 'props' | 'build'>(null);
   // Re-probed on demand. isWebGLAvailable() caches only SUCCESS, so it will
@@ -969,6 +979,10 @@ export default function App() {
                     <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
                     <House className="icon" style={{ width: 15, height: 15 }} /> {t('Dollhouse')}
                   </label>
+                  <label className="toggle">
+                    <input type="checkbox" checked={exploded} onChange={(e) => toggleExploded(e.target.checked)} />
+                    <UnfoldVertical className="icon" style={{ width: 15, height: 15 }} /> {t('Exploded view')}
+                  </label>
                   <button className="toggle" onClick={() => setWalkMode(true)} style={{ fontWeight: 600 }}>
                     <Footprints className="icon" style={{ width: 16, height: 16 }} /> {t('Walk through')}
                   </button>
@@ -1059,6 +1073,10 @@ export default function App() {
                       <label className="toggle">
                         <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
                         <House className="icon" style={{ width: 15, height: 15 }} /> {t('Dollhouse')}
+                      </label>
+                      <label className="toggle">
+                        <input type="checkbox" checked={exploded} onChange={(e) => toggleExploded(e.target.checked)} />
+                        <UnfoldVertical className="icon" style={{ width: 15, height: 15 }} /> {t('Exploded view')}
                       </label>
                       <label className="toggle">
                         <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />

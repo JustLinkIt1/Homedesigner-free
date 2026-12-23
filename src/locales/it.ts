@@ -1400,4 +1400,5 @@ export const IT: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': 'Tocca un oggetto, poi Seleziona altri, per spostarne o duplicarne più di uno insieme',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Le sedie si agganciano ai tavoli e i mobili alle pareti; tieni premuto Alt mentre trascini per posizionarli liberamente',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Le sedie si agganciano ai tavoli e i mobili alle pareti; continua a trascinare per staccarli',
+  'Exploded view': 'Vista esplosa',
 };

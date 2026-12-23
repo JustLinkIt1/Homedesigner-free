@@ -1225,6 +1225,8 @@ export default function Scene3D({ onEditSelection, onRender }: {
   const scope = useContext(RoomScope);
   const dollhouse = useDesign((s) => s.dollhouse) || !!scope;
   const walkMode = useDesign((s) => s.walkMode);
+  // Exploded view: storeys lifted apart (DesignScene). Not in a single-room scope.
+  const exploded = useDesign((s) => s.exploded) && !scope;
   // Build-in-3D: when a floor-drawing tool is armed (from the Build sheet),
   // floor taps place draft points instead of opening the paint palette.
   const tool = useDesign((s) => s.tool);
@@ -1704,12 +1706,14 @@ export default function Scene3D({ onEditSelection, onRender }: {
         transmission={!noPost}
         shade={noPost ? 'full' : 'light'}
         fromRoom={fromRoom}
+        exploded={exploded}
         onSurfaceTap={walkMode ? undefined : handleSurfaceTap}
         // The floor mirror needs a ceiling over it. In the cut-away view there is
         // none, so polished floors mirrored the open sky: seen from low down they
         // washed out to white and came back as the camera rose (a tester saw the
-        // floor flicker and vanish while orbiting).
-        reflections={noPost || (dollhouse && !walkMode) ? 'glass' : 'full'}
+        // floor flicker and vanish while orbiting). Exploded opens every storey
+        // to the sky the same way.
+        reflections={noPost || ((dollhouse || exploded) && !walkMode) ? 'glass' : 'full'}
       />
       {buildOn && !walkMode && (
         <BuildAnimation
@@ -1724,9 +1728,11 @@ export default function Scene3D({ onEditSelection, onRender }: {
           walking or while a draw tool is armed — both own the tap surface.
           Not touch-gated: this replaces the old ±45° rotate pill, which desktop
           had too, so gating it would have removed rotate from 3D on desktop. */}
-      {!scope && !walkMode && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
-      {!scope && !walkMode && !armedTool() && <HeightHandle3D />}
-      {!scope && !walkMode && !armedTool() && <SelectionKeys />}
+      {/* The exploded view is view-only: these sit at the storeys' real
+          heights, so they leave while the storeys are lifted apart. */}
+      {!scope && !walkMode && !exploded && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
+      {!scope && !walkMode && !exploded && !armedTool() && <HeightHandle3D />}
+      {!scope && !walkMode && !exploded && !armedTool() && <SelectionKeys />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
@@ -1749,8 +1755,8 @@ export default function Scene3D({ onEditSelection, onRender }: {
       <PortraitLift enabled={!scope && !walkMode} />
       {scope && <FrameRoom key={scope.geom.rooms[0].id} center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
-        {!scope && !walkMode && !buildArmed && <FocusAnchor />}
-        {!scope && !walkMode && !buildArmed && <WallEndpointHandles />}
+        {!scope && !walkMode && !buildArmed && !exploded && <FocusAnchor />}
+        {!scope && !walkMode && !buildArmed && !exploded && <WallEndpointHandles />}
         {buildArmed && draft.length > 0 && <BuildGhost draft={draft} tool={tool} />}
       </group>
 

@@ -1400,4 +1400,5 @@ export const KO: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': '개체를 탭하고 더 선택을 누르면 여러 개를 한 번에 옮기거나 복제할 수 있습니다',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '의자는 테이블에, 가구는 벽에 맞춰집니다. Alt 키를 누른 채 끌면 자유롭게 놓을 수 있습니다',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '의자는 테이블에, 가구는 벽에 맞춰집니다. 계속 끌면 떨어집니다',
+  'Exploded view': '분해 보기',
 };

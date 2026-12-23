@@ -1466,4 +1466,5 @@ export const TR: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': 'Birkaçını birden taşımak veya çoğaltmak için bir nesneye, sonra Daha fazla seç’e dokunun',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; serbest yerleştirmek için sürüklerken Alt tuşunu basılı tutun',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; ayırmak için sürüklemeye devam edin',
+  'Exploded view': 'Patlatılmış görünüm',
 };

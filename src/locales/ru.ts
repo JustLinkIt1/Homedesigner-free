@@ -1400,4 +1400,5 @@ export const RU: Record<string, string> = {
   'Tap an object, then Select more, to move or duplicate several at once': 'Коснитесь объекта, затем «Выбрать ещё», чтобы переместить или скопировать сразу несколько',
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Стулья притягиваются к столам, а мебель к стенам; удерживайте Alt при перетаскивании, чтобы ставить свободно',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Стулья притягиваются к столам, а мебель к стенам; тяните дальше, чтобы отцепить',
+  'Exploded view': 'Разнесённый вид',
 };
