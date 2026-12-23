@@ -246,6 +246,8 @@ export const ZH: Record<string, string> = {
   Erase: '擦除',
   Pan: '平移',
   'Doors & windows': '门与窗',
+  Doors: '门',
+  Windows: '窗',
   'Furnish (open catalog)': '布置（打开目录）',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     '在左侧选择工具开始 — 试试 ✏️ 绘制墙体',

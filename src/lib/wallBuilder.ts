@@ -1,5 +1,5 @@
 import type { Opening, Point, Wall } from '../types';
-import type { PixelSegment } from './autoTrace';
+import type { PixelOpening, PixelSegment } from './autoTrace';
 import { OPENING_DEFAULTS } from './dxfOpenings';
 import { dist, uid } from './geometry';
 
@@ -57,6 +57,8 @@ export function segmentsToPlan(
       const from = Math.max(5, Math.min(a, b));
       const to = Math.min(length - 5, Math.max(a, b));
       if (to - from < 30) continue;
+      // Too narrow to walk through, and nothing but a gap to say it is a door.
+      if (o.kind === 'door' && !o.leaf && to - from < 45) continue;
       const kind = OPENING_DEFAULTS[o.kind];
       openings.push({
         id: uid(),
@@ -64,7 +66,12 @@ export function segmentsToPlan(
         type: o.kind,
         // A break in the ink says there is a way through, not what hangs in
         // it: a plain passage, which the user can turn into any door.
-        ...(o.kind === 'door' ? { style: 'passage' as const } : {}),
+        // A drawn swing says which door it is, and which way it opens.
+        ...(o.kind !== 'door' ? {}
+          : o.leaf === 'double' ? { style: 'double' as const, flipSwing: o.side === 1 }
+          : o.leaf === 'wide' ? { style: to - from >= 180 ? 'garage' as const : 'passage' as const }
+          : o.leaf ? { flipHinge: o.hinge === 'to', flipSwing: o.side === 1 }
+          : { style: 'passage' as const }),
         offset: (from + to) / 2 / length,
         width: to - from,
         height: Math.min(kind.height, Math.max(60, defaults.height - kind.sill - 10)),
@@ -73,6 +80,38 @@ export function segmentsToPlan(
     }
   }
   return { walls, openings };
+}
+
+/** One line of the import preview, in source-image pixels. */
+export interface PlanLine {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  width: number;
+  kind: 'wall' | 'door' | 'window';
+}
+
+/** A traced plan as lines to lay over its picture: the walls, then what is in them. */
+export function planLines(plan: { walls: Wall[]; openings: Opening[] }, cmPerPx: number): PlanLine[] {
+  const line = (w: Wall, from: number, to: number, kind: PlanLine['kind']): PlanLine => ({
+    x1: (w.start.x + (w.end.x - w.start.x) * from) / cmPerPx,
+    y1: (w.start.y + (w.end.y - w.start.y) * from) / cmPerPx,
+    x2: (w.start.x + (w.end.x - w.start.x) * to) / cmPerPx,
+    y2: (w.start.y + (w.end.y - w.start.y) * to) / cmPerPx,
+    width: w.thickness / cmPerPx,
+    kind,
+  });
+  const byId = new Map(plan.walls.map((w) => [w.id, w]));
+  return [
+    ...plan.walls.map((w) => line(w, 0, 1, 'wall')),
+    ...plan.openings.flatMap((o) => {
+      const w = byId.get(o.wallId);
+      if (!w) return [];
+      const half = o.width / 2 / dist(w.start, w.end);
+      return [line(w, o.offset - half, o.offset + half, o.type)];
+    }),
+  ];
 }
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
@@ -84,7 +123,7 @@ interface Joined {
   y2: number;
   thickness: number;
   /** Openings as two points on the wall's line, so they survive its ends moving. */
-  holes: { ax: number; ay: number; bx: number; by: number; kind: 'door' | 'window' }[];
+  holes: ({ ax: number; ay: number; bx: number; by: number } & Omit<PixelOpening, 'from' | 'to'>)[];
 }
 
 /**
@@ -129,6 +168,9 @@ export function joinSegments(segs: PixelSegment[], reach: number): Joined[] {
         bx: s.x1 + (s.x2 - s.x1) * o.to,
         by: s.y1 + (s.y2 - s.y1) * o.to,
         kind: o.kind,
+        leaf: o.leaf,
+        hinge: o.hinge,
+        side: o.side,
       })),
     });
   }
@@ -152,9 +194,18 @@ export function joinSegments(segs: PixelSegment[], reach: number): Joined[] {
       m.wall.x2 = m.x;
       m.wall.y2 = m.y;
     }
-    if (m.hole) m.wall.holes.push(m.hole);
+    if (m.hole && !m.wall.holes.some((h) => holesMeet(h, m.hole!))) m.wall.holes.push(m.hole);
   }
   return kept.filter((w) => Math.hypot(w.x2 - w.x1, w.y2 - w.y1) > 1e-6);
+}
+
+/** Do two openings of one wall lie on each other? */
+function holesMeet(a: Joined['holes'][number], b: Joined['holes'][number]): boolean {
+  const l = Math.hypot(b.bx - b.ax, b.by - b.ay) || 1;
+  const at = (x: number, y: number) => ((x - b.ax) * (b.bx - b.ax) + (y - b.ay) * (b.by - b.ay)) / l;
+  const p = at(a.ax, a.ay);
+  const q = at(a.bx, a.by);
+  return Math.min(l, Math.max(p, q)) - Math.max(0, Math.min(p, q)) > 1;
 }
 
 /** Where one end of `w` goes to meet another wall, or null to leave it. */

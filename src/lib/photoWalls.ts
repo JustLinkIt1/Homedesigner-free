@@ -9,8 +9,9 @@
 //
 // Everything is measured against the building itself, never in centimetres:
 // the scale is not known until the user has typed a width.
-import type { PixelSegment } from './autoTrace';
-import { lineAngle, type Stroke } from './strokeTrace';
+import type { PixelOpening, PixelSegment } from './autoTrace';
+import { findSwings, inSwing, junctions, meetsDoor, placeOpenings, stretch, withoutLeaves, type Ink } from './photoOpenings';
+import { lineAngle, penAlong, type Stroke } from './strokeTrace';
 
 interface Band {
   x1: number;
@@ -20,7 +21,7 @@ interface Band {
   thickness: number;
   /** Drawn with both its faces, not as one line. */
   faces: boolean;
-  openings: { from: number; to: number; kind: 'door' | 'window' }[];
+  openings: PixelOpening[];
 }
 
 type Line = { x1: number; y1: number; x2: number; y2: number };
@@ -293,31 +294,48 @@ function covered(s: Line, walls: Band[]): number {
   return most;
 }
 
-/** A heavy line hinged on a wall with a quarter circle drawn from its free end
- *  is a door standing open, not a partition. */
-function isDoorLeaf(s: Line, ink: Ink): boolean {
-  const r = len(s);
-  for (const [hx, hy, fx, fy] of [[s.x1, s.y1, s.x2, s.y2], [s.x2, s.y2, s.x1, s.y1]]) {
-    const from = Math.atan2(fy - hy, fx - hx);
-    for (const turn of [1, -1]) {
-      let hit = 0;
-      let n = 0;
-      for (let a = 0.2; a <= 1.3; a += 2 / r) {
-        n++;
-        const c = Math.cos(from + turn * a);
-        const d = Math.sin(from + turn * a);
-        const at = (k: number) => {
-          const x = Math.round(hx + c * (r + k));
-          const y = Math.round(hy + d * (r + k));
-          return x >= 0 && y >= 0 && x < ink.w && y < ink.h && ink.dark[y * ink.w + x] > 0.25;
-        };
-        // A line crossing the circle leaves ink on both sides of it.
-        if ([-3, -2, -1, 0, 1, 2, 3].some(at) && !(at(-8) && at(8))) hit++;
-      }
-      if (hit >= 0.85 * n) return true;
-    }
+/** A wall's line often runs on as a dimension or a tread, in the pale pen: the
+ *  stroke without such ends. */
+function boldPart(s: Stroke, ink: Ink, heavy: number): Stroke {
+  const l = len(s);
+  const n = Math.floor(l / 12);
+  if (n < 4) return s;
+  const at = (k: number) => ({ x: s.x1 + ((s.x2 - s.x1) * k) / n, y: s.y1 + ((s.y2 - s.y1) * k) / n });
+  const bold = Array.from({ length: n }, (_, k) => {
+    const p = at(k);
+    const q = at(k + 1);
+    return penAlong(ink.dark, ink.w, ink.h, p.x, p.y, q.x, q.y) >= 0.8 * heavy;
+  });
+  // Two bold bits in a row: one alone is a crossing.
+  let from = 0;
+  let to = n;
+  while (from < n - 1 && !(bold[from] && bold[from + 1])) from++;
+  while (to > 1 && !(bold[to - 1] && bold[to - 2])) to--;
+  if (to - from < 2) return s;
+  // An end or two of paler ink is only the pen running dry.
+  if (from < 3) from = 0;
+  if (n - to < 3) to = n;
+  const p = at(from);
+  const q = at(to);
+  return { ...s, x1: p.x, y1: p.y, x2: q.x, y2: q.y };
+}
+
+/** The ends of a stroke that stick out of the wall it is a face of, each with a
+ *  little of what lies inside so that they join up. */
+function beyond(s: Line, walls: Band[]): Line[] {
+  const l = len(s);
+  let lo = l;
+  let hi = 0;
+  for (const b of walls) {
+    if (lineAngle(angle(s), angle(b)) > 0.12) continue;
+    const v = along(s, b);
+    if (v.shared <= 0 || Math.abs(v.off) > b.thickness / 2 + 4) continue;
+    lo = Math.min(lo, v.lo);
+    hi = Math.max(hi, v.hi);
   }
-  return false;
+  const at = (t: number) => ({ x: s.x1 + ((s.x2 - s.x1) * t) / l, y: s.y1 + ((s.y2 - s.y1) * t) / l });
+  const cut = (from: number, to: number): Line => ({ x1: at(from).x, y1: at(from).y, x2: at(to).x, y2: at(to).y });
+  return [...(lo > 1 ? [cut(0, Math.min(l, lo + 8))] : []), ...(hi < l - 1 ? [cut(Math.max(0, hi - 8), l)] : [])];
 }
 
 /**
@@ -339,7 +357,8 @@ function pruned(walls: Band[], tol: number, stub: number): Band[] {
       const joins = rest.length > 1 && size(rest[1]) >= 0.06 * total;
       const held = [{ x: b.x1, y: b.y1 }, { x: b.x2, y: b.y2 }]
         .map((p) => rest[0]?.filter((o) => reaches(p, o, tol + o.thickness / 2)) ?? []);
-      const loop = held[0].length > 0 && held[1].some((o) => !held[0].includes(o));
+      const loop = held[0].length > 0 && (held[1].some((o) => !held[0].includes(o)) ||
+        held[0].some((p) => held[1].some((q) => p !== q && !touches(p, q, tol))));
       if (joins || loop) continue;
       out = rest[0] ?? [];
       again = true;
@@ -349,37 +368,63 @@ function pruned(walls: Band[], tol: number, stub: number): Band[] {
   return out;
 }
 
-/** A run of short lines square across a wall is a window (its sill, or a
- *  blind); the hatching of masonry runs at a slant. */
-function hatchedWindows(b: Band, strokes: Stroke[]): Band['openings'] {
-  const l = len(b);
-  const at: number[] = [];
-  for (const s of strokes) {
-    if (len(s) > 1.6 * b.thickness || len(s) < 0.6 * b.thickness) continue;
-    if (Math.PI / 2 - lineAngle(angle(s), angle(b)) > 0.2) continue;
-    const v = along(b, { x1: (s.x1 + s.x2) / 2, y1: (s.y1 + s.y2) / 2, x2: (s.x1 + s.x2) / 2 + 0.01, y2: (s.y1 + s.y2) / 2 });
-    if (Math.abs(v.off) > 0.3 * b.thickness || v.lo < 0 || v.lo > l) continue;
-    at.push(v.lo);
-  }
-  at.sort((p, q) => p - q);
-  const out: Band['openings'] = [];
-  let from = 0;
-  for (let i = 1; i <= at.length; i++) {
-    if (i < at.length && at[i] - at[i - 1] <= 2.2 * b.thickness) continue;
-    const count = i - from;
-    const width = at[i - 1] - at[from];
-    if (count >= 4 && width >= 1.5 * b.thickness && width / (count - 1) < b.thickness) {
-      out.push({ from: at[from] / l, to: at[i - 1] / l, kind: 'window' });
+/** Under a beam the faces of a wall run on into the room as two pale lines.
+ *  The wall ends where the last other wall meets it. */
+function dropBeams(walls: Band[], ink: Ink, heavy: number, tol: number): void {
+  for (const w of walls) {
+    if (!w.faces) continue;
+    for (const last of [false, true]) {
+      const l = len(w);
+      const met = junctions(w, walls, tol + w.thickness / 2);
+      if (!met.length) continue;
+      const from = last ? Math.max(...met) : 0;
+      const to = last ? l : Math.min(...met);
+      // Held at that end only, the whole of it would be the beam: left alone.
+      if (to - from < 2 * tol || l - (to - from) < tol) continue;
+      const ux = (w.x2 - w.x1) / l;
+      const uy = (w.y2 - w.y1) / l;
+      const a = from + (last ? tol / 2 : 0);
+      const b = to - (last ? 0 : tol / 2);
+      let pen = 0;
+      for (const face of [-1, 1]) for (let k = -4; k <= 4; k++) {
+        const o = (face * w.thickness) / 2 + k;
+        pen = Math.max(pen, penAlong(ink.dark, ink.w, ink.h, w.x1 + ux * a - uy * o, w.y1 + uy * a + ux * o, w.x1 + ux * b - uy * o, w.y1 + uy * b + ux * o));
+      }
+      if (pen < 0.9 * heavy) stretch(w, last ? 0 : to, last ? from : l);
     }
-    from = i;
   }
-  return out;
 }
 
-export interface Ink {
-  dark: Float32Array;
-  w: number;
-  h: number;
+/** Run a wall on to the one it was found to join, where more than their own
+ *  thickness lies between: the plan is put together from ends that touch. */
+function closeCorners(walls: Band[], tol: number): void {
+  for (const w of walls) {
+    for (const out of [-1, 1]) {
+      const l = len(w);
+      const ux = ((w.x2 - w.x1) / l) * out;
+      const uy = ((w.y2 - w.y1) / l) * out;
+      const ex = out < 0 ? w.x1 : w.x2;
+      const ey = out < 0 ? w.y1 : w.y2;
+      // How far to the wall it meets; less than nothing where it runs past it.
+      let far = Infinity;
+      for (const v of walls) {
+        if (v === w || lineAngle(angle(v), angle(w)) < 0.35) continue;
+        const vl = len(v);
+        const vx = (v.x2 - v.x1) / vl;
+        const vy = (v.y2 - v.y1) / vl;
+        const cross = ux * vy - uy * vx;
+        const m = ((v.x1 - ex) * vy - (v.y1 - ey) * vx) / cross;
+        const at = (ex + ux * m - v.x1) * vx + (ey + uy * m - v.y1) * vy;
+        if (at < -tol || at > vl + tol) continue;
+        if (Math.abs(m) <= (w.thickness + v.thickness) / 2 + 2) {
+          far = 0;
+          break;
+        }
+        if (m >= -tol / 2 && m <= tol + v.thickness / 2 && Math.abs(m) < Math.abs(far)) far = m;
+      }
+      if (far !== 0 && far < Infinity && l + far > tol) stretch(w, out < 0 ? -far : 0, out < 0 ? l : l + far);
+    }
+  }
 }
 
 /**
@@ -388,7 +433,7 @@ export interface Ink {
  * of the strokes. `pen` above 1 asks for a heavier pen before a line counts
  * as a wall's, below 1 for a lighter one (the dialog's slider).
  */
-export function wallsFromStrokes(strokes: Stroke[], ink: Ink, pen = 1): PixelSegment[] {
+export function wallsFromStrokes(strokes: Stroke[], ink: Ink, pen = 1, swings = findSwings(strokes, ink)): PixelSegment[] {
   if (strokes.length < 4) return [];
   const side = Math.max(ink.w, ink.h);
   // Blur and a light hand leave the palest walls a little under the split.
@@ -397,10 +442,12 @@ export function wallsFromStrokes(strokes: Stroke[], ink: Ink, pen = 1): PixelSeg
   // that fills it.
   const thin = 0.014 * side;
   const widest = 0.02 * side;
+  // A door standing open is not a wall.
+  const lines = withoutLeaves(strokes, swings);
   const pairs: Band[] = [];
-  for (let i = 0; i < strokes.length; i++) {
-    for (let j = i + 1; j < strokes.length; j++) {
-      const [a, b] = len(strokes[i]) >= len(strokes[j]) ? [strokes[i], strokes[j]] : [strokes[j], strokes[i]];
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i + 1; j < lines.length; j++) {
+      const [a, b] = len(lines[i]) >= len(lines[j]) ? [lines[i], lines[j]] : [lines[j], lines[i]];
       if (Math.max(a.weight, b.weight) < heavy) continue;
       if (lineAngle(angle(a), angle(b)) > 0.06) continue;
       const pens = Math.min(a.weight, b.weight);
@@ -415,24 +462,40 @@ export function wallsFromStrokes(strokes: Stroke[], ink: Ink, pen = 1): PixelSeg
   let walls = uniteAll(pairs, widest);
   // Thin partitions, drawn as one heavy line (or two too close to tell apart).
   // Round and round: one can hang off another.
-  const single = strokes.filter((s) => s.weight >= heavy && len(s) >= 0.02 * side);
+  const single = lines.filter((s) => (s.weight >= heavy || (s.weight >= 0.8 * heavy && meetsDoor(s, swings))) && !inSwing(s, swings))
+    .map((s) => boldPart(s, ink, heavy)).filter((s) => len(s) >= 0.016 * side);
   for (let again = true; again; ) {
     again = false;
+    const open: { line: Band; free: { x: number; y: number } }[] = [];
     for (const s of single) {
-      if (covered(s, walls) > 0.5) continue;
-      const line: Band = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, thickness: Math.max(3, s.weight), faces: false, openings: [] };
-      const ends = [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }]
-        .filter((p) => walls.some((b) => reaches(p, b, joinTol + b.thickness / 2))).length;
-      if (ends === 0 || (ends === 1 && len(s) < 0.04 * side)) continue;
-      if (isDoorLeaf(s, ink)) continue;
-      walls.push(line);
+      const whole = covered(s, walls) <= 0.5;
+      // Of a line that is a found wall's face, what runs on beyond that wall.
+      for (const p of whole ? [s] : beyond(s, walls)) {
+        if (len(p) < 0.016 * side || (!whole && penAlong(ink.dark, ink.w, ink.h, p.x1, p.y1, p.x2, p.y2) < heavy)) continue;
+        const line: Band = { x1: p.x1, y1: p.y1, x2: p.x2, y2: p.y2, thickness: Math.max(3, s.weight), faces: false, openings: [] };
+        const free = [{ x: p.x1, y: p.y1 }, { x: p.x2, y: p.y2 }]
+          .filter((e) => !walls.some((b) => reaches(e, b, joinTol + b.thickness / 2)));
+        if (free.length === 0 || (free.length === 1 && whole && len(p) >= 0.04 * side)) {
+          walls.push(line);
+          again = true;
+        } else if (free.length === 1) open.push({ line, free: free[0] });
+      }
+    }
+    // Two short ones that meet: a partition going round a corner.
+    for (let i = 0; i < open.length && !again; i++) {
+      const mate = open.slice(i + 1).find((o) => Math.hypot(o.free.x - open[i].free.x, o.free.y - open[i].free.y) <= joinTol &&
+        lineAngle(angle(o.line), angle(open[i].line)) > 0.5);
+      if (!mate) continue;
+      walls.push(open[i].line, mate.line);
       again = true;
     }
   }
   walls = uniteAll(walls, widest);
   walls = bridge(walls, strokes, 0.075 * side);
   const main = building(walls, joinTol, 0.075 * side, side);
-  for (const b of main) b.openings.push(...hatchedWindows(b, strokes));
+  dropBeams(main, ink, heavy, joinTol);
+  closeCorners(main, joinTol);
+  placeOpenings(main, strokes, ink, swings, heavy);
   return main.map((b) => ({
     x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, thickness: b.thickness,
     ...(b.openings.length ? { openings: b.openings } : {}),

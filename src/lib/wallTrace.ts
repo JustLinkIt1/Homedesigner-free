@@ -22,6 +22,7 @@ import { autoThreshold } from './autoTrace';
 import { cleanPhoto, type CleanPhoto } from './photoPlan';
 import { traceStrokes, type Stroke } from './strokeTrace';
 import { wallsFromStrokes } from './photoWalls';
+import { findSwings, type Swing } from './photoOpenings';
 
 export interface TraceConfig {
   /** Luminance threshold 0..255; pixels darker than this are ink. */
@@ -1640,7 +1641,7 @@ export function traceWallsAuto(img: ImageData, options: Partial<TraceConfig> = {
 
 /** The dialog traces the same picture again for every slider step and once
  *  more on import; what does not depend on the options is kept with it. */
-const photos = new WeakMap<ImageData, { clean: CleanPhoto; strokes: Stroke[]; walls: Map<number, PixelSegment[]> } | null>();
+const photos = new WeakMap<ImageData, { clean: CleanPhoto; strokes: Stroke[]; swings: Swing[]; walls: Map<number, PixelSegment[]> } | null>();
 
 /** The middle of the dialog's sensitivity slider: where auto stands. */
 export const MID_SENSITIVITY = 150;
@@ -1664,24 +1665,22 @@ function tracePhoto(
   let photo = photos.get(img);
   if (photo === undefined) {
     const clean = cleanPhoto(img);
-    photo = clean && {
-      clean,
-      strokes: clean.filled
-        ? []
-        : traceStrokes(clean.dark, clean.image.width, clean.image.height, 0.012 * Math.max(clean.image.width, clean.image.height)),
-      walls: new Map(),
-    };
+    if (clean) {
+      const { dark, filled, image: { width, height } } = clean;
+      const strokes = filled ? [] : traceStrokes(dark, width, height, 0.012 * Math.max(width, height));
+      photo = { clean, strokes, swings: findSwings(strokes, { dark, w: width, h: height }), walls: new Map() };
+    } else photo = null;
     photos.set(img, photo);
   }
   if (!photo) return null;
   const { width: w, height: h } = photo.clean.image;
-  const { clean, strokes, walls: known } = photo;
+  const { clean, strokes, swings, walls: known } = photo;
   const read = (at: number): PixelSegment[] => {
     let walls = known.get(at);
     if (!walls) {
       walls = clean.filled
         ? []
-        : wallsFromStrokes(strokes, { dark: clean.dark, w, h }, 1.35 ** ((MID_SENSITIVITY - at) / 50));
+        : wallsFromStrokes(strokes, { dark: clean.dark, w, h }, 1.35 ** ((MID_SENSITIVITY - at) / 50), swings);
       known.set(at, walls);
     }
     return walls;
@@ -1693,8 +1692,10 @@ function tracePhoto(
     usual.reduce((sum, s) => sum + Math.hypot(s.x2 - s.x1, s.y2 - s.y1), 0) >= 0.8 * Math.max(w, h);
   const k = clean.scale;
   const minLength = options.minLength ?? DEFAULT_CONFIG.minLength;
+  // Stray stubs are already off an outlined plan: what is short there is the
+  // jog between two walls, and without it neither of them closes a room.
   const found = outlined
-    ? read(sensitivity).filter((s) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * k >= minLength)
+    ? read(sensitivity).filter((s) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * k >= 0.6 * minLength)
     : traceWallsV2(clean.image as ImageData, {
         // Already thinned of small marks and cut to size, so finer strokes count
         // here than on a raw image.

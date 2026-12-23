@@ -7,9 +7,9 @@ import { useI18n } from '../lib/i18n';
 import { renderPlanFile, isHeic, type RenderedPlan } from '../lib/pdfImport';
 import { importDxf } from '../lib/dxfImport';
 import { pointInPolygon } from '../lib/geometry';
-import { autoThreshold, type PixelSegment } from '../lib/autoTrace';
+import { autoThreshold } from '../lib/autoTrace';
 import { traceWallsManual, traceWallsAuto, MID_SENSITIVITY } from '../lib/wallTrace';
-import { segmentsToPlan, segmentsToWalls } from '../lib/wallBuilder';
+import { planLines, segmentsToPlan, type PlanLine } from '../lib/wallBuilder';
 import { toast } from '../lib/ui';
 import { scanToPlan } from '../lib/roomScan';
 import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
@@ -71,8 +71,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [traceInfo, setTraceInfo] = useState<string | null>(null);
   // Live preview of what auto-trace will produce.
-  const [previewSegs, setPreviewSegs] = useState<PixelSegment[]>([]);
-  const [previewCount, setPreviewCount] = useState(0);
+  const [preview, setPreview] = useState<PlanLine[]>([]);
   const [tracing, setTracing] = useState(false);
   // Multi-page PDF: which page is shown (1-based) and the file to re-render.
   const [planFile, setPlanFile] = useState<File | null>(null);
@@ -112,18 +111,18 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       const segs = autoMode
         ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
         : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
-      setPreviewSegs(segs);
-      const walls = segmentsToWalls(segs, cmPerPx, { x: 0, y: 0 }, {
+      setPreview(planLines(segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
         height: s.defaultWallHeight,
         thickness: s.defaultWallThickness,
-      });
-      setPreviewCount(walls.length);
+      }), cmPerPx));
       setTraceInfo(null);
       setTracing(false);
     }, 260);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stage, rendered, autoMode, effThreshold, minLenCm, realWidthM]);
+
+  const count = (kind: PlanLine['kind']) => preview.filter((l) => l.kind === kind).length;
 
   const HEIC_MESSAGE = t('iPhone photo format: save it as JPG and try again.');
 
@@ -137,7 +136,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     try {
       const r = await renderPlanFile(planFile, n);
       setPageNo(n);
-      setPreviewSegs([]);
+      setPreview([]);
       setRendered(r);
       s.setBackground({
         src: r.src,
@@ -472,17 +471,17 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   viewBox={`0 0 ${rendered.width} ${rendered.height}`}
                   preserveAspectRatio="xMidYMid meet"
                 >
-                  {previewSegs.map((seg, i) => (
+                  {preview.map((l, i) => (
                     <line
                       key={i}
-                      x1={seg.x1}
-                      y1={seg.y1}
-                      x2={seg.x2}
-                      y2={seg.y2}
-                      stroke="#3b63f6"
-                      strokeWidth={Math.max(2, seg.thickness)}
-                      strokeLinecap="round"
-                      opacity={0.85}
+                      className={`trace-${l.kind}`}
+                      x1={l.x1}
+                      y1={l.y1}
+                      x2={l.x2}
+                      y2={l.y2}
+                      // Openings a little wider than their wall, and never a hairline:
+                      // the picture is a few hundred pixels wide on a phone.
+                      strokeWidth={Math.max(rendered.width / (l.kind === 'wall' ? 400 : 110), l.width)}
                     />
                   ))}
                 </svg>
@@ -491,8 +490,16 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                 <Wand2 className="icon" style={{ color: 'var(--brand)' }} />
                 {tracing ? (
                   <span>{t('Reading the plan…')}</span>
-                ) : previewCount > 0 ? (
-                  <span><strong>{previewCount}</strong> {t('walls detected — ready to trace.')}</span>
+                ) : count('wall') > 0 ? (
+                  <span>
+                    <strong>{count('wall')}</strong> {t('walls detected — ready to trace.')}
+                    {count('door') + count('window') > 0 && (
+                      <span className="trace-legend">
+                        <i className="trace-key door" />{t('Doors')} <strong>{count('door')}</strong>
+                        <i className="trace-key window" />{t('Windows')} <strong>{count('window')}</strong>
+                      </span>
+                    )}
+                  </span>
                 ) : (
                   <span>{t('No walls found yet — adjust the options below.')}</span>
                 )}
@@ -609,8 +616,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
               <button className="btn" onClick={() => { recalibrate(); offerScaleCheck(); onClose(); }}>
                 {t('Use as tracing background')}
               </button>
-              <button className="btn primary" onClick={() => runTrace(true)} disabled={previewCount === 0}>
-                {previewCount > 0 ? t('Trace {n} walls').replace('{n}', String(previewCount)) : t('Auto-trace walls')}
+              <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>
+                {count('wall') > 0 ? t('Trace {n} walls').replace('{n}', String(count('wall'))) : t('Auto-trace walls')}
               </button>
             </>
           )}

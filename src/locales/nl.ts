@@ -246,6 +246,8 @@ export const NL: Record<string, string> = {
   Erase: 'Wissen',
   Pan: 'Verschuiven',
   'Doors & windows': 'Deuren & ramen',
+  Doors: 'Deuren',
+  Windows: 'Ramen',
   'Furnish (open catalog)': 'Inrichten (catalogus openen)',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     'Kies links een gereedschap om te starten — probeer ✏️ Muren tekenen',

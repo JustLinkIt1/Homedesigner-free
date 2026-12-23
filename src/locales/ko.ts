@@ -246,6 +246,8 @@ export const KO: Record<string, string> = {
   Erase: '지우기',
   Pan: '화면 이동',
   'Doors & windows': '문과 창문',
+  Doors: '문',
+  Windows: '창문',
   'Furnish (open catalog)': '가구 배치(카탈로그 열기)',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     '왼쪽에서 도구를 선택해 시작하세요 — ✏️ 벽 그리기를 해보세요',

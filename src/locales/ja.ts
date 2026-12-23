@@ -246,6 +246,8 @@ export const JA: Record<string, string> = {
   Erase: '消去',
   Pan: '移動',
   'Doors & windows': 'ドアと窓',
+  Doors: 'ドア',
+  Windows: '窓',
   'Furnish (open catalog)': '家具を配置（カタログを開く）',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     '左のツールを選んで開始 — ✏️ 壁を描く を試してみましょう',

@@ -17,7 +17,21 @@ export interface PixelSegment {
    * `from`/`to` are fractions along the segment (x1,y1 -> x2,y2). The wall is
    * drawn through so its room closes; the break is kept so it is not sealed.
    */
-  openings?: { from: number; to: number; kind: 'door' | 'window' }[];
+  openings?: PixelOpening[];
+}
+
+export interface PixelOpening {
+  from: number;
+  to: number;
+  kind: 'door' | 'window';
+  /** Doors drawn as such: one leaf or a pair with their swing, or `wide` for a
+   *  garage door filling an outside wall. */
+  leaf?: 'single' | 'double' | 'wide';
+  /** The end a single leaf hangs from. */
+  hinge?: 'from' | 'to';
+  /** The side it opens to: 1 is 90 degrees clockwise on screen from the wall's
+   *  own direction, -1 the other. */
+  side?: 1 | -1;
 }
 
 export interface TraceOptions {

@@ -246,6 +246,8 @@ export const TR: Record<string, string> = {
   Erase: 'Sil',
   Pan: 'Kaydır',
   'Doors & windows': 'Kapı ve pencereler',
+  Doors: 'Kapılar',
+  Windows: 'Pencereler',
   'Furnish (open catalog)': 'Döşe (kataloğu aç)',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     'Başlamak için soldan bir araç seçin — ✏️ Duvar çiz deneyin',

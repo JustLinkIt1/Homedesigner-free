@@ -3954,6 +3954,25 @@ button.brand:hover .brand-name {
   height: 100%;
   pointer-events: none;
 }
+/* Openings in two colours that stay apart from the blue walls, and from each
+   other, for colour-blind eyes too. */
+.trace-overlay line { stroke-linecap: butt; }
+.trace-wall { stroke: #3b63f6; opacity: 0.85; stroke-linecap: round; }
+.trace-door { stroke: #ff8a00; }
+.trace-window { stroke: #18d2e8; }
+.trace-legend {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+}
+.trace-key {
+  width: 14px;
+  height: 6px;
+  border-radius: 2px;
+}
+.trace-key.door { background: #ff8a00; }
+.trace-key.window { background: #18d2e8; margin-left: 9px; }
 .trace-status {
   display: flex;
   align-items: center;

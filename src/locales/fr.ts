@@ -246,6 +246,8 @@ export const FR: Record<string, string> = {
   Erase: 'Effacer',
   Pan: 'Déplacer la vue',
   'Doors & windows': 'Portes et fenêtres',
+  Doors: 'Portes',
+  Windows: 'Fenêtres',
   'Furnish (open catalog)': 'Meubler (ouvrir le catalogue)',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     'Choisissez un outil à gauche pour commencer — essayez ✏️ Dessiner des murs',

@@ -150,6 +150,17 @@ function inkAcross(dark: Float32Array, w: number, h: number, x: number, y: numbe
   return sum;
 }
 
+/** The pen this stretch was drawn with: the same measure as a stroke's weight. */
+export function penAlong(dark: Float32Array, w: number, h: number, x1: number, y1: number, x2: number, y2: number): number {
+  const l = Math.hypot(x2 - x1, y2 - y1);
+  const ux = (x2 - x1) / l;
+  const uy = (y2 - y1) / l;
+  const inks: number[] = [];
+  for (let s = 0; s <= l; s++) inks.push(inkAcross(dark, w, h, x1 + ux * s, y1 + uy * s, -uy, ux));
+  inks.sort((a, b) => a - b);
+  return inks[inks.length >> 1];
+}
+
 /**
  * Follow every line from its strongest point, both ways, for as long as it
  * stays straight. Walking (rather than voting) keeps a line whole where

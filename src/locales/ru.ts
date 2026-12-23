@@ -240,6 +240,8 @@ export const RU: Record<string, string> = {
   Erase: 'Стереть',
   Pan: 'Панорама',
   'Doors & windows': 'Двери и окна',
+  Doors: 'Двери',
+  Windows: 'Окна',
   'Furnish (open catalog)': 'Обставить (открыть каталог)',
   'Pick a tool on the left to start — try ✏️ Draw walls':
     'Выберите инструмент слева, чтобы начать — попробуйте ✏️ Рисовать стены',
