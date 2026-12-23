@@ -31,7 +31,7 @@ export const HD_EVENT_NAMES = new Set([
   // pro_wall_action buy_tap:<wall>). Only the wall slug; never a plan or price.
   'pro_buy_tap',
   // HD exploded view: the 3D Exploded view toggle was turned on, with only the
-  // project's storey count (floors:1..4, floors:5+). Nothing about the plan.
+  // project's storey count (floors:1..4, floors:5plus). Nothing about the plan.
   'view_exploded',
 ]);
 /**
@@ -49,7 +49,7 @@ export const HD_EVENT_NAMES = new Set([
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
-  view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5+']),
+  view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
   home: new Set([
     'tab:home', 'tab:templates', 'tab:projects', 'tab:settings',

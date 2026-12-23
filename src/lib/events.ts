@@ -20,11 +20,9 @@ export type HdEventName =
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
 // once per toggle-on, with how many storeys the project has: `floors:1` to
-// `floors:4`. Never the plan or anything the user named. `floors:5+` is on the
-// worker's list too, but `+` fails both the slug below (it would go out as
-// `floors:5-`) and the worker's detail pattern, which refuses the whole batch;
-// so a 5+ storey toggle is not sent until that detail gets a safe spelling.
-export const VIEW_EXPLODED_DETAILS: readonly string[] = ['floors:1', 'floors:2', 'floors:3', 'floors:4'];
+// `floors:4`, or `floors:5plus` for five or more (no `+`: the slug below would
+// turn it into `-`). Never the plan or anything the user named.
+export const VIEW_EXPLODED_DETAILS: readonly string[] = ['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus'];
 
 // `pro_buy_tap` (HD 12314, web only): a Buy / Continue tap on the web Pro wall,
 // with the wall it came from (as pro_wall_shown names it; an unknown wall is

@@ -8,7 +8,7 @@
 //     off (a single storey still opens: its roof lifts);
 //   * the lift takes EXPLODE_SECONDS, eased, never overshoots, and snaps at
 //     once on the low-power path;
-//   * view_exploded carries only floors:1..4 or floors:5+.
+//   * view_exploded carries only floors:1..4 or floors:5plus.
 //
 //   node tests/exploded-view.mjs
 import { build } from 'esbuild';
@@ -115,7 +115,7 @@ const same = (a, b) => a.length === b.length && a.every((v, i) => near(v, b[i]))
 // ---- event detail ----------------------------------------------------------------------------
 {
   check('detail: 1..4 floors named', [1, 2, 3, 4].every((n) => explodedFloorsDetail(n) === `floors:${n}`));
-  check('detail: 5 and more -> floors:5+', explodedFloorsDetail(5) === 'floors:5+' && explodedFloorsDetail(12) === 'floors:5+');
+  check('detail: 5 and more -> floors:5plus', explodedFloorsDetail(5) === 'floors:5plus' && explodedFloorsDetail(12) === 'floors:5plus');
   check('detail: 0 or nonsense -> floors:1', explodedFloorsDetail(0) === 'floors:1' && explodedFloorsDetail(NaN) === 'floors:1');
 }
 

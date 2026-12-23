@@ -70,5 +70,5 @@ export function explodedZoom(extra: number, radius: number): number {
 /** The `view_exploded` event detail for a project with `floors` storeys. */
 export function explodedFloorsDetail(floors: number): string {
   const n = Math.max(1, Math.floor(floors) || 1);
-  return n >= 5 ? 'floors:5+' : `floors:${n}`;
+  return n >= 5 ? 'floors:5plus' : `floors:${n}`;
 }
