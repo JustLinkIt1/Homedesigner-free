@@ -231,16 +231,17 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('view_exploded', 'floors:2');
   trackEvent('view_exploded', 'floors:2');
   trackEvent('view_exploded', 'floors:4');
+  trackEvent('view_exploded', 'floors:5plus');
   trackEvent('view_exploded', 'floors:5+');
   trackEvent('view_exploded', 'floors:0');
   trackEvent('view_exploded', 'my house');
   trackEvent('view_exploded');
   await flush();
   const ex = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'view_exploded');
-  check(ex.map((e) => e.detail).join() === 'floors:2,floors:2,floors:4' && ex.every((e) => Object.keys(e).sort().join() === 'detail,event'),
-    'view_exploded sends floors:1..4 on every toggle-on and drops anything else (floors:5+ would slug to floors:5-)');
+  check(ex.map((e) => e.detail).join() === 'floors:2,floors:2,floors:4,floors:5plus' && ex.every((e) => Object.keys(e).sort().join() === 'detail,event'),
+    'view_exploded sends floors:1..4 and floors:5plus on every toggle-on and drops anything else (floors:5+ would slug to floors:5-)');
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
-  check(/^\s*'view_exploded',$/m.test(server) && server.includes("view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5+'])"), 'the worker lists view_exploded and its details');
+  check(/^\s*'view_exploded',$/m.test(server) && server.includes("view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus'])"), 'the worker lists view_exploded and its details');
   const app = readFileSync('src/App.tsx', 'utf8');
   check(app.split("trackEvent('view_exploded', explodedFloorsDetail(floorCount))").length === 2 && app.split('toggleExploded(e.target.checked)').length === 3,
     'both Exploded view toggles (desktop bar and phone View popover) go through the one tracked handler');
