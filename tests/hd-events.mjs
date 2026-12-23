@@ -86,7 +86,7 @@ try {
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 16 && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap'), 'sixteen event names (pro_buy_tap since 12314), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 17 && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap'), 'seventeen event names (pro_buy_tap since 12314, view_exploded), pro_checkout among them');
   // HD 12314: pro_buy_tap, the web Buy / Continue tap, carries only the wall (lowercase) or other.
   {
     const walls = ['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multifloor:add', 'multifloor:clone', 'multifloor:aiplan',
@@ -112,6 +112,19 @@ try {
       check((await post({ ...good, install: sunInstall, events: [{ event: 'sun', detail }] }, T)).status !== 202 && count() === m, `sun ${detail} is refused`);
     }
     check((await post({ ...good, install: sunInstall, events: [{ event: 'sun' }] }, T)).status !== 202, 'sun without a detail is refused');
+  }
+  // Exploded view: view_exploded with the storey count, floors:1..4 (floors:5+ listed too).
+  {
+    const exInstall = '7d1e4a2c-9b3f-4c58-8a61-e2f0b5c7d904';
+    const fixed = ['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5+'];
+    check(HD_EVENT_DETAILS.view_exploded.size === 5 && fixed.every((d) => HD_EVENT_DETAILS.view_exploded.has(d)), 'view_exploded allows exactly floors:1..4 and floors:5+');
+    const n = count();
+    check((await post({ ...good, install: exInstall, events: [{ event: 'view_exploded', detail: 'floors:2' }] }, T)).status === 202 && count() === n + 1, 'view_exploded floors:2 is stored');
+    for (const detail of ['floors:0', 'floors:6', 'floors:5-', '2', 'on']) {
+      const m = count();
+      check((await post({ ...good, install: exInstall, events: [{ event: 'view_exploded', detail }] }, T)).status !== 202 && count() === m, `view_exploded ${detail} is refused`);
+    }
+    check((await post({ ...good, install: exInstall, events: [{ event: 'view_exploded' }] }, T)).status !== 202, 'view_exploded without a detail is refused');
   }
   // 1.22.73: ai_points, its detail <short|packs_open|pack_tap>:<dialog> and nothing else.
   {

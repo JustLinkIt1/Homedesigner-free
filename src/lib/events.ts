@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of sixteen fixed event names with a short slug. What is NEVER used: the
+// and one of seventeen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -16,7 +16,15 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap';
+  | 'pro_buy_tap' | 'view_exploded';
+
+// `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
+// once per toggle-on, with how many storeys the project has: `floors:1` to
+// `floors:4`. Never the plan or anything the user named. `floors:5+` is on the
+// worker's list too, but `+` fails both the slug below (it would go out as
+// `floors:5-`) and the worker's detail pattern, which refuses the whole batch;
+// so a 5+ storey toggle is not sent until that detail gets a safe spelling.
+export const VIEW_EXPLODED_DETAILS: readonly string[] = ['floors:1', 'floors:2', 'floors:3', 'floors:4'];
 
 // `pro_buy_tap` (HD 12314, web only): a Buy / Continue tap on the web Pro wall,
 // with the wall it came from (as pro_wall_shown names it; an unknown wall is
@@ -493,6 +501,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'ai_points' && !AI_POINTS_DETAILS.includes(detail ?? '')) return;
     // And for sun (1.22.79): only that the 3D "Time of day" slider was moved, never the time.
     if (event === 'sun' && detail !== 'moved') return;
+    // And for view_exploded: only floors:<1-4>, the project's storey count.
+    if (event === 'view_exploded' && !VIEW_EXPLODED_DETAILS.includes(detail ?? '')) return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {
