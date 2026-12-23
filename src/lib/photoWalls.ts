@@ -18,6 +18,8 @@ interface Band {
   x2: number;
   y2: number;
   thickness: number;
+  /** Drawn with both its faces, not as one line. */
+  faces: boolean;
   openings: { from: number; to: number; kind: 'door' | 'window' }[];
 }
 
@@ -100,6 +102,7 @@ function between(a: Stroke, b: Stroke): Band {
     x2: cx + vx * (hi - mid),
     y2: cy + vy * (hi - mid),
     thickness: sep + (a.weight + b.weight) / 2,
+    faces: true,
     openings: [],
   };
 }
@@ -124,6 +127,7 @@ function united(a: Band, b: Band): Band {
     x2: p.x1 + ux * hi - uy * shift,
     y2: p.y1 + uy * hi + ux * shift,
     thickness: p.thickness + (top - bottom - p.thickness) * share,
+    faces: a.faces || b.faces,
     openings: [],
   };
 }
@@ -239,6 +243,45 @@ function networks(bands: Band[], tol: number): Band[][] {
   return out.sort((a, b) => total(b) - total(a));
 }
 
+/**
+ * The building: the largest group of joined walls, and every other sizeable
+ * one within a doorway of it. One face lost to a shadow or a crease breaks a
+ * plan in two, and half a house is not what was photographed. Furniture,
+ * writing and the table stay out: too short, one line only, or too far off.
+ */
+function building(walls: Band[], tol: number, reach: number, side: number): Band[] {
+  const [main, ...others] = networks(walls, tol).map((g) => pruned(g, tol, 0.022 * side));
+  if (!main) return [];
+  const out = [...main];
+  const xs = main.flatMap((b) => [b.x1, b.x2]);
+  const ys = main.flatMap((b) => [b.y1, b.y2]);
+  const inside = (b: Band) => {
+    const x = (b.x1 + b.x2) / 2;
+    const y = (b.y1 + b.y2) / 2;
+    return x > Math.min(...xs) && x < Math.max(...xs) && y > Math.min(...ys) && y < Math.max(...ys);
+  };
+  const waiting = others.filter((g) => {
+    const drawn = g.filter((b) => b.faces);
+    const longest = drawn.reduce<Band | null>((m, b) => (m && len(m) >= len(b) ? m : b), null);
+    if (!longest || drawn.reduce((s, b) => s + len(b), 0) < 0.12 * side) return false;
+    // Past the main outline a wing turns a corner; the edge of the paper is
+    // one long line.
+    const across = drawn.filter((b) => lineAngle(angle(b), angle(longest)) > 0.3);
+    return inside(longest) || across.reduce((s, b) => s + len(b), 0) >= 0.06 * side;
+  });
+  for (let again = true; again; ) {
+    again = false;
+    for (const g of waiting) {
+      if (!g.some((b) => out.some((o) => touches(b, o, reach)))) continue;
+      out.push(...g);
+      waiting.splice(waiting.indexOf(g), 1);
+      again = true;
+      break;
+    }
+  }
+  return out;
+}
+
 /** How much of a stroke's length lies inside a wall already found. */
 function covered(s: Line, walls: Band[]): number {
   let most = 0;
@@ -342,13 +385,14 @@ export interface Ink {
 /**
  * The building's walls, or [] when the sheet does not hold an outlined plan
  * (the caller then falls back to the general tracer). Coordinates are those
- * of the strokes.
+ * of the strokes. `pen` above 1 asks for a heavier pen before a line counts
+ * as a wall's, below 1 for a lighter one (the dialog's slider).
  */
-export function wallsFromStrokes(strokes: Stroke[], ink: Ink): PixelSegment[] {
+export function wallsFromStrokes(strokes: Stroke[], ink: Ink, pen = 1): PixelSegment[] {
   if (strokes.length < 4) return [];
   const side = Math.max(ink.w, ink.h);
   // Blur and a light hand leave the palest walls a little under the split.
-  const heavy = 0.85 * heavyFrom(strokes);
+  const heavy = 0.85 * pen * heavyFrom(strokes);
   // A wall next to the size of the sheet: about 25 cm and 40 cm on a house
   // that fills it.
   const thin = 0.014 * side;
@@ -376,7 +420,7 @@ export function wallsFromStrokes(strokes: Stroke[], ink: Ink): PixelSegment[] {
     again = false;
     for (const s of single) {
       if (covered(s, walls) > 0.5) continue;
-      const line: Band = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, thickness: Math.max(3, s.weight), openings: [] };
+      const line: Band = { x1: s.x1, y1: s.y1, x2: s.x2, y2: s.y2, thickness: Math.max(3, s.weight), faces: false, openings: [] };
       const ends = [{ x: s.x1, y: s.y1 }, { x: s.x2, y: s.y2 }]
         .filter((p) => walls.some((b) => reaches(p, b, joinTol + b.thickness / 2))).length;
       if (ends === 0 || (ends === 1 && len(s) < 0.04 * side)) continue;
@@ -387,7 +431,7 @@ export function wallsFromStrokes(strokes: Stroke[], ink: Ink): PixelSegment[] {
   }
   walls = uniteAll(walls, widest);
   walls = bridge(walls, strokes, 0.075 * side);
-  const main = pruned(networks(walls, joinTol)[0] ?? [], joinTol, 0.022 * side);
+  const main = building(walls, joinTol, 0.075 * side, side);
   for (const b of main) b.openings.push(...hatchedWindows(b, strokes));
   return main.map((b) => ({
     x1: b.x1, y1: b.y1, x2: b.x2, y2: b.y2, thickness: b.thickness,

@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 
 const { outputFiles } = await build({
   stdin: {
-    contents: `export { traceWallsAuto } from './src/lib/wallTrace.ts';
+    contents: `export { traceWallsAuto, traceWallsManual } from './src/lib/wallTrace.ts';
                export { cleanPhoto } from './src/lib/photoPlan.ts';`,
     resolveDir: process.cwd(),
   },
@@ -139,6 +139,22 @@ assert.ok(recall >= 95, 'every wall of the house is found');
 assert.ok(precision >= 93, 'dimensions, writing, treads and the table are not walls');
 assert.ok(segs.length >= 6 && segs.length <= 9, 'an outlined wall comes back once, not once per line');
 assert.ok(ms < 10000, 'and quickly');
+
+// The slider works on the cleaned photo and never falls back to the raw one.
+const few = TR.traceWallsManual(photo, 80, 50).length;
+const usual = TR.traceWallsManual(photo, 150, 50).length;
+assert.equal(usual, segs.length, 'the middle of the slider is where auto stands');
+assert.ok(few <= usual, 'less sensitive never means more walls');
+assert.ok(TR.traceWallsManual(photo, 220, 50).length >= usual, 'more sensitive never means fewer');
+
+// A crease that rubs out a wall's face must not cost the half behind it.
+const creased = { ...photo, data: photo.data.slice() };
+for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  if (Math.abs(y - 1080) < 22) creased.data.set([190, 190, 190], (y * W + x) * 4);
+}
+const mended = covered(truth, TR.traceWallsAuto(creased, { minLength: 50 }).map((s) => [s.x1, s.y1, s.x2, s.y2]), 9);
+console.log(`with a crease across it: coverage ${mended.toFixed(1)}%`);
+assert.ok(mended >= 90, 'both halves of a creased plan come back');
 
 // A clean render of the same sheet is none of this code's business.
 const flat = new Uint8ClampedArray(W * H * 4);

@@ -8,7 +8,7 @@ import { renderPlanFile, isHeic, type RenderedPlan } from '../lib/pdfImport';
 import { importDxf } from '../lib/dxfImport';
 import { pointInPolygon } from '../lib/geometry';
 import { autoThreshold, type PixelSegment } from '../lib/autoTrace';
-import { traceWallsV2, traceWallsAuto } from '../lib/wallTrace';
+import { traceWallsManual, traceWallsAuto, MID_SENSITIVITY } from '../lib/wallTrace';
 import { segmentsToPlan, segmentsToWalls } from '../lib/wallBuilder';
 import { toast } from '../lib/ui';
 import { scanToPlan } from '../lib/roomScan';
@@ -53,7 +53,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   // True once the user has set the width themselves (12 m / 40 ft is only a placeholder).
   const [widthTyped, setWidthTyped] = useState(false);
   const [autoMode, setAutoMode] = useState(true); // Otsu auto-threshold (default)
-  const [sensitivity, setSensitivity] = useState(150); // luminance threshold (manual)
+  const [sensitivity, setSensitivity] = useState(MID_SENSITIVITY); // manual slider
   const [minLenCm, setMinLenCm] = useState(40);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [traceInfo, setTraceInfo] = useState<string | null>(null);
@@ -98,10 +98,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     const id = setTimeout(() => {
       const segs = autoMode
         ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
-        : traceWallsV2(rendered.imageData, {
-            threshold: sensitivity,
-            minLength: minLenCm / cmPerPx,
-          });
+        : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
       setPreviewSegs(segs);
       const walls = segmentsToWalls(segs, cmPerPx, { x: 0, y: 0 }, {
         height: s.defaultWallHeight,
@@ -113,7 +110,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     }, 260);
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [stage, rendered, effThreshold, minLenCm, realWidthM]);
+  }, [stage, rendered, autoMode, effThreshold, minLenCm, realWidthM]);
 
   const HEIC_MESSAGE = t('iPhone photo format: save it as JPG and try again.');
 
@@ -261,10 +258,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     recalibrate();
     const segs = autoMode
       ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
-      : traceWallsV2(rendered.imageData, {
-          threshold: sensitivity,
-          minLength: minLenCm / cmPerPx,
-        });
+      : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
     // With the doors and windows the tracer found as breaks in a wall: the
     // wall is drawn through, so its room closes, and the way in stays open.
     const { walls, openings } = segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
@@ -521,19 +515,21 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
               {showAdvanced && (
                 <>
-                  {!autoMode && (
-                    <div className="field">
-                      <label>{t('Detection sensitivity:')} <span className="field-val">{sensitivity}</span></label>
-                      <input
-                        type="range"
-                        min={80}
-                        max={220}
-                        step={5}
-                        value={sensitivity}
-                        onChange={(e) => setSensitivity(Number(e.target.value))}
-                      />
-                    </div>
-                  )}
+                  {/* Always there: moving it takes over from auto. */}
+                  <div className="field">
+                    <label>{t('Detection sensitivity:')} <span className="field-val">{autoMode ? t('Auto') : sensitivity}</span></label>
+                    <input
+                      type="range"
+                      min={80}
+                      max={220}
+                      step={5}
+                      value={sensitivity}
+                      onChange={(e) => {
+                        setSensitivity(Number(e.target.value));
+                        setAutoMode(false);
+                      }}
+                    />
+                  </div>
                   <div className="field">
                     <label>{t('Min wall length:')} <span className="field-val">{minLenCm} cm</span></label>
                     <input

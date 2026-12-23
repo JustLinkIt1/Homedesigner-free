@@ -20,7 +20,7 @@
 import type { PixelSegment } from './autoTrace';
 import { autoThreshold } from './autoTrace';
 import { cleanPhoto, type CleanPhoto } from './photoPlan';
-import { traceStrokes } from './strokeTrace';
+import { traceStrokes, type Stroke } from './strokeTrace';
 import { wallsFromStrokes } from './photoWalls';
 
 export interface TraceConfig {
@@ -1640,39 +1640,68 @@ export function traceWallsAuto(img: ImageData, options: Partial<TraceConfig> = {
 
 /** The dialog traces the same picture again for every slider step and once
  *  more on import; what does not depend on the options is kept with it. */
-const photos = new WeakMap<ImageData, { clean: CleanPhoto; walls: PixelSegment[] } | null>();
+const photos = new WeakMap<ImageData, { clean: CleanPhoto; strokes: Stroke[]; walls: Map<number, PixelSegment[]> } | null>();
+
+/** The middle of the dialog's sensitivity slider: where auto stands. */
+export const MID_SENSITIVITY = 150;
+
+/** The dialog's slider: on a photo it works on the cleaned-up picture, where
+ *  more sensitive means that paler lines count as walls too. */
+export function traceWallsManual(img: ImageData, sensitivity: number, minLength: number): PixelSegment[] {
+  return tracePhoto(img, { minLength }, sensitivity) ?? traceWallsV2(img, { threshold: sensitivity, minLength });
+}
 
 /**
  * A photographed sheet: evened out and cleaned first (lib/photoPlan.ts), then
  * read by its pen strokes when its walls are outlined, or by the general
  * tracer when they are filled in. Null when the picture is not a photo.
  */
-function tracePhoto(img: ImageData, options: Partial<TraceConfig>): PixelSegment[] | null {
+function tracePhoto(
+  img: ImageData,
+  options: Partial<TraceConfig>,
+  sensitivity = MID_SENSITIVITY,
+): PixelSegment[] | null {
   let photo = photos.get(img);
   if (photo === undefined) {
     const clean = cleanPhoto(img);
-    if (!clean) photo = null;
-    else {
-      const { width: w, height: h } = clean.image;
-      const ink = { dark: clean.dark, w, h };
-      const walls = clean.filled ? [] : wallsFromStrokes(traceStrokes(clean.dark, w, h, 0.012 * Math.max(w, h)), ink);
-      // A building, or a few lines that happened to run side by side?
-      const length = walls.reduce((sum, s) => sum + Math.hypot(s.x2 - s.x1, s.y2 - s.y1), 0);
-      photo = { clean, walls: walls.length >= 4 && length >= 0.8 * Math.max(w, h) ? walls : [] };
-    }
+    photo = clean && {
+      clean,
+      strokes: clean.filled
+        ? []
+        : traceStrokes(clean.dark, clean.image.width, clean.image.height, 0.012 * Math.max(clean.image.width, clean.image.height)),
+      walls: new Map(),
+    };
     photos.set(img, photo);
   }
   if (!photo) return null;
-  const k = photo.clean.scale;
+  const { width: w, height: h } = photo.clean.image;
+  const { clean, strokes, walls: known } = photo;
+  const read = (at: number): PixelSegment[] => {
+    let walls = known.get(at);
+    if (!walls) {
+      walls = clean.filled
+        ? []
+        : wallsFromStrokes(strokes, { dark: clean.dark, w, h }, 1.35 ** ((MID_SENSITIVITY - at) / 50));
+      known.set(at, walls);
+    }
+    return walls;
+  };
+  // A building, or a few lines that happened to run side by side? Asked where
+  // auto stands, so the slider never swaps the way the plan is read.
+  const usual = read(MID_SENSITIVITY);
+  const outlined = usual.length >= 4 &&
+    usual.reduce((sum, s) => sum + Math.hypot(s.x2 - s.x1, s.y2 - s.y1), 0) >= 0.8 * Math.max(w, h);
+  const k = clean.scale;
   const minLength = options.minLength ?? DEFAULT_CONFIG.minLength;
-  const found = photo.walls.length > 0
-    ? photo.walls.filter((s) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * k >= minLength)
-    : traceWallsV2(photo.clean.image as ImageData, {
+  const found = outlined
+    ? read(sensitivity).filter((s) => Math.hypot(s.x2 - s.x1, s.y2 - s.y1) * k >= minLength)
+    : traceWallsV2(clean.image as ImageData, {
         // Already thinned of small marks and cut to size, so finer strokes count
         // here than on a raw image.
-        minHalfThickness: 2, maxDim: 1200, ...options, threshold: 200, minLength: minLength / k,
+        minHalfThickness: 2, maxDim: 1200, ...options,
+        threshold: 200 + (sensitivity - MID_SENSITIVITY) / 2, minLength: minLength / k,
       });
-  return found.length === 0 ? null : found.map((s) => ({
+  return found.length === 0 && !outlined ? null : found.map((s) => ({
     ...s, x1: s.x1 * k, y1: s.y1 * k, x2: s.x2 * k, y2: s.y2 * k, thickness: s.thickness * k,
   }));
 }
