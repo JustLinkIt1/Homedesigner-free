@@ -4799,6 +4799,17 @@ button.brand:hover .brand-name {
 .lock-pill-3d {
   display: none;
 }
+/* Narrow desktop windows: the Properties panel leaves the 3D bar about 600 px,
+   and with Exploded view in it the longer languages (de, es, fr, pl, ru) ran off
+   both ends. The labels stay; their icons go (not the icon-only replay button's). */
+@media (min-width: 881px) and (max-width: 1080px) {
+  .hud-inline > .pill > .toggle {
+    padding-inline: 7px;
+  }
+  .hud-inline > .pill > .toggle:not(.icon-only) > :is(.icon, .fl-icon) {
+    display: none;
+  }
+}
 /* Checkbox rows in the phone View menu (Dollhouse, Exploded view, Lock):
    full-width rows as tall as the menu's buttons, so each is a whole-row tap
    target at 360 px rather than the HUD's compact 2 px chip padding. */

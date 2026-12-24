@@ -991,7 +991,7 @@ export default function App() {
                     <FurnitureLockIcon style={{ width: 15, height: 15 }} /> {t('Lock')}
                   </label>
                   {walls.length > 0 && buildAnimationAllowed() && (
-                    <button className="toggle" onClick={() => buildReplay.current?.()} data-tip={t('Watch it build')} aria-label={t('Watch it build')}>
+                    <button className="toggle icon-only" onClick={() => buildReplay.current?.()} data-tip={t('Watch it build')} aria-label={t('Watch it build')}>
                       <Play className="icon" style={{ width: 15, height: 15 }} />
                     </button>
                   )}
