@@ -104,7 +104,7 @@ try {
   });
   const post = (path, body) => new Request(`https://test.local${path}`, { method: 'POST', body });
   const claudeMessage = (payload, stop = 'end_turn') => Response.json({
-    id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-5',
+    id: 'msg_test', type: 'message', role: 'assistant', model: 'claude-opus-5-6',
     content: [{ type: 'text', text: JSON.stringify(payload) }],
     stop_reason: stop, stop_sequence: null, usage: { input_tokens: 10, output_tokens: 10 },
   });
@@ -142,7 +142,7 @@ try {
   const reviewJson = await reviewed.json();
   check(reviewed.status === 200 && reviewJson.charged === 200 && balance(aiUser.subject) === 1800, 'A successful review charges its listed price once');
   check(reviewJson.review.suggestions.length === 2 && reviewJson.review.suggestions[1].roomId === null, 'The review is validated before it is returned');
-  check(sentToClaude.model === 'claude-opus-5-5' && sentToClaude.max_tokens === 2400
+  check(sentToClaude.model === 'claude-opus-5-6' && sentToClaude.max_tokens === 2400
     && sentToClaude.output_config.format.type === 'json_schema' && !('thinking' in sentToClaude) && !('temperature' in sentToClaude),
     'Claude is asked for schema-bound JSON within the priced token ceiling');
   check(JSON.stringify(sentToClaude.messages).includes('two kids') && JSON.stringify(sentToClaude.messages).includes('Lounge')
@@ -155,6 +155,12 @@ try {
   claudeReply = () => claudeMessage({}, 'refusal');
   const refused = await reviewDesign(post('/v1/ai/design-review', planBody()), aiEnv, aiUser);
   check(refused.status === 502 && balance(aiUser.subject) === 1800, 'A declined review is refunded');
+
+  // Opus 5.6: an answer that would not fit the schema stops with schema_enforcement_failed (HTTP 200).
+  // It is thrown away even when its text would parse, and the points come back.
+  claudeReply = () => claudeMessage(reviewPayload, 'schema_enforcement_failed');
+  const misfit = await reviewDesign(post('/v1/ai/design-review', planBody()), aiEnv, aiUser);
+  check(misfit.status === 502 && balance(aiUser.subject) === 1800, 'An answer that broke the schema is refunded, not sold');
 
   claudeReply = () => claudeMessage({ ...reviewPayload, suggestions: [] });
   const empty = await reviewDesign(post('/v1/ai/design-review', planBody()), aiEnv, aiUser);

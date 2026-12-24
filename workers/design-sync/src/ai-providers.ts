@@ -101,6 +101,12 @@ export async function claudeJson(apiKey: string, request: ClaudeJsonRequest): Pr
   if (response.stop_reason === 'max_tokens') {
     throw new Error('The AI designer ran out of room for its answer. Your points were returned; please try again.');
   }
+  // Opus 5.6 stops with 'schema_enforcement_failed' (HTTP 200) when its answer would not fit the
+  // schema. That answer is thrown away like an unreadable one: the points go back and the customer
+  // can try again (a second try can succeed). The SDK's types do not list this stop reason yet.
+  if ((response.stop_reason as string | null) === 'schema_enforcement_failed') {
+    throw new Error('The AI designer returned an unreadable answer. Your points were returned; please try again.');
+  }
   const text = response.content.find((block): block is Anthropic.TextBlock => block.type === 'text')?.text;
   if (!text) throw new Error('The AI designer returned an empty answer. Your points were returned.');
   try {

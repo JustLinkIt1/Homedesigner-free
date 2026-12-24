@@ -15,8 +15,9 @@ import { outputLanguage, type RoomSummary } from './ai-features';
 
 /** One constant on purpose: the points prices are derived from this model's
  *  rates ($4 in / $20 out per million tokens). Changing the model means
- *  recomputing `maxCostUsd` for design_review and voice_tour in points.ts. */
-export const CLAUDE_MODEL = 'claude-opus-5-5';
+ *  recomputing `maxCostUsd` for design_review and voice_tour in points.ts.
+ *  Opus 5.6 (24 Dec 2026) has the same rates as Opus 5.5, so the prices stand. */
+export const CLAUDE_MODEL = 'claude-opus-5-6';
 
 /** Output ceilings, thinking included. These are the largest term in the
  *  worst-case cost, so they are part of the price, not a tuning knob. */
