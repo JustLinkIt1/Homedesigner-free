@@ -88,9 +88,12 @@ for (let i = 0; ; i++) {
   await new Promise((r) => setTimeout(r, 250));
 }
 
+// SMOKE_ANGLE=d3d11 draws on the PC's own graphics chip. Software drawing (the default, also in CI) can
+// freeze the 3D section past its click timeouts on a small PC. Same checks and limits either way.
+const ANGLE = process.env.SMOKE_ANGLE || 'swiftshader';
 const browser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader'],
+  args: ['--no-sandbox', '--use-gl=angle', `--use-angle=${ANGLE}`],
 });
 // `reducedMotion: 'reduce'` makes this suite deterministic: <MotionConfig
 // reducedMotion="user"> collapses every overlay animation to an instant state
@@ -1196,7 +1199,7 @@ if (process.env.SMOKE_SKIP_3D) {
 // in its own process even after the 3D assertions are complete.
 const isolatedBrowser = await chromium.launch({
   executablePath: process.env.CHROMIUM_PATH || undefined,
-  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader'],
+  args: ['--no-sandbox', '--use-gl=angle', `--use-angle=${ANGLE}`],
 });
 browser.close().catch(() => {});
 
@@ -2781,7 +2784,7 @@ await staleEditorPage.close();
   // remaining checks must not share it. Closed below.
   const glBrowser = await chromium.launch({
     executablePath: process.env.CHROMIUM_PATH || undefined,
-    args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader'],
+    args: ['--no-sandbox', '--use-gl=angle', `--use-angle=${ANGLE}`],
   });
   const gl = await glBrowser.newPage({ viewport: { width: 900, height: 780 }, reducedMotion: 'reduce' });
   // Collected separately, NOT into the shared pageErrors gate: three.js throws
