@@ -19,7 +19,7 @@ import {
   describePlan, planImageBase64, reviewFocus, reviewPrompt, roomLabels, speechLanguage,
   tourPrompt, validVoiceId, validateReview, validateTourScript,
 } from './ai-advisor';
-import { claudeJson, claudeText, elevenLabsSpeech, planFailureLabel, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
+import { claudeJson, claudeText, elevenLabsSpeech, planFailureLabel, unavailableDetail, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
 import {
   MAX_PREVIOUS_PLAN_CHARS, PLAN_MAX_TOKENS, PLAN_SCHEMA, compilePlan, planBrief, planChange, planPrompt,
   sanitizePlan, type PlanSource,
@@ -32,6 +32,7 @@ import { stripeSignatureValid } from './stripe';
 import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
+import { PLAY_ENTITLED_ROWS_SQL, syncPlayRefunds } from './play-refunds';
 import { ownerDashboard, ownerSnapshotUpload } from './owner';
 import { ownerAsk } from './owner-ask';
 import {
@@ -1747,6 +1748,7 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
   // refunded failure one fixed label (planFailureLabel), never text.
   let usage: ClaudeUsage | null = null;
   let failure: PlanFailureLabel = 'other';
+  let refusedAt: string | null = null;
   const outcome = await runMetered(
     env.COMMUNITY, identity.subject, 'plan_design',
     `plan_design:${identity.subject}:${key}`,
@@ -1758,6 +1760,7 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
         }), brief, !!previous);
       } catch (error) {
         failure = planFailureLabel(error);
+        refusedAt = unavailableDetail(error, request.cf?.colo);
         throw error;
       }
     },
@@ -1771,6 +1774,7 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
       ops: 0,
       repair: false,
       appVersion,
+      refusedAt,
     });
   }
   if (!outcome.ok) return meteredError(request, outcome);
@@ -1788,7 +1792,11 @@ async function logAiUsage(
   db: D1Database,
   feature: string,
   usage: ClaudeUsage | null,
-  extra: { outcome: string; charged: number; refunded: boolean; ops: number; repair: boolean; appVersion: string | null },
+  extra: {
+    outcome: string; charged: number; refunded: boolean; ops: number; repair: boolean; appVersion: string | null;
+    /** unavailableDetail: only when the provider refused the call, so no reply and no stop reason of its own. */
+    refusedAt?: string | null;
+  },
 ): Promise<void> {
   let costUsd: number | null = null;
   try {
@@ -1810,7 +1818,7 @@ async function logAiUsage(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       feature, usage?.inputTokens ?? null, usage?.outputTokens ?? null, usage?.cacheReadTokens ?? null,
-      usage?.cacheWriteTokens ?? null, usage?.stopReason ?? null, costUsd, extra.outcome, extra.charged,
+      usage?.cacheWriteTokens ?? null, usage?.stopReason ?? extra.refusedAt ?? null, costUsd, extra.outcome, extra.charged,
       extra.refunded ? 1 : 0, extra.ops, extra.repair ? 1 : 0, extra.appVersion, Date.now(),
     ).run();
   } catch (error) {
@@ -2140,10 +2148,10 @@ async function revenueCatEntitled(env: Env, subject: string): Promise<boolean> {
 }
 
 async function playEntitled(env: Env, subject: string): Promise<boolean> {
-  const rows = await env.COMMUNITY.prepare(
-    `SELECT purchase_token, product_id, account_subject, status, last_verified_at
-     FROM play_purchases WHERE account_subject = ? AND status = 'active'`,
-  ).bind(subject).all<StoredPlayPurchase>();
+  // Only 'active' rows grant Pro. Refunds (daily voided-purchases sync) and
+  // failed re-verifies set 'revoked', which ends Pro for every Pro product.
+  const rows = await env.COMMUNITY.prepare(PLAY_ENTITLED_ROWS_SQL)
+    .bind(subject).all<StoredPlayPurchase>();
   if (rows.results.length === 0) return false;
 
   // Refunds must eventually revoke a cross-platform grant. Recheck stale
@@ -2159,6 +2167,18 @@ async function playEntitled(env: Env, subject: string): Promise<boolean> {
     }
   }
   return false;
+}
+
+/** Scheduled: switch refunded/charged-back Play purchases off Pro. Logs counts
+ *  and error messages only; tokens and order ids never reach the logs. */
+async function runPlayRefundSync(env: Env): Promise<void> {
+  try {
+    const accessToken = await getPlayAccessToken(env);
+    const result = await syncPlayRefunds(env.COMMUNITY, fetch, accessToken, PLAY_PACKAGE_NAME);
+    console.log(`play refund sync: ${result.voided} voided, ${result.switchedOff} switched off`);
+  } catch (error) {
+    console.error(`play refund sync failed: ${error instanceof Error ? error.message : 'unknown error'}`);
+  }
 }
 
 async function entitlement(request: Request, env: Env, subject: string): Promise<Response> {
@@ -2612,9 +2632,11 @@ export default {
       );
     }
   },
-  // Daily cron (wrangler.jsonc triggers.crons): 13-month retention for the
-  // anonymous app events.
+  // Daily cron (wrangler.jsonc triggers.crons, 03:17 UTC): 13-month retention
+  // for the anonymous app events, and Play refunds -> Pro off (last 3 days of
+  // voided purchases, idempotent, so a refunded order loses Pro within 24 h).
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(purgeOldHdEvents(env.COMMUNITY));
+    ctx.waitUntil(runPlayRefundSync(env));
   },
 } satisfies ExportedHandler<Env>;
