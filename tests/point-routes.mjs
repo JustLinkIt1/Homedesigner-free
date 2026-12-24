@@ -246,8 +246,24 @@ try {
     check(['invalid_plan', 'bad_layout'].includes(labels[before - 1]) && rows[before - 1].refunded === 1 && rows[before - 1].charged === 0,
       'The unbuildable plan is logged refunded, labelled invalid_plan or bad_layout', labels[before - 1]);
     check(labels.slice(before).join() === 'provider_error,refusal,max_tokens', 'Provider error, refusal and max_tokens get their own labels', labels.slice(before).join());
+    // EXEC 24 Dec 2026: a call the provider refused keeps its status and the data centre that made it, and only such a call.
+    const refusedFrom = async (status, cf) => {
+      claudeReply = () => Response.json({ type: 'error', error: { type: 'permission_error', message: 'secret model text' } }, { status });
+      const asked = planRequest();
+      if (cf) Object.defineProperty(asked, 'cf', { value: cf });
+      const answer = await designPlan(asked, aiEnv, planUser);
+      check(answer.status === 502 && balance(planUser.subject) === 1400, `A ${status} from the provider refunds the plan`);
+      return sql.prepare('SELECT outcome, stop_reason FROM ai_usage ORDER BY id DESC LIMIT 1').get();
+    };
+    const hkg = await refusedFrom(403, { colo: 'HKG', city: 'Kowloon' });
+    check(hkg.outcome === 'unavailable' && hkg.stop_reason === 'provider_403:HKG', 'A refused call is stored as its status and location', hkg.stop_reason);
+    check((await refusedFrom(401)).stop_reason === 'provider_401:unknown', 'No location known: the status alone');
+    check((await refusedFrom(403, { colo: 'secret text' })).stop_reason === 'provider_403:unknown', 'Anything but an airport code is not stored');
+    const others = sql.prepare("SELECT outcome, stop_reason FROM ai_usage WHERE outcome <> 'unavailable'").all();
+    check(others.every((r) => !/^provider_/.test(r.stop_reason ?? '')) && others.find((r) => r.outcome === 'provider_error').stop_reason === null,
+      'Every other row keeps its own stop reason');
     const all = JSON.stringify(sql.prepare('SELECT * FROM ai_usage').all());
-    check(!/secret model text|Your points|bedroom/i.test(all), 'ai_usage holds no customer or model text');
+    check(!/secret|Your points|bedroom|Kowloon/i.test(all), 'ai_usage holds no customer or model text');
     check(labels.every((o) => o === 'ok' || /^[a-z_]+$/.test(o)), 'Every outcome is a fixed slug');
   }
 

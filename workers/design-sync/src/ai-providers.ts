@@ -190,6 +190,21 @@ export function planFailureLabel(error: unknown): PlanFailureLabel {
   return 'other';
 }
 
+/**
+ * For an 'unavailable' failure only: the provider's status and the Cloudflare
+ * location that made the call, as `provider_403:HKG` (EXEC, 24 Dec 2026). 17
+ * calls were refused in two bursts while others went through on the same key;
+ * this shows whether the refusals share a place. Stored in ai_usage.stop_reason,
+ * which is empty when no reply came back. The location is a data centre's airport
+ * code, not the customer's address; anything else is written as `unknown`.
+ */
+export function unavailableDetail(error: unknown, colo: unknown): string | null {
+  if (planFailureLabel(error) !== 'unavailable') return null;
+  const status = ((error as { cause?: { status?: unknown } }).cause)?.status;
+  const place = typeof colo === 'string' && /^[A-Z]{3}$/.test(colo) ? colo : 'unknown';
+  return `provider_${status === 401 || status === 403 ? status : 'other'}:${place}`;
+}
+
 /** One turn of a plain-text conversation (the owner dashboard's Ask box). */
 export interface ClaudeTextTurn { role: 'user' | 'assistant'; text: string }
 

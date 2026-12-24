@@ -19,7 +19,7 @@ import {
   describePlan, planImageBase64, reviewFocus, reviewPrompt, roomLabels, speechLanguage,
   tourPrompt, validVoiceId, validateReview, validateTourScript,
 } from './ai-advisor';
-import { claudeJson, claudeText, elevenLabsSpeech, planFailureLabel, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
+import { claudeJson, claudeText, elevenLabsSpeech, planFailureLabel, unavailableDetail, toBase64, type ClaudeUsage, type PlanFailureLabel } from './ai-providers';
 import {
   MAX_PREVIOUS_PLAN_CHARS, PLAN_MAX_TOKENS, PLAN_SCHEMA, compilePlan, planBrief, planChange, planPrompt,
   sanitizePlan, type PlanSource,
@@ -1748,6 +1748,7 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
   // refunded failure one fixed label (planFailureLabel), never text.
   let usage: ClaudeUsage | null = null;
   let failure: PlanFailureLabel = 'other';
+  let refusedAt: string | null = null;
   const outcome = await runMetered(
     env.COMMUNITY, identity.subject, 'plan_design',
     `plan_design:${identity.subject}:${key}`,
@@ -1759,6 +1760,7 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
         }), brief, !!previous);
       } catch (error) {
         failure = planFailureLabel(error);
+        refusedAt = unavailableDetail(error, request.cf?.colo);
         throw error;
       }
     },
@@ -1772,6 +1774,7 @@ async function designPlan(request: Request, env: Env, identity: AuthIdentity): P
       ops: 0,
       repair: false,
       appVersion,
+      refusedAt,
     });
   }
   if (!outcome.ok) return meteredError(request, outcome);
@@ -1789,7 +1792,11 @@ async function logAiUsage(
   db: D1Database,
   feature: string,
   usage: ClaudeUsage | null,
-  extra: { outcome: string; charged: number; refunded: boolean; ops: number; repair: boolean; appVersion: string | null },
+  extra: {
+    outcome: string; charged: number; refunded: boolean; ops: number; repair: boolean; appVersion: string | null;
+    /** unavailableDetail: only when the provider refused the call, so no reply and no stop reason of its own. */
+    refusedAt?: string | null;
+  },
 ): Promise<void> {
   let costUsd: number | null = null;
   try {
@@ -1811,7 +1818,7 @@ async function logAiUsage(
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     ).bind(
       feature, usage?.inputTokens ?? null, usage?.outputTokens ?? null, usage?.cacheReadTokens ?? null,
-      usage?.cacheWriteTokens ?? null, usage?.stopReason ?? null, costUsd, extra.outcome, extra.charged,
+      usage?.cacheWriteTokens ?? null, usage?.stopReason ?? extra.refusedAt ?? null, costUsd, extra.outcome, extra.charged,
       extra.refunded ? 1 : 0, extra.ops, extra.repair ? 1 : 0, extra.appVersion, Date.now(),
     ).run();
   } catch (error) {
