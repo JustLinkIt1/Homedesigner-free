@@ -196,7 +196,7 @@ const reviewWorst = (4800 * 4 + advisor.REVIEW_MAX_TOKENS * 20) / 1e6;
 const tourWorst = (2600 * 4 + advisor.TOUR_MAX_TOKENS * 20) / 1e6 + (advisor.MAX_TOUR_CHARS / 1000) * 0.04;
 check('designer review price covers its worst case', maxCost('design_review') >= reviewWorst, `${maxCost('design_review')} < ${reviewWorst}`);
 check('voice tour price covers its worst case', maxCost('voice_tour') >= tourWorst, `${maxCost('voice_tour')} < ${tourWorst}`);
-check('price caps assume the model they were computed for', advisor.CLAUDE_MODEL === 'claude-opus-5-5' && advisor.TTS_MODEL === 'eleven_flash_v2_5');
+check('price caps assume the model they were computed for', advisor.CLAUDE_MODEL === 'claude-opus-5-6' && advisor.TTS_MODEL === 'eleven_flash_v2_5');
 
 check('Worker exposes the designer review and voice tour routes',
   workerSource.includes("url.pathname === '/v1/ai/design-review'") && workerSource.includes("url.pathname === '/v1/ai/voice-tour'"));
