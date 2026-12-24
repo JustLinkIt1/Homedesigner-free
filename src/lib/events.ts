@@ -613,9 +613,12 @@ export function trackProBuyTap(from: string): void {
 }
 
 /** Pro first showed `ms` after a completed purchase on `platform`, or (`ms`
- * null) had not shown PRO_SHOWN_NEVER_MS after it. Web, Android and iOS. At
- * most one per app session, whichever comes first (src/lib/proShown.ts). */
+ * null) had not shown PRO_SHOWN_NEVER_MS after it. Web and iOS. At most one
+ * per app session, whichever comes first (src/lib/proShown.ts). The Android app
+ * sends nothing: the event reveals a purchase, and Play's Data safety form does
+ * not list Purchase history yet (EXEC, 24 Dec 2026). */
 export function trackProShownAfterPurchase(platform: ProShownPlatform, ms: number | null): void {
+  if (platform === 'android') return;
   trackEvent('pro_shown_after_purchase', `${platform}:${ms === null ? 'never' : proShownBucket(ms)}`, { once: true });
 }
 

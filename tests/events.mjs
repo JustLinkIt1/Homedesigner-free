@@ -575,11 +575,12 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_shown_after_purchase', '7432');
   trackEvent('pro_shown_after_purchase', 'android:s0-2:lifetime');
   trackEvent('pro_shown_after_purchase');
-  trackProShownAfterPurchase('android', 4200);
+  trackProShownAfterPurchase('android', 4200); // the Android app sends nothing (EXEC, 24 Dec 2026: Data safety)
+  trackProShownAfterPurchase('ios', 4200);
   trackProShownAfterPurchase('web', null);
   for (let i = 0; i < 3; i++) await flush();
   const got = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_shown_after_purchase');
-  check(got.map((e) => e.detail).join() === 'android:s3-5', 'pro_shown_after_purchase: only allowlisted slugs, never a raw time; once per app session');
+  check(got.map((e) => e.detail).join() === 'ios:s3-5', 'pro_shown_after_purchase: only allowlisted slugs, never a raw time; once per app session');
   check(got.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_shown_after_purchase event is only { event, detail }');
   const ev = readFileSync('src/lib/events.ts', 'utf8');
   check(/'pro_buy_tap' \| 'pro_shown_after_purchase';/.test(ev) && /one of seventeen fixed event names/.test(ev), 'seventeen client event names');
@@ -624,17 +625,20 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     check(await run(async (m) => { check(m.proShownPlatform() === 'web', 'node (not native) is the web platform'); startWatch(m, false); clock += 4_000; m.noteProShown(); clock += 200_000; m.noteProShown(); timers.forEach((t) => t.fn()); }) === 'web:s3-5',
       'purchase done, Pro shows 4 s later: web:s3-5, once; the never timer then sends nothing');
     check(timers.length === 1 && timers[0].ms === 120_000, 'one never timer, at 120 s');
-    check(await run(async (m) => { startWatch(m, false, 'android'); clock += 120_000; timers.forEach((t) => t.fn()); m.noteProShown(); }) === 'android:never',
-      'Pro never shown in 120 s: android:never at the timer, and a later flip sends nothing more');
+    check(await run(async (m) => { startWatch(m, false, 'ios'); clock += 120_000; timers.forEach((t) => t.fn()); m.noteProShown(); }) === 'ios:never',
+      'Pro never shown in 120 s: ios:never at the timer, and a later flip sends nothing more');
     check(await run(async (m) => { m.noteProShown(); clock += 1000; m.noteProShown(); }) === '', 'an isPro flip with no completed purchase (startup cache, restore, promo code) sends nothing');
     check(await run(async (m) => { startWatch(m, true, 'ios'); clock += 5_000; m.noteProShown(); }) === 'ios:s0-2', 'Pro already on screen when the purchase reports complete (a resume found it first): s0-2');
     check(await run(async (m) => {
-      startWatch(m, false, 'android'); clock += 1_000; document.visibilityState = 'hidden'; m.noteProShown();
+      startWatch(m, false, 'ios'); clock += 1_000; document.visibilityState = 'hidden'; m.noteProShown();
       clock += 11_000; document.visibilityState = 'visible'; listeners.visibilitychange?.();
-    }) === 'android:s11-30' && !listeners.visibilitychange, 'isPro flipped while the app was in the background: counted when it is back in view (12 s), listener removed');
+    }) === 'ios:s11-30' && !listeners.visibilitychange, 'isPro flipped while the app was in the background: counted when it is back in view (12 s), listener removed');
     check(await run(async (m) => {
-      startWatch(m, false, 'android'); clock += 2_000; m.noteProShown(); startWatch(m, false, 'android'); clock += 50_000; m.noteProShown(); timers.forEach((t) => t.fn());
-    }) === 'android:s0-2', 'a second purchase in the same session sends nothing more');
+      startWatch(m, false, 'ios'); clock += 2_000; m.noteProShown(); startWatch(m, false, 'ios'); clock += 50_000; m.noteProShown(); timers.forEach((t) => t.fn());
+    }) === 'ios:s0-2', 'a second purchase in the same session sends nothing more');
+    check(await run(async (m) => { startWatch(m, false, 'android'); clock += 4_000; m.noteProShown(); }) === ''
+      && await run(async (m) => { startWatch(m, false, 'android'); clock += 120_000; timers.forEach((t) => t.fn()); }) === '',
+    'the Android app sends no pro_shown_after_purchase, shown or never');
   } finally {
     globalThis.setTimeout = realSetTimeout;
     document.visibilityState = 'visible';
