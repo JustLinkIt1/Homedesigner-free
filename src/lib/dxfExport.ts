@@ -223,18 +223,22 @@ export function buildDxf(input: DxfExportInput): string {
       }
       // Each face becomes the stretches between its holes. The faces run
       // between the MITRED corners rather than along the wall axis, so they end
-      // exactly where the end caps do — drawing them on the axis instead left
+      // exactly where the end caps do - drawing them on the axis instead left
       // the caps protruding half a thickness, and the plan measured 10cm over
-      // on a round trip. Holes are placed by fraction, which is how the model
-      // stores them anyway.
-      const face = (side: 1 | -1, f: number): Point => {
-        const from = side === 1 ? SL : SR;
-        const to = side === 1 ? EL : ER;
-        return { x: from.x + (to.x - from.x) * f, y: from.y + (to.y - from.y) * f };
+      // on a round trip. In between, a point sits square across from its place
+      // on the axis: as a fraction of each face, whose lengths differ at a
+      // mitre, the jambs came out slanted and beside the door (25 Dec 2026).
+      const { ux, uy, nx, ny } = axis(wall);
+      const left = Math.sign((SL.x - wall.start.x) * nx + (SL.y - wall.start.y) * ny) || 1;
+      const face = (side: 1 | -1, t: number): Point => {
+        if (t <= 0) return side === 1 ? SL : SR;
+        if (t >= len) return side === 1 ? EL : ER;
+        const off = (side * left * wall.thickness) / 2;
+        return { x: wall.start.x + ux * t + nx * off, y: wall.start.y + uy * t + ny * off };
       };
       for (const [a, b] of faceRuns(len, holes)) {
         for (const side of [1, -1] as const) {
-          w.line(P + LAYERS.wall, face(side, a / len), face(side, b / len));
+          w.line(P + LAYERS.wall, face(side, a), face(side, b));
         }
       }
       // End caps and a jamb across the wall at each side of every hole.
@@ -243,7 +247,7 @@ export function buildDxf(input: DxfExportInput): string {
       for (const h of holes) {
         for (const t of [h.c - h.w / 2, h.c + h.w / 2]) {
           if (t <= 0 || t >= len) continue;
-          w.line(P + LAYERS.wall, face(1, t / len), face(-1, t / len));
+          w.line(P + LAYERS.wall, face(1, t), face(-1, t));
         }
       }
     }
