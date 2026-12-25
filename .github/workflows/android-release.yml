@@ -35,10 +35,12 @@ jobs:
           distribution: temurin
           java-version: 21
 
-      - uses: android-actions/setup-android@v3
-
+      # The machine already has the Android SDK. setup-android@v3 asks for the
+      # package "tools", which Google removed, and fails (25 Dec 2026).
       - name: Install SDK packages
-        run: sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       # Same gates the Pages deploy runs — a red check must not ship.
       - run: npm ci
@@ -69,6 +71,9 @@ jobs:
 
       - name: Build signed bundle
         run: cd android && ./gradlew bundleRelease --no-daemon
+
+      - name: Verify contents
+        run: node scripts/verify-aab.mjs
 
       - name: Verify signer certificate
         run: |
