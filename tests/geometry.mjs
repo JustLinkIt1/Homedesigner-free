@@ -691,6 +691,9 @@ const clLen = (c) => Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
   const ext = (dxf, k) => { const l = dxf.split('\n'); const i = l.indexOf(k); return +l[i + 4]; };
   check('dxf: the extents hold the drawing', ext(plain, '$EXTMIN') <= -610 && ext(plain, '$EXTMAX') >= 10 && ext(plain, '$EXTMIN') < ext(plain, '$EXTMAX'));
 
+  const jambs = ents(plain, 'LINE', 'L00-A-WALL').filter((e) => Math.abs(+e[10] - +e[11]) < 1 && [155, 245].some((x) => near(+e[10], x, 6)));
+  check('dxf: the wall is cut square, right at the door', jambs.length === 2 && jambs.every((e) => near(+e[10], +e[11], 0.01) && (near(+e[10], 155, 0.01) || near(+e[10], 245, 0.01))), JSON.stringify(jambs));
+
   // Wall a runs left to right, so an unflipped door opens UP on screen, hinged left.
   const arc = (o) => { const e = ents(out(o), 'ARC', 'L00-A-DOOR'); return e.map((x) => [+x[10], +x[20], +x[40], +x[50], +x[51]].map(Math.round)); };
   check('dxf: door hinged left, opens up', JSON.stringify(arc({})) === '[[155,0,90,0,90]]', JSON.stringify(arc({})));
