@@ -70,8 +70,8 @@ const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blur
  * English string as the key, English shown where a locale has no entry. */
 export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: string }>> = {
   'projects:new': { title: 'Start a second design', blurb: 'Free keeps one project. Pro keeps every design you start on this device, and you can switch between them any time.' },
-  // Importing a plan starts a second design, so it says the same as New (no new strings).
-  'projects:import': { title: 'Start a second design', blurb: 'Free keeps one project. Pro keeps every design you start on this device, and you can switch between them any time.' },
+  // Importing needs a project of its own: say that the one they have is safe (25 Dec 2026).
+  'projects:import': { title: 'Keep your project, import another plan', blurb: 'Your project stays as it is, and the new plan gets its own. Free keeps one project. Pro keeps them all on this device.' },
   'projects:sample': { title: 'Keep this design and your own', blurb: 'Your change is saved. Free keeps one project. Pro keeps every design, samples included.' },
   'projects:duplicate': { title: 'Duplicate this design', blurb: 'Try a second layout without touching the first. Pro keeps as many copies as you like.' },
   'multiFloor:add': { title: 'Add another floor', blurb: 'Add upper floors or a basement, switch between them, and see the whole home stacked in 3D.' },
@@ -129,6 +129,8 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
 const FREE_LINE = 'Import, 2D and 3D walk-through stay free. Pro adds:';
 /** The same line on the web, where 3D is free for three minutes (lib/free3d.ts). */
 const FREE_LINE_WEB = 'Import and 2D planning stay free. Pro adds:';
+/** On the import wall, which has just stopped an import: no word about import being free. */
+const FREE_LINE_IMPORT = '2D planning stays free. Pro adds:';
 const UNLIMITED_3D = { icon: Box, label: 'Unlimited 3D view and walk-through' };
 /** Headline and blurb when that time is up. */
 const TIME_UP_COPY = {
@@ -309,7 +311,7 @@ export default function ProUpsellModal() {
   const limited3D = free3DLimited();
   const timeUp = limited3D && trigger === '3d_exit';
   const copy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
-  const freeLine = limited3D ? FREE_LINE_WEB : FREE_LINE;
+  const freeLine = trigger === 'projects:import' ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
   const Icon = copy?.icon;
   const buyLabel = needsAccount
     ? t('Sign in with Google')

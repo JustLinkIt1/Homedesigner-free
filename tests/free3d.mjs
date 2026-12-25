@@ -3,7 +3,7 @@
 //
 //   node tests/free3d.mjs
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import ts from 'typescript';
 
 const store = new Map();
@@ -63,4 +63,25 @@ assert.ok(clock.includes('!isPro && free3DLimited()'), 'Pro is never limited');
 assert.ok(clock.includes("openUpsell(null, '3d_exit')"));
 const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
 assert.ok(modal.includes('limited3D ? FREE_LINE_WEB : FREE_LINE'), 'the web wall does not promise free 3D');
+// The import wall has just stopped an import, so it alone gets a line that
+// doesn't call import free, and its own title and text, in every language.
+{
+  const line = modal.match(/const FREE_LINE_IMPORT = '([^']+)';/)[1];
+  assert.ok(!/import/i.test(line), 'the import wall does not say import stays free');
+  assert.ok(modal.includes("trigger === 'projects:import' ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE"),
+    'only the import wall has that line');
+  assert.equal(modal.split('FREE_LINE_IMPORT').length, 3, 'defined once, used once');
+  const [, title, blurb] = modal.match(/'projects:import': \{ title: '([^']+)', blurb: '([^']+)' \}/);
+  assert.ok(modal.includes("'projects:new': { title: 'Start a second design'"), 'the New wall keeps its words');
+  const locales = readdirSync('src/locales').filter((f) => f.endsWith('.ts') && f !== 'index.ts');
+  assert.equal(locales.length, 12);
+  for (const file of locales) {
+    const src = readFileSync(`src/locales/${file}`, 'utf8');
+    for (const key of [title, blurb, line]) {
+      const found = src.split(/\r?\n/).filter((l) => l.startsWith(`  '${key}': '`));
+      assert.equal(found.length, 1, `${file} has "${key}" once`);
+      assert.ok(found[0].split("': '")[1].replace(/',$/, '') !== key, `${file} translates "${key}"`);
+    }
+  }
+}
 console.log('free3d: PASS');
