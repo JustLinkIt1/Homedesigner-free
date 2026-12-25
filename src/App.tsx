@@ -33,6 +33,7 @@ import { useProEntryPrice } from './components/useProEntryPrice';
 import { usePointsStore } from './store/pointsStore';
 import { useAuthStore } from './store/authStore';
 import { requirePro } from './lib/pro';
+import { reloadIfReturnedFromSignIn, resumeCheckout } from './lib/webCheckout';
 import { Toaster, ConfirmHost } from './components/Overlays';
 import UpdateBanner from './components/UpdateBanner';
 import EmailOptinCard from './components/EmailOptinCard';
@@ -519,9 +520,11 @@ export default function App() {
     });
     noteAppOpened();
     // Resolve the Pro entitlement (billing on Android, mock on web).
-    void useProStore.getState().refresh().finally(() => {
-      void useAuthStore.getState().restoreSession();
-    });
+    const sessionRestored = useProStore.getState().refresh()
+      .finally(() => useAuthStore.getState().restoreSession());
+    // Web: a purchase that left for Google's sign-in page carries on here.
+    void resumeCheckout(sessionRestored);
+    window.addEventListener('pageshow', reloadIfReturnedFromSignIn);
     // Mount-once by design: the handler reads live state via refs/getState.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

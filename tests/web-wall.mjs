@@ -26,7 +26,7 @@ writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
 export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans } from '${rootImport}/src/lib/pro.ts';
-export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall } from '${rootImport}/src/lib/webCheckout.ts';
+export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn } from '${rootImport}/src/lib/webCheckout.ts';
 export { flush, trackEvent, PRO_CHECKOUT_STAGES } from '${rootImport}/src/lib/events.ts';
 `);
 
@@ -134,7 +134,7 @@ try {
 }
 const {
   useProStore, useAuthStore, setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue,
-  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, flush, trackEvent, PRO_CHECKOUT_STAGES,
+  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, flush, trackEvent, PRO_CHECKOUT_STAGES,
 } = mod;
 
 let failures = 0;
@@ -327,6 +327,103 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
   await goodSignIn();
   await pro().purchase('yearly');
   check('signed-in path: checkout_open, paid', stagesOf(await drain()) === 'checkout_open,paid' && rc.purchases[0].user === 'google:sub-9');
+}
+
+// ---- The real web sign-in: the page leaves for Google and comes back --------
+// The tests above replace signIn with one that returns. Live it never does.
+{
+  console.log('checkout after the Google redirect');
+  const KEY = 'homedesigner.checkout-resume.v1';
+  const rc = globalThis.__rc;
+  const acct = { subject: 'sub-r', email: null, name: null, imageUrl: null };
+  const pro = () => useProStore.getState();
+  /** Tap Continue; the page is then gone, so signIn never settles. */
+  const leave = async (tap) => {
+    rc.configs.length = 0; rc.purchases.length = 0; rc.owned = false; rc.next = 'pay';
+    store.delete(KEY);
+    setProProvider(new WebRevenueCatProvider());
+    useProStore.setState({ isPro: false, busy: false, plans: [], signedOutPlans: [], pendingPlanID: null, checkoutHandoff: false, upsellOpen: true, upsellFeature: 'multiFloor', upsellTrigger: 'multiFloor:add' });
+    useAuthStore.setState({ account: null, busy: false, purchasesLinked: false, signIn: () => new Promise(() => {}) });
+    void tap();
+    await new Promise((r) => setTimeout(r, 0));
+  };
+  /** The page loads again: fresh stores, the account cached by the callback. */
+  const load = (account) => {
+    setProProvider(new WebRevenueCatProvider());
+    useProStore.setState({ isPro: false, busy: false, plans: [], pendingPlanID: null, checkoutHandoff: false, upsellOpen: false, upsellFeature: null, upsellTrigger: null });
+    useAuthStore.setState({ account, purchasesLinked: false });
+  };
+  const link = async () => {
+    await pro().linkAccount({ appUserID: 'google:sub-r', email: null, displayName: null });
+    useAuthStore.setState({ purchasesLinked: true });
+  };
+  await drain();
+
+  await leave(() => continueWithPlan('yearly'));
+  check('before leaving, the plan and the wall are noted', JSON.parse(store.get(KEY)).planID === 'yearly' && JSON.parse(store.get(KEY)).trigger === 'multiFloor:add');
+  load(acct);
+  let restored; const gate = new Promise((r) => { restored = r; });
+  const run = resumeCheckout(gate);
+  check('back from Google: the sheet is open at once, same wall and plan, and waits',
+    pro().upsellOpen && pro().upsellTrigger === 'multiFloor:add' && pro().pendingPlanID === 'yearly' && pro().checkoutHandoff && rc.purchases.length === 0);
+  await link(); restored(); await run;
+  check('then checkout opens for the chosen plan and the signed-in account, once',
+    rc.purchases.length === 1 && rc.purchases[0].user === 'google:sub-r' && rc.purchases[0].pkg === 'a' && pro().isPro, JSON.stringify(rc.purchases));
+  check('funnel: signin_click, signin_ok, checkout_open, paid', stagesOf(await drain()) === 'signin_click,signin_ok,checkout_open,paid');
+  load(acct);
+  await resumeCheckout(link());
+  check('a reload does not open checkout a second time', rc.purchases.length === 1 && !pro().upsellOpen && !store.has(KEY));
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct); rc.owned = true;
+  await resumeCheckout(link());
+  check('the account already owns Pro: no checkout, sheet closed', rc.purchases.length === 0 && pro().isPro && !pro().upsellOpen);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  await resumeCheckout(Promise.resolve());
+  check('ownership unknown: no blind checkout, the sheet stays', rc.purchases.length === 0 && pro().upsellOpen && !pro().checkoutHandoff);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  await resumeCheckout(link().then(() => pro().closeUpsell()));
+  check('sheet closed while waiting: no checkout', rc.purchases.length === 0 && !pro().upsellOpen);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  await resumeCheckout(Promise.reject(new Error('offline')));
+  check('a failed restore: no checkout, button released', rc.purchases.length === 0 && !pro().checkoutHandoff);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(null);
+  await resumeCheckout(Promise.resolve());
+  check('turned back at Google: the sheet with the plan, no checkout', rc.purchases.length === 0 && pro().upsellOpen && pro().pendingPlanID === 'yearly' && !pro().checkoutHandoff);
+
+  await leave(() => signInFromWall());
+  load(acct);
+  await resumeCheckout(link());
+  check('plain sign-in button: the sheet returns, no checkout without a plan', rc.purchases.length === 0 && pro().upsellOpen);
+
+  await leave(() => continueWithPlan('yearly'));
+  store.set(KEY, JSON.stringify({ ...JSON.parse(store.get(KEY)), at: Date.now() - 11 * 60_000 }));
+  load(acct);
+  await resumeCheckout(link());
+  check('older than 10 minutes: forgotten', rc.purchases.length === 0 && !pro().upsellOpen && !store.has(KEY));
+  store.set(KEY, '{broken');
+  await resumeCheckout(Promise.resolve());
+  check('an unreadable note is ignored', rc.purchases.length === 0 && !pro().upsellOpen);
+
+  let reloads = 0;
+  globalThis.location.reload = () => { reloads++; };
+  useProStore.setState({ checkoutHandoff: true });
+  reloadIfReturnedFromSignIn({ persisted: false });
+  check('a normal page show does not reload', reloads === 0);
+  reloadIfReturnedFromSignIn({ persisted: true });
+  check('Back from Google to a frozen page reloads it', reloads === 1);
+  useProStore.setState({ checkoutHandoff: false });
+  reloadIfReturnedFromSignIn({ persisted: true });
+  check('Back from anywhere else does not', reloads === 1);
+  await drain();
 }
 
 // ---- One plan on sale (live today: Lifetime only) -----------------------------

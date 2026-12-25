@@ -149,7 +149,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       startEmailOptinCheck(cached.subject);
       // Bounded like the rest: this one gates `ready`, and a startup that never
       // becomes ready is the same class of stuck UI.
-      await bounded(Promise.allSettled([linkPurchases(cached), syncAccountData()]), SYNC_TIMEOUT_MS);
+      const settled = await bounded(Promise.allSettled([linkPurchases(cached), syncAccountData()]), SYNC_TIMEOUT_MS);
+      set({ purchasesLinked: settled?.[0].status === 'fulfilled' });
     } catch {
       // Offline startup must not discard a valid cached account or entitlement.
       set({ account: cached });
