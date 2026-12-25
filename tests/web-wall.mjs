@@ -47,6 +47,7 @@ export class Purchases {
   }
   async purchase({ rcPackage }) {
     rc.purchases.push({ user: this.id, pkg: rcPackage.identifier });
+    if (rc.next === 'fail') throw new Error('Checkout could not be opened');
     if (rc.next === 'cancel') throw Object.assign(new Error('The user cancelled the purchase'), { errorCode: 1 });
     return { customerInfo: { entitlements: { active: { Pro: {} } } } };
   }
@@ -452,6 +453,33 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
   await resumeCheckout(new Promise(() => {}));
   globalThis.setTimeout = realTimer;
   check('the account never answers: the buy button is given back', rc.purchases.length === 0 && !pro().checkoutHandoff && pro().upsellOpen);
+
+  // EXEC, 25 Dec: at most one checkout per Continue tap, also after Back.
+  await leave(() => continueWithPlan('yearly'));
+  load(acct); rc.next = 'cancel';
+  await resumeCheckout(link());
+  load(acct);
+  await resumeCheckout(link());
+  load(acct);
+  await resumeCheckout(link());
+  check('checkout closed, then Back and a reload: still the one checkout of that tap', rc.purchases.length === 1 && !pro().upsellOpen);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  let ready; const both = new Promise((r) => { ready = r; });
+  const twice = [resumeCheckout(both), resumeCheckout(both)];
+  await link(); ready(); await Promise.all(twice);
+  check('started twice at once: one checkout', rc.purchases.length === 1);
+
+  // EXEC, 25 Dec: the button works again when checkout fails to open.
+  await leave(() => continueWithPlan('yearly'));
+  load(acct); rc.next = 'fail';
+  await resumeCheckout(link());
+  check('checkout fails to open: the sheet stays and the button is free',
+    rc.purchases.length === 1 && pro().upsellOpen && !pro().busy && !pro().checkoutHandoff && !pro().isPro);
+  rc.next = 'pay';
+  await pro().purchase('yearly');
+  check('and a second tap buys', rc.purchases.length === 2 && pro().isPro);
 
   let reloads = 0;
   globalThis.location.reload = () => { reloads++; };
