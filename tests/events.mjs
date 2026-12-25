@@ -23,7 +23,7 @@ globalThis.localStorage = {
   removeItem: (k) => { store.delete(k); },
 };
 const listeners = {};
-globalThis.document = { visibilityState: 'visible', addEventListener: (n, f) => { listeners[n] = f; } };
+globalThis.document = { visibilityState: 'visible', addEventListener: (n, f) => { listeners[n] = f; }, removeEventListener: (n, f) => { if (listeners[n] === f) delete listeners[n]; } };
 globalThis.window = { setTimeout, clearTimeout, addEventListener: () => {} };
 const sent = [];
 let online = true;
@@ -357,13 +357,77 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   }
   check(billingErrorDetail(coded('9')) === 'billing_error:other' && billingErrorDetail(coded('99')) === 'billing_error:other'
     && billingErrorDetail(coded('-4')) === 'billing_error:other', 'codes Play does not define -> other');
+  // 1.23.11: a network-type failure names its step (connect, query, launch),
+  // read from the plugin's message; from the open sheet, or with no step, the
+  // plain code as before. Never Play's text.
+  {
+    const at = (op, n, debug = 'Network error jane.doe@gmail.com') => coded(String(n), `${op} failed (Play ${n} ${debug})`);
+    for (const n of [12, -1, 2, -3]) {
+      check(billingErrorDetail(at('Store connection', n)) === `billing_error:${n}:connect`, `code ${n} at connect -> billing_error:${n}:connect`);
+      check(billingErrorDetail(at('Product query', n)) === `billing_error:${n}:query`, `code ${n} at the product query -> :query`);
+      check(billingErrorDetail(at('Purchase launch', n)) === `billing_error:${n}:launch`, `code ${n} at launch -> :launch`);
+      check(billingErrorDetail(at('Purchase', n)) === `billing_error:${n}`, `code ${n} from the open sheet stays plain`);
+      check(billingErrorDetail(coded(String(n), 'no plugin step')) === `billing_error:${n}`, `code ${n} without a step stays plain`);
+    }
+    check(billingErrorDetail(coded(12, 'Product query failed (Play 12 x)')) === 'billing_error:12:query', 'a numeric 12 gets its stage too');
+    for (const n of [4, 5, 6, 7, 8, -2, 0]) {
+      check(billingErrorDetail(at('Product query', n)) === `billing_error:${n}`, `code ${n} is not network-type: no stage`);
+    }
+    check(billingErrorDetail(at('Store connection', 3, 'blocked')) === 'billing_error:3:blocked', 'code 3 keeps its reason, not a stage');
+    check(billingErrorDetail(coded('STORE_TIMEOUT', 'Timed out loading the Google Play product.')) === 'billing_error:store_timeout:query',
+      'our own product lookup timeout is the query step');
+    check(billingErrorDetail(coded('PURCHASE_TIMEOUT', 'Purchase launch failed (Play 12 x)')) === 'billing_error:timeout', 'a sheet timeout never gets a stage');
+    for (const c of ['12', '-1', '2', '-3', 'store_timeout']) for (const s of ['connect', 'query', 'launch']) {
+      check(PRO_WALL_ACTIONS.includes(`billing_error:${c}:${s}`), `allowlist has billing_error:${c}:${s}`);
+    }
+  }
+  // 1.23.13: the buy tap repeats a failure before the sheet itself (src/lib/pro.ts
+  // runPlayTries) and marks the error it finally throws with its try count.
+  {
+    const { billingRetryOkDetail } = mod;
+    const at = (op, n, debug = 'Network error jane.doe@gmail.com') => coded(String(n), `${op} failed (Play ${n} ${debug})`);
+    const tried = (err, n) => Object.assign(err, { playTries: n });
+    check(billingErrorDetail(tried(at('Product query', -1), 3)) === 'billing_error:-1:query:t3', 'retry 1.23.13: -1 at the query after 3 tries -> billing_error:-1:query:t3');
+    check(billingErrorDetail(tried(at('Store connection', 12), 2)) === 'billing_error:12:connect:t2', 'retry 1.23.13: 12 at connect after 2 tries -> :connect:t2');
+    check(billingErrorDetail(tried(at('Purchase launch', 2), 3)) === 'billing_error:2:launch:t3', 'retry 1.23.13: 2 at launch -> :launch:t3');
+    check(billingErrorDetail(tried(coded('STORE_TIMEOUT', 'Timed out loading the Google Play product.'), 3)) === 'billing_error:store_timeout:query:t3', 'retry 1.23.13: store_timeout -> :query:t3');
+    check(billingErrorDetail(tried(coded('3', 'Store connection failed (Play 3 )'), 3)) === 'billing_error:3:empty:connect:t3', 'retry 1.23.13: 3 with no message at connect -> 3:empty:connect:t3');
+    check(billingErrorDetail(tried(coded('3', 'Product query failed (Play 3 null)'), 1)) === 'billing_error:3:empty:query:t1', 'retry 1.23.13: 3:empty not repeated (budget) -> :t1');
+    check(billingErrorDetail(tried(at('Store connection', 3, 'User is not signed in'), 2)) === 'billing_error:3:signed_out:t2', 'retry 1.23.13: 3 with a reason keeps the reason and only the count');
+    check(billingErrorDetail(tried(at('Purchase', 12), 2)) === 'billing_error:12:t2', 'retry 1.23.13: 12 from the open sheet on try 2 -> no step, count only');
+    check(billingErrorDetail(tried(at('Product query', 4), 2)) === 'billing_error:4:t2', 'retry 1.23.13: another code after a repeat -> :t2');
+    check(billingErrorDetail(tried(at('Product query', 4), 1)) === 'billing_error:4', 'retry 1.23.13: a first-try failure the tap does not repeat stays as before');
+    check(billingErrorDetail(tried(coded('PURCHASE_TIMEOUT', 'The Play Store did not answer.'), 2)) === 'billing_error:timeout:t2', 'retry 1.23.13: a sheet timeout after a repeat -> timeout:t2');
+    check(billingErrorDetail(tried(coded('USER_CANCELED', 'Purchase cancelled.'), 2)) === null && billingErrorDetail(tried(coded('1', 'x'), 3)) === null, 'retry 1.23.13: a cancel still sends nothing');
+    check(billingErrorDetail(tried(coded('PURCHASE_PENDING', 'Payment is pending'), 2)) === null, 'retry 1.23.13: pending still sends nothing');
+    check(billingErrorDetail(tried(at('Product query', -1), 9)) === 'billing_error:-1:query', 'retry 1.23.13: an impossible count is not sent');
+    check(billingErrorDetail(at('Product query', -1)) === 'billing_error:-1:query', 'retry 1.23.13: without a count (older paths) the detail is unchanged');
+    check(billingRetryOkDetail(at('Product query', -1), 2) === 'billing_retry_ok:-1:query:t2', 'retry 1.23.13: rescue after -1 at the query on try 2');
+    check(billingRetryOkDetail(coded('STORE_TIMEOUT', 'Timed out'), 3) === 'billing_retry_ok:store_timeout:query:t3', 'retry 1.23.13: rescue after a lookup timeout on try 3');
+    check(billingRetryOkDetail(coded('3', 'Store connection failed (Play 3 )'), 2) === 'billing_retry_ok:3:empty:connect:t2', 'retry 1.23.13: rescue after 3:empty');
+    check(billingRetryOkDetail(at('Product query', -1), 1) === null && billingRetryOkDetail(at('Product query', -1), 4) === null
+      && billingRetryOkDetail(at('Purchase', 12), 2) === null && billingRetryOkDetail(at('Product query', 4), 2) === null
+      && billingRetryOkDetail(null, 2) === null, 'retry 1.23.13: no rescue detail for a first try, a sheet failure or a code the tap does not repeat');
+    const samples = [];
+    for (const n of [1, 2, 3]) for (const op of ['Store connection', 'Product query', 'Purchase launch', 'Purchase']) {
+      for (const c of [12, -1, 2, -3, 3, 4, 5, 6, 7, 8, -2, 0]) samples.push(billingErrorDetail(tried(at(op, c, ''), n)), billingRetryOkDetail(at(op, c, ''), n));
+      for (const c of ['STORE_TIMEOUT', 'PURCHASE_TIMEOUT', 'PRODUCT_NOT_FOUND', 'PURCHASE_IN_PROGRESS', 'OFFER_NOT_FOUND', 'PURCHASE_MISSING', 'X']) {
+        samples.push(billingErrorDetail(tried(coded(c, 'x'), n)), billingRetryOkDetail(coded(c, 'x'), n));
+      }
+      samples.push(billingErrorDetail(tried(coded('3', `${op} failed (Play 3 the account is blocked)`), n)));
+    }
+    check(samples.filter(Boolean).every((d) => PRO_WALL_ACTIONS.includes(d)), 'retry 1.23.13: every detail the mappers return for a counted error is allowlisted');
+    check(PRO_WALL_ACTIONS.filter((d) => /:t[123]$/.test(d)).length === 146, 'retry 1.23.13: 146 counted details (54 + 56 + 36)');
+  }
   // Named codes from the plugin and src/lib/pro.ts.
   const named = {
     PURCHASE_IN_PROGRESS: 'in_progress', PRODUCT_NOT_FOUND: 'no_product', PLAN_NOT_SOLD: 'no_product',
     OFFER_NOT_FOUND: 'no_offer', PURCHASE_MISSING: 'no_purchase', PURCHASE_TIMEOUT: 'timeout', STORE_TIMEOUT: 'store_timeout',
   };
   for (const [code, slug] of Object.entries(named)) {
-    check(billingErrorDetail(coded(code, 'some message')) === `billing_error:${slug}`, `${code} -> billing_error:${slug}`);
+    // STORE_TIMEOUT is only our product lookup timing out: the query step (1.23.11).
+    const want = code === 'STORE_TIMEOUT' ? 'billing_error:store_timeout:query' : `billing_error:${slug}`;
+    check(billingErrorDetail(coded(code, 'some message')) === want, `${code} -> ${want}`);
   }
   // Unknown -> other; the message never leaks into the detail.
   check(billingErrorDetail(new Error('productId is required')) === 'billing_error:other', 'an error without a code -> other');
@@ -375,10 +439,15 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(billingErrorDetail(coded('pro_lifetime')) === 'billing_error:other', 'a product-id-like code -> other');
   // Every detail the mapper can return is in the client allowlist, and the allowlist is exact.
   check(PRO_WALL_ACTIONS.join() === ['buy_tap', ...PRO_WALL_FROM.map((f) => `buy_tap:${f}`), 'buy_tap:other', 'billing_error:-3,billing_error:-2,billing_error:-1,billing_error:0,billing_error:2,billing_error:3,billing_error:4,billing_error:5,billing_error:6,billing_error:7,billing_error:8,billing_error:12,billing_error:3:blocked,billing_error:3:api_v3,billing_error:3:store_old,billing_error:3:signed_out,billing_error:3:country,billing_error:3:no_service,billing_error:3:busy,billing_error:3:empty,billing_error:3:other,billing_error:in_progress,billing_error:no_product,billing_error:no_offer,billing_error:no_purchase,billing_error:timeout,billing_error:store_timeout,billing_error:other',
+    ...['12', '-1', '2', '-3', 'store_timeout'].flatMap((c) => ['connect', 'query', 'launch'].map((s) => `billing_error:${c}:${s}`)),
+    ...['12', '-1', '2', '-3', 'store_timeout', '3:empty'].flatMap((c) => ['connect', 'query', 'launch'].flatMap((s) => [1, 2, 3].map((n) => `billing_error:${c}:${s}:t${n}`))),
+    ...['-3', '-2', '-1', '0', '2', '3', '4', '5', '6', '7', '8', '12', '3:blocked', '3:api_v3', '3:store_old', '3:signed_out', '3:country', '3:no_service', '3:busy', '3:empty', '3:other',
+      'in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].flatMap((d) => [`billing_error:${d}:t2`, `billing_error:${d}:t3`]),
+    ...['12', '-1', '2', '-3', 'store_timeout', '3:empty'].flatMap((c) => ['connect', 'query', 'launch'].flatMap((s) => [2, 3].map((n) => `billing_retry_ok:${c}:${s}:t${n}`))),
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
-    ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
-    'pro_wall_action has exactly the 157 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701)');
+    ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other', 'open_play_store'].join(),
+    'pro_wall_action has exactly the 319 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11; try count and rescues since 1.23.13; open_play_store since 1.23.15)');
   check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> covers the same 30 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
@@ -417,7 +486,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_wall_action');
   for (let i = 0; i < 4; i++) await flush(); // 20 per request
   const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
-  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 157 details (slugged to lowercase) and drops anything else');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends every allowlisted detail (slugged to lowercase) and drops anything else');
   check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
   // Web: later and close are sent (EXEC cycle 701); an unknown wall is `other`.
   sent.length = 0;
@@ -453,7 +522,17 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     check(!/purchase_success|purchase_done|paid/.test(ev.slice(ev.indexOf('PRO_WALL_ACTIONS'), ev.indexOf('];', ev.indexOf('PRO_WALL_ACTIONS')))), 'no purchase-success detail on Android (Play Purchase history)');
   }
   const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
-  check(PRO_WALL_ACTIONS.every((d) => server.includes(`'${d.toLowerCase()}'`)) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
+  // The worker builds its 1.23.13 retry details with flatMap, so compare its
+  // real (transpiled) allowlist, not its source text, with the client's.
+  {
+    const ts = (await import('typescript')).default;
+    const wfile = join(dir, 'worker-hd-events.mjs');
+    writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
+    const worker = await import(pathToFileURL(wfile).href);
+    check(PRO_WALL_ACTIONS.every((d) => worker.HD_EVENT_DETAILS.pro_wall_action.has(d.toLowerCase())) && server.includes("'pro_wall_action'"), 'the worker accepts the same pro_wall_action details');
+    check([...worker.HD_EVENT_DETAILS.pro_wall_action].sort().join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).sort().join(),
+      'retry 1.23.13: the worker allows exactly the client pro_wall_action details (a batch with an unknown one is dropped whole)');
+  }
   // Wiring in proStore.purchase: buy_tap after the busy guard and before the provider call; errors mapped.
   const ps = readFileSync('src/store/proStore.ts', 'utf8');
   const body = ps.slice(ps.indexOf('purchase: async (planID, opts = {}) => {'), ps.indexOf('restore: async () => {'));
@@ -466,9 +545,142 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   // A checkout the app reopens by itself after an offline failure (1.22.83) is the same tap, so it is not sent again.
   check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
   // 1.22.85: the provider's onSheet sends sheet:<same wall as buy_tap>, also for a resumed checkout (a real sheet).
-  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*\}\)/.test(body)
+  // 1.23.11: onRetrying (the "Connecting to Google Play…" label) follows it and sends nothing.
+  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*(\/\/[^\n]*\s*)?onRetrying: \(\) => \{ if \(get\(\)\.busy\) set\(\{ connecting: true \}\); \},\s*(\/\/[^\n]*\s*)?onRetryOk: \(retriedAfter, tries\) => \{\s*const rescued = billingRetryOkDetail\(retriedAfter, tries\);\s*if \(rescued\) trackProWallAction\(rescued\);\s*\},\s*(\/\/[^\n]*\s*)*onPurchased: \(\) => notePurchaseFinished\(get\(\)\.isPro\),\s*\}\)/.test(body)
     && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
+  check(body.split('billingErrorDetail(').length === 2 && body.split('billingRetryOkDetail(').length === 2,
+    'retry 1.23.13: one billing_error per failed tap (the provider retries inside one purchase call) and one rescue detail at most');
+}
+// HD 12314: pro_buy_tap, the web Buy / Continue tap on the Pro wall, by wall only.
+{
+  const { PRO_BUY_TAP_DETAILS, PRO_WALL_FROM, trackProBuyTap } = mod;
+  check(PRO_BUY_TAP_DETAILS.join() === [...PRO_WALL_FROM, 'other'].join(), 'pro_buy_tap details are the walls and other');
+  sent.length = 0;
+  trackProBuyTap('projects:new');
+  trackProBuyTap('projects:new');
+  trackProBuyTap('catalog:item');
+  trackProBuyTap('lifetime');
+  trackEvent('pro_buy_tap', 'yearly');
+  trackEvent('pro_buy_tap', 'projects:new:lifetime');
+  trackEvent('pro_buy_tap');
+  for (let i = 0; i < 3; i++) await flush();
+  const taps = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_buy_tap');
+  check(taps.map((e) => e.detail).join() === 'projects:new,projects:new,catalog:item,other', 'pro_buy_tap sends every tap with its wall, an unknown wall as other, and drops a plan or no detail');
+  check(taps.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_buy_tap event is only { event, detail }');
+  const ev = readFileSync('src/lib/events.ts', 'utf8');
+  check(/export function trackProBuyTap\(from: string\): void \{\s*if \(Capacitor\.isNativePlatform\(\)\) return;/.test(ev), 'trackProBuyTap is web only (Android has pro_wall_action buy_tap)');
+  const ts = (await import('typescript')).default;
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  const wfile = join(dir, 'worker-hd-events-buytap.mjs');
+  writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
+  const worker = await import(pathToFileURL(wfile).href);
+  check(worker.HD_EVENT_NAMES.has('pro_buy_tap') && [...worker.HD_EVENT_DETAILS.pro_buy_tap].sort().join() === PRO_BUY_TAP_DETAILS.map((d) => d.toLowerCase()).sort().join(),
+    'the worker allows exactly the client pro_buy_tap details');
+  const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
+  check(modal.includes("const wallFrom = upsellTrigger ?? upsellFeature ?? 'direct';") && modal.split('trackProBuyTap(wallFrom)').length === 3,
+    'the wall sends pro_buy_tap from its two buy buttons, with the wall pro_wall_shown names');
+}
+// HD 12314: pro_shown_after_purchase, seconds from a completed purchase to Pro on screen, bucketed.
+{
+  const { PRO_SHOWN_DETAILS, PRO_SHOWN_PLATFORMS, PRO_SHOWN_BUCKETS, PRO_SHOWN_NEVER_MS, proShownBucket, trackProShownAfterPurchase } = mod;
+  check(PRO_SHOWN_PLATFORMS.join() === 'android,web,ios' && PRO_SHOWN_BUCKETS.join() === 's0-2,s3-5,s6-10,s11-30,s31-120,s120plus,never', 'pro_shown platforms and buckets');
+  check(PRO_SHOWN_DETAILS.length === 21 && PRO_SHOWN_DETAILS.every((d) => /^(android|web|ios):(s0-2|s3-5|s6-10|s11-30|s31-120|s120plus|never)$/.test(d)), 'pro_shown_after_purchase details are the 21 platform:bucket slugs');
+  check(PRO_SHOWN_NEVER_MS === 120_000, 'never after 120 s');
+  const cases = [[0, 's0-2'], [2999, 's0-2'], [3000, 's3-5'], [5999, 's3-5'], [6000, 's6-10'], [10_999, 's6-10'], [11_000, 's11-30'], [30_999, 's11-30'],
+    [31_000, 's31-120'], [120_999, 's31-120'], [121_000, 's120plus'], [3_600_000, 's120plus'], [-5000, 's0-2'], [NaN, 's0-2'], [Infinity, 's0-2']];
+  check(cases.every(([ms, b]) => proShownBucket(ms) === b), 'bucket edges: whole seconds 0-2, 3-5, 6-10, 11-30, 31-120, then 120plus; a negative or broken time is s0-2');
+  check(PRO_SHOWN_DETAILS.every((d) => d === d.toLowerCase()), 'details survive the lowercase slug unchanged');
+  sent.length = 0;
+  trackEvent('pro_shown_after_purchase', 'android:7');
+  trackEvent('pro_shown_after_purchase', '7432');
+  trackEvent('pro_shown_after_purchase', 'android:s0-2:lifetime');
+  trackEvent('pro_shown_after_purchase');
+  trackProShownAfterPurchase('android', 4200); // the Android app sends nothing (EXEC, 24 Dec 2026: Data safety)
+  trackProShownAfterPurchase('ios', 4200);
+  trackProShownAfterPurchase('web', null);
+  for (let i = 0; i < 3; i++) await flush();
+  const got = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_shown_after_purchase');
+  check(got.map((e) => e.detail).join() === 'ios:s3-5', 'pro_shown_after_purchase: only allowlisted slugs, never a raw time; once per app session');
+  check(got.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_shown_after_purchase event is only { event, detail }');
+  const ev = readFileSync('src/lib/events.ts', 'utf8');
+  check(/'pro_buy_tap' \| 'view_exploded' \| 'pro_shown_after_purchase';/.test(ev) && /one of eighteen fixed event names/.test(ev), 'eighteen client event names');
+  check(/trackEvent\('pro_shown_after_purchase', `\$\{platform\}:\$\{ms === null \? 'never' : proShownBucket\(ms\)\}`, \{ once: true \}\);/.test(ev), 'one pro_shown_after_purchase per app session');
+  // The worker copy in this worktree accepts exactly these details.
+  const ts = (await import('typescript')).default;
+  const server = readFileSync('workers/design-sync/src/hd-events.ts', 'utf8');
+  const wfile = join(dir, 'worker-hd-events-shown.mjs');
+  writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
+  const worker = await import(pathToFileURL(wfile).href);
+  check(worker.HD_EVENT_NAMES.size === 18 && worker.HD_EVENT_NAMES.has('pro_shown_after_purchase')
+    && [...worker.HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...PRO_SHOWN_DETAILS].sort().join(), 'the worker allows exactly the client pro_shown_after_purchase details (17 names)');
+
+  // src/lib/proShown.ts, each scenario on a fresh copy (one event per app session).
+  const shownEntry = join(root, '.proshown-entry.tmp.ts');
+  writeFileSync(shownEntry, `export * from '${rootImport}/src/lib/proShown.ts';\nexport { flush } from '${rootImport}/src/lib/events.ts';`);
+  let copies = 0;
+  const fresh = async () => {
+    const o = join(dir, `proshown-${copies++}.mjs`);
+    await build({ entryPoints: [shownEntry], bundle: true, format: 'esm', platform: 'node', outfile: o, logLevel: 'error',
+      define: { 'import.meta.env.VITE_CLOUD_SYNC_URL': '"https://sync.example.test/"', __APP_VERSION__: '"1.23.0"' } });
+    return import(pathToFileURL(o).href);
+  };
+  const realNow = Date.now;
+  const realSetTimeout = globalThis.setTimeout;
+  let clock = 1_000_000;
+  let timers = [];
+  const startWatch = (m, ...args) => {
+    globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+    try { m.notePurchaseFinished(...args); } finally { globalThis.setTimeout = realSetTimeout; }
+  };
+  const run = async (scenario) => {
+    const m = await fresh();
+    timers = [];
+    sent.length = 0;
+    Date.now = () => clock;
+    try { await scenario(m); } finally { Date.now = realNow; }
+    for (let i = 0; i < 3; i++) await m.flush();
+    return sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_shown_after_purchase').map((e) => e.detail).join();
+  };
+  try {
+    check(await run(async (m) => { check(m.proShownPlatform() === 'web', 'node (not native) is the web platform'); startWatch(m, false); clock += 4_000; m.noteProShown(); clock += 200_000; m.noteProShown(); timers.forEach((t) => t.fn()); }) === 'web:s3-5',
+      'purchase done, Pro shows 4 s later: web:s3-5, once; the never timer then sends nothing');
+    check(timers.length === 1 && timers[0].ms === 120_000, 'one never timer, at 120 s');
+    check(await run(async (m) => { startWatch(m, false, 'ios'); clock += 120_000; timers.forEach((t) => t.fn()); m.noteProShown(); }) === 'ios:never',
+      'Pro never shown in 120 s: ios:never at the timer, and a later flip sends nothing more');
+    check(await run(async (m) => { m.noteProShown(); clock += 1000; m.noteProShown(); }) === '', 'an isPro flip with no completed purchase (startup cache, restore, promo code) sends nothing');
+    check(await run(async (m) => { startWatch(m, true, 'ios'); clock += 5_000; m.noteProShown(); }) === 'ios:s0-2', 'Pro already on screen when the purchase reports complete (a resume found it first): s0-2');
+    check(await run(async (m) => {
+      startWatch(m, false, 'ios'); clock += 1_000; document.visibilityState = 'hidden'; m.noteProShown();
+      clock += 11_000; document.visibilityState = 'visible'; listeners.visibilitychange?.();
+    }) === 'ios:s11-30' && !listeners.visibilitychange, 'isPro flipped while the app was in the background: counted when it is back in view (12 s), listener removed');
+    check(await run(async (m) => {
+      startWatch(m, false, 'ios'); clock += 2_000; m.noteProShown(); startWatch(m, false, 'ios'); clock += 50_000; m.noteProShown(); timers.forEach((t) => t.fn());
+    }) === 'ios:s0-2', 'a second purchase in the same session sends nothing more');
+    check(await run(async (m) => { startWatch(m, false, 'android'); clock += 4_000; m.noteProShown(); }) === ''
+      && await run(async (m) => { startWatch(m, false, 'android'); clock += 120_000; timers.forEach((t) => t.fn()); }) === '',
+    'the Android app sends no pro_shown_after_purchase, shown or never');
+  } finally {
+    globalThis.setTimeout = realSetTimeout;
+    document.visibilityState = 'visible';
+    rmSync(shownEntry, { force: true });
+  }
+
+  // Wiring: the store starts the clock when the store reports the purchase, and every isPro flip ends it.
+  const ps = readFileSync('src/store/proStore.ts', 'utf8');
+  const pbody = ps.slice(ps.indexOf('purchase: async (planID, opts = {}) => {'), ps.indexOf('restore: async () => {'));
+  check(/onPurchased: \(\) => notePurchaseFinished\(get\(\)\.isPro\),/.test(pbody), 'proStore.purchase hands the provider onPurchased');
+  check(/if \(ok\) \{\s*(\/\/[^\n]*\s*)*notePurchaseFinished\(get\(\)\.isPro\);\s*(\/\/[^\n]*\s*)*const alreadyKnown = get\(\)\.isPro;\s*set\(\{ isPro: true/.test(pbody), 'a provider that resolved true without onPurchased still starts the clock, before isPro flips');
+  check(/useProStore\.subscribe\(\(state, prev\) => \{\s*if \(state\.isPro && !prev\.isPro\) noteProShown\(\);\s*\}\);/.test(ps), 'every isPro false -> true flip reports Pro shown');
+  check(ps.split('notePurchaseFinished(').length === 3 && ps.split('noteProShown(').length === 2, 'no other start or end');
+  const pro = readFileSync('src/lib/pro.ts', 'utf8');
+  check(pro.split('notePurchased(opts);').length === 6, 'five purchase-complete points call onPurchased: Play (sheet, timeout found it), web (paid), App Store (purchased, timeout found it)');
+  check(/if \(!isCompletedProPurchase\(purchase\)\) return false;\s*notePurchased\(opts\);\s*await this\.verifyOwned\(\[purchase\]\);/.test(pro), 'Play: the clock starts at PURCHASED, before the server check');
+  check(/if \(paid\) \{\s*notePurchased\(opts\);\s*trackProCheckout\('paid'\);/.test(pro), 'web: the clock starts with the paid step');
+  check(/const transaction = result\.transaction;\s*notePurchased\(opts\);\s*await this\.verifyOwned\(\[transaction\]\);/.test(pro), 'App Store: the clock starts at purchased, before the server check');
+  check(/function notePurchased\(opts: ProPurchaseOpts\): void \{\s*try \{ opts\.onPurchased\?\.\(\); \} catch/.test(pro), 'a throwing onPurchased cannot change how the purchase ends');
+  const shownSrc = readFileSync('src/lib/proShown.ts', 'utf8');
+  check(!/localStorage|Preferences|sessionStorage/.test(shownSrc), 'nothing is kept across launches, so a relaunch cannot send it again');
 }
 
 // landing_path on app_first_open (EXEC 21 Dec): the landing page's path only.

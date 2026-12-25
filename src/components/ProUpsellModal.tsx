@@ -50,7 +50,7 @@ const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blur
   pdfExport: {
     icon: FileText,
     title: 'Export print-ready PDFs',
-    blurb: 'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.',
+    blurb: 'Turn your plan into a titled PDF document — ideal for builders and landlords.',
   },
   catalog: {
     icon: Sofa,
@@ -77,7 +77,7 @@ export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: st
   'multiFloor:add': { title: 'Add another floor', blurb: 'Add upper floors or a basement, switch between them, and see the whole home stacked in 3D.' },
   'multiFloor:clone': { title: 'Copy this floor up or down', blurb: 'Start the next storey from this one instead of drawing it again.' },
   'multiFloor:aiPlan': { title: 'Plan a home with more than one floor', blurb: 'With Pro, the AI plan lays out every storey. Your answers so far are saved.' },
-  'pdfExport:pdf': { title: 'Export this plan as a PDF', blurb: 'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.' },
+  'pdfExport:pdf': { title: 'Export this plan as a PDF', blurb: 'A titled, print-ready PDF for builders and landlords. PNG export stays free.' },
   'pdfExport:ifc': { title: 'Export this plan as IFC', blurb: 'Open your plan in BIM software. PNG export stays free.' },
   'pdfExport:dxf': { title: 'Export this plan as DXF', blurb: 'Open your plan in CAD software. PNG export stays free.' },
   'catalog:item': { title: 'Place this piece', blurb: 'It\'s one of the premium 3D models. Pro unlocks every furniture piece and fixture in the catalog.' },
@@ -143,7 +143,7 @@ const TIME_UP_COPY = {
 const shortName = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
 
 export default function ProUpsellModal() {
-  const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
+  const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
   const account = useAuthStore((s) => s.account);
   const authBusy = useAuthStore((s) => s.busy);
   const signIn = useAuthStore((s) => s.signIn);
@@ -244,6 +244,9 @@ export default function ProUpsellModal() {
   // on auth, buying and restoring wait on the Pro store.
   // A signed-out Continue tap stays busy through sign-in AND the checkout that follows.
   const actionBusy = checkoutHandoff || (needsAccount ? authBusy : busy);
+  // Android (1.23.11): the buy tap's first try to reach Google Play failed and
+  // the app is trying again before any sheet; say so instead of a bare spinner.
+  const connectingLabel = actionBusy && connecting ? t('Connecting to Google Play…') : null;
   // Signed-out web shows the real prices before sign-in. They come from the
   // public catalogue and are only ever read; if they cannot load, `shownPlans`
   // stays empty and the wall is today's plain "Sign in with Google" button.
@@ -461,7 +464,7 @@ export default function ProUpsellModal() {
               disabled={actionBusy}
             >
               {actionBusy ? (
-                <span className="spin" />
+                connectingLabel ? <><span className="spin" />{connectingLabel}</> : <span className="spin" />
               ) : (
                 <>
                   <Sparkles className="icon" />
@@ -483,7 +486,7 @@ export default function ProUpsellModal() {
               >
                 {actionBusy ? <span className="spin" /> : <Sparkles className="icon" />}
                 {actionBusy
-                  ? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
+                  ? connectingLabel ?? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
                   : t('Continue with {plan} — {price}').replace('{plan}', t(selectedPlan.label)).replace('{price}', selectedPlan.priceLabel)}
               </button>
               {signedOutWall && (

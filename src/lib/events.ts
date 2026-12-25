@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of seventeen fixed event names with a short slug. What is NEVER used: the
+// and one of eighteen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -11,18 +11,26 @@
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { APP_VERSION } from './appInfo';
 import { initFirst3D } from './first3d';
+import { playFailureStage, playTries } from './playFailure';
 
 export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap' | 'view_exploded';
+  | 'pro_buy_tap' | 'view_exploded' | 'pro_shown_after_purchase';
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
 // once per toggle-on, with how many storeys the project has: `floors:1` to
 // `floors:4`, or `floors:5plus` for five or more (no `+`: the slug below would
 // turn it into `-`). Never the plan or anything the user named.
 export const VIEW_EXPLODED_DETAILS: readonly string[] = ['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus'];
+
+// `pro_shown_after_purchase` (HD 12314): how long after the store reported a
+// completed Pro purchase the app first showed Pro (the isPro flip, with the
+// app in view), as `<platform>:<bucket>`; `<platform>:never` when Pro had not
+// shown 120 s after the purchase and the app was still running. At most once
+// per app session (src/lib/proShown.ts). Never an order id, product, plan,
+// price, amount or any id of the user.
 
 // `pro_buy_tap` (HD 12314, web only): a Buy / Continue tap on the web Pro wall,
 // with the wall it came from (as pro_wall_shown names it; an unknown wall is
@@ -148,6 +156,29 @@ export function playUnavailableReason(message: unknown): PlayUnavailableReason {
   return 'other';
 }
 export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'] as const;
+/** The network-type failures (1.23.11): Play 12 NETWORK_ERROR, -1
+ * SERVICE_DISCONNECTED, 2 SERVICE_UNAVAILABLE, -3 SERVICE_TIMEOUT, and our own
+ * product lookup that timed out. These carry the step they failed at, read by
+ * playFailureStage, so the numbers say whether connecting, the product lookup
+ * or the launch of the sheet failed. Plain billing_error:<code> stays valid
+ * for older apps and for a failure from the open sheet ('purchase' stage). */
+export const PLAY_NETWORK_ERROR_CODES = ['12', '-1', '2', '-3', 'store_timeout'] as const;
+export const PLAY_NETWORK_ERROR_STAGES = ['connect', 'query', 'launch'] as const;
+/** 1.23.13: a buy tap repeats a failure before the Play sheet by itself (up
+ * to 3 tries, src/lib/pro.ts runPlayTries). The failures it repeats, as the
+ * key the event names them by: the network-type codes above, and code 3 with
+ * no message from Play (3:empty). */
+export const PLAY_RETRY_KEYS = [...PLAY_NETWORK_ERROR_CODES, '3:empty'] as const;
+/** The try counts a final billing_error can name: `:t1` to `:t3`. */
+export const PLAY_TRY_COUNTS = [1, 2, 3] as const;
+/** Every billing_error detail without a step: the plain codes, code 3 with its
+ * reason and the named slugs. After a repeated try (t2, t3) any of them can be
+ * the final failure, and then carries the count. */
+const BILLING_ERROR_PLAIN_DETAILS: readonly string[] = [
+  ...PLAY_BILLING_ERROR_CODES.map((code) => `billing_error:${code}`),
+  ...PLAY_UNAVAILABLE_REASONS.map((reason) => `billing_error:3:${reason}`),
+  ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+];
 /** Every value `pro_wall_shown` can carry (ProUpsellModal: trigger ?? feature ??
  * 'direct'): each ProTrigger, each ProFeature and 'direct'. A "Maybe later" tap
  * sends `later:<one of these>` (EXEC cycle 418). tests/events.mjs keeps this in
@@ -163,6 +194,32 @@ export const PRO_WALL_FROM = [
 ] as const;
 /** The only details `pro_buy_tap` may carry: the wall, or `other`. */
 export const PRO_BUY_TAP_DETAILS: readonly string[] = [...PRO_WALL_FROM, 'other'];
+/** `pro_shown_after_purchase` platforms: the Android app (Play), the web app,
+ * the iOS app (App Store). */
+export const PRO_SHOWN_PLATFORMS = ['android', 'web', 'ios'] as const;
+export type ProShownPlatform = (typeof PRO_SHOWN_PLATFORMS)[number];
+/** Seconds from the completed purchase to Pro on screen, in buckets, and
+ * `never` (not within PRO_SHOWN_NEVER_MS). Never the raw number. */
+export const PRO_SHOWN_BUCKETS = ['s0-2', 's3-5', 's6-10', 's11-30', 's31-120', 's120plus', 'never'] as const;
+export type ProShownBucket = (typeof PRO_SHOWN_BUCKETS)[number];
+/** Pro not on screen this long after the purchase: `<platform>:never`. */
+export const PRO_SHOWN_NEVER_MS = 120_000;
+/** The only details `pro_shown_after_purchase` may carry: `<platform>:<bucket>`. */
+export const PRO_SHOWN_DETAILS: readonly string[] = PRO_SHOWN_PLATFORMS.flatMap(
+  (platform) => PRO_SHOWN_BUCKETS.map((bucket) => `${platform}:${bucket}`),
+);
+/** The bucket for `ms` milliseconds (whole seconds, rounded down): 0-2, 3-5,
+ * 6-10, 11-30, 31-120, then more than 120. A negative or broken time (the clock
+ * moved, or Pro was already on screen) counts as 0. */
+export function proShownBucket(ms: number): Exclude<ProShownBucket, 'never'> {
+  const s = Number.isFinite(ms) && ms > 0 ? Math.floor(ms / 1000) : 0;
+  if (s <= 2) return 's0-2';
+  if (s <= 5) return 's3-5';
+  if (s <= 10) return 's6-10';
+  if (s <= 30) return 's11-30';
+  if (s <= 120) return 's31-120';
+  return 's120plus';
+}
 /** The walls that offer the free "Replace my current project" exit (part 59). */
 export const PRO_WALL_REPLACE_FROM = ['projects:new', 'projects:import'] as const;
 export type ProWallReplaceFrom = (typeof PRO_WALL_REPLACE_FROM)[number];
@@ -179,6 +236,18 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // Code 3 with its reason (1.22.86); plain billing_error:3 stays for older apps.
   ...PLAY_UNAVAILABLE_REASONS.map((reason) => `billing_error:3:${reason}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+  // A network-type failure with the step it failed at (1.23.11).
+  ...PLAY_NETWORK_ERROR_CODES.flatMap((code) => PLAY_NETWORK_ERROR_STAGES.map((stage) => `billing_error:${code}:${stage}`)),
+  // 1.23.13: the final failure of a buy tap after the app's own tries, with
+  // the step and the try count (t1-t3) for a failure it repeats...
+  ...PLAY_RETRY_KEYS.flatMap((key) => PLAY_NETWORK_ERROR_STAGES.flatMap((stage) =>
+    PLAY_TRY_COUNTS.map((n) => `billing_error:${key}:${stage}:t${n}`))),
+  // ...and the count alone for any other failure that came after a repeat.
+  ...BILLING_ERROR_PLAIN_DETAILS.flatMap((detail) => [`${detail}:t2`, `${detail}:t3`]),
+  // 1.23.13: a repeated try reached the Play sheet: what it repeated, and on
+  // which try. The same whatever then happened on the sheet.
+  ...PLAY_RETRY_KEYS.flatMap((key) => PLAY_NETWORK_ERROR_STAGES.flatMap((stage) =>
+    [2, 3].map((n) => `billing_retry_ok:${key}:${stage}:t${n}`))),
   ...PRO_WALL_FROM.map((from) => `later:${from}`),
   'later:other',
   // The wall closed without a choice: backdrop or Escape (web close logging, EXEC cycle 701).
@@ -192,6 +261,8 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // outcome: see reachedPlaySheet in src/lib/pro.ts.
   ...PRO_WALL_FROM.map((from) => `sheet:${from}`),
   'sheet:other',
+  // 1.23.15: "Open Play Store" tapped after billing_error:-2 (Play Store too old).
+  'open_play_store',
 ];
 
 /**
@@ -199,10 +270,47 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
  * nothing may be sent: a user cancel (code USER_CANCELED or 1, or a message
  * that says cancel) or a pending payment. Reads the error's `code`; the message
  * is used only for the cancel test and, for code 3 (BILLING_UNAVAILABLE, 1.22.86),
- * to pick one of PLAY_UNAVAILABLE_REASONS on the phone. No text from Play or the
- * product ever leaves the device.
+ * to pick one of PLAY_UNAVAILABLE_REASONS on the phone, and for a network-type
+ * failure (1.23.11) to name the step, one of PLAY_NETWORK_ERROR_STAGES. No text
+ * from Play or the product ever leaves the device.
  */
 export function billingErrorDetail(err: unknown): string | null {
+  const detail = baseBillingErrorDetail(err);
+  // 1.23.13: a buy tap's final failure names its try count (src/lib/pro.ts
+  // runPlayTries); a failure the tap repeats also names its step.
+  const tries = playTries(err);
+  if (detail === null || tries === null || tries > PLAY_TRY_COUNTS.length) return detail;
+  const retried = playRetryKey(err);
+  if (retried) return `billing_error:${retried.key}:${retried.stage}:t${tries}`;
+  return tries >= 2 ? `${detail}:t${tries}` : detail;
+}
+
+/** The `pro_wall_action` detail for a buy tap whose repeated try (the
+ * `tries`-th, 2 or 3) reached the Play sheet after `retriedAfter` failed
+ * (1.23.13): `billing_retry_ok:<key>:<stage>:t<n>`, or null when that error is
+ * not one the tap repeats. Nothing about the sheet's outcome. */
+export function billingRetryOkDetail(retriedAfter: unknown, tries: number): string | null {
+  const retried = playRetryKey(retriedAfter);
+  if (!retried || !Number.isInteger(tries) || tries < 2 || tries > PLAY_TRY_COUNTS.length) return null;
+  return `billing_retry_ok:${retried.key}:${retried.stage}:t${tries}`;
+}
+
+/** The PLAY_RETRY_KEYS key and the step of a failure before the Play sheet
+ * that the buy tap repeats, or null for any other error. Mirrors
+ * isRetryableBeforeSheet in src/lib/pro.ts. */
+function playRetryKey(err: unknown): { key: string; stage: string } | null {
+  const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+  const message = err instanceof Error ? err.message : '';
+  const stage = playFailureStage(err) ?? (code === 'STORE_TIMEOUT' ? 'query' : null);
+  if (!stage || !(PLAY_NETWORK_ERROR_STAGES as readonly string[]).includes(stage)) return null;
+  if (code === 'STORE_TIMEOUT') return { key: 'store_timeout', stage };
+  if ((PLAY_NETWORK_ERROR_CODES as readonly string[]).includes(code)) return { key: code, stage };
+  if (code === '3' && playUnavailableReason(message) === 'empty') return { key: '3:empty', stage };
+  return null;
+}
+
+function baseBillingErrorDetail(err: unknown): string | null {
   const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
   const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
   const message = err instanceof Error ? err.message : '';
@@ -211,10 +319,21 @@ export function billingErrorDetail(err: unknown): string | null {
   if (/^-?\d+$/.test(code)) {
     const n = Number(code);
     if (n === 3) return `billing_error:3:${playUnavailableReason(message)}`;
-    return (PLAY_BILLING_ERROR_CODES as readonly number[]).includes(n) ? `billing_error:${n}` : 'billing_error:other';
+    if (!(PLAY_BILLING_ERROR_CODES as readonly number[]).includes(n)) return 'billing_error:other';
+    return withNetworkStage(`billing_error:${n}`, String(n), err);
   }
   const slug = Object.prototype.hasOwnProperty.call(BILLING_ERROR_SLUG_BY_CODE, code) ? BILLING_ERROR_SLUG_BY_CODE[code] : 'other';
-  return `billing_error:${slug}`;
+  return withNetworkStage(`billing_error:${slug}`, slug, err);
+}
+
+/** `detail` plus `:<stage>` for a network-type failure before the Play sheet;
+ * `detail` alone otherwise. STORE_TIMEOUT is only ever set on the product
+ * lookup before the sheet (src/lib/pro.ts), whose own timeout message names no
+ * plugin step, so it is the 'query' step. */
+function withNetworkStage(detail: string, key: string, err: unknown): string {
+  if (!(PLAY_NETWORK_ERROR_CODES as readonly string[]).includes(key)) return detail;
+  const stage = playFailureStage(err) ?? (key === 'store_timeout' ? 'query' : null);
+  return stage && (PLAY_NETWORK_ERROR_STAGES as readonly string[]).includes(stage) ? `${detail}:${stage}` : detail;
 }
 
 const BASE = (import.meta.env.VITE_CLOUD_SYNC_URL ?? '').replace(/\/$/, '');
@@ -493,6 +612,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'pro_wall_action' && !PRO_WALL_ACTIONS.includes(detail ?? '')) return;
     // And for pro_buy_tap (12314): only the wall slug.
     if (event === 'pro_buy_tap' && !PRO_BUY_TAP_DETAILS.includes(detail ?? '')) return;
+    // And for pro_shown_after_purchase (12314): only <platform>:<bucket>, never a time, order or product.
+    if (event === 'pro_shown_after_purchase' && !PRO_SHOWN_DETAILS.includes(detail ?? '')) return;
     // And for ai_chat_opened: only where the plan chat was opened from.
     if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
     // And for ai_points: only <short|packs_open|pack_tap>:<dialog>.
@@ -553,6 +674,16 @@ export function trackProWallBuyTap(from: string): void {
 export function trackProBuyTap(from: string): void {
   if (Capacitor.isNativePlatform()) return;
   trackEvent('pro_buy_tap', proWallSlug(from));
+}
+
+/** Pro first showed `ms` after a completed purchase on `platform`, or (`ms`
+ * null) had not shown PRO_SHOWN_NEVER_MS after it. Web and iOS. At most one
+ * per app session, whichever comes first (src/lib/proShown.ts). The Android app
+ * sends nothing: the event reveals a purchase, and Play's Data safety form does
+ * not list Purchase history yet (EXEC, 24 Dec 2026). */
+export function trackProShownAfterPurchase(platform: ProShownPlatform, ms: number | null): void {
+  if (platform === 'android') return;
+  trackEvent('pro_shown_after_purchase', `${platform}:${ms === null ? 'never' : proShownBucket(ms)}`, { once: true });
 }
 
 /** The buy tap on the Pro wall `from` reached the Google Play purchase sheet

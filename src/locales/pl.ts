@@ -353,8 +353,8 @@ export const PL: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Dodawaj wyższe piętra i piwnice, przełączaj się między nimi i zobacz cały dom w 3D.',
   'Export print-ready PDFs': 'Eksportuj pliki PDF gotowe do druku',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Zamień plan w zatytułowany dokument PDF — idealny dla wykonawców, właścicieli i pozwoleń.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Zamień plan w zatytułowany dokument PDF — idealny dla wykonawców i właścicieli.',
   'Unlock the full catalog': 'Odblokuj pełny katalog',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Każdy mebel i element wyposażenia, w tym modele 3D premium.',
@@ -388,8 +388,8 @@ export const PL: Record<string, string> = {
     'Z Pro plan AI rozmieści każdą kondygnację. Twoje dotychczasowe odpowiedzi są zapisane.',
   'Export this plan as a PDF':
     'Eksportuj ten plan do PDF',
-  'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.':
-    'PDF z tytułem, gotowy do druku – dla wykonawcy, wynajmującego lub do pozwolenia. Eksport do PNG pozostaje darmowy.',
+  'A titled, print-ready PDF for builders and landlords. PNG export stays free.':
+    'PDF z tytułem, gotowy do druku – dla wykonawcy lub wynajmującego. Eksport do PNG pozostaje darmowy.',
   'Export this plan as DXF':
     'Eksportuj ten plan do DXF',
   'Open your plan in CAD software. PNG export stays free.':
@@ -1328,6 +1328,7 @@ export const PL: Record<string, string> = {
   'Same as fascia': 'Jak deska czołowa',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Jesteś offline. Połącz się z internetem, a płatność Google Play otworzy się sama.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Nie udało się połączyć z Google Play. Sprawdź połączenie i dotknij ponownie. Nie pobrano żadnej opłaty.',
+  'Connecting to Google Play…': 'Łączenie z Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play nie może teraz obsłużyć zakupów na tym urządzeniu. Otwórz Sklep Play, sprawdź, czy jesteś zalogowany i czy sklep jest aktualny, a potem spróbuj ponownie.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Twoja aplikacja Sklep Play jest zbyt stara na ten zakup. Zaktualizuj Sklep Play i spróbuj ponownie.',
   'Pro includes {plans} AI plans': 'Pro zawiera {plans} planów AI',

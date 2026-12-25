@@ -40,11 +40,20 @@ export interface PlayPurchase {
 
 interface PlayBillingPlugin {
   connect(): Promise<{ ready: boolean }>;
-  /** `productType` defaults to a one-time product. */
-  getProduct(options: { productId: string; productType?: PlayProductType }): Promise<{ product: PlayProduct | null }>;
+  /** 1.23.13: drop the current BillingClient and connect a fresh one, so a
+   * service connection that died under a client still reporting "ready" is
+   * replaced. Refused (PURCHASE_IN_PROGRESS) while a purchase call is open.
+   * Plugins before 1.23.13 do not have it (the call rejects). */
+  reconnect(): Promise<{ ready: boolean }>;
+  /** `productType` defaults to a one-time product. `preferCache` (1.23.11):
+   * answer from details the plugin got from Play in the last 30 min, if any,
+   * without a network lookup; plugins before 1.23.11 ignore it. */
+  getProduct(options: { productId: string; productType?: PlayProductType; preferCache?: boolean }): Promise<{ product: PlayProduct | null }>;
   purchase(options: { productId: string; productType?: PlayProductType; obfuscatedAccountId?: string }): Promise<{ purchase: PlayPurchase | null }>;
   getPurchases(): Promise<{ purchases: PlayPurchase[] }>;
   resetPurchaseFlow(): Promise<void>;
+  /** 1.23.15: open the Play Store app. `opened` is false when it can't be. */
+  openPlayStore(): Promise<{ opened: boolean }>;
 }
 
 export const PlayBilling = registerPlugin<PlayBillingPlugin>('PlayBilling');
