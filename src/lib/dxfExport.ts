@@ -20,6 +20,10 @@ import { polygonArea, dist } from './geometry';
  * centrelines — that is how CAD represents a wall, and it means our own
  * importer's centreline pairing and hole detection read this back correctly.
  *
+ * The plan's y points DOWN the screen and a drawing's points up, so the writer
+ * turns every y round (as ifcExport.ts does). Until 25 Dec 2026 it did not, and
+ * every exported plan opened as its mirror image.
+ *
  * The output is ASCII DXF R12. R12 is the most widely readable interchange
  * format there is; every entity here is a LINE, ARC or TEXT, which keeps the
  * file simple enough that nothing can misinterpret it. (DWG proper is a closed
@@ -60,6 +64,7 @@ const storeyPrefix = (index: number) => `L${String(index).padStart(2, '0')}-`;
 /** A DXF group code/value pair. */
 type Pair = [number, string | number];
 
+/** Takes PLAN coordinates (y down) and writes drawing coordinates (y up). */
 class DxfWriter {
   private pairs: Pair[] = [];
   private layers = new Set<string>();
@@ -74,8 +79,8 @@ class DxfWriter {
     if (Math.abs(a.x - b.x) < 1e-6 && Math.abs(a.y - b.y) < 1e-6) return;
     this.pairs.push(
       [0, 'LINE'], [8, this.layer(layer)],
-      [10, a.x], [20, a.y], [30, 0],
-      [11, b.x], [21, b.y], [31, 0],
+      [10, a.x], [20, -a.y], [30, 0],
+      [11, b.x], [21, -b.y], [31, 0],
     );
   }
 
@@ -84,29 +89,35 @@ class DxfWriter {
     if (close && pts.length > 2) this.line(layer, pts[pts.length - 1], pts[0]);
   }
 
-  /** Angles in radians, counter-clockwise from +X, as DXF expects degrees. */
+  /** Angles in radians in the plan's own axes, from a0 up to a1. Turning y round
+   *  reverses them, and DXF wants degrees running counter-clockwise. */
   arc(layer: string, centre: Point, radius: number, a0: number, a1: number) {
     if (!(radius > 0)) return;
     const deg = (r: number) => ((r * 180) / Math.PI + 360) % 360;
     this.pairs.push(
       [0, 'ARC'], [8, this.layer(layer)],
-      [10, centre.x], [20, centre.y], [30, 0],
-      [40, radius], [50, deg(a0)], [51, deg(a1)],
+      [10, centre.x], [20, -centre.y], [30, 0],
+      [40, radius], [50, deg(-a1)], [51, deg(-a0)],
     );
   }
 
   text(layer: string, at: Point, height: number, value: string) {
-    const clean = value.replace(/[\r\n]+/g, ' ').trim();
+    // R12 text is ASCII: anything else goes out as \U+XXXX, which CAD programs
+    // (and our importer) turn back into the letter.
+    const clean = value.replace(/[\r\n]+/g, ' ').trim()
+      .replace(/[^\x20-\x7e]/g, (c) => `\\U+${c.charCodeAt(0).toString(16).toUpperCase().padStart(4, '0')}`);
     if (!clean) return;
     this.pairs.push(
       [0, 'TEXT'], [8, this.layer(layer)],
-      [10, at.x], [20, at.y], [30, 0],
+      [10, at.x], [20, -at.y], [30, 0],
       [40, height], [1, clean], [72, 1], // 72=1 centre-aligned
-      [11, at.x], [21, at.y], [31, 0],
+      [11, at.x], [21, -at.y], [31, 0],
     );
   }
 
-  build(extMin: Point, extMax: Point): string {
+  build(planMin: Point, planMax: Point): string {
+    const extMin = { x: planMin.x, y: -planMax.y };
+    const extMax = { x: planMax.x, y: -planMin.y };
     const out: Pair[] = [];
     const push = (...p: Pair[]) => out.push(...p);
 
@@ -259,22 +270,56 @@ export function buildDxf(input: DxfExportInput): string {
         w.line(layer, at(t1, half), at(t1, -half));
       } else {
         const layer = P + LAYERS.door;
-        if (o.style === 'garage' || o.style === 'shutter') {
-          // Overhead door: the closed curtain across the opening, no swing.
-          w.line(layer, at(t0, 0), at(t1, 0));
-          w.line(layer, at(t0, half), at(t0, -half));
-          w.line(layer, at(t1, half), at(t1, -half));
-          continue;
-        }
-        // Leaf hinged at t0, swinging to the +n side, plus its 90° arc — the
-        // convention every plan uses, and what our importer looks for.
-        const hinge = at(t0, 0);
-        const openLeaf = at(t0, o.width);
-        w.line(layer, hinge, openLeaf);
         w.line(layer, at(t0, half), at(t0, -half));
         w.line(layer, at(t1, half), at(t1, -half));
-        const a0 = Math.atan2(uy, ux);
-        w.arc(layer, hinge, o.width, a0, a0 + Math.PI / 2);
+        // The rest as the 2D editor draws it (Canvas2D): `lx` from the opening's
+        // centre along the wall, `ly` across it, unflipped doors opening to -ly.
+        const sx = o.flipHinge ? -1 : 1;
+        const sy = o.flipSwing ? -1 : 1;
+        const local = (lx: number, ly: number) => at(c + sx * lx, sy * ly);
+        const hw = o.width / 2;
+        /** A leaf hinged at `hinge`, shut towards `shut`, with its 90 degree arc. */
+        const leaf = (hinge: number, shut: number) => {
+          const r = Math.abs(shut - hinge);
+          const h = local(hinge, 0);
+          const open = local(hinge, -r);
+          const closed = local(shut, 0);
+          w.line(layer, h, open);
+          const from = Math.atan2(open.y - h.y, open.x - h.x);
+          const to = Math.atan2(closed.y - h.y, closed.x - h.x);
+          // Whichever of the two is a quarter turn BEFORE the other starts the arc.
+          const ahead = Math.sin(to - from) > 0;
+          const a0 = ahead ? from : to;
+          w.arc(layer, h, r, a0, a0 + Math.PI / 2);
+        };
+        const panel = (x0: number, x1: number, y0: number, y1: number) =>
+          w.polyline(layer, [local(x0, y0), local(x1, y0), local(x1, y1), local(x0, y1)], true);
+        const th = wall.thickness;
+        switch (o.style) {
+          case 'passage':
+          case 'arch':
+            break; // no door in it: the jambs alone
+          case 'garage':
+          case 'shutter':
+            w.line(layer, local(-hw, 0), local(hw, 0)); // the closed curtain
+            break;
+          case 'sliding':
+            panel(-hw, -hw + o.width * 0.55, -th * 0.45, -th * 0.1);
+            panel(-o.width * 0.05, hw, th * 0.1, th * 0.45);
+            break;
+          case 'pocket':
+            panel(-hw - o.width * 0.55, -hw, -th * 0.28, th * 0.28);
+            break;
+          case 'bifold':
+            w.polyline(layer, [local(-hw, 0), local(-hw / 2, -o.width * 0.3), local(0, 0), local(hw / 2, -o.width * 0.3), local(hw, 0)]);
+            break;
+          case 'double':
+            leaf(-hw, 0);
+            leaf(hw, 0);
+            break;
+          default:
+            leaf(-hw, hw);
+        }
       }
     }
 
@@ -287,7 +332,7 @@ export function buildDxf(input: DxfExportInput): string {
       const cy = room.points.reduce((n, p) => n + p.y, 0) / room.points.length;
       const m2 = Math.abs(polygonArea(room.points)) / 10000;
       w.text(P + LAYERS.areaText, { x: cx, y: cy }, 20, room.name);
-      w.text(P + LAYERS.areaText, { x: cx, y: cy - 28 }, 14, `${m2.toFixed(2)} m2`);
+      w.text(P + LAYERS.areaText, { x: cx, y: cy + 28 }, 14, `${m2.toFixed(2)} m2`);
     }
 
     // ---- furniture, as wireframe plan symbols ------------------------------
@@ -328,7 +373,7 @@ export function buildDxf(input: DxfExportInput): string {
       w.line(layer, { x: bx0, y: by0 - off }, { x: bx1, y: by0 - off });
       w.line(layer, { x: bx0, y: by0 }, { x: bx0, y: by0 - off - 20 });
       w.line(layer, { x: bx1, y: by0 }, { x: bx1, y: by0 - off - 20 });
-      w.text(layer, { x: (bx0 + bx1) / 2, y: by0 - off + 12 }, 22, `${((bx1 - bx0) / 100).toFixed(2)} m`);
+      w.text(layer, { x: (bx0 + bx1) / 2, y: by0 - off - 12 }, 22, `${((bx1 - bx0) / 100).toFixed(2)} m`);
       w.line(layer, { x: bx0 - off, y: by0 }, { x: bx0 - off, y: by1 });
       w.line(layer, { x: bx0, y: by0 }, { x: bx0 - off - 20, y: by0 });
       w.line(layer, { x: bx0, y: by1 }, { x: bx0 - off - 20, y: by1 });

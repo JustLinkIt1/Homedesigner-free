@@ -667,6 +667,47 @@ const clLen = (c) => Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
   check('round trip: room detected', detectRooms(rt.walls).length >= 1, `${detectRooms(rt.walls).length}`);
 }
 {
+  // 25 Dec 2026: the export forgot that the plan's y points down, so every
+  // drawing opened mirrored, and a door swung to the wrong side. An L-shaped
+  // home with one door is different from its mirror image.
+  const mk = (id, x1, y1, x2, y2) => ({ id, start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 20, height: 270, color: '#fff' });
+  const walls = [mk('a', 0, 0, 800, 0), mk('b', 800, 0, 800, 300), mk('c', 800, 300, 400, 300), mk('d', 400, 300, 400, 600), mk('e', 400, 600, 0, 600), mk('f', 0, 600, 0, 0)];
+  const out = (o, name = 'Küche') => buildDxf({
+    projectName: 'L', floors: [{ id: 'g', name: 'G', elevation: 0 }],
+    geom: { g: { walls, rooms: [{ id: 'r', name, points: [{ x: 10, y: 10 }, { x: 390, y: 10 }, { x: 390, y: 590 }, { x: 10, y: 590 }], floorMaterial: 'wood_floor', color: '#fff' }], furniture: [], openings: [{ id: 'd', wallId: 'a', type: 'door', offset: 0.25, width: 90, height: 205, sill: 0, ...o }] } },
+  });
+  /** Entities of one type on one layer, as { code: value }. */
+  const ents = (dxf, type, layer) => {
+    const l = dxf.slice(dxf.indexOf('ENTITIES')).split('\n').slice(1); const all = []; let cur;
+    for (let i = 0; i + 1 < l.length; i += 2) { if (l[i] === '0') { cur = { type: l[i + 1] }; all.push(cur); } else if (cur) cur[l[i]] = l[i + 1]; }
+    return all.filter((e) => e.type === type && e[8] === layer);
+  };
+  const plain = out({});
+  const wallY = ents(plain, 'LINE', 'L00-A-WALL').flatMap((e) => [+e[20], +e[21]]);
+  check('dxf: the top of the plan is the top of the drawing', near(Math.max(...wallY), 10) && near(Math.min(...wallY), -610), `${Math.min(...wallY)}..${Math.max(...wallY)}`);
+  // The long wall (800) is at the top: in the drawing it must be at the highest y.
+  const farRight = ents(plain, 'LINE', 'L00-A-WALL').filter((e) => +e[10] > 700 || +e[11] > 700).flatMap((e) => [+e[20], +e[21]]);
+  check('dxf: the L is not mirrored', Math.min(...farRight) > -320, `${Math.min(...farRight)}`);
+  const ext = (dxf, k) => { const l = dxf.split('\n'); const i = l.indexOf(k); return +l[i + 4]; };
+  check('dxf: the extents hold the drawing', ext(plain, '$EXTMIN') <= -610 && ext(plain, '$EXTMAX') >= 10 && ext(plain, '$EXTMIN') < ext(plain, '$EXTMAX'));
+
+  // Wall a runs left to right, so an unflipped door opens UP on screen, hinged left.
+  const arc = (o) => { const e = ents(out(o), 'ARC', 'L00-A-DOOR'); return e.map((x) => [+x[10], +x[20], +x[40], +x[50], +x[51]].map(Math.round)); };
+  check('dxf: door hinged left, opens up', JSON.stringify(arc({})) === '[[155,0,90,0,90]]', JSON.stringify(arc({})));
+  check('dxf: hinge flipped', JSON.stringify(arc({ flipHinge: true })) === '[[245,0,90,90,180]]', JSON.stringify(arc({ flipHinge: true })));
+  check('dxf: swing flipped', JSON.stringify(arc({ flipSwing: true })) === '[[155,0,90,270,0]]' || JSON.stringify(arc({ flipSwing: true })) === '[[155,0,90,270,360]]', JSON.stringify(arc({ flipSwing: true })));
+  check('dxf: both flipped', JSON.stringify(arc({ flipHinge: true, flipSwing: true })) === '[[245,0,90,180,270]]', JSON.stringify(arc({ flipHinge: true, flipSwing: true })));
+  check('dxf: a double door has two leaves of half the width', JSON.stringify(arc({ style: 'double' })) === '[[155,0,45,0,90],[245,0,45,90,180]]', JSON.stringify(arc({ style: 'double' })));
+  for (const style of ['passage', 'arch', 'sliding', 'pocket', 'bifold', 'garage']) check(`dxf: ${style} has no swing`, arc({ style }).length === 0);
+  check('dxf: only ASCII, letters as \\U+', /^[\x00-\x7f]*$/.test(plain) && plain.includes('K\\U+00FCche'));
+
+  // Our own importer reads it back the right way up.
+  const back = importDxf(plain, { wallHeight: 270, wallThickness: 10 }).storeys[0];
+  const top = Math.min(...back.walls.flatMap((x) => [x.start.y, x.end.y]));
+  const wide = (y) => { const xs = back.walls.filter((x) => near(x.start.y, y, 25) && near(x.end.y, y, 25)).flatMap((x) => [x.start.x, x.end.x]); return Math.max(...xs) - Math.min(...xs); };
+  check('round trip: the long wall is still at the top', wide(top) > 700, `${wide(top)}`);
+}
+{
   // Multi-storey: layer prefixes must bring the levels back separately.
   const mk = (id, x1, y1, x2, y2) => ({ id, start:{x:x1,y:y1}, end:{x:x2,y:y2}, thickness: 20, height: 270, color:'#fff' });
   const ring = (p) => [mk(p+'n',0,0,500,0), mk(p+'e',500,0,500,300), mk(p+'s',500,300,0,300), mk(p+'w',0,300,0,0)];
