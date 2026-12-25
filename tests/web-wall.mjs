@@ -429,6 +429,16 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
 
   await leave(() => continueWithPlan('yearly'));
   load(acct);
+  const failing = resumeCheckout((async () => {
+    await new Promise((r) => setTimeout(r, 5));
+    useAuthStore.setState({ account: null }); await pro().unlinkAccount();
+  })());
+  pro().closeUpsell();
+  await failing;
+  check('closed by the visitor before the session check failed: it stays closed', !pro().upsellOpen);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
   let go; const later = new Promise((r) => { go = r; });
   const other = resumeCheckout(later);
   pro().closeUpsell(); pro().openUpsell('catalog', 'catalog:item');
@@ -446,11 +456,12 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
   let reloads = 0;
   globalThis.location.reload = () => { reloads++; };
   await leave(() => signInFromWall());
+  useAuthStore.setState({ busy: true }); // as authStore.signIn leaves it
   reloadIfReturnedFromSignIn({ persisted: false });
   check('a normal page show does not reload', reloads === 0);
   reloadIfReturnedFromSignIn({ persisted: true });
   check('Back from Google to a frozen page reloads it', reloads === 1);
-  store.delete(KEY);
+  useAuthStore.setState({ busy: false });
   reloadIfReturnedFromSignIn({ persisted: true });
   check('Back from anywhere else does not', reloads === 1);
   await drain();

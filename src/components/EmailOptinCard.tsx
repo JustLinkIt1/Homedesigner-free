@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Mail, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { OPTIN_TEXT, WORDING_VERSION } from '../lib/emailConsent';
@@ -62,7 +62,11 @@ function OptinCard() {
 export default function EmailOptinCard() {
   const prompt = useEmailConsentStore((s) => s.emailOptinPrompt);
   // It would lie on top of the Pro sheet of someone who signed in to buy; it waits.
-  const buying = useProStore((s) => s.upsellOpen || s.busy);
-  const show = prompt && !buying;
+  // (After a purchase `upsellOpen` stays set and the sheet hides on isPro.)
+  // Once up, the card stays up, so it is counted and answered once.
+  const buying = useProStore((s) => (s.upsellOpen && !s.isPro) || s.busy);
+  const up = useRef(false);
+  up.current = prompt && (up.current || !buying);
+  const show = up.current;
   return show ? <OptinCard /> : null;
 }

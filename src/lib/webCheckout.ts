@@ -168,11 +168,15 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
   pro.setCheckoutHandoff(true);
   // The price stays on the sheet while the account's own plans load.
   void pro.loadSignedOutPlans();
+  let closedByVisitor = false;
+  const watch = useProStore.subscribe((s) => {
+    if (!s.upsellOpen && useAuthStore.getState().account) closedByVisitor = true;
+  });
   try {
     await ownershipKnown(sessionRestored);
     if (!useAuthStore.getState().account) {
       // Google's session check failed, which signs out and closes the sheet.
-      showSheet();
+      if (!closedByVisitor) showSheet();
       return;
     }
     trackProCheckout('signin_ok');
@@ -183,6 +187,7 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
     if (!note.planID || !useAuthStore.getState().purchasesLinked || !now.upsellOpen || now.pendingPlanID !== note.planID) return;
     await now.purchase(note.planID);
   } finally {
+    watch();
     useProStore.getState().setCheckoutHandoff(false);
   }
 }
@@ -201,6 +206,6 @@ function ownershipKnown(sessionRestored: Promise<unknown>): Promise<void> {
  * come. Load it fresh; the note then reopens the sheet. */
 export function reloadIfReturnedFromSignIn(event: { persisted: boolean }): void {
   if (!event.persisted) return;
-  try { if (!localStorage.getItem(RESUME_KEY)) return; } catch { return; }
+  if (!useAuthStore.getState().busy && !useProStore.getState().checkoutHandoff) return;
   window.location.reload();
 }
