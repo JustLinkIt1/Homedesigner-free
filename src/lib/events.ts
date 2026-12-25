@@ -128,6 +128,18 @@ const BILLING_ERROR_SLUG_BY_CODE: Record<string, string> = {
   PURCHASE_MISSING: 'no_purchase', // plugin: Play said OK but returned no purchase
   PURCHASE_TIMEOUT: 'timeout', // src/lib/pro.ts: the Play sheet never answered
   STORE_TIMEOUT: 'store_timeout', // src/lib/pro.ts: the product lookup before the sheet timed out
+  // iPhone (AppStoreBillingPlugin.swift, code(for:)): all of these were 'other'
+  // until 25 Dec 2026. Only the fixed name goes out, never Apple's text.
+  NETWORK: 'apple_network',
+  NOT_AVAILABLE: 'apple_unavailable', // not sold in this buyer's store
+  NOT_FOUND: 'apple_not_found', // Apple returned no product
+  NOT_ENTITLED: 'apple_not_entitled', // the build may not sell
+  NOT_ALLOWED: 'apple_not_allowed', // purchases switched off on the device
+  UNVERIFIED: 'apple_unverified', // Apple's signature did not check out
+  SYSTEM_ERROR: 'apple_system',
+  STORE_ERROR: 'apple_store', // any other StoreKitError
+  PURCHASE_ERROR: 'apple_rejected', // any other Product.PurchaseError
+  UNKNOWN: 'apple_unknown',
 };
 /** Why Play Billing is unavailable (code 3), as one fixed slug (1.22.86, EXEC cycle 649; the
  * same set as Battle Crew 0.2.81). Play's debug message is read on the phone and NEVER sent.
@@ -156,6 +168,11 @@ export function playUnavailableReason(message: unknown): PlayUnavailableReason {
   return 'other';
 }
 export const BILLING_ERROR_SLUGS = ['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'] as const;
+/** The App Store's own. The iPhone's buy tap does not repeat, so no :t2/:t3. */
+export const APPLE_ERROR_SLUGS = [
+  'apple_network', 'apple_unavailable', 'apple_not_found', 'apple_not_entitled', 'apple_not_allowed',
+  'apple_unverified', 'apple_system', 'apple_store', 'apple_rejected', 'apple_unknown',
+] as const;
 /** The network-type failures (1.23.11): Play 12 NETWORK_ERROR, -1
  * SERVICE_DISCONNECTED, 2 SERVICE_UNAVAILABLE, -3 SERVICE_TIMEOUT, and our own
  * product lookup that timed out. These carry the step they failed at, read by
@@ -236,6 +253,7 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // Code 3 with its reason (1.22.86); plain billing_error:3 stays for older apps.
   ...PLAY_UNAVAILABLE_REASONS.map((reason) => `billing_error:3:${reason}`),
   ...BILLING_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
+  ...APPLE_ERROR_SLUGS.map((slug) => `billing_error:${slug}`),
   // A network-type failure with the step it failed at (1.23.11).
   ...PLAY_NETWORK_ERROR_CODES.flatMap((code) => PLAY_NETWORK_ERROR_STAGES.map((stage) => `billing_error:${code}:${stage}`)),
   // 1.23.13: the final failure of a buy tap after the app's own tries, with
@@ -264,6 +282,16 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // 1.23.15: "Open Play Store" tapped after billing_error:-2 (Play Store too old).
   'open_play_store',
 ];
+
+/** The buyer closed the sheet, which is no error. Apple usually answers
+ * "cancelled", but can also throw it (CANCELLED), with a text in the phone's
+ * own language: until 25 Dec 2026 that was logged as 'other' and shown as an
+ * error message. */
+export function isPurchaseCancel(err: unknown): boolean {
+  const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+  return code === 'USER_CANCELED' || code === 'CANCELLED' || code === '1' || /cancel/i.test(err instanceof Error ? err.message : '');
+}
 
 /**
  * The `pro_wall_action` detail for an error thrown by a purchase, or null when
@@ -314,7 +342,7 @@ function baseBillingErrorDetail(err: unknown): string | null {
   const raw = err !== null && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
   const code = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
   const message = err instanceof Error ? err.message : '';
-  if (code === 'USER_CANCELED' || code === '1' || /cancel/i.test(message)) return null;
+  if (isPurchaseCancel(err)) return null;
   if (code === 'PURCHASE_PENDING') return null;
   if (/^-?\d+$/.test(code)) {
     const n = Number(code);

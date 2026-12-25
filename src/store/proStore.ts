@@ -10,7 +10,7 @@ import {
 } from '../lib/referral';
 import { toast, useConfirm } from '../lib/ui';
 import { t } from '../lib/i18n';
-import { billingErrorDetail, billingRetryOkDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
+import { billingErrorDetail, billingRetryOkDetail, isPurchaseCancel, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 import { PlayBilling } from '../lib/playBilling';
 import { notePurchaseFinished, noteProShown } from '../lib/proShown';
 
@@ -455,7 +455,7 @@ export const useProStore = create<ProState>((set, get) => ({
       const detail = billingErrorDetail(err);
       if (detail) trackProWallAction(detail);
       const msg = err instanceof Error ? err.message : '';
-      if (!/cancel/i.test(msg)) {
+      if (!isPurchaseCancel(err)) {
         // No connection at all: reopen the checkout when it comes back. Not
         // after a resumed attempt, so one tap can open at most two checkouts.
         const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
