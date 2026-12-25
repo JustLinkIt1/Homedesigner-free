@@ -91,6 +91,8 @@ export const toast = {
 interface ConfirmReq {
   title: string;
   message: string;
+  /** Things to do in order, shown as a numbered list under the message (1.23.15). */
+  steps?: string[];
   confirmLabel: string;
   danger: boolean;
   /** A message to read, not a choice: only the confirm button is shown. */

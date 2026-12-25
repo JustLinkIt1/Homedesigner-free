@@ -5775,6 +5775,49 @@ button.brand:hover .brand-name {
   font-size: 14px;
   line-height: 1.55;
 }
+/* Numbered steps under the message (1.23.15: update the Play Store). The panel
+   scrolls if they do not fit a short screen. */
+.modal.confirm.has-steps {
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+}
+/* Phone held sideways: wider and tighter, so the steps fit without scrolling. */
+@media (max-height: 480px) {
+  .modal.confirm.has-steps {
+    width: 540px;
+    padding: 18px 22px;
+  }
+}
+.confirm.has-steps > * {
+  flex-shrink: 0;
+}
+.confirm.has-steps p {
+  margin-bottom: 12px;
+}
+/* Button labels stay on one line at 360 px; narrower still, the buttons wrap. */
+@media (max-width: 400px) {
+  .confirm.has-steps .confirm-foot {
+    flex-wrap: wrap;
+  }
+  .confirm.has-steps .btn {
+    padding: 0 12px;
+    white-space: nowrap;
+  }
+}
+.confirm-steps {
+  margin: 0 0 20px;
+  padding-left: 22px;
+  color: var(--text);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.confirm-steps li + li {
+  margin-top: 6px;
+}
+.confirm-steps li::marker {
+  color: var(--text-2);
+  font-weight: 700;
+}
 .confirm-foot {
   display: flex;
   justify-content: flex-end;

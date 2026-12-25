@@ -145,7 +145,13 @@ function askToUpdatePlayStore(): void {
   void useConfirm.getState()
     .ask({
       title: t('Update the Play Store to buy Pro'),
-      message: t('Your Play Store app is probably too old for this purchase. In the Play Store, tap your profile picture, then Settings, About and Update Play Store. Then come back and try again. You were not charged.'),
+      message: t('Your Play Store app is probably too old for this purchase. You were not charged.'),
+      // The menu words are the ones Google Play shows, in each language.
+      steps: [
+        t('Open the Play Store and tap your profile picture at the top right.'),
+        t('Tap Settings → About → Update Play Store.'),
+        t('Once it has updated, come back here and try again.'),
+      ],
       confirmLabel: t('Open Play Store'),
       danger: false,
     })
@@ -155,7 +161,7 @@ function askToUpdatePlayStore(): void {
       const { opened } = await PlayBilling.openPlayStore();
       if (!opened) throw new Error('not opened');
     })
-    .catch(() => toast.error(t('Couldn’t open the Play Store. Open it from your home screen.')));
+    .catch(() => toast.error(t('Couldn’t open the Play Store. Please open it yourself.')));
 }
 
 /**
