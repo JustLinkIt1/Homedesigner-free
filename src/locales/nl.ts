@@ -1011,7 +1011,7 @@ export const NL: Record<string, string> = {
   'Your 3 free minutes in 3D are up. Your plan is saved, and 2D stays free.': 'Je 3 gratis minuten in 3D zijn om. Je plan is opgeslagen en 2D blijft gratis.',
   'Import and 2D planning stay free. Pro adds:': 'Import en 2D-ontwerp blijven gratis. Pro geeft:',
   'Keep your project, import another plan': 'Houd je project, importeer nog een plan',
-  'Your project stays as it is, and the new plan gets its own. Free keeps one project. Pro keeps them all on this device.': 'Je project blijft zoals het is en het nieuwe plan krijgt een eigen project. Gratis bewaar je één project, met Pro allemaal op dit apparaat.',
+  'Your project stays as it is, and the new plan gets its own. Free keeps one project. Pro keeps them all on this device.': 'Het nieuwe plan wordt een eigen project. Gratis bewaar je er één, met Pro alle.',
   '2D planning stays free. Pro adds:': '2D-ontwerp blijft gratis. Pro geeft:',
   'Unlimited 3D view and walk-through': 'Onbeperkt 3D-weergave en rondlopen',
   'Free 3D: {time} left': 'Gratis 3D: nog {time}',

@@ -1076,7 +1076,7 @@ export const PT: Record<string, string> = {
   'Your 3 free minutes in 3D are up. Your plan is saved, and 2D stays free.': 'Seus 3 minutos grátis em 3D acabaram. Sua planta está salva e o 2D continua grátis.',
   'Import and 2D planning stay free. Pro adds:': 'Importar e planejar em 2D continuam grátis. Com Pro:',
   'Keep your project, import another plan': 'Guarde seu projeto e importe outra planta',
-  'Your project stays as it is, and the new plan gets its own. Free keeps one project. Pro keeps them all on this device.': 'Seu projeto fica como está, e a nova planta ganha o próprio projeto. A versão grátis guarda um projeto. O Pro guarda todos neste dispositivo.',
+  'Your project stays as it is, and the new plan gets its own. Free keeps one project. Pro keeps them all on this device.': 'A nova planta vai para outro projeto. Grátis guarda um; o Pro guarda todos.',
   '2D planning stays free. Pro adds:': 'Planejar em 2D continua grátis. Com Pro:',
   'Unlimited 3D view and walk-through': 'Visão 3D e passeio sem limite',
   'Free 3D: {time} left': '3D grátis: restam {time}',
