@@ -386,7 +386,9 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
 
   await leave(() => continueWithPlan('yearly'));
   load(acct);
-  await resumeCheckout(link().then(() => pro().closeUpsell()));
+  let known; const closing = resumeCheckout(new Promise((r) => { known = r; }));
+  pro().closeUpsell();
+  await link(); known(); await closing;
   check('sheet closed while waiting: no checkout', rc.purchases.length === 0 && !pro().upsellOpen);
 
   await leave(() => continueWithPlan('yearly'));
@@ -413,14 +415,42 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
   await resumeCheckout(Promise.resolve());
   check('an unreadable note is ignored', rc.purchases.length === 0 && !pro().upsellOpen);
 
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  const never = resumeCheckout(new Promise(() => {}));
+  await link(); await never;
+  check('project sync still running: checkout does not wait for it', rc.purchases.length === 1);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  await resumeCheckout((async () => { useAuthStore.setState({ account: null }); await pro().unlinkAccount(); })());
+  check('Google\'s session check failed: the sheet comes back signed out, no checkout',
+    rc.purchases.length === 0 && pro().upsellOpen && pro().pendingPlanID === 'yearly' && !pro().checkoutHandoff);
+
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  let go; const later = new Promise((r) => { go = r; });
+  const other = resumeCheckout(later);
+  pro().closeUpsell(); pro().openUpsell('catalog', 'catalog:item');
+  await link(); go(); await other;
+  check('another Pro sheet opened meanwhile: no checkout', rc.purchases.length === 0 && pro().upsellOpen);
+
+  const realTimer = globalThis.setTimeout;
+  await leave(() => continueWithPlan('yearly'));
+  load(acct);
+  globalThis.setTimeout = (fn, ms, ...a) => realTimer(fn, ms === 30_000 ? 5 : ms, ...a);
+  await resumeCheckout(new Promise(() => {}));
+  globalThis.setTimeout = realTimer;
+  check('the account never answers: the buy button is given back', rc.purchases.length === 0 && !pro().checkoutHandoff && pro().upsellOpen);
+
   let reloads = 0;
   globalThis.location.reload = () => { reloads++; };
-  useProStore.setState({ checkoutHandoff: true });
+  await leave(() => signInFromWall());
   reloadIfReturnedFromSignIn({ persisted: false });
   check('a normal page show does not reload', reloads === 0);
   reloadIfReturnedFromSignIn({ persisted: true });
   check('Back from Google to a frozen page reloads it', reloads === 1);
-  useProStore.setState({ checkoutHandoff: false });
+  store.delete(KEY);
   reloadIfReturnedFromSignIn({ persisted: true });
   check('Back from anywhere else does not', reloads === 1);
   await drain();

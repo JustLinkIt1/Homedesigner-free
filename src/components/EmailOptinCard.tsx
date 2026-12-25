@@ -3,6 +3,7 @@ import { Mail, X } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { OPTIN_TEXT, WORDING_VERSION } from '../lib/emailConsent';
 import { useEmailConsentStore } from '../store/emailConsentStore';
+import { useProStore } from '../store/proStore';
 
 /**
  * The once-per-account product-email question, raised after Google sign-in.
@@ -59,6 +60,9 @@ function OptinCard() {
 }
 
 export default function EmailOptinCard() {
-  const show = useEmailConsentStore((s) => s.emailOptinPrompt);
+  const prompt = useEmailConsentStore((s) => s.emailOptinPrompt);
+  // It would lie on top of the Pro sheet of someone who signed in to buy; it waits.
+  const buying = useProStore((s) => s.upsellOpen || s.busy);
+  const show = prompt && !buying;
   return show ? <OptinCard /> : null;
 }

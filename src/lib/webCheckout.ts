@@ -22,6 +22,8 @@ import type { ProFeature, ProPlan, ProPlanID, ProTrigger } from './pro';
  */
 const RESUME_KEY = 'homedesigner.checkout-resume.v1';
 const RESUME_MAX_AGE_MS = 10 * 60_000;
+/** Longest wait for the account before the buy button is given back. */
+const RESUME_WAIT_MS = 30_000;
 const PLAN_IDS: readonly ProPlanID[] = ['monthly', 'yearly', 'lifetime'];
 
 interface CheckoutNote {
@@ -145,9 +147,10 @@ export async function signInFromWall(): Promise<void> {
 
 /**
  * App start: carry on a purchase that left for Google's sign-in page. The sheet
- * is back at once, for the same wall and plan; `sessionRestored` settles when
- * the account and what it owns are known, and only then does checkout open. The
- * same rules as `continueWithPlan`: no checkout for an account that owns Pro,
+ * is back at once, for the same wall and plan, and checkout opens as soon as it
+ * is known what the account owns (`purchasesLinked`; project sync may still be
+ * running). `sessionRestored` settles when that can no longer happen. The same
+ * rules as `continueWithPlan`: no checkout for an account that owns Pro,
  * when ownership is unknown, or once the visitor has closed the sheet. Someone
  * who turned back at Google gets the sheet and nothing else. Never throws.
  */
@@ -156,27 +159,48 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
   const note = takeCheckoutNote();
   if (!note || useProStore.getState().isPro) return;
   const pro = useProStore.getState();
-  pro.openUpsell(note.feature, note.trigger);
-  if (note.planID) pro.setPendingPlan(note.planID);
+  const showSheet = () => {
+    pro.openUpsell(note.feature, note.trigger);
+    pro.setPendingPlan(note.planID);
+  };
+  showSheet();
   if (!useAuthStore.getState().account) return;
   pro.setCheckoutHandoff(true);
+  // The price stays on the sheet while the account's own plans load.
+  void pro.loadSignedOutPlans();
   try {
-    await sessionRestored.catch(() => {});
-    if (!useAuthStore.getState().account) return;
+    await ownershipKnown(sessionRestored);
+    if (!useAuthStore.getState().account) {
+      // Google's session check failed, which signs out and closes the sheet.
+      showSheet();
+      return;
+    }
     trackProCheckout('signin_ok');
     const now = useProStore.getState();
     if (now.isPro) { now.closeUpsell(); return; }
-    if (!note.planID || !useAuthStore.getState().purchasesLinked || !now.upsellOpen) return;
+    // Closing the sheet clears the plan, so another Pro sheet opened since then
+    // is not taken for this one.
+    if (!note.planID || !useAuthStore.getState().purchasesLinked || !now.upsellOpen || now.pendingPlanID !== note.planID) return;
     await now.purchase(note.planID);
   } finally {
     useProStore.getState().setCheckoutHandoff(false);
   }
 }
 
+function ownershipKnown(sessionRestored: Promise<unknown>): Promise<void> {
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); stop(); resolve(); };
+    const timer = setTimeout(done, RESUME_WAIT_MS);
+    const stop = useAuthStore.subscribe((s) => { if (s.purchasesLinked) done(); });
+    sessionRestored.then(done, done);
+  });
+}
+
 /** The browser's Back button can bring this page back frozen as it was when it
  * left for Google, its buy button still waiting for an answer that will never
  * come. Load it fresh; the note then reopens the sheet. */
 export function reloadIfReturnedFromSignIn(event: { persisted: boolean }): void {
-  if (!event.persisted || !useProStore.getState().checkoutHandoff) return;
+  if (!event.persisted) return;
+  try { if (!localStorage.getItem(RESUME_KEY)) return; } catch { return; }
   window.location.reload();
 }
