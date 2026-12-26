@@ -311,12 +311,17 @@ export default function ImportDialog({ onClose, returned }: {
     };
     input.addEventListener('cancel', none);
     document.addEventListener('visibilitychange', front);
+    // The app's own word for it (Capacitor), for web views that report neither.
+    document.addEventListener('pause', away);
+    document.addEventListener('resume', front);
     window.addEventListener('blur', away);
     window.addEventListener('focus', front);
     waiting.current = () => {
       window.clearTimeout(timer);
       input.removeEventListener('cancel', none);
       document.removeEventListener('visibilitychange', front);
+      document.removeEventListener('pause', away);
+      document.removeEventListener('resume', front);
       window.removeEventListener('blur', away);
       window.removeEventListener('focus', front);
     };
