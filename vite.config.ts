@@ -59,7 +59,7 @@ export default defineConfig({
     // and reloaded the page ("optimized dependencies changed. reloading"), which failed the
     // smoke's catalog 3D preview check on cold runs of 1.22.62 and 1.22.63 alike (EXEC cycle 524).
     include: [
-      'pdfjs-dist',
+      'pdfjs-dist/legacy/build/pdf.mjs',
       '@react-three/fiber',
       '@react-three/drei',
       '@react-three/postprocessing',
