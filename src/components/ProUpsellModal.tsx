@@ -206,7 +206,7 @@ export default function ProUpsellModal() {
       choice = await choiceDialog(
         name ? t('Delete "{name}"?').replace('{name}', name) : t('Delete my project?'),
         name ? t('This deletes "{name}". It can\'t be undone.').replace('{name}', name) : t('This deletes your project. It can\'t be undone.'),
-        { confirmLabel: t('Delete and start new'), altLabel: t('Open it to save a picture first'), danger: true },
+        { confirmLabel: t('Delete and start new'), altLabel: replace.openFirst ? t('Open it to save a picture first') : undefined, danger: true },
       );
     } finally {
       confirmingReplace.current = false;

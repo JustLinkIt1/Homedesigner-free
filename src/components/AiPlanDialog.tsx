@@ -280,6 +280,9 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
       if (isPro || (isLockedPlan(projects.getActiveId()) && !drawingNeedsPro())) {
         // Pro keeps every project: the plan opens as a new one. (Or the one there is locked, lib/keepPlan.ts.)
         projects.createProject(plan.title);
+      } else if (isLockedPlan(projects.getActiveId())) {
+        requirePro('projects', 'projects:new'); // a locked plan is never written over
+        return;
       } else {
         // A free account has one project. Never overwrite it without asking.
         onClose();

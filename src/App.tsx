@@ -378,6 +378,9 @@ export default function App() {
       } else if (hasWork) {
         if (pro || (isLockedPlan(active) && !drawingNeedsPro())) {
           projects.createProject(blueprint.title);
+        } else if (isLockedPlan(active)) {
+          requirePro('projects', 'projects:new'); // a locked plan is never written over
+          return;
         } else {
           // A free account has one project. Never overwrite it without asking.
           const ok = await confirmDialog(

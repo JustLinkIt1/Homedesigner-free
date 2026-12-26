@@ -180,7 +180,7 @@ export function confirmDialog(
 export function choiceDialog(
   title: string,
   message: string,
-  opts: { confirmLabel: string; altLabel: string; danger?: boolean },
+  opts: { confirmLabel: string; altLabel?: string; danger?: boolean },
 ): Promise<'confirm' | 'alt' | 'cancel'> {
   return useConfirm.getState().ask({
     title,

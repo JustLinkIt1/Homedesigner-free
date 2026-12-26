@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { drawingNeedsPro, mayOpenProject, useHeldPlans, useHeldState } from '../lib/keepPlan';
+import { drawingNeedsPro, isLockedPlan, mayOpenProject, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -166,7 +166,7 @@ export default function ProjectsScreen({
     };
     // 1.23.10: the confirm's "Open it to save a picture first". Deletes nothing:
     // the project opens as it is, where the free PNG/SVG export is.
-    exit.openFirst = () => openProject(id);
+    if (!isLockedPlan(id)) exit.openFirst = () => openProject(id);
     return exit;
   };
 

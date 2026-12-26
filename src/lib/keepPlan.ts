@@ -211,7 +211,7 @@ function askSoon(id: string): void {
     // Not in the editor any more: opening the plan again starts this again.
     if (!document.querySelector('.stage-wrap')) return;
     // A wall being drawn, or another window in front: a little later.
-    const busy = useDraw.getState().active || useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]');
+    const busy = useDraw.getState().active || useDraw.getState().calibrating || useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]');
     if (busy) { askSoon(id); return; }
     if (!change((held) => (held[id] ? { ...held, [id]: { ...held[id], asked: true } } : held))) return;
     openKeepWall(KEEP_PLAN_MODE === 'shown' ? 'keepPlan:shown' : 'keepPlan:edits');

@@ -156,6 +156,8 @@ try {
     check('a newer empty copy from another device does not replace it', m.projects.readProject(id).walls.length === 2);
     m.projects.applyCloudState({ projects: [], tombstones: [{ id, updatedAt: now + DAY }] });
     check('nor does deleting that copy there delete it', m.projects.readProject(id)?.walls.length === 2 && !!m.held());
+    now += 5000; m.edit(1); await m.save();
+    check('and it can still be saved', m.projects.readProject(id).furniture.length === 1);
     now += 2 * DAY; m.useProStore.setState({ isPro: true });
     check('Pro: it becomes the newest copy', m.projects.getCloudState().projects[0]?.updatedAt === now && m.projects.getCloudState().projects[0].snapshot.walls.length === 2);
     m.useAuthStore.setState({ account: null }); m.useProStore.setState({ isPro: false }); m.fresh();
