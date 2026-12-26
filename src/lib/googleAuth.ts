@@ -1,6 +1,7 @@
 import { SocialLogin } from '@capgo/capacitor-social-login';
 import { Capacitor } from '@capacitor/core';
 import { accountsAvailable } from './platform';
+import { randomUuid } from './randomUuid';
 
 export interface GoogleAccount {
   /** Stable Google OpenID subject. Never use the mutable email as identity. */
@@ -18,6 +19,7 @@ const GOOGLE_OAUTH_PENDING_KEY = 'social_login_oauth_pending';
 const GOOGLE_PROVIDER_STATE_KEY = 'capgo_social_login_google_state';
 const GOOGLE_ACCOUNT_CACHE_KEY = 'homedesigner.google-account.v1';
 const GOOGLE_REDIRECT_RETURN_KEY = 'homedesigner.google-redirect-return.v1';
+const GOOGLE_NO_ACCOUNT_KEY = 'homedesigner.google-no-account.v1';
 
 let initializePromise: Promise<void> | null = null;
 let currentIdToken: string | null = null;
@@ -94,6 +96,40 @@ export function isGoogleSignInConfigured(): boolean {
   return GOOGLE_WEB_CLIENT_ID.endsWith('.apps.googleusercontent.com');
 }
 
+/** Why someone is back from Google without an account. One of three fixed words:
+ * they turned back, Google reported an error, or its answer did not pass our
+ * checks. Never Google's own text, nor anything about the account. */
+export type NoAccountReason = 'turned_back' | 'google_error' | 'not_valid';
+
+function noteNoAccount(reason: NoAccountReason): void {
+  try { sessionStorage.setItem(GOOGLE_NO_ACCOUNT_KEY, reason); } catch { /* storage blocked: not measured */ }
+}
+
+/** The reason noted for the last trip to Google, once. Null: Google sent no
+ * answer at all, as when the visitor used the browser's Back button. */
+export function takeNoAccountReason(): NoAccountReason | null {
+  try {
+    const reason = sessionStorage.getItem(GOOGLE_NO_ACCOUNT_KEY);
+    sessionStorage.removeItem(GOOGLE_NO_ACCOUNT_KEY);
+    return reason === 'turned_back' || reason === 'google_error' || reason === 'not_valid' ? reason : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Page start: finish a sign-in that Google has just sent back here, and note
+ * why when it brought no account. True when this page has nothing more to do. */
+export function finishStrandedGooglePopup(): boolean {
+  if (Capacitor.isNativePlatform()) return false;
+  // Read first: finishing replaces the address.
+  const answer = new URLSearchParams(window.location.hash.slice(1));
+  const finished = finishGoogleCallback();
+  const error = answer.get('error');
+  if (error) noteNoAccount(error === 'access_denied' ? 'turned_back' : 'google_error');
+  else if (answer.has('id_token') && !finished) noteNoAccount('not_valid');
+  return finished;
+}
+
 /**
  * Finishes a Google popup callback that the web plugin cannot recognise.
  *
@@ -103,7 +139,7 @@ export function isGoogleSignInConfigured(): boolean {
  * verified response over the same nonce-scoped channel the plugin already
  * listens to. Native login is unaffected.
  */
-export function finishStrandedGooglePopup(): boolean {
+function finishGoogleCallback(): boolean {
   if (
     Capacitor.isNativePlatform() ||
     (!window.location.hash.includes('id_token=') && !window.location.hash.includes('error='))
@@ -277,7 +313,7 @@ export function finishStrandedGooglePopup(): boolean {
 }
 
 function startGooglePageRedirect(): Promise<GoogleAccount> {
-  const nonce = crypto.randomUUID().replace(/-/g, '');
+  const nonce = randomUuid().replace(/-/g, '');
   const returnTo = `${window.location.pathname}${window.location.search}`;
   localStorage.setItem(GOOGLE_OAUTH_PENDING_KEY, JSON.stringify({
     provider: 'google',
@@ -286,6 +322,7 @@ function startGooglePageRedirect(): Promise<GoogleAccount> {
     returnTo,
   }));
   sessionStorage.setItem(GOOGLE_REDIRECT_RETURN_KEY, returnTo);
+  takeNoAccountReason(); // the last trip's, if any
   const params = new URLSearchParams({
     client_id: GOOGLE_WEB_CLIENT_ID,
     redirect_uri: GOOGLE_REDIRECT_URL,
