@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Ruler, UploadCloud, Wand2, SlidersHorizontal, Minus, Plus, ScanLine } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../store/designStore';
-import { isEmptyDesign } from '../lib/projects';
+import { getActiveId, isEmptyDesign } from '../lib/projects';
+import { keepOffSync } from '../lib/heldPlans';
 import { useI18n } from '../lib/i18n';
 import { renderPlanFile, isHeic, type RenderedPlan } from '../lib/pdfImport';
 import { importDxf } from '../lib/dxfImport';
@@ -17,6 +18,7 @@ import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
 import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { noteImportToHold, useWouldHoldImport } from '../lib/keepPlan';
+import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import { openFirst3DAfterImport, skipFirst3D } from '../lib/first3d';
 import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
@@ -166,9 +168,16 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   useEffect(() => holdImportEdits(), []);
   /** Keeping this plan will need Pro (lib/keepPlan.ts; always false while that is off). Said before the import. */
   const keepNeedsPro = useWouldHoldImport(useDesign.getState());
+  useEffect(() => {
+    const id = getActiveId();
+    return keepNeedsPro && id ? keepOffSync(id) : undefined;
+  }, [keepNeedsPro]);
+  /** isSample, for what is on screen: our sample is never held, so the line is not about it. */
+  const [sampleShown, setSampleShown] = useState(false);
 
   const handleFile = async (file: File, sample?: AbortSignal) => {
     isSample.current = sample !== undefined;
+    setSampleShown(isSample.current);
     setError(null);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -417,6 +426,9 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {keepNeedsPro && (
+                <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)}</p>
+              )}
               {isEmptyDesign(useDesign.getState()) && (
                 <button className="btn" style={{ width: '100%', marginTop: 12 }} onClick={() => void trySample()}>
                   {t('Try a sample PDF')} · 12 m
@@ -620,6 +632,11 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
             </div>
           )}
         </div>
+
+        {/* Again right above the button that imports, outside the part that scrolls. */}
+        {keepNeedsPro && !sampleShown && (stage === 'raster' || stage === 'dxf') && (
+          <p className="keep-line is-foot"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importAgain)}</p>
+        )}
 
         {/* import-foot: below 600 px the actions go full width and Cancel becomes a text link (index.css). */}
         <div className="modal-foot import-foot">

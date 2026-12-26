@@ -7797,3 +7797,59 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 .room-launch svg {color:var(--brand)}
 @media(max-width: 1024px), (pointer:coarse) {.room-launch {top:64px;left:12px}}
 .floating-floor-switcher.expanded ~ .room-launch {display:none}
+
+/* ---------- An imported plan that is not kept yet (KeepPlanBar, ImportDialog) ----------
+   Calm on purpose: no red, no ticking clock. */
+.keep-line {
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: var(--r);
+  background: var(--brand-soft);
+  color: var(--text-2);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.keep-line b { color: var(--text); }
+.keep-line.is-foot {
+  flex: none;
+  margin: 0;
+  padding: 10px 22px;
+  border-radius: 0;
+}
+.keep-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 40px;
+  padding: 4px 8px 4px 14px;
+  background: color-mix(in srgb, var(--pro-gold) 13%, var(--surface));
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.keep-bar .icon { width: 16px; height: 16px; }
+.keep-bar p { flex: 1; min-width: 0; margin: 0; }
+.keep-bar b { color: var(--text); }
+.keep-bar button {
+  position: relative;
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+/* The whole height of the row takes the tap. */
+.keep-bar button::after { content: ''; position: absolute; inset: -6px -4px; }
+.keep-bar button:hover { background: var(--surface-2); }
+@media (max-width: 767px) { .keep-bar-more { display: none; } }
+.keep-note { display: block; margin: -4px 0 10px; }
+.hs-cont-head .keep-note { margin: 2px 0 0; }
+.keep-note b, .hs-cont-head .keep-note b { display: inline; font-size: inherit; font-weight: 760; color: var(--text-2); }
+.keep-note.is-locked { color: var(--pro-text); }

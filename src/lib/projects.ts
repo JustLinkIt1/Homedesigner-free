@@ -358,6 +358,12 @@ export function createProject(name = 'Untitled home', opts?: { sample?: boolean 
   return id;
 }
 
+/** Makes these the newest copies there are, so the account takes them over. */
+export function stampProjects(ids: readonly string[]): void {
+  const now = Date.now();
+  writeIndex(listProjects().map((p) => (ids.includes(p.id) ? { ...p, updatedAt: now } : p)));
+}
+
 export function renameProject(id: string, name: string): void {
   touchMeta(id, { name, updatedAt: Date.now() });
   // Keep the snapshot's own projectName in sync, otherwise the next autosave
@@ -449,6 +455,7 @@ export function applyCloudState(state: {
   let changed = 0;
 
   for (const remote of state.projects) {
+    if (heldFromSync(remote.id)) continue; // the account may hold an older, empty copy of it
     const deleted = tombstoneById.get(remote.id);
     if (deleted && deleted.updatedAt >= remote.updatedAt) continue;
     const local = localById.get(remote.id);
@@ -466,6 +473,7 @@ export function applyCloudState(state: {
   }
 
   for (const deleted of state.tombstones) {
+    if (heldFromSync(deleted.id)) continue;
     const local = localById.get(deleted.id);
     if (local && deleted.updatedAt >= local.updatedAt) {
       localById.delete(deleted.id);

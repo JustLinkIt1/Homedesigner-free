@@ -8,7 +8,7 @@ export type KeepPlanMode = 'off' | 'edits' | 'shown';
 /** THE SWITCH. Set when the site is built (VITE_KEEP_PLAN=edits or =shown);
  *  anything else, or nothing, is off, and the app then behaves as without it. */
 export const KEEP_PLAN_MODE: KeepPlanMode = ((mode: unknown): KeepPlanMode =>
-  (mode === 'edits' || mode === 'shown' ? mode : 'off'))(import.meta.env.VITE_KEEP_PLAN);
+  (mode === 'edits' || mode === 'shown' ? mode : 'off'))(import.meta.env?.VITE_KEEP_PLAN);
 
 export interface HeldPlan {
   /** When the plan was imported (ms). */
@@ -47,7 +47,16 @@ export function writeHeld(held: Record<string, HeldPlan>): boolean {
   }
 }
 
-/** Not uploaded to the account: a plan that is not kept yet lives on this device only. */
+const importing = new Set<string>();
+/** While a plan that will be held is being imported: its picture is in the project
+ *  before its walls are. Returns what to call when the import window closes. */
+export function keepOffSync(id: string): () => void {
+  importing.add(id);
+  return () => { importing.delete(id); };
+}
+
+/** Neither uploaded to the account nor changed by it: a plan that is not kept yet
+ *  lives on this device only. */
 export function heldFromSync(id: string): boolean {
-  return KEEP_PLAN_MODE !== 'off' && id in readHeld();
+  return KEEP_PLAN_MODE !== 'off' && (importing.has(id) || id in readHeld());
 }

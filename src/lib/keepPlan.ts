@@ -16,7 +16,8 @@ import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
 import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { isWebBillingConfigured, type ProTrigger } from './pro';
-import { getActiveId, isEmptyDesign, listProjects } from './projects';
+import { getActiveId, isEmptyDesign, listProjects, stampProjects } from './projects';
+import { useDraw } from './ui';
 import { planHooks } from '../store/designStore';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
@@ -30,12 +31,25 @@ export const ASK_DELAY_MS = 1200;
 export const keepPlanOn = (): boolean =>
   KEEP_PLAN_MODE !== 'off' && !Capacitor.isNativePlatform() && isWebBillingConfigured();
 
-/** True only when we are sure: signed out, or the account's purchases were read
- *  and there is no Pro. Not known yet, or not reachable, counts as Pro. */
+/** Pro was on in this browser. A web session ends by itself, and a customer who
+ *  comes back later is then signed out: that is "not known", not "no Pro". */
+const PRO_SEEN_KEY = 'homedesigner.proSeen.v1';
+const proSeen = (): boolean => { try { return localStorage.getItem(PRO_SEEN_KEY) === '1'; } catch { return false; } };
+
+/** True only when we are sure: signed out where Pro was never on, or the account's
+ *  purchases were read and there is no Pro. Not known yet, or not reachable,
+ *  counts as Pro. */
 export function surelyNotPro(): boolean {
   if (useProStore.getState().isPro) return false;
   const { account, ready, busy, purchasesLinked } = useAuthStore.getState();
-  return ready && !busy && (account === null || purchasesLinked);
+  return ready && !busy && (account === null ? !proSeen() : purchasesLinked);
+}
+
+/** surelyNotPro(), followed by a screen. */
+function useSurelyNotPro(): boolean {
+  useProStore((s) => s.isPro);
+  useAuthStore((s) => `${s.account !== null} ${s.ready} ${s.busy} ${s.purchasesLinked}`);
+  return surelyNotPro();
 }
 
 /** The held plans, for the screens. Empty while the switch is off. */
@@ -70,11 +84,11 @@ export function heldState(plan: HeldPlan | undefined, now = Date.now()): HeldSta
   return { state: now < until ? 'free' : 'locked', until, daysLeft: Math.max(0, Math.ceil((until - now) / 86_400_000)) };
 }
 
-/** The same, for a screen: null for Pro, and for everyone while the switch is off. */
+/** The same, for a screen: null for Pro, until we know, and for everyone while the switch is off. */
 export function useHeldState(id: string | null | undefined): HeldState | null {
   const plan = useHeldPlans((s) => (id ? s.held[id] : undefined));
-  const isPro = useProStore((s) => s.isPro);
-  return isPro ? null : heldState(plan);
+  const notPro = useSurelyNotPro();
+  return notPro ? heldState(plan) : null;
 }
 
 /** Would a plan of their own, imported now, be held? The line before the import
@@ -87,8 +101,7 @@ export function wouldHoldImport(design: unknown): boolean {
 
 /** Follows the account, so the line appears once we know. */
 export function useWouldHoldImport(design: unknown): boolean {
-  useProStore((s) => s.isPro);
-  useAuthStore((s) => s.ready && !s.busy && (s.account === null || s.purchasesLinked));
+  useSurelyNotPro();
   return wouldHoldImport(design);
 }
 
@@ -111,7 +124,9 @@ function release(id: string): void {
 
 /** Pro: every held plan is kept, and may go to the account from now on. */
 function keepAll(): void {
-  if (!Object.keys(readHeld()).length) return;
+  const ids = Object.keys(readHeld());
+  if (!ids.length) return;
+  stampProjects(ids);
   change(() => ({}));
   try { window.dispatchEvent(new CustomEvent('project-local-change')); } catch { /* tests */ }
 }
@@ -136,15 +151,18 @@ export function mayOpenProject(id: string): boolean {
 const isDue = (plan: HeldPlan): boolean => !plan.asked && (KEEP_PLAN_MODE === 'shown' || plan.edits >= ASK_AFTER_EDITS);
 
 let asking: ReturnType<typeof setTimeout> | null = null;
-/** Opens the Pro screen for this plan, once, when nothing else is open. */
+/** Opens the Pro screen for this plan, once, a moment after the last change and
+ *  when nothing else is going on. */
 function askSoon(id: string): void {
-  if (asking) return;
+  if (asking) clearTimeout(asking);
   asking = setTimeout(() => {
     asking = null;
     const plan = readHeld()[id];
     if (!plan || plan.asked || getActiveId() !== id || !surelyNotPro()) return;
-    // Another window or a full-screen view is in front: a little later.
-    const busy = useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]') || !document.querySelector('.stage-wrap');
+    // Not in the editor any more: opening the plan again starts this again.
+    if (!document.querySelector('.stage-wrap')) return;
+    // A wall being drawn, or another window in front: a little later.
+    const busy = useDraw.getState().active || useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]');
     if (busy) { askSoon(id); return; }
     if (!change((held) => (held[id] ? { ...held, [id]: { ...held[id], asked: true } } : held))) return;
     openKeepWall(KEEP_PLAN_MODE === 'shown' ? 'keepPlan:shown' : 'keepPlan:edits');
@@ -161,6 +179,8 @@ const edited: Edited = (prev, next) => {
     const id = getActiveId();
     const plan = id ? useHeldPlans.getState().held[id] : undefined;
     if (!id || !plan || importEditsHeld()) return;
+    // The import was undone or cleared away and they draw it themselves: an own drawing.
+    if (isEmptyDesign(prev, { underlayOk: true })) { release(id); return; }
     const step = stepOf(prev, next);
     if (!step) return;
     const now = Date.now();
@@ -175,7 +195,11 @@ const edited: Edited = (prev, next) => {
 
 /** Call once at start-up, after initImportEdits(). Does nothing while off. */
 export function initKeepPlan(): void {
-  if (!keepPlanOn()) return;
+  if (!keepPlanOn()) {
+    // Switched off after a test: every plan is as free as it was before it.
+    try { if (localStorage.getItem(HELD_KEY) !== null) localStorage.removeItem(HELD_KEY); } catch { /* no storage */ }
+    return;
+  }
   const before = { ...planHooks };
   planHooks.edited = (prev, next) => { before.edited(prev, next); edited(prev, next); };
   planHooks.replaced = (plan) => {
@@ -187,8 +211,18 @@ export function initKeepPlan(): void {
       if (id && id in readHeld() && !samePlanAsSaved(id, plan)) release(id);
     } catch { /* stays held */ }
   };
-  if (useProStore.getState().isPro) keepAll();
-  useProStore.subscribe((state, prev) => { if (state.isPro && !prev.isPro) keepAll(); });
+  const proNow = () => {
+    const pro = useProStore.getState().isPro;
+    const { account, ready, busy, purchasesLinked } = useAuthStore.getState();
+    try {
+      if (pro) localStorage.setItem(PRO_SEEN_KEY, '1');
+      else if (account && ready && !busy && purchasesLinked) localStorage.removeItem(PRO_SEEN_KEY); // it has ended
+    } catch { /* no storage */ }
+    if (pro) keepAll();
+  };
+  proNow();
+  useProStore.subscribe((state, prev) => { if (state.isPro !== prev.isPro) proNow(); });
+  useAuthStore.subscribe(proNow);
   window.addEventListener('storage', (e) => { if (e.key === HELD_KEY || e.key === null) useHeldPlans.setState({ held: readHeld() }); });
   // Notes on projects that were deleted meanwhile.
   const ids = new Set(listProjects().map((p) => p.id));

@@ -101,9 +101,9 @@ try {
   {
     const walls = ['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multifloor:add', 'multifloor:clone', 'multifloor:aiplan',
       'pdfexport:pdf', 'pdfexport:dxf', 'pdfexport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-      'cleanexport:saved', 'cleanexport:render', 'aiplans:short', '3d_exit', 'feed', 'multifloor', 'pdfexport', 'catalog', 'projects', 'airender', 'cleanexport', 'voicetour', 'aiplans',
+      'cleanexport:saved', 'cleanexport:render', 'aiplans:short', '3d_exit', 'feed', 'keepplan:edits', 'keepplan:shown', 'keepplan:bar', 'keepplan:locked', 'multifloor', 'pdfexport', 'catalog', 'projects', 'airender', 'cleanexport', 'voicetour', 'aiplans',
       'direct', 'other'];
-    check([...HD_EVENT_DETAILS.pro_buy_tap].sort().join() === [...walls].sort().join(), 'pro_buy_tap allows exactly the 30 wall slugs');
+    check([...HD_EVENT_DETAILS.pro_buy_tap].sort().join() === [...walls].sort().join(), 'pro_buy_tap allows exactly the 34 wall slugs');
     const n = count();
     check((await post({ ...good, install: '6b3d8f20-1c4e-4a57-9d2b-8e0f3a6c5d19', events: walls.slice(0, 20).map((detail) => ({ event: 'pro_buy_tap', detail })) }, T)).status === 202 && count() === n + 20, 'pro_buy_tap wall details are stored');
     for (const detail of ['lifetime', 'yearly', 'projects:new:lifetime', 'buy_tap:projects:new', '14.99', 'Projects:New x']) {
@@ -204,7 +204,7 @@ try {
   check(HD_EVENT_NAMES.has('pro_wall_action'), 'pro_wall_action is an accepted event name');
   const wallFrom = ['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
     'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-    'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
+    'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'keepPlan:edits', 'keepPlan:shown', 'keepPlan:bar', 'keepPlan:locked', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
     'direct'];
   const wallDetails = [
     'buy_tap', // old apps (before part 58)
@@ -215,7 +215,7 @@ try {
     ...['in_progress', 'no_product', 'no_offer', 'no_purchase', 'timeout', 'store_timeout', 'other'].map((s) => `billing_error:${s}`),
     ...['projects:new', 'projects:import', 'projects:sample', 'projects:duplicate', 'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
       'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc', 'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
-      'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
+      'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed', 'keepPlan:edits', 'keepPlan:shown', 'keepPlan:bar', 'keepPlan:locked', 'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
       'direct'].map((f) => `later:${f.toLowerCase()}`),
     'later:other',
     // EXEC cycle 701: the wall closed without a choice, by wall.
@@ -243,12 +243,12 @@ try {
     .every((d) => HD_EVENT_DETAILS.pro_wall_action.has(d)), 'retry 1.23.13: the worker accepts the documented examples');
   check(retryDetails.every((d) => d.length <= 64 && /^[a-z0-9][a-z0-9:_.-]*$/.test(d)), 'retry 1.23.13: every new detail is lowercase and within 64 characters');
   wallDetails.push(...retryDetails);
-  check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 318 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.13)');
+  check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 34, 'sheet:<wall> mirrors the 34 buy_tap walls');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 334 details (keepPlan walls, 26 Dec 2026; feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.13)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 318 details are more than one install may send in a day (60): use six.
+    // 334 details are more than one install may send in a day (60): use six.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630',
       '6b0d2e81-3c4a-4b7f-8e19-a2c5d7f0b341', '9f3a6c25-7d1e-4a08-b4c6-e5f1a8d2c970', '2d7e9b14-5a6c-4f3b-9c82-d0a4e7f1b658'];
     const n = count();

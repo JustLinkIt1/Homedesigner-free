@@ -4,6 +4,7 @@ import { useI18n } from '../../lib/i18n';
 import type { ProjectMeta } from '../../lib/projects';
 import { pathOf } from '../../lib/path';
 import ProTag from '../ProTag';
+import { HeldProTag, KeepPlanNote } from '../KeepPlanBar';
 import { PathLine } from './Path';
 import ProjectPic from './ProjectPic';
 import { timeAgo } from './dates';
@@ -129,8 +130,9 @@ export default function ProjectsTab({
                     )}
                     <span className="hs-cap">{timeAgo(p.updatedAt, t)}</span>
                   </div>
+                  <KeepPlanNote id={p.id} />
                   <PathLine done={pathOf(p.id)} label />
-                  <button className="hs-btn is-primary" onClick={() => onOpen(p.id)}>{t('Continue')}</button>
+                  <button className="hs-btn is-primary" onClick={() => onOpen(p.id)}>{t('Continue')}<HeldProTag id={p.id} /></button>
                   <div className="hs-proj-actions ps-card-actions">
                     <button aria-label={`${t('Rename')} ${p.name}`} onClick={() => setRenaming(p.id)}>
                       <Pencil className="icon" /> <span>{t('Rename')}</span>

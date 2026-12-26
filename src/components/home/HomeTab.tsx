@@ -6,6 +6,7 @@ import type { ProjectMeta } from '../../lib/projects';
 import { pathOf } from '../../lib/path';
 import { SHOWCASE_BY_ID, showcasePic } from '../../data/showcase';
 import { useTheme } from '../../lib/theme';
+import { HeldProTag, KeepPlanNote } from '../KeepPlanBar';
 import { PathLine } from './Path';
 import Pic from './Pic';
 import ProjectPic from './ProjectPic';
@@ -74,10 +75,11 @@ export default function HomeTab({
               <p className="hs-eyebrow is-brand">{t('Continue')}</p>
               <b>{recent.name}</b>
               <span className="hs-cap">{timeAgo(recent.updatedAt, t)}</span>
+              <KeepPlanNote id={recent.id} />
             </div>
           </div>
           <PathLine done={pathOf(recent.id)} label />
-          <button className="hs-btn is-primary" onClick={() => onContinue(recent.id)}>{t('Continue')}</button>
+          <button className="hs-btn is-primary" onClick={() => onContinue(recent.id)}>{t('Continue')}<HeldProTag id={recent.id} /></button>
           <button className="hs-btn is-tonal hs-newbtn" onClick={onStart}><Plus className="icon" />{t('Start a new project')}</button>
           <div className="hs-center">
             <button className="hs-link" onClick={onProjects}>{t('All projects')}<ChevronRight className="icon" /></button>

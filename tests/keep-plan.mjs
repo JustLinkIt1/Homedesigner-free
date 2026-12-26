@@ -1,0 +1,253 @@
+// EXEC, 26 Dec 2026: "try your plan free, keeping it needs Pro" (website, off by
+// default). Drives the real design, project, account and Pro stores.
+//
+//   node tests/keep-plan.mjs
+import { build } from 'esbuild';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const root = process.cwd().replaceAll('\\', '/');
+const storage = () => {
+  const mem = new Map();
+  return { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { if (globalThis.__full === k) throw new Error('full'); mem.set(k, String(v)); }, removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; }, clear: () => mem.clear() };
+};
+globalThis.localStorage = storage();
+globalThis.sessionStorage = storage();
+let modal = false;
+const handlers = {};
+const heard = [];
+globalThis.window = { dispatchEvent: (e) => { heard.push(e.type); }, addEventListener: (t, f) => { (handlers[t] ??= []).push(f); }, removeEventListener() {}, setTimeout, clearTimeout, location: { search: '' } };
+globalThis.document = { addEventListener() {}, visibilityState: 'visible', hidden: false, documentElement: { lang: 'en', dataset: {} }, querySelector: (q) => (q.includes('aria-modal') ? (modal ? {} : null) : {}) };
+globalThis.location = { search: '', pathname: '/app/', hostname: 'homedesignerapp.com', href: 'https://homedesignerapp.com/app/' };
+globalThis.CustomEvent = class { constructor(t) { this.type = t; } };
+globalThis.fetch = async () => ({ ok: true, status: 202, json: async () => ({}), text: async () => '' });
+let now = Date.now();
+Date.now = () => now;
+const DAY = 86_400_000;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const dir = mkdtempSync(join(tmpdir(), 'hdkeepplan-'));
+const core = join(dir, 'core.ts');
+writeFileSync(core, `
+import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';
+export * from '${root}/node_modules/@capacitor/core/dist/index.js';
+export const Capacitor = new Proxy(real, { get: (t, k) => (k === 'isNativePlatform' ? () => (globalThis as any).__native === true : k === 'getPlatform' ? () => ((globalThis as any).__native ? 'android' : 'web') : Reflect.get(t, k)) });
+`);
+const entry = join(dir, 'entry.ts');
+writeFileSync(entry, `export { useDesign, planHooks } from '${root}/src/store/designStore.ts';
+export { useProStore } from '${root}/src/store/proStore.ts';
+export { useAuthStore } from '${root}/src/store/authStore.ts';
+export * as projects from '${root}/src/lib/projects.ts';
+export { replaceSoleProject, reuseEmptyProject } from '${root}/src/lib/projectReplace.ts';
+export { initImportEdits, holdImportEdits, noteFirstImport } from '${root}/src/lib/importEdits.ts';
+export * as keep from '${root}/src/lib/keepPlan.ts';
+export { useDraw } from '${root}/src/lib/ui.ts';
+export { HELD_KEY, readHeld, keepOffSync, heldFromSync } from '${root}/src/lib/heldPlans.ts';`);
+let n = 0;
+/** A fresh start of the site, built with the switch at `mode`. */
+const start = async (mode, { native = false, account = null } = {}) => {
+  globalThis.__native = native;
+  const outfile = join(dir, `${n++}.mjs`);
+  await build({
+    entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error', external: ['@revenuecat/*'],
+    define: { 'import.meta.env': JSON.stringify({ BASE_URL: '/', DEV: false, PROD: true, VITE_REVENUECAT_WEB_KEY: 'rcb_test', ...(mode === undefined ? {} : { VITE_KEEP_PLAN: mode }) }), __APP_VERSION__: '"0.0.0"' },
+    plugins: [{ name: 'web', setup(b) { b.onResolve({ filter: /^@capacitor\/core$/ }, (a) => (a.importer === core ? undefined : { path: core })); } }],
+  });
+  const m = { ...(await import(pathToFileURL(outfile))) };
+  m.useAuthStore.setState({ account, ready: true, purchasesLinked: account !== null });
+  m.initImportEdits();
+  m.keep.initKeepPlan();
+  m.st = () => m.useDesign.getState();
+  m.id = () => m.projects.getActiveId();
+  m.held = () => m.readHeld()[m.id()];
+  m.wall = () => (m.useProStore.getState().upsellOpen ? m.useProStore.getState().upsellTrigger : null);
+  m.close = () => m.useProStore.getState().closeUpsell();
+  m.edit = (k) => { for (let i = 0; i < k; i++) { now += 1000; m.st().addFurniture('sofa', { x: i * 10, y: i }); } };
+  m.fresh = (name = 'Imported plan') => { m.projects.createProject(name); m.st().newProject(); m.st().setProjectName(name); };
+  m.load = (sample = false) => { // what ImportDialog does
+    const release = m.holdImportEdits();
+    const would = m.keep.wouldHoldImport(m.st());
+    m.st().setBackground({ src: 'data:,', imgWidth: 1, imgHeight: 1, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 });
+    m.st().importWalls([wall(0), wall(400)], true, []); m.st().detectRoomsFromWalls();
+    m.noteFirstImport(sample); m.keep.noteImportToHold(would, sample);
+    release();
+    return would;
+  };
+  m.save = async () => { await wait(700); };
+  return m;
+};
+const wall = (x) => ({ id: `w${x}`, start: { x, y: 0 }, end: { x: x + 300, y: 0 }, thickness: 10, height: 270, color: '#fff' });
+/** The saves of the visit before land first, as they would have. */
+const wipe = async () => { await wait(700); localStorage.clear(); sessionStorage.clear(); modal = false; };
+let failures = 0;
+const check = (name, ok, detail = '') => {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` -- ${detail}`}`);
+  if (!ok) failures++;
+};
+const ASK = 1400;
+
+try {
+  // 1. Off is today's app.
+  for (const mode of [undefined, 'off', 'on', '']) {
+    await wipe();
+    const m = await start(mode);
+    m.fresh(); const would = m.load(); m.edit(12); await m.save(); await wait(ASK);
+    const held = localStorage.getItem(m.HELD_KEY);
+    check(`switch ${mode === undefined ? 'not set' : `"${mode}"`}: no line, nothing held, no Pro screen, syncs as today`, !would && held === null && m.wall() === null && m.projects.getCloudState().projects.length === 1 && Object.keys(m.keep.useHeldPlans.getState().held).length === 0);
+  }
+  { // Switched off again after a test: whatever was held opens and syncs as if there had been none.
+    await wipe();
+    let m = await start('edits'); m.fresh(); m.load(); await m.save(); const id = m.id();
+    check('(on: that plan is held and not in the cloud copy)', !!m.held() && m.projects.getCloudState().projects.length === 0);
+    now += 30 * DAY; m = await start('off');
+    check('switched off again: an old held plan opens and syncs, and its note is gone', localStorage.getItem(m.HELD_KEY) === null && m.keep.mayOpenProject(id) && m.wall() === null && m.projects.getCloudState().projects.length === 1 && Object.keys(m.keep.useHeldPlans.getState().held).length === 0);
+  }
+
+  // 2. On, after 10 changes.
+  await wipe();
+  let m = await start('edits');
+  m.fresh();
+  check('the line shows before the import', m.keep.wouldHoldImport(m.st()));
+  m.load(); await wait(ASK);
+  check('the plan is held for 7 days and no Pro screen opens yet', m.held()?.edits === 0 && m.wall() === null && m.keep.heldState(m.held()).daysLeft === 7);
+  m.edit(9); await wait(ASK);
+  check('9 changes: nothing yet', m.held().edits === 9 && m.wall() === null);
+  modal = true; m.edit(1); await wait(ASK);
+  check('10 changes, but another window is open: it waits', m.wall() === null);
+  modal = false; await wait(ASK);
+  check('then the Pro screen opens', m.wall() === 'keepPlan:edits' && m.held().asked);
+  m.close(); m.edit(30); await wait(ASK);
+  check('it opens once; editing goes on, and is saved', m.wall() === null && m.st().furniture.length === 40);
+  await m.save();
+  check('saved in the same place and shape as every project', JSON.parse(localStorage.getItem(`homedesigner.project.${m.id()}`)).furniture.length === 40);
+  { const id = m.id(), at = m.held().at;
+    m = await start('edits');
+    check('a reload or crash keeps the plan, its 7 days and that it has asked', m.st().furniture.length === 40 && m.readHeld()[id].at === at && m.readHeld()[id].asked && m.keep.mayOpenProject(id));
+    now += 3 * DAY; m.load();
+    check('importing again into it does not start the 7 days again', m.readHeld()[id].at === at);
+    now = at + 7 * DAY - 1;
+    check('last moment of day 7: still opens', m.keep.mayOpenProject(id) && m.keep.heldState(m.held()).daysLeft === 1 && m.wall() === null);
+    now = at + 7 * DAY;
+    check('after 7 days: needs Pro to open, and nothing is deleted', !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked' && m.projects.readProject(id).walls.length === 2 && m.projects.listProjects().length === 1);
+    m.close(); heard.length = 0;
+    m.useProStore.setState({ isPro: true });
+    check('Pro, even then: kept for good, opens, and may sync', m.keep.mayOpenProject(id) && localStorage.getItem(m.HELD_KEY) === null && heard.includes('project-local-change') && m.projects.getCloudState().projects.length === 1);
+    m.useProStore.setState({ isPro: false }); now += 60 * DAY;
+    check('Pro ends later: a kept plan stays kept', m.keep.mayOpenProject(id) && m.wall() === null); }
+
+  // The account's own copy: the empty project went up before the plan was in it.
+  await wipe(); m = await start('edits', { account: { subject: '1' } }); m.fresh(); await m.save();
+  { const id = m.id(), empty = m.projects.getCloudState().projects[0];
+    check('(an empty new project syncs as today)', empty?.id === id);
+    const done = m.keepOffSync(id);
+    check('while the plan is being imported nothing of it goes up', m.projects.getCloudState().projects.length === 0);
+    m.load(); done(); await m.save();
+    m.projects.applyCloudState({ projects: [{ ...empty, updatedAt: now + DAY }], tombstones: [] });
+    check('a newer empty copy from another device does not replace it', m.projects.readProject(id).walls.length === 2);
+    m.projects.applyCloudState({ projects: [], tombstones: [{ id, updatedAt: now + DAY }] });
+    check('nor does deleting that copy there delete it', m.projects.readProject(id)?.walls.length === 2 && !!m.held());
+    now += 2 * DAY; m.useProStore.setState({ isPro: true });
+    check('Pro: it becomes the newest copy', m.projects.getCloudState().projects[0]?.updatedAt === now && m.projects.getCloudState().projects[0].snapshot.walls.length === 2);
+    m.useAuthStore.setState({ account: null }); m.useProStore.setState({ isPro: false }); m.fresh();
+    check('Pro was on here and the session has ended: counts as Pro', !m.load() && !m.held());
+    m.useAuthStore.setState({ account: { subject: '1' }, purchasesLinked: true }); m.useAuthStore.setState({ account: null, purchasesLinked: false }); m.fresh();
+    check('signed in again and Pro has really ended: held as for anyone', m.load() && !!m.held()); }
+
+  // Sign-in to pay leaves the page and comes back.
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); m.edit(10); await wait(ASK); await m.save();
+  { const id = m.id();
+    m = await start('edits', { account: { subject: '1', email: null, name: null, imageUrl: null } });
+    m.useAuthStore.setState({ purchasesLinked: false });
+    check('back from Google, account not read yet: counts as Pro, still held', m.keep.surelyNotPro() === false && !!m.readHeld()[id] && m.keep.mayOpenProject(id));
+    m.useAuthStore.setState({ purchasesLinked: true });
+    check('signed in without Pro: held as before, not uploaded', !!m.readHeld()[id] && m.projects.getCloudState().projects.length === 0);
+    m.projects.applyCloudState({ projects: [], tombstones: [] });
+    check('a sync from the account leaves it alone', !!m.projects.readProject(id) && !!m.readHeld()[id]);
+    m.useProStore.setState({ isPro: true });
+    check('paid within the 7 days: kept', localStorage.getItem(m.HELD_KEY) === null && !!m.projects.readProject(id)); }
+
+  // 3. On, as soon as the plan is shown.
+  await wipe(); m = await start('shown'); m.fresh(); m.load();
+  check('shown: a moment to see the plan first', m.wall() === null);
+  await wait(ASK);
+  check('shown: then the Pro screen opens, once', m.wall() === 'keepPlan:shown');
+  m.close(); m.edit(15); await wait(ASK);
+  check('shown: not again after 15 changes', m.wall() === null);
+  await wipe(); m = await start('shown'); m.fresh(); m.load(); await m.save();
+  { const id = m.id(); m.useAuthStore.setState({ ready: false }); m = await start('shown'); m.keep.mayOpenProject(id); await wait(ASK);
+    check('shown: page closed before it could open: opens on coming back', m.wall() === 'keepPlan:shown'); }
+
+  // 4. Never touched.
+  await wipe(); m = await start('off'); m.fresh('Old home'); m.load(); m.edit(3); await m.save();
+  { const id = m.id(), before = localStorage.getItem(`homedesigner.project.${id}`);
+    m = await start('edits');
+    check('a project from before: no line, not held, byte for byte the same', !m.keep.wouldHoldImport(m.st()) && !m.held() && localStorage.getItem(`homedesigner.project.${id}`) === before);
+    m.load(); m.edit(20); await wait(ASK); now += 40 * DAY;
+    check('not even when another plan is imported into it', !m.held() && m.wall() === null && m.keep.mayOpenProject(id) && m.projects.getCloudState().projects.length === 1); }
+  await wipe(); m = await start('edits'); m.fresh('Untitled home'); m.edit(20); await wait(ASK);
+  check('an own drawing', !m.held() && m.wall() === null);
+  await wipe(); m = await start('edits'); m.fresh(); m.load(true); m.edit(20); await wait(ASK);
+  check('our sample plan', !m.held() && m.wall() === null);
+  await wipe(); m = await start('edits'); m.projects.createProject('Courtyard', { sample: true }); m.st().loadSample(); m.edit(12); await wait(ASK);
+  check('a template (its own wall is another matter)', !m.held() && !String(m.wall()).startsWith('keepPlan'));
+  await wipe(); m = await start('edits'); m.useProStore.setState({ isPro: true }); m.fresh(); m.load(); m.edit(12); await wait(ASK);
+  check('someone with Pro', !m.held() && m.wall() === null);
+  for (const [what, state] of [['signed in, purchases not read', { account: { subject: '1' }, purchasesLinked: false }], ['session not checked yet', { ready: false }], ['signing in right now', { busy: true }]]) {
+    await wipe(); m = await start('edits'); m.useAuthStore.setState(state); m.fresh(); const would = m.load(); m.edit(12); await wait(ASK);
+    check(`Pro not known (${what}) counts as Pro`, !would && !m.held() && m.wall() === null);
+  }
+  await wipe(); m = await start('edits'); m.fresh();
+  { m.useAuthStore.setState({ ready: false }); const would = m.keep.wouldHoldImport(m.st()); m.useAuthStore.setState({ ready: true }); m.keep.noteImportToHold(would, false);
+    check('the line was not shown before the import: not held', !m.held()); }
+  for (const mode of ['edits', 'shown']) {
+    await wipe(); m = await start(mode, { native: true }); m.fresh(); const would = m.load(); m.edit(12); await wait(ASK);
+    check(`Android and iPhone, even when built with "${mode}"`, !would && !m.held() && m.wall() === null && m.keep.mayOpenProject(m.id()));
+  }
+
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); m.edit(9); m.useDraw.setState({ active: true }); m.edit(1); await wait(ASK);
+  check('a wall is being drawn: the Pro screen waits', m.wall() === null);
+  m.useDraw.setState({ active: false }); await wait(ASK);
+  check('and opens afterwards', m.wall() === 'keepPlan:edits');
+
+  // 5. The project is used for something else.
+  await wipe(); m = await start('edits'); m.fresh(); m.load();
+  while (m.st().walls.length) m.st().undo();
+  m.st().redo(); while (m.st()._future.length) m.st().redo(); now += 1000; m.edit(1);
+  check('undo and redo of the import: still held', m.st().walls.length === 2 && !!m.held());
+  while (m.st().walls.length) m.st().undo();
+  now += 1000; m.st().addWall({ x: 0, y: 0 }, { x: 300, y: 0 });
+  check('import undone and drawn by hand instead: an own drawing', !m.held());
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();
+  { const id = m.id();
+    check('"delete and start new" in place', m.replaceSoleProject(id, 'Untitled home') && !m.readHeld()[id]);
+    m.edit(20); await wait(ASK); now += 9 * DAY;
+    check('the drawing made there is free', m.wall() === null && m.keep.mayOpenProject(id)); }
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();
+  { const id = m.id(); m.st().loadSnapshot(m.projects.readProject(id));
+    check('home and back into the same plan: still held', !!m.readHeld()[id]);
+    m.st().loadSnapshot({ walls: [wall(9)], rooms: [], furniture: [], openings: [] });
+    check('another plan opened over it: that one is not held', !m.readHeld()[id]); }
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();
+  { const id = m.id(); m.fresh('Untitled home');
+    check('a second project leaves the first one held and is itself free', !!m.readHeld()[id] && !m.held());
+    m.projects.deleteProject(id); m = await start('edits');
+    check('a deleted project leaves no note behind', localStorage.getItem(m.HELD_KEY) === null); }
+  await wipe(); m = await start('edits'); m.fresh(); globalThis.__full = m.HELD_KEY; m.load(); globalThis.__full = null; m.edit(12); await wait(ASK);
+  check('the note cannot be saved: the plan is simply free', !m.held() && m.wall() === null);
+  await wipe(); localStorage.setItem('homedesigner.heldPlans.v1', '{"x":{"at":"soon"},"y":null'); m = await start('edits');
+  check('a damaged note is ignored', Object.keys(m.readHeld()).length === 0);
+
+  // Nothing in the repo switches it on.
+  const files = ['.env.production', '.env', 'package.json', 'vite.config.ts', ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`)];
+  check('no build in this repo sets VITE_KEEP_PLAN', files.every((f) => { try { return !readFileSync(f, 'utf8').includes('VITE_KEEP_PLAN'); } catch { return true; } }));
+  const app = readFileSync('src/App.tsx', 'utf8');
+  check('every way into the editor is checked', app.includes("if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');") && readFileSync('src/components/ProjectsScreen.tsx', 'utf8').includes('if (!mayOpenProject(id)) return;'));
+  check('every import tells it', readFileSync('src/components/ImportDialog.tsx', 'utf8').split('noteImportToHold(keepNeedsPro, isSample.current);').length === 4);
+} catch (e) { failures++; console.log('FATAL', e); } finally {
+  rmSync(dir, { recursive: true, force: true });
+}
+if (failures) { console.log(`\nKEEP PLAN: ${failures} failing`); process.exit(1); }
+console.log('\nKEEP PLAN: all green');
+process.exit(0);

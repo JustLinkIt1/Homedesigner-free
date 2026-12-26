@@ -17,6 +17,7 @@ import { trackEvent, trackProBuyTap, trackProWallDelete, trackProWallLater, trac
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
+import { keepPlanWall } from '../lib/keepPlanWords';
 import Modal from './Modal';
 import { free3DLimited } from './Free3DClock';
 
@@ -103,6 +104,9 @@ export function resolveUpsellCopy(feature: ProFeature | null, trigger: ProTrigge
   const candidate = trigger ? TRIGGER_COPY[trigger] : undefined;
   const triggerCopy = candidate && shown(candidate.title) && shown(candidate.blurb) ? candidate : undefined;
   if (!featureCopy) return null;
+  // About one imported plan (lib/keepPlan.ts): the feature's own copy would say something else, so in English at worst.
+  const keepCopy = keepPlanWall(trigger);
+  if (keepCopy) return { icon: featureCopy.icon, ...keepCopy };
   return { icon: featureCopy.icon, title: triggerCopy?.title ?? featureCopy.title, blurb: triggerCopy?.blurb ?? featureCopy.blurb };
 }
 
@@ -129,7 +133,8 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
 const FREE_LINE = 'Import, 2D and 3D walk-through stay free. Pro adds:';
 /** The same line on the web, where 3D is free for three minutes (lib/free3d.ts). */
 const FREE_LINE_WEB = 'Import and 2D planning stay free. Pro adds:';
-/** On the import wall, which has just stopped an import: no word about import being free. */
+/** On the import wall, which has just stopped an import, and where keeping an imported plan
+ * is what Pro is for (keepPlan): no word about import being free. */
 const FREE_LINE_IMPORT = '2D planning stays free. Pro adds:';
 const UNLIMITED_3D = { icon: Box, label: 'Unlimited 3D view and walk-through' };
 /** Headline and blurb when that time is up. */
@@ -311,7 +316,7 @@ export default function ProUpsellModal() {
   const limited3D = free3DLimited();
   const timeUp = limited3D && trigger === '3d_exit';
   const copy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
-  const freeLine = trigger === 'projects:import' ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
+  const freeLine = trigger === 'projects:import' || keepPlanWall(trigger) ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
   const Icon = copy?.icon;
   const buyLabel = needsAccount
     ? t('Sign in with Google')

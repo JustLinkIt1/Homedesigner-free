@@ -378,12 +378,12 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
     ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other'].join(),
-    'pro_wall_action has exactly the 157 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701)');
-  check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> covers the same 30 walls as buy_tap');
+    'pro_wall_action has exactly the 173 details (keepPlan walls, 26 Dec 2026; plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701)');
+  check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 34, 'sheet:<wall> covers the same 34 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   check(mod.PRO_WALL_REPLACE_FROM.join() === 'projects:new,projects:import', 'replace:<wall> only for the projects:new and projects:import walls');
-  check(PRO_WALL_FROM.length === 29 && PRO_WALL_FROM.includes('feed'), 'later covers 29 walls (feed since 1.22.95)');
+  check(PRO_WALL_FROM.length === 33 && PRO_WALL_FROM.includes('feed'), 'later covers 33 walls (feed since 1.22.95)');
   {
     // PRO_WALL_FROM must match what pro_wall_shown can carry: every ProTrigger, every ProFeature, and 'direct'.
     const proSrc = readFileSync('src/lib/pro.ts', 'utf8');
@@ -417,7 +417,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   trackEvent('pro_wall_action');
   for (let i = 0; i < 4; i++) await flush(); // 20 per request
   const wall = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_wall_action');
-  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 157 details (slugged to lowercase) and drops anything else');
+  check(wall.map((e) => e.detail).join() === PRO_WALL_ACTIONS.map((d) => d.toLowerCase()).join(), 'pro_wall_action sends the 173 details (slugged to lowercase) and drops anything else');
   check(wall.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_wall_action event is only { event, detail }');
   // Web: later and close are sent (EXEC cycle 701); an unknown wall is `other`.
   sent.length = 0;

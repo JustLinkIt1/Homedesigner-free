@@ -15,6 +15,7 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
+import KeepPlanBar from './components/KeepPlanBar';
 import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
 import { nudgeWatermarkedExport } from './lib/watermarkNudge';
@@ -696,6 +697,7 @@ export default function App() {
         onAiPlan={() => setAiPlanOpen(true)}
         onHome={goHome}
       />
+      {!walkMode && !photoMode && !showImport && <KeepPlanBar />}
       <div className="body">
         {!walkMode && (
           <CatalogSidebar
