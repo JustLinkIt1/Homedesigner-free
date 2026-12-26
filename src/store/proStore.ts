@@ -214,6 +214,8 @@ export const RESUME_WINDOW_MS = 5 * 60_000;
 /** Pause after the device reports a connection, so Play has one too. */
 const RESUME_SETTLE_MS = 1_500;
 let cancelResume: (() => void) | null = null;
+/** Counts buy taps, so one given up for another never opens a sheet. */
+let lastTap = 0;
 
 /**
  * A buyer tapped buy with no connection. Open the checkout for them when the
@@ -397,6 +399,7 @@ export const useProStore = create<ProState>((set, get) => ({
     // The Pro screen this tap came from; closing it, or freeing the button, ends
     // the tap until the Play sheet is open.
     const onScreen = get().upsellOpen;
+    const tap = ++lastTap;
     // The Play sheet normally appears in well under a second. When Play Billing
     // cannot reach its service it appears never — and the provider's bound is
     // deliberately minutes long, because cutting a real purchase short is the
@@ -422,10 +425,10 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
-        isGivenUp: () => !get().busy || (onScreen && !get().upsellOpen),
+        isGivenUp: () => tap !== lastTap || !get().busy || get().isPro || (onScreen && !get().upsellOpen),
         // The plan is still loading (1.23.17), or a try before the sheet failed
         // and is being repeated (1.23.11).
-        onRetrying: () => { if (get().busy) set({ connecting: true }); },
+        onRetrying: () => { if (get().busy && tap === lastTap) set({ connecting: true }); },
         // A repeated try reached the sheet (1.23.13): count the rescue.
         onRetryOk: (retriedAfter, tries) => {
           const rescued = billingRetryOkDetail(retriedAfter, tries);
@@ -482,7 +485,8 @@ export const useProStore = create<ProState>((set, get) => ({
       }
     } finally {
       clearTimeout(slow);
-      set({ busy: false, connecting: false });
+      // Given up for a newer tap (settleStranded freed the button): the button is that one's now.
+      if (tap === lastTap) set({ busy: false, connecting: false });
     }
   },
 

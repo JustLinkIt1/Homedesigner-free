@@ -7,17 +7,20 @@
 // the plans are looked up when the Pro screen opens, again while it stays open
 // for any that failed, and a Buy tap waits for that instead of starting over.
 //
-// One lookup round at a time, and only this class replaces the Play connection
-// (deps.reconnect), after a failed round and never beside a running one.
+// Each plan is looked up on its own: one that hangs does not hold the others up.
+// Only this class replaces the Play connection (deps.reconnect), one at a time,
+// after a failed lookup, and never under one that has just begun.
 import type { PlayProduct } from './playBilling';
 
 /** How long one lookup may take. */
 export const LOADER_LOOKUP_MS = 12_000;
-/** Pauses before each new round while the Pro screen is open; the last repeats. */
+/** A lookup running longer than this no longer keeps the connection from being replaced. */
+export const LOADER_SETTLED_MS = 4_000;
+/** Pauses before each new try while the Pro screen is open; the last repeats. */
 export const LOADER_OPEN_DELAYS_MS: readonly number[] = [1_000, 2_000, 4_000, 8_000];
 /** The same while a Buy tap waits. */
 export const LOADER_TAP_DELAYS_MS: readonly number[] = [500, 1_500, 2_000];
-/** No new round starts later than this after the Pro screen opened (a waiting tap excepted). */
+/** No new try starts later than this after the Pro screen opened (a waiting tap excepted). */
 export const LOADER_OPEN_MS = 60_000;
 /** Under the plugin's own 30 minutes, so what is fresh here is still kept there. */
 export const LOADER_FRESH_MS = 29 * 60_000;
@@ -37,6 +40,8 @@ export interface LoaderDeps<Id extends string> {
   /** A failure that another try can clear. */
   retryable: (err: unknown) => boolean;
   offline: () => boolean;
+  /** Something else is on the connection now (reading what the buyer owns). */
+  inUse: () => boolean;
 }
 
 /** `failures`: lookups of this plan that failed while the tap waited, and the last one's error. */
@@ -61,8 +66,10 @@ export class PlayPlanLoader<Id extends string> {
   private readonly deps: LoaderDeps<Id>;
   private readonly slots = new Map<Id, Slot>();
   private readonly waiters = new Set<Waiter<Id>>();
-  private round: Promise<void> | null = null;
-  private readonly inRound = new Set<Id>();
+  /** The plans being looked up now, and since when. */
+  private readonly running = new Map<Id, number>();
+  private readonly work = new Set<Promise<void>>();
+  private linking: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private openRounds = 0;
   private openUntil = 0;
@@ -84,9 +91,9 @@ export class PlayPlanLoader<Id extends string> {
 
   /** Look up what was not answered in the last minute, once, and wait for it. Never rejects. */
   async load(): Promise<void> {
-    if (this.round) await this.round;
+    await Promise.all(this.work);
     const due = this.deps.ids.filter((id) => this.age(id) >= LOADER_RECENT_MS);
-    if (due.length > 0) await this.start(due, false);
+    if (due.length > 0) await this.start(due);
   }
 
   /** The Pro screen is open: ask Play now, and keep asking for what failed. */
@@ -94,11 +101,12 @@ export class PlayPlanLoader<Id extends string> {
     this.listener = changed;
     this.openUntil = Date.now() + LOADER_OPEN_MS;
     this.openRounds = 0;
-    const due = this.deps.ids.filter((id) => this.age(id) >= LOADER_RECENT_MS && !this.inRound.has(id));
-    if (due.length > 0) void this.start(due, due.some((id) => this.canClear(id)));
+    if (this.products().some(Boolean)) this.tell();
+    const due = this.deps.ids.filter((id) => this.age(id) >= LOADER_RECENT_MS && !this.running.has(id));
+    if (due.length > 0) void this.start(due);
   }
 
-  /** The Pro screen closed: no more rounds, and no sheet for a tap still waiting. */
+  /** The Pro screen closed: no more tries, and no sheet for a tap still waiting. */
   close(closed: unknown): void {
     this.listener = null;
     this.openUntil = 0;
@@ -111,7 +119,7 @@ export class PlayPlanLoader<Id extends string> {
 
   readiness(id: Id): BuyReadiness {
     if (this.fresh(id)) return 'cached';
-    return this.inRound.has(id) || (this.timer !== null && this.canClear(id)) ? 'loading' : 'none';
+    return this.running.has(id) || (this.timer !== null && this.canClear(id)) ? 'loading' : 'none';
   }
 
   /** The plan a Buy tap wants: at once when its details are fresh, else from the
@@ -127,70 +135,69 @@ export class PlayPlanLoader<Id extends string> {
       };
       this.waiters.add(waiter);
       try { onWaiting?.(); } catch { /* UI feedback only */ }
-      if (!this.inRound.has(id)) this.now(id);
+      if (!this.running.has(id)) this.now(id);
     });
   }
 
-  /** Replace the connection after a failed launch, once no lookup is running. */
-  async reconnectAlone(): Promise<void> {
-    while (this.round) await this.round;
-    await this.track(this.deps.reconnect().then(() => undefined, () => undefined));
+  /** Replace the connection, or wait for that when it is already happening. Never
+   * rejects: the next call on it says what failed. A buy tap whose sheet did not
+   * open calls this at once; the lookups of other plans can wait for it. */
+  reconnect(): Promise<void> {
+    const settled = (): void => { this.linking = null; };
+    this.linking ??= Promise.resolve().then(() => this.deps.reconnect()).then(settled, settled);
+    return this.linking;
   }
 
-  /** No new rounds while the purchase call has the connection. */
+  /** No new tries while the purchase call has the connection. */
   hold(on: boolean): void {
     this.held = on;
     if (on) this.stopTimer(); else this.schedule();
   }
 
   private canClear(id: Id): boolean { const { failed } = this.slot(id); return failed !== null && this.deps.retryable(failed); }
-  private wanted(): Id[] { return this.deps.ids.filter((id) => this.canClear(id)); }
+  private wanted(): Id[] { return this.deps.ids.filter((id) => this.canClear(id) && !this.running.has(id)); }
+  private mayReconnect(): boolean {
+    return !this.deps.inUse() && [...this.running.values()].every((since) => Date.now() - since >= LOADER_SETTLED_MS);
+  }
+  private tell(): void { try { this.listener?.(); } catch { /* the screen's own business */ } }
   private demand(): boolean { return this.waiters.size > 0 || Date.now() < this.openUntil; }
   private stopTimer(): void { if (this.timer) clearTimeout(this.timer); this.timer = null; }
 
   /** Start without waiting for the pause: what failed before, and `id`. */
   private now(id?: Id): void {
-    this.stopTimer();
-    if (this.round) {
-      // Another plan's round is running: this one goes beside it, on the same connection.
-      if (id !== undefined && !this.inRound.has(id)) void this.start([id], false);
-      return;
-    }
     const failed = this.wanted();
-    void this.start(id === undefined || failed.includes(id) ? failed : [...failed, id], failed.length > 0);
+    void this.start(id === undefined || failed.includes(id) ? failed : [...failed, id]);
   }
 
-  private start(ids: readonly Id[], reconnectFirst: boolean): Promise<void> {
+  /** Look these up now, on a new connection when one of them failed on this one. */
+  private start(ids: readonly Id[]): Promise<void> {
     this.stopTimer();
-    for (const id of ids) this.inRound.add(id);
-    const alone = this.round === null;
-    const work = async (): Promise<void> => {
-      if (reconnectFirst && alone) { try { await this.deps.reconnect(); } catch { /* the lookup says what failed */ } }
+    const link = ids.some((id) => this.canClear(id)) && this.mayReconnect();
+    for (const id of ids) this.running.set(id, Date.now());
+    const round = (async (): Promise<void> => {
+      if (link || this.linking) await this.reconnect();
       await Promise.all(ids.map((id) => this.lookup(id)));
-    };
-    return this.track(work());
-  }
-
-  /** Everything that uses the connection counts as the running round. */
-  private track(work: Promise<unknown>): Promise<void> {
-    const round: Promise<void> = Promise.all([this.round, work]).then(() => {
-      if (this.round !== round) return;
-      this.round = null;
-      this.schedule();
-    });
-    this.round = round;
+    })().finally(() => { this.work.delete(round); });
+    this.work.add(round);
     return round;
   }
 
   private lookup(id: Id): Promise<void> {
+    this.running.set(id, Date.now());
     return new Promise<void>((done) => {
       let late = false;
-      const end = (settle: () => void): void => { clearTimeout(limit); if (!late) this.inRound.delete(id); settle(); done(); };
-      const limit = setTimeout(() => { this.inRound.delete(id); late = true; this.failed(id, timedOut()); done(); }, LOADER_LOOKUP_MS);
+      const limit = setTimeout(() => { late = true; this.failed(id, timedOut()); done(); }, LOADER_LOOKUP_MS);
       // An answer that comes after its time is still an answer; an error then is not news.
-      Promise.resolve().then(() => this.deps.lookup(id)).then(
-        (product) => end(() => this.answered(id, product)),
-        (error: unknown) => end(() => { if (!late) this.failed(id, error); }));
+      Promise.resolve().then(() => this.deps.lookup(id)).then((product) => {
+        clearTimeout(limit);
+        if (!late) this.running.delete(id);
+        this.answered(id, product);
+        done();
+      }, (error: unknown) => {
+        clearTimeout(limit);
+        if (!late) this.failed(id, error);
+        done();
+      });
     });
   }
 
@@ -202,11 +209,12 @@ export class PlayPlanLoader<Id extends string> {
       this.waiters.delete(waiter);
       waiter.resolve({ product: sold, failures: waiter.failures, lastError: waiter.lastError });
     }
-    try { this.listener?.(); } catch { /* the screen's own business */ }
+    this.tell();
   }
 
   private failed(id: Id, error: unknown): void {
     this.slot(id).failed = error;
+    this.running.delete(id);
     for (const waiter of [...this.waiters]) {
       if (waiter.id !== id) continue;
       waiter.failures += 1;
@@ -214,6 +222,7 @@ export class PlayPlanLoader<Id extends string> {
       // Offline has its own way out: the message, and the checkout that opens when the line is back.
       if (!this.deps.retryable(error) || this.deps.offline()) this.giveUp(waiter, error);
     }
+    this.schedule();
   }
 
   private giveUp(waiter: Waiter<Id>, reason: unknown): void {
@@ -221,9 +230,9 @@ export class PlayPlanLoader<Id extends string> {
     waiter.reject(new WaitError(reason, waiter.failures));
   }
 
-  /** After a round: another one when something failed that a try can clear, and somebody wants it. */
+  /** Another try when something failed that one can clear, and somebody wants it. */
   private schedule(): void {
-    if (this.timer || this.round || this.held || !this.demand() || this.wanted().length === 0) return;
+    if (this.timer || this.held || !this.demand() || this.wanted().length === 0) return;
     const taps = [...this.waiters].map((w) => w.failures);
     const [delays, n] = taps.length > 0
       ? [LOADER_TAP_DELAYS_MS, Math.max(0, Math.min(...taps) - 1)]

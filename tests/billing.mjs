@@ -909,7 +909,7 @@ const reset = (isPro) => {
     check('loader 1.23.17: the buy tap waits for its plan first, then runs the purchase call inside one runPlayTries, reconnecting through the loader',
       dbuy.split('runPlayTries(').length === 2 && dbuy.indexOf('this.loader.waitFor(') >= 0 && dbuy.indexOf('this.loader.waitFor(') < dbuy.indexOf('runPlayTries(')
       && dbuy.indexOf('opts.isGivenUp?.()') < dbuy.indexOf('PlayBilling.purchase(') && dbuy.indexOf('runPlayTries(') < dbuy.indexOf('opts.isGivenUp?.()')
-      && dbuy.includes('reconnect: () => this.loader.reconnectAlone()') && dbuy.includes('onRetry: opts.onRetrying'));
+      && dbuy.includes('reconnect: () => this.loader.reconnect()') && dbuy.includes('onRetry: opts.onRetrying'));
     check('loader 1.23.17: only the loader looks plans up or replaces the connection',
       direct.split('PlayBilling.getProduct(').length === 2 && direct.split('PlayBilling.reconnect(').length === 2
       && direct.includes('reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS,'));

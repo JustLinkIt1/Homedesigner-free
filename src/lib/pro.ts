@@ -931,6 +931,7 @@ const purchaseGivenUp = (): Error => codedError('Purchase cancelled before Googl
  * while the Worker verifies/acknowledges receipts and links them to Google. */
 class DirectPlayProvider implements ProProvider {
   private accountLinked = false;
+  private readingOwned = 0;
 
   /** Every lookup of a plan goes through here (src/lib/playPlanLoader.ts). A
    * subscription and a one-time product live in different namespaces, so each
@@ -951,6 +952,7 @@ class DirectPlayProvider implements ProProvider {
     reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS, 'Play reconnect timed out'),
     retryable: isRetryableBeforeSheet,
     offline: () => typeof navigator !== 'undefined' && navigator.onLine === false,
+    inUse: () => this.readingOwned > 0,
   });
 
   async init(): Promise<void> {
@@ -961,10 +963,15 @@ class DirectPlayProvider implements ProProvider {
   }
 
   private async owned(): Promise<PlayPurchase[]> {
-    return withTimeout(
-      ownedProPurchases(), STORE_TIMEOUT_MS,
-      'Timed out reading Google Play purchases.',
-    );
+    this.readingOwned += 1;
+    try {
+      return await withTimeout(
+        ownedProPurchases(), STORE_TIMEOUT_MS,
+        'Timed out reading Google Play purchases.',
+      );
+    } finally {
+      this.readingOwned -= 1;
+    }
   }
 
   private async verifyOwned(purchases: PlayPurchase[]): Promise<void> {
@@ -1075,7 +1082,7 @@ class DirectPlayProvider implements ProProvider {
         started,
         budgetMs: TAP_WAIT_MS,
         onRetry: opts.onRetrying,
-        reconnect: () => this.loader.reconnectAlone(),
+        reconnect: () => this.loader.reconnect(),
         onRescued: tellRescue,
       }));
     } catch (error) {
