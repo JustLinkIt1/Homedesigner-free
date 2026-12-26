@@ -24,6 +24,17 @@ export interface HeldPlan {
 export const HELD_KEY = 'homedesigner.heldPlans.v1';
 export const HOLD_MS = 7 * 86_400_000;
 
+/** The design competition's home (lib/competition.ts keeps its id under this name). */
+export function isCompetitionHome(id: string): boolean {
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key?.startsWith('homedesigner.competition.project.') && localStorage.getItem(key) === id) return true;
+    }
+  } catch { /* no storage */ }
+  return false;
+}
+
 export function readHeld(): Record<string, HeldPlan> {
   try {
     const stored = JSON.parse(localStorage.getItem(HELD_KEY) ?? '{}') as Record<string, Partial<HeldPlan>> | null;

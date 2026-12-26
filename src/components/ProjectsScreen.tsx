@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { drawingNeedsPro, isLockedFile, isLockedPlan, mayOpenProject, noteOpenedFile, openKeepWall, useHeldPlans, useHeldState } from '../lib/keepPlan';
+import { drawingNeedsPro, isLockedFile, isLockedPlan, lockedCopyOf, mayOpenProject, noteOpenedFile, openKeepWall, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -232,7 +232,9 @@ export default function ProjectsScreen({
 
   const openFile = async () => {
     const snap = await openProjectFile();
-    if (snap) {
+    if (snap && isLockedFile(snap.heldSince) && lockedCopyOf(snap.heldSince)) {
+      openKeepWall('keepPlan:locked'); // it is in the list already
+    } else if (snap) {
       projects.createProject(snap.projectName || 'Imported home');
       loadSnapshot(snap);
       noteOpenedFile(snap.heldSince);

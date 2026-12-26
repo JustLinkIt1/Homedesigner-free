@@ -49,7 +49,7 @@ import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
 import { useOpenPlanHeld } from './KeepPlanBar';
-import { heldSince, isLockedFile, keepDate, noteOpenedFile, openKeepWall } from '../lib/keepPlan';
+import { heldSince, isLockedFile, isLockedPlan, keepDate, lockedCopyOf, noteOpenedFile, openKeepWall } from '../lib/keepPlan';
 import { createProject, getActiveId } from '../lib/projects';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import FloorSwitcher from './FloorSwitcher';
@@ -189,11 +189,15 @@ export default function Toolbar({
       if (snap && isLockedFile(snap.heldSince)) {
         // An imported plan whose 7 days are over: beside the open project, not over it.
         onHome();
-        createProject(snap.projectName || 'Imported home');
-        s.loadSnapshot(snap);
-        noteOpenedFile(snap.heldSince);
+        if (!lockedCopyOf(snap.heldSince)) {
+          createProject(snap.projectName || 'Imported home');
+          s.loadSnapshot(snap);
+          noteOpenedFile(snap.heldSince);
+        }
         openKeepWall('keepPlan:locked');
       } else if (snap) {
+        // The open plan's 7 days ended while it was open: it is never written over.
+        if (isLockedPlan(getActiveId())) createProject(snap.projectName || 'Imported home');
         s.loadSnapshot(snap);
         noteOpenedFile(snap.heldSince);
         toast.success(t('Project opened'));

@@ -15,7 +15,7 @@ import { Capacitor } from '@capacitor/core';
 import { useState } from 'react';
 import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
-import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, readHeld, writeHeld, type HeldPlan } from './heldPlans';
+import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, isCompetitionHome, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { isWebBillingConfigured, type ProTrigger } from './pro';
 import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
 import { drawBridge, toast, useDraw } from './ui';
@@ -106,7 +106,7 @@ function samplePlans(): Record<string, string> {
 /** Is there nothing of the person's own in this project: empty, or our sample as
  *  it came (the sample PDF or a template)? Then an import into it is a new plan. */
 function nothingOwn(id: string, design: unknown): boolean {
-  return isEmptyDesign(design, { underlayOk: true }) || isSample(id) || samplePlans()[id] === sampleContentKey(design as Design);
+  return isEmptyDesign(design, { underlayOk: true }) || (isSample(id) && !isCompetitionHome(id)) || samplePlans()[id] === sampleContentKey(design as Design);
 }
 
 /** Would a plan of their own, imported now, be held? `design` is the plan on the canvas. */
@@ -137,6 +137,12 @@ export function isLockedFile(since: number | undefined): boolean {
   return since !== undefined && keepPlanOn() && surelyNotPro() && Date.now() >= since + HOLD_MS;
 }
 
+/** The project that is this locked file's plan, if it is still in the list. */
+export function lockedCopyOf(since: number | undefined): string | null {
+  const known = new Set(listProjects().map((p) => p.id));
+  return Object.entries(readHeld()).find(([id, p]) => p.at === since && known.has(id))?.[0] ?? null;
+}
+
 /** A project file was opened into the active project. With an import date in it, it
  *  is that held plan again; without one it is free, as ever. */
 export function noteOpenedFile(since: number | undefined): void {
@@ -146,7 +152,9 @@ export function noteOpenedFile(since: number | undefined): void {
   change((held) => {
     // The same plan may still be in the list: what it was asked and told counts here too.
     const same = held[id]?.at === at ? held[id] : Object.values(held).find((p) => p.at === at);
-    return { ...held, [id]: { edits: 0, asked: false, told: false, ...same, at } };
+    // Past its 7 days it meets the lock right now: no second message about it.
+    const told = Date.now() >= at + HOLD_MS;
+    return { ...held, [id]: { edits: 0, asked: false, told, ...same, ...(told ? { told } : {}), at } };
   });
   markVisit(id);
 }
@@ -157,8 +165,10 @@ export function noteImportToHold(would: boolean, sample: boolean): void {
   const id = getActiveId();
   if (!keepPlanOn() || !id) return;
   if (sample) { // the held plan has made way for our sample
+    // Anything of their own that was in the project stays in it: then it is not just our sample.
+    const only = would && !(id in readHeld());
     release(id);
-    try { localStorage.setItem(SAMPLE_PLANS_KEY, JSON.stringify({ [id]: sampleContentKey(useDesign.getState()) })); } catch { /* then it counts as their own */ }
+    if (only) try { localStorage.setItem(SAMPLE_PLANS_KEY, JSON.stringify({ [id]: sampleContentKey(useDesign.getState()) })); } catch { /* then it counts as their own */ }
     return;
   }
   if (!would || !surelyNotPro()) return;
@@ -211,7 +221,9 @@ function markVisit(id: string): boolean {
 export function takeBackNotice(id: string | null): HeldState | null {
   if (!id || !keepPlanOn() || !surelyNotPro() || visited().includes(id)) return null;
   const held = heldState(readHeld()[id]);
-  return held?.state === 'free' && markVisit(id) ? held : null;
+  if (held?.state !== 'free' || !markVisit(id)) return null;
+  greeted.add(id);
+  return held;
 }
 
 /** "Your plan is locked, not lost": a locked plan they have not been told about yet, once. */
@@ -239,12 +251,15 @@ export function mayOpenProject(id: string): boolean {
   if (heldState(plan)?.state !== 'locked') {
     // The page was closed before the Pro screen could open: it still does, once. On
     // a new visit "Your plan is still here" comes alone, and this at their next change.
-    if (plan && isDue(plan) && visited().includes(id)) askSoon(id);
+    if (plan && isDue(plan) && visited().includes(id) && !greeted.has(id)) askSoon(id);
     return true;
   }
   openKeepWall('keepPlan:locked');
   return false;
 }
+
+/** Greeted with "Your plan is still here" in this visit. */
+const greeted = new Set<string>();
 
 const isDue = (plan: HeldPlan): boolean => !plan.asked && (KEEP_PLAN_MODE === 'shown' || plan.edits >= ASK_AFTER_EDITS);
 

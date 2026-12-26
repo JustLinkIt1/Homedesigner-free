@@ -40,6 +40,7 @@ import { recordRecent } from '../lib/recent';
 import { useProStore } from './proStore';
 import { sampleContentKey } from '../lib/sampleContent';
 import * as projects from '../lib/projects';
+import { heldFromSync } from '../lib/heldPlans';
 import { notePathStep } from '../lib/path';
 import { backgroundOriginals, originalKeyFor, type StoredOriginal } from '../lib/backgroundOriginals';
 import { warpImageDataUrl } from '../lib/homography';
@@ -491,7 +492,8 @@ const writeSnap = (snap: DesignSnapshot, id?: string) => {
     const pid = id ?? projects.getActiveId();
     if (pid && projects.isSample(pid) && projects.noteSampleSave(pid, sampleContentKey(snap))) {
       const pro = useProStore.getState();
-      if (!pro.isPro) {
+      // An import into a template says what it needs itself (lib/keepPlan.ts, off by default).
+      if (!pro.isPro && !heldFromSync(pid)) {
         const own = projects.countOwnProjects();
         if (own > 1) pro.openUpsell('projects', 'projects:sample');
         // 1.23.10 (the Boss, 15 Dec: "be honest"): the sample just became the one

@@ -133,6 +133,7 @@ try {
     m.projects.getActiveId(); { const h = JSON.parse(localStorage.getItem(m.HELD_KEY)); h[id].asked = false; localStorage.setItem(m.HELD_KEY, JSON.stringify(h)); m.keep.useHeldPlans.setState({ held: m.readHeld() }); }
     m.keep.mayOpenProject(id);
     check('back on day 4: greeted once, with the end date', m.keep.takeBackNotice(id)?.until === at + 7 * DAY && m.keep.takeBackNotice(id) === null);
+    m.keep.mayOpenProject(id); // the editor asks once more as it opens (App.tsx)
     await wait(ASK);
     check('and no Pro screen on top of that greeting', m.wall() === null);
     m.edit(1); await wait(ASK);
@@ -282,6 +283,7 @@ try {
     m.edit(1); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
     check('opened again inside the editor after a change: still held', m.held()?.at === at);
     now = at + 8 * DAY;
+    check('the locked plan is found in the list, not added again', m.keep.lockedCopyOf(at) !== null && m.keep.lockedCopyOf(at + 1) === null);
     check('after 7 days the file meets the lock', m.keep.isLockedFile(snap.heldSince) && !m.keep.mayOpenProject(m.id()) && m.wall() === 'keepPlan:locked'); m.close();
     m = await start('edits'); m.fresh('Untitled home'); m.edit(2);
     { const own = await save(m); check('an own drawing: no date in its file', !('heldSince' in own)); snap = await read(m, own); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince); check('and it opens free', !m.held() && !m.keep.isLockedFile(snap.heldSince)); }
@@ -300,7 +302,12 @@ try {
   await wipe(); m = await start('edits'); m.fresh(); m.load(true); m.edit(1); await m.save();
   check('our sample after one change of theirs: it does not', !m.load() && !m.held());
   await wipe(); m = await start('edits'); m.projects.createProject('Courtyard', { sample: true }); m.st().loadSample(); await m.save();
-  check('an untouched template: it counts', m.load() && !!m.held());
+  { const would = m.load(); await m.save();
+    check('an untouched template: it counts, and nothing calls it a free project', would && !!m.held() && m.wall() === null); }
+  await wipe(); m = await start('edits'); m.fresh('Untitled home'); m.edit(3); m.load(true);
+  check('our sample imported beside their own furniture: that project stays theirs', !m.load() && !m.held());
+  await wipe(); m = await start('edits'); m.projects.createProject('Competition', { sample: true }); localStorage.setItem('homedesigner.competition.project.x', m.id()); m.st().loadSample(); await m.save();
+  check('the competition home never counts', !m.load() && !m.held());
   await wipe(); m = await start('edits'); m.projects.createProject('Courtyard', { sample: true }); m.st().loadSample(); await m.save(); m.edit(1); await m.save();
   check('a template they changed: it does not', !m.load() && !m.held());
 

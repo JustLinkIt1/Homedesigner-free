@@ -487,7 +487,7 @@ export function applyCloudState(state: {
 
   writeIndex([...localById.values()].sort((a, b) => b.updatedAt - a.updatedAt));
   // Not for a held plan: a deleted project can no longer be saved.
-  writeJSON(TOMBSTONES_KEY, state.tombstones.filter((item) => !heldFromSync(item.id)).slice(0, 250));
+  writeJSON(TOMBSTONES_KEY, state.tombstones.filter((item) => !(localById.has(item.id) && heldFromSync(item.id))).slice(0, 250));
   if (changed) {
     try { window.dispatchEvent(new CustomEvent('projects-updated')); } catch { /* non-browser context */ }
   }
