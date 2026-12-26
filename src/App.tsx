@@ -15,7 +15,7 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
-import KeepPlanBar, { KeepPlanBack, KeepPlanLocked } from './components/KeepPlanBar';
+import KeepPlanBar, { KeepPlanLocked } from './components/KeepPlanBar';
 import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
 import { nudgeWatermarkedExport } from './lib/watermarkNudge';
@@ -48,7 +48,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
-import { drawingNeedsPro, isLockedPlan, mayOpenProject } from './lib/keepPlan';
+import { drawingNeedsPro, isLockedPlan, mayOpenProject, useSurelyNotPro } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -194,11 +194,13 @@ export default function App() {
   const [glRetry, setGlRetry] = useState(0);
   // Projects home first — the editor opens a specific project.
   const [screen, setScreen] = useState<'projects' | 'editor'>('projects');
-  // Every way into the editor: an imported plan whose 7 days are over needs Pro (lib/keepPlan.ts).
+  // Every way into the editor: an imported plan from an earlier visit needs Pro
+  // (lib/keepPlan.ts). Asked again once we know whether the account has it.
+  const notPro = useSurelyNotPro();
   useEffect(() => {
     const id = projects.getActiveId();
     if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');
-  }, [screen]);
+  }, [screen, notPro]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- glRetry is the probe trigger
   const webglOk = useMemo(() => isWebGLAvailable(), [glRetry]);
   const drawing = useDraw((s) => s.active);
@@ -702,7 +704,6 @@ export default function App() {
         onHome={goHome}
       />
       {!walkMode && !photoMode && !showImport && <KeepPlanBar />}
-      <KeepPlanBack wait={walkMode || photoMode || showImport} />
       <div className="body">
         {!walkMode && (
           <CatalogSidebar

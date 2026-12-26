@@ -19,10 +19,14 @@ export interface HeldPlan {
   asked: boolean;
   /** They were told that it is locked: also once. */
   told: boolean;
+  /** Their last change to it, or the import (ms, to within half a minute). */
+  last: number;
 }
 
 export const HELD_KEY = 'homedesigner.heldPlans.v1';
-export const HOLD_MS = 7 * 86_400_000;
+/** Opened again this soon after the last change, it is still the same visit: a
+ *  crash, or a phone that closed the tab. Nowhere advertised. */
+export const SAME_VISIT_MS = 30 * 60_000;
 
 /** The design competition's home (lib/competition.ts keeps its id under this name). */
 export function isCompetitionHome(id: string): boolean {
@@ -41,7 +45,7 @@ export function readHeld(): Record<string, HeldPlan> {
     const held: Record<string, HeldPlan> = {};
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return held;
     for (const [id, p] of Object.entries(stored)) {
-      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true };
+      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0 };
     }
     return held;
   } catch {

@@ -6,7 +6,7 @@
 //     `google:<sub>` id can buy;
 //   * Continue -> Google sign-in -> checkout for the chosen plan, with the plan
 //     kept when sign-in fails, and no checkout for an account that owns Pro;
-//   * pro_checkout carries one of five stage strings and nothing else.
+//   * pro_checkout carries one of eight stage strings and nothing else.
 //
 // No real checkout is ever opened: the purchase SDK is replaced by a stub.
 //
@@ -27,6 +27,7 @@ export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
 export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans } from '${rootImport}/src/lib/pro.ts';
 export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn } from '${rootImport}/src/lib/webCheckout.ts';
+export { finishStrandedGooglePopup } from '${rootImport}/src/lib/googleAuth.ts';
 export { flush, trackEvent, PRO_CHECKOUT_STAGES } from '${rootImport}/src/lib/events.ts';
 `);
 
@@ -135,7 +136,7 @@ try {
 }
 const {
   useProStore, useAuthStore, setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue,
-  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, flush, trackEvent, PRO_CHECKOUT_STAGES,
+  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, finishStrandedGooglePopup, flush, trackEvent, PRO_CHECKOUT_STAGES,
 } = mod;
 
 let failures = 0;
@@ -402,6 +403,45 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
   await resumeCheckout(Promise.resolve());
   check('turned back at Google: the sheet with the plan, no checkout', rc.purchases.length === 0 && pro().upsellOpen && pro().pendingPlanID === 'yearly' && !pro().checkoutHandoff);
 
+  // Why they came back without an account: three fixed words, never Google's own.
+  {
+    const session = new Map(), realSession = globalThis.sessionStorage, realLocation = globalThis.location, realHistory = globalThis.history;
+    const define = (k, value) => Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+    define('sessionStorage', { getItem: (k) => session.get(k) ?? null, setItem: (k, v) => session.set(k, String(v)), removeItem: (k) => session.delete(k) });
+    let cleaned = null; define('history', { replaceState: (a, b, to) => { cleaned = to; } });
+    const back = async (hash, state = { version: 1, nonce: 'n1', returnTo: '/app/' }) => {
+      await leave(() => continueWithPlan('yearly'));
+      let went = null;
+      define('location', { pathname: '/app/', search: '', origin: 'https://homedesignerapp.com', replace: (to) => { went = to; },
+        hash: hash === null ? '' : `#${hash}${state ? `&state=${encodeURIComponent(JSON.stringify(state))}` : ''}` });
+      await drain(); cleaned = null;
+      const finished = finishStrandedGooglePopup();
+      load(null);
+      await resumeCheckout(Promise.resolve());
+      const events = await drain();
+      return { finished, went, cleaned, stages: stagesOf(events), text: JSON.stringify(events) };
+    };
+    const old = store.get('social_login_oauth_pending'); store.delete('social_login_oauth_pending');
+    let r = await back(null);
+    check('Back button, no answer from Google: turned back', r.stages === 'signin_turned_back' && !r.finished, JSON.stringify(r));
+    r = await back('error=access_denied');
+    check('declined on Google\'s page: turned back', r.stages === 'signin_turned_back' && r.went === '/app/', JSON.stringify(r));
+    r = await back('error=server_error&error_description=someone%40example.test');
+    check('Google reports an error: google_error, without its text', r.stages === 'signin_google_error' && !/server_error|example/.test(r.text), JSON.stringify(r));
+    r = await back('error=interaction_required', null);
+    check('an error without our return address is named too', r.stages === 'signin_google_error' && r.cleaned === '/app/', JSON.stringify(r));
+    r = await back('access_token=a&id_token=x.eyJzdWIiOiJzZWNyZXQtc3ViIn0.y');
+    check('an answer that fails our checks: not_valid, nothing about the account', r.stages === 'signin_not_valid' && r.cleaned === '/app/' && !/secret|eyJ/.test(r.text), JSON.stringify(r));
+    r = await back(null);
+    check('the reason is used once: the next trip is judged by itself', r.stages === 'signin_turned_back', JSON.stringify(r));
+    await leave(() => continueWithPlan('yearly'));
+    load(acct); await drain();
+    await resumeCheckout((async () => { await new Promise((r) => setTimeout(r, 5)); useAuthStore.setState({ account: null }); await pro().unlinkAccount(); })());
+    check('Google\'s session check failed: not_valid', stagesOf(await drain()) === 'signin_not_valid');
+    if (old !== undefined) store.set('social_login_oauth_pending', old);
+    define('sessionStorage', realSession); define('location', realLocation); define('history', realHistory);
+  }
+
   await leave(() => signInFromWall());
   load(acct);
   await resumeCheckout(link());
@@ -554,7 +594,7 @@ const stagesOf = (events) => events.map((e) => e.detail).join();
 // ---- pro_checkout carries a stage and nothing else ---------------------------
 {
   console.log('pro_checkout payload');
-  check('five stages, exactly', PRO_CHECKOUT_STAGES.join() === 'signin_click,signin_ok,checkout_open,paid,cancel');
+  check('eight stages, exactly', PRO_CHECKOUT_STAGES.join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid');
   await drain();
   trackEvent('pro_checkout', 'yearly');
   trackEvent('pro_checkout', 'price:29.99');

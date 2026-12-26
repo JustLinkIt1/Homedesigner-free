@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { drawingNeedsPro, isLockedFile, isLockedPlan, lockedCopyOf, mayOpenProject, noteOpenedFile, openKeepWall, useHeldPlans, useHeldState } from '../lib/keepPlan';
+import { drawingNeedsPro, isLockedFile, isLockedPlan, lockedCopyOf, mayOpenProject, noteOpenedFile, noteStarterRoom, openKeepWall, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -133,7 +133,7 @@ export default function ProjectsScreen({
   });
 
   const openProject = (id: string) => {
-    if (!mayOpenProject(id)) return; // an imported plan whose 7 days are over (lib/keepPlan.ts)
+    if (!mayOpenProject(id)) return; // an imported plan from an earlier visit (lib/keepPlan.ts)
     // readProject returns unvalidated storage JSON; loadSnapshot's
     // MaybeFloored contract tolerates missing multi-floor fields.
     const snap = projects.readProject(id) as MaybeFloored | null;
@@ -238,7 +238,7 @@ export default function ProjectsScreen({
       projects.createProject(snap.projectName || 'Imported home');
       loadSnapshot(snap);
       noteOpenedFile(snap.heldSince);
-      // An imported plan whose 7 days are over: it is in the list now, and needs Pro to open.
+      // An imported plan from an earlier visit: it is in the list now, and needs Pro to open.
       if (isLockedFile(snap.heldSince)) { openKeepWall('keepPlan:locked'); return; }
       onOpenEditor();
     }
@@ -266,7 +266,7 @@ export default function ProjectsScreen({
       sub: t('A 5 × 5 m room, ready to furnish'),
       icon: <Square className="icon" />,
       paid: drawingGated,
-      onClick: () => newProject(() => addStarterRoom()),
+      onClick: () => newProject(() => { addStarterRoom(); noteStarterRoom(); }),
     },
     {
       key: '__blank',

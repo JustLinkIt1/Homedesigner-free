@@ -1,69 +1,65 @@
-// Every text of "try your imported plan free, keeping it needs Pro" (lib/keepPlan.ts).
+// Every text of "you can import and edit your plan, saving it needs Pro" (lib/keepPlan.ts).
 //
-// The final words (Mr. Clawford and EXEC, 26 Dec 2026), English only. Show them as
-// t(KEEP_PLAN_WORDS.x): then they need no translations until the feature is used.
-// `{date}` is keepDate(until), a real date: never "days left", no countdown.
+// The final words (Mr. Clawford and EXEC, 26 Dec 2026); the other languages are in
+// src/locales under the English text. Show them as t(KEEP_PLAN_WORDS.x).
 //
-// What they may promise: importing and 2D editing are free for 7 days, then the plan
-// is locked until Pro. Not that 3D is free (3 minutes on the web), and not that we
-// keep a locked plan for ever: clearing the browser's data deletes it.
+// What they may promise: 2D editing now, and that the plan locks when the page is
+// closed. No date, no "trial", no "free for", and not that we keep a locked plan for
+// ever: clearing the browser's data deletes it.
 import type { ProTrigger } from './pro';
 
 export type KeepPlanTrigger = Extract<ProTrigger, `keepPlan:${string}`>;
 export interface KeepPlanWall { title: string; blurb: string; close: string }
 
 const EDITS: KeepPlanWall = {
-  title: "Keep the plan you're working on",
-  blurb: 'Your plan is free to edit until {date}. Pro keeps it open after that, and any others you start.',
+  title: "Save the plan you're working on",
+  blurb: 'Without Pro, it locks when you close this page. Pro saves it, and any others you start.',
   close: 'Not now, keep editing',
 };
 
 const LOCKED: KeepPlanWall = {
   title: 'Your plan is locked, not lost',
-  blurb: "The 7 free days ended on {date}. Your plan is still in this browser, and Pro opens it again. Clearing your browser's data would delete it.",
+  blurb: "Your imported plan is still in this browser, and Pro opens it again. Clearing your browser's data would delete it.",
   close: 'Close',
 };
 
+const TIME_UP = 'Your 3 free minutes in 3D are up. You can keep editing in 2D. Without Pro, your plan locks when you close this page.';
+
 export const KEEP_PLAN_WORDS = {
   // Import window, before a file is chosen and again right above the button that imports.
-  importTitle: 'Try your plan free. Keeping it needs Pro.',
-  importText: 'Importing and 2D editing are free for 7 days. After that, your plan is locked until you get Pro.',
-  importOwn: 'Designs you draw yourself are still saved free.',
+  importTitle: 'Try your plan now. Saving it needs Pro.',
+  importText: "You can edit it in 2D right away. Without Pro it isn't saved: it locks when you close this page, and only Pro opens it again.",
+  importOwn: 'Designs you draw yourself are saved free.',
 
   // Editor bar, the badge in the toolbar, project cards.
-  notKept: 'Not kept yet',
-  freeUntil: 'Free to edit until {date}',
-  /** After freeUntil and a full stop: wide screens, and the badge's tooltip. */
-  thenLocked: "After that, it's locked until you get Pro.",
-  /** The 7 days ended while the plan is open: it stays open. */
-  ended: 'The 7 free days ended on {date}.',
-  keep: 'Keep this plan',
+  notKept: 'Not saved',
+  /** Beside it on wide screens, and the badge's tooltip. */
+  thenLocked: 'Without Pro, it locks when you close this page.',
+  keep: 'Save with Pro',
   locked: 'Needs Pro to open',
 
   /** A toast, as Pro arrives while a plan is held or locked. */
-  kept: 'Pro is on. Your plan is kept.',
+  kept: 'Pro is on. Your plan is saved.',
+  /** After the usual message, when a project file is saved from such a plan. */
+  fileNote: 'After you close this page, opening this file on the web needs Pro too.',
 
-  // Opened again within its 7 days, once per visit.
-  backTitle: 'Your plan is still here',
-  backText: "It's free to edit until {date}. Pro keeps it open after that.",
-  backStay: 'Keep editing',
-  backKeep: 'Keep it with Pro',
-
-  // On the home screen once its 7 days are over, once. Also the Pro screen for that plan.
+  // On the home screen in the next visit, once. Also the Pro screen for that plan.
   lockedTitle: LOCKED.title,
   lockedText: LOCKED.blurb,
-  /** The same where the date is not known (more than one locked plan). */
-  lockedNoDate: "Your plan is still in this browser, and Pro opens it again. Clearing your browser's data would delete it.",
+  /** ProUpsellModal asks for both; there is no date any more. */
+  lockedNoDate: LOCKED.blurb,
   lockedOpen: 'Open it with Pro',
   close: LOCKED.close,
+  signIn: 'Already have Pro? Sign in',
+  restore: 'Restore purchase',
 
   // The Pro screen, by what opened it.
   wall: {
     'keepPlan:edits': EDITS,
     'keepPlan:bar': EDITS,
     'keepPlan:shown': {
-      title: 'Your plan is in. Want to keep it?',
-      blurb: 'Edit it free until {date}. Pro keeps it open after that, and any others you start.',
+      title: 'Your plan is in. Want to save it?',
+      blurb: 'You can edit it now. Without Pro, it locks when you close this page. Pro saves it, and any others you start.',
       close: 'Not now, edit my plan',
     },
     'keepPlan:locked': LOCKED,
@@ -72,11 +68,14 @@ export const KEEP_PLAN_WORDS = {
   freeLine: 'Designs you draw yourself stay free. Pro adds:',
 
   // Other Pro screens while the open or only project is a plan that is not kept yet.
-  timeUp: 'Your 3 free minutes in 3D are up. You can edit in 2D until {date}, and Pro keeps your plan open after that.',
-  /** Its 7 days ended while it is open. */
-  timeUpEnded: 'Your 3 free minutes in 3D are up. Pro keeps your plan open.',
-  importAnotherTitle: 'Keep this plan, import another',
-  importAnother: 'Your imported plan is free to edit until {date}. Pro keeps it open, and the new plan gets its own project.',
+  timeUp: TIME_UP,
+  /** An open plan never locks, so this cannot show. Goes with ProUpsellModal's use of it. */
+  timeUpEnded: TIME_UP,
+  importAnotherTitle: 'Save this plan, import another',
+  importAnother: 'Without Pro, your imported plan locks when you close this page. Pro saves it, and the new plan gets its own project.',
+  /** A new import while the only project is a locked plan. */
+  importLockedTitle: 'Open your plan, import another',
+  importLocked: 'Your imported plan is locked. Pro opens it, and the new plan gets its own project.',
 
   // Sentences elsewhere that would promise to keep an imported plan. Where the switch is on.
   newProject: 'Free keeps one design you draw yourself. Pro keeps every design, imported plans included, and you can switch between them any time.',

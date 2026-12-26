@@ -9,6 +9,7 @@
 // in the caller and never touches the UI. Offline, events wait in a small queue
 // (50 at most, oldest dropped) and go out on the next flush.
 import { Capacitor, registerPlugin } from '@capacitor/core';
+import { randomUuid } from './randomUuid';
 import { APP_VERSION } from './appInfo';
 import { initFirst3D } from './first3d';
 
@@ -72,7 +73,11 @@ export function isHomeDetail(detail: string): boolean {
 
 /** The only details `pro_checkout` may carry: the step reached on the web Pro
  * checkout, never a price, plan, id, email or account. */
-export const PRO_CHECKOUT_STAGES = ['signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel'] as const;
+export const PRO_CHECKOUT_STAGES = [
+  'signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel',
+  // Back from Google without an account, and which of three fixed reasons.
+  'signin_turned_back', 'signin_google_error', 'signin_not_valid',
+] as const;
 export type ProCheckoutStage = typeof PRO_CHECKOUT_STAGES[number];
 
 /** The only details `photo` may carry: which Photo path started, failed or saved
@@ -251,17 +256,6 @@ const firedThisSession = new Set<string>();
 
 const slug = (value: string, max: number): string =>
   value.toLowerCase().replace(/[^a-z0-9:_.-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, max);
-
-function randomUuid(): string {
-  try {
-    if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();
-  } catch { /* fall through */ }
-  const b = crypto.getRandomValues(new Uint8Array(16));
-  b[6] = (b[6] & 0x0f) | 0x40;
-  b[8] = (b[8] & 0x3f) | 0x80;
-  const h = [...b].map((x) => x.toString(16).padStart(2, '0')).join('');
-  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
-}
 
 function installId(): string | null {
   try {

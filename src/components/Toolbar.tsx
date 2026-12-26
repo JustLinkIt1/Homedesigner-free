@@ -49,7 +49,7 @@ import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
 import { useOpenPlanHeld } from './KeepPlanBar';
-import { heldSince, isLockedFile, isLockedPlan, keepDate, lockedCopyOf, noteOpenedFile, openKeepWall } from '../lib/keepPlan';
+import { heldSince, isLockedFile, isLockedPlan, lockedCopyOf, noteOpenedFile, openKeepWall } from '../lib/keepPlan';
 import { createProject, getActiveId } from '../lib/projects';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import FloorSwitcher from './FloorSwitcher';
@@ -73,9 +73,7 @@ function SavedBadge({ tick }: { tick: number }) {
   // An imported plan that is not kept yet (lib/keepPlan.ts): "Saved" would promise too much.
   const held = useOpenPlanHeld();
   const label = saving ? tr('Saving…') : held ? tr(KEEP_PLAN_WORDS.notKept) : tr('Saved');
-  const tip = !held ? undefined : held.state === 'free'
-    ? `${tr(KEEP_PLAN_WORDS.freeUntil).replace('{date}', keepDate(held.until))}. ${tr(KEEP_PLAN_WORDS.thenLocked)}`
-    : tr(KEEP_PLAN_WORDS.ended).replace('{date}', keepDate(held.until));
+  const tip = held ? tr(KEEP_PLAN_WORDS.thenLocked) : undefined;
   return (
     // The label collapses to icon-only on phones (see .saved-badge in
     // index.css), so it has to stay reachable as an accessible name.
@@ -160,6 +158,7 @@ export default function Toolbar({
 
   const saveToFile = async () => {
     try {
+      const since = heldSince(getActiveId());
       const filename = await exportProject({
         walls: s.walls,
         rooms: s.rooms,
@@ -170,11 +169,11 @@ export default function Toolbar({
         floors: s.floors,
         floorGeom: s.floorGeom,
         activeFloorId: s.activeFloorId,
-      }, heldSince(getActiveId()));
+      }, since);
       // Say where it went: "downloaded" alone left people hunting for it.
       // Android hands the file to the share sheet, so there the user chose.
       if (filename && !isNative()) {
-        toast.success(`${t('Saved to your Downloads folder')}: ${filename}. ${t('Open it again from ⋮ → Open project file.')}`);
+        toast.success(`${t('Saved to your Downloads folder')}: ${filename}. ${t('Open it again from ⋮ → Open project file.')}${since === undefined ? '' : ` ${t(KEEP_PLAN_WORDS.fileNote)}`}`);
       } else if (filename) {
         toast.success(t('Project file saved'));
       }
@@ -187,7 +186,7 @@ export default function Toolbar({
     try {
       const snap = await openProjectFile();
       if (snap && isLockedFile(snap.heldSince)) {
-        // An imported plan whose 7 days are over: beside the open project, not over it.
+        // An imported plan from an earlier visit: beside the open project, not over it.
         onHome();
         if (!lockedCopyOf(snap.heldSince)) {
           createProject(snap.projectName || 'Imported home');
@@ -196,7 +195,7 @@ export default function Toolbar({
         }
         openKeepWall('keepPlan:locked');
       } else if (snap) {
-        // The open plan's 7 days ended while it was open: it is never written over.
+        // Opened before we knew about Pro, and locked: it is never written over.
         if (isLockedPlan(getActiveId())) createProject(snap.projectName || 'Imported home');
         s.loadSnapshot(snap);
         noteOpenedFile(snap.heldSince);

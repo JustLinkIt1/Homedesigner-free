@@ -10,6 +10,7 @@ import { Capacitor } from '@capacitor/core';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
 import { trackProCheckout } from './events';
+import { takeNoAccountReason } from './googleAuth';
 import type { ProFeature, ProPlan, ProPlanID, ProTrigger } from './pro';
 
 /**
@@ -145,6 +146,15 @@ export async function signInFromWall(): Promise<void> {
   if (useAuthStore.getState().account) trackProCheckout('signin_ok');
 }
 
+/** Back from Google without an account: which of the three fixed reasons. No
+ * note of one means Google sent no answer, so the visitor turned back. */
+function trackNoAccount(otherwise: 'turned_back' | 'not_valid'): void {
+  const reason = takeNoAccountReason() ?? otherwise;
+  if (reason === 'google_error') trackProCheckout('signin_google_error');
+  else if (reason === 'not_valid') trackProCheckout('signin_not_valid');
+  else trackProCheckout('signin_turned_back');
+}
+
 /**
  * App start: carry on a purchase that left for Google's sign-in page. The sheet
  * is back at once, for the same wall and plan, and checkout opens as soon as it
@@ -164,7 +174,7 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
     pro.setPendingPlan(note.planID);
   };
   showSheet();
-  if (!useAuthStore.getState().account) return;
+  if (!useAuthStore.getState().account) { trackNoAccount('turned_back'); return; }
   pro.setCheckoutHandoff(true);
   // The price stays on the sheet while the account's own plans load.
   void pro.loadSignedOutPlans();
@@ -175,6 +185,7 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
   try {
     await ownershipKnown(sessionRestored);
     if (!useAuthStore.getState().account) {
+      trackNoAccount('not_valid');
       // Google's session check failed, which signs out and closes the sheet.
       if (!closedByVisitor) showSheet();
       return;

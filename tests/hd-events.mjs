@@ -172,7 +172,7 @@ try {
   }
   check((await post({ ...good, install: '3e8b1f0a-6c24-4d79-a5b1-8f2c0d9e4a37', events: [{ event: 'ai_chat_opened', detail: 'hello' }] }, T)).status !== 202, 'ai_chat_opened with any other detail is refused');
   check((await post({ ...good, install: '3e8b1f0a-6c24-4d79-a5b1-8f2c0d9e4a37', events: [{ event: 'ai_chat_opened' }] }, T)).status !== 202, 'ai_chat_opened without a detail is refused');
-  for (const stage of ['signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel']) {
+  for (const stage of ['signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel', 'signin_turned_back', 'signin_google_error', 'signin_not_valid']) {
     const n = count();
     check((await post({ ...good, install: '9a1d4c7e-2b63-4e08-9f5a-6c3b8d0e7f12', events: [{ event: 'pro_checkout', detail: stage }] }, T)).status === 202 && count() === n + 1, `pro_checkout stage ${stage} is stored`);
   }
