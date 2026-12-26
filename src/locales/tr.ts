@@ -1477,4 +1477,12 @@ export const TR: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; serbest yerleştirmek için sürüklerken Alt tuşunu basılı tutun',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; ayırmak için sürüklemeye devam edin',
   'Exploded view': 'Patlatılmış görünüm',
+  'Choose your floor plan': 'Kat planınızı seçin',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, basılı bir planın net fotoğrafı ya da DXF veya DWG dosyası.',
+  'Choose a file': 'Dosya seç',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Henüz dosya seçilmedi. Basılı bir planın fotoğrafı da olur ya da aşağıdaki örneği deneyin.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Henüz dosya seçilmedi. Basılı bir planın fotoğrafı da olur.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'Bu dosyayı okuyamadık. PDF, JPG veya PNG fotoğraf ya da DXF veya DWG dosyası deneyin.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Bu PDF parola korumalı. Planın ekran görüntüsünü deneyin.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Bu fotoğraf HEIC biçiminde. Ekran görüntüsünü alıp onu seçin.',
 };

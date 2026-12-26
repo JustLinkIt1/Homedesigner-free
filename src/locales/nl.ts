@@ -1411,4 +1411,12 @@ export const NL: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Stoelen klikken vast aan tafels en meubels aan muren; houd Alt ingedrukt tijdens het slepen om vrij te plaatsen',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Stoelen klikken vast aan tafels en meubels aan muren; sleep verder om ze los te trekken',
   'Exploded view': 'Explosieweergave',
+  'Choose your floor plan': 'Kies je plattegrond',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'Een pdf, een duidelijke foto van een geprinte plattegrond, of een DXF- of DWG-bestand.',
+  'Choose a file': 'Bestand kiezen',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Nog geen bestand gekozen. Een foto van een geprinte plattegrond kan ook, of probeer het voorbeeld hieronder.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Nog geen bestand gekozen. Een foto van een geprinte plattegrond kan ook.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'We konden dit bestand niet lezen. Probeer een pdf, een JPG- of PNG-foto, of een DXF- of DWG-bestand.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Deze pdf heeft een wachtwoord. Probeer een screenshot van de plattegrond.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Deze foto is in HEIC-formaat. Maak er een screenshot van en kies die.',
 };

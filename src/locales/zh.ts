@@ -1411,4 +1411,12 @@ export const ZH: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子会吸附到桌子，家具会吸附到墙面；拖动时按住 Alt 可自由放置',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子会吸附到桌子，家具会吸附到墙面；继续拖动即可脱离',
   'Exploded view': '分解视图',
+  'Choose your floor plan': '选择您的户型图',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': '支持 PDF、清晰的纸质户型图照片，以及 DXF 或 DWG 文件。',
+  'Choose a file': '选择文件',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': '尚未选择文件。纸质户型图的照片也可以，或试试下方的示例。',
+  'No file chosen yet. A photo of a printed plan works too.': '尚未选择文件。纸质户型图的照片也可以。',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': '无法读取此文件。请尝试 PDF、JPG 或 PNG 照片，或 DXF、DWG 文件。',
+  'This PDF has a password. Try a screenshot of the plan instead.': '此 PDF 有密码保护。请改用户型图的截图。',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': '这张照片是 HEIC 格式。请截图后选择该截图。',
 };

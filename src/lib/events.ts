@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of eighteen fixed event names with a short slug. What is NEVER used: the
+// and one of nineteen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
@@ -17,7 +17,22 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap' | 'view_exploded' | 'pro_shown_after_purchase';
+  | 'pro_buy_tap' | 'view_exploded' | 'pro_shown_after_purchase' | 'import_step';
+
+// `import_step` (the Android app only, 1.23.18, EXEC 26 Dec 2026): how far an import
+// got, and for a failure one fixed reason (src/lib/importSteps.ts). `left:` is the
+// window closed without a plan, at that screen; `back:` is the app started again
+// after Android had closed it behind the file window. Never the file, its name,
+// its size, an error's own text or the plan.
+export const IMPORT_STEP_DETAILS: readonly string[] = [
+  'open', 'file_window', 'no_file', 'sample',
+  'file:pdf', 'file:image', 'file:heic', 'file:dxf', 'file:dwg', 'file:other',
+  'preview:plan', 'preview:cad', 'walls_found', 'trace', 'background', 'result',
+  'fail:password', 'fail:no_access', 'fail:empty_file', 'fail:dwg_convert', 'fail:no_walls', 'fail:sample',
+  'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
+  'left:pick', 'left:busy', 'left:raster', 'left:dxf',
+  'back:file', 'back:no_file', 'back:lost',
+];
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
 // once per toggle-on, with how many storeys the project has: `floors:1` to
@@ -625,6 +640,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'sun' && detail !== 'moved') return;
     // And for view_exploded: only floors:<1-4>, the project's storey count.
     if (event === 'view_exploded' && !VIEW_EXPLODED_DETAILS.includes(detail ?? '')) return;
+    // And for import_step (1.23.18): only one of its fixed steps or reasons.
+    if (event === 'import_step' && !IMPORT_STEP_DETAILS.includes(detail ?? '')) return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {

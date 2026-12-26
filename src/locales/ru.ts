@@ -1411,4 +1411,12 @@ export const RU: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Стулья притягиваются к столам, а мебель к стенам; удерживайте Alt при перетаскивании, чтобы ставить свободно',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Стулья притягиваются к столам, а мебель к стенам; тяните дальше, чтобы отцепить',
   'Exploded view': 'Разнесённый вид',
+  'Choose your floor plan': 'Выберите план',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, чёткое фото напечатанного плана либо файл DXF или DWG.',
+  'Choose a file': 'Выбрать файл',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Файл пока не выбран. Подойдёт и фото напечатанного плана, или попробуйте образец ниже.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Файл пока не выбран. Подойдёт и фото напечатанного плана.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'Не удалось прочитать этот файл. Попробуйте PDF, фото в JPG или PNG либо файл DXF или DWG.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Этот PDF защищён паролем. Попробуйте скриншот плана.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Это фото в формате HEIC. Сделайте его скриншот и выберите скриншот.',
 };

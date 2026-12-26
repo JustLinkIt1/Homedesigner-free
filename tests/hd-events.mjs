@@ -85,8 +85,19 @@ try {
     const n = count();
     check((await post({ ...good, install: '5c0e7d2a-91b4-4f6e-b3a8-2d7e4f1a6c90', events: [{ event: 'export', detail: kind }] }, T)).status === 202 && count() === n + 1, `export event with detail ${kind} is stored`);
   }
+  // How far an import got in the Android app (1.23.18).
+  {
+    const steps = [...HD_EVENT_DETAILS.import_step];
+    const n = count();
+    for (let i = 0; i < steps.length; i += 12) await post({ ...good, install: '2c8d5ea1-4f63-4b79-8a12-7e3f9b6d8c45', events: steps.slice(i, i + 12).map((detail) => ({ event: 'import_step', detail })) }, T);
+    check(steps.length === 35 && count() === n + 35, 'import_step: all 35 fixed details are stored');
+  }
+  for (const detail of ['fail', 'fail:Invalid', 'file:plan.pdf', 'file', 'left:', 'open:1']) {
+    await bad({ ...good, events: [{ event: 'import_step', detail }] }, `import_step ${detail} is refused`);
+  }
+  await bad({ ...good, events: [{ event: 'import_step' }] }, 'import_step without a detail is refused');
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 18 && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'eighteen event names (pro_buy_tap and pro_shown_after_purchase since 12314, view_exploded since the exploded view), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 19 && HD_EVENT_NAMES.has('import_step') && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'nineteen event names (import_step since 1.23.18, pro_buy_tap and pro_shown_after_purchase since 12314, view_exploded since the exploded view), pro_checkout among them');
   check(HD_EVENT_DETAILS.view_exploded.size === 5 && ['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus'].every((d) => HD_EVENT_DETAILS.view_exploded.has(d)), 'view_exploded allows exactly floors:1..4 and floors:5plus');
   // HD 12314: pro_buy_tap, the web Buy / Continue tap, carries only the wall (lowercase) or other.
   {

@@ -1411,4 +1411,12 @@ export const JA: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子はテーブルに、家具は壁に吸着します。Altキーを押しながらドラッグすると自由に配置できます',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子はテーブルに、家具は壁に吸着します。さらにドラッグすると離れます',
   'Exploded view': '分解ビュー',
+  'Choose your floor plan': '間取り図を選択',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF、印刷した間取り図の鮮明な写真、DXF・DWGファイルが使えます。',
+  'Choose a file': 'ファイルを選択',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'ファイルがまだ選択されていません。印刷した間取り図の写真も使えます。下のサンプルも試せます。',
+  'No file chosen yet. A photo of a printed plan works too.': 'ファイルがまだ選択されていません。印刷した間取り図の写真も使えます。',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'このファイルを読み込めませんでした。PDF、JPG・PNGの写真、DXF・DWGファイルをお試しください。',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'このPDFはパスワードで保護されています。間取り図のスクリーンショットをお試しください。',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'この写真はHEIC形式です。写真のスクリーンショットを撮り、それを選択してください。',
 };

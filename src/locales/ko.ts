@@ -1411,4 +1411,12 @@ export const KO: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '의자는 테이블에, 가구는 벽에 맞춰집니다. Alt 키를 누른 채 끌면 자유롭게 놓을 수 있습니다',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '의자는 테이블에, 가구는 벽에 맞춰집니다. 계속 끌면 떨어집니다',
   'Exploded view': '분해 보기',
+  'Choose your floor plan': '도면을 선택하세요',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, 인쇄된 도면을 선명하게 찍은 사진, DXF 또는 DWG 파일을 사용할 수 있습니다.',
+  'Choose a file': '파일 선택',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': '아직 선택한 파일이 없습니다. 인쇄된 도면 사진도 사용할 수 있습니다. 아래 샘플도 사용해 보세요.',
+  'No file chosen yet. A photo of a printed plan works too.': '아직 선택한 파일이 없습니다. 인쇄된 도면 사진도 사용할 수 있습니다.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': '이 파일을 읽을 수 없습니다. PDF, JPG 또는 PNG 사진, DXF 또는 DWG 파일을 사용해 보세요.',
+  'This PDF has a password. Try a screenshot of the plan instead.': '이 PDF에는 비밀번호가 있습니다. 도면 스크린샷을 사용해 보세요.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': '이 사진은 HEIC 형식입니다. 사진을 스크린샷으로 찍어 선택하세요.',
 };

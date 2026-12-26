@@ -3913,6 +3913,27 @@ button.brand:hover .brand-name {
   margin: 0 auto 10px;
   color: var(--brand);
 }
+/* First screen of the import window in the Android app (ImportPickPhone.tsx). */
+.dropzone.phone {
+  padding: 20px 18px;
+}
+/* Tight, so a message under the box fits a 640px-tall phone without scrolling. */
+.dropzone.phone p {
+  margin: 0 0 8px;
+}
+.dropzone.phone .btn {
+  min-height: 48px;
+  height: auto;
+  max-width: 100%;
+  margin-top: 6px;
+}
+/* A touch screen keeps :hover after a tap, so the box would stay blue on return. */
+@media (hover: none) {
+  .dropzone.phone:hover:not(:active) {
+    border-color: var(--border-strong);
+    background: transparent;
+  }
+}
 .field {
   margin-top: 18px;
 }

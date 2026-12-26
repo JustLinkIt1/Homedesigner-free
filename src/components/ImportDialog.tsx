@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Ruler, UploadCloud, Wand2, SlidersHorizontal, Minus, Plus, ScanLine } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { useDesign } from '../store/designStore';
-import { isEmptyDesign } from '../lib/projects';
+import { getActiveId, isEmptyDesign } from '../lib/projects';
 import { useI18n } from '../lib/i18n';
 import { renderPlanFile, isHeic, type RenderedPlan } from '../lib/pdfImport';
 import { importDxf } from '../lib/dxfImport';
@@ -20,6 +20,10 @@ import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
 import { useImportScaleCheck } from '../lib/importScaleCheck';
 import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, metresFromFeet } from '../lib/units';
+import { DWG_CONVERT_ERROR, importFailure, importFileKind, importStep } from '../lib/importSteps';
+import { expectImportFile, type ReturnedImport } from '../lib/importReturn';
+import { isAndroidApp } from '../lib/platform';
+import ImportPickPhone from './ImportPickPhone';
 import Modal from './Modal';
 
 type Stage = 'pick' | 'raster' | 'dxf' | 'busy';
@@ -35,7 +39,15 @@ function viewAfterImport(): '2d' | '3d' {
   return openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d';
 }
 
-export default function ImportDialog({ onClose }: { onClose: () => void }) {
+/** How long after the file window closed a chosen file may still take to arrive. */
+const NO_FILE_WAIT_MS = 2000;
+
+export default function ImportDialog({ onClose, returned }: {
+  onClose: () => void;
+  /** Android closed the app behind the file window: what was chosen there. */
+  returned?: ReturnedImport | null;
+}) {
+  const phone = isAndroidApp();
   // Narrow selection: this dialog only needs defaults + actions, so it must
   // not re-render on every design edit (it used to subscribe to everything).
   const s = useDesign(useShallow((st) => ({
@@ -59,6 +71,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const [stage, setStage] = useState<Stage>('pick');
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Android app: the file window was closed without choosing a file.
+  const [noFile, setNoFile] = useState(false);
 
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
@@ -111,10 +125,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       const segs = autoMode
         ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
         : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
-      setPreview(planLines(segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
+      const lines = planLines(segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
         height: s.defaultWallHeight,
         thickness: s.defaultWallThickness,
-      }), cmPerPx));
+      }), cmPerPx);
+      setPreview(lines);
+      // With no wall the Trace button stays off, so this is where such an import ends.
+      importStep(lines.some((l) => l.kind === 'wall') ? 'walls_found' : 'fail:no_walls');
       setTraceInfo(null);
       setTracing(false);
     }, 260);
@@ -125,6 +142,15 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const count = (kind: PlanLine['kind']) => preview.filter((l) => l.kind === kind).length;
 
   const HEIC_MESSAGE = t('iPhone photo format: save it as JPG and try again.');
+
+  /** The Android app names the way on in every language; a library's own words go to the log only. */
+  const phoneError = (file: File, err: unknown): string => {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'PasswordException') return t('This PDF has a password. Try a screenshot of the plan instead.');
+    if (name === DWG_CONVERT_ERROR) return (err as Error).message;
+    if (isHeic(file)) return t('This photo is in HEIC format. Take a screenshot of it and choose that.');
+    return t("We couldn't read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.");
+  };
 
   // Show another page of a multi-page PDF. The background and the preview both
   // come from the new render, so scale (cm/px) is recomputed from its width.
@@ -161,6 +187,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const handleFile = async (file: File, sample?: AbortSignal) => {
     setError(null);
+    setNoFile(false);
+    importStep(sample ? 'sample' : `file:${importFileKind(file)}`);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
     try {
@@ -174,7 +202,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           const { LibreDwg } = await import('@mlightcad/libredwg-web');
           const lib = await LibreDwg.create();
           const dxfBytes = lib.dwg_write_dxf(await file.arrayBuffer());
-          if (!dxfBytes) throw new Error(t('Could not convert this DWG file. Try exporting it as DXF from your CAD app.'));
+          if (!dxfBytes) throw Object.assign(new Error(t('Could not convert this DWG file. Try exporting it as DXF from your CAD app.')), { name: DWG_CONVERT_ERROR });
           text = new TextDecoder('utf-8').decode(dxfBytes);
         } else {
           text = await file.text();
@@ -193,6 +221,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           demolished: res.demolishedCount,
         });
         setStage('dxf');
+        importStep('preview:cad');
+        importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
       } else {
         // HEIC is not refused up front: Safari can decode it. Where decoding fails,
         // the catch below names the format (EXEC cycle 77).
@@ -216,14 +246,16 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           opacity: 0.5,
         });
         setStage('raster');
+        importStep('preview:plan');
       }
     } catch (err) {
       console.error(err);
+      importStep(importFailure(file, err));
       // HEIC failures are counted on their own: HEIC conversion is built in only if
       // they reach 10% of import attempts over 28 days (EXEC cycle 77).
       trackEvent('import_result', isHeic(file) ? 'fail_heic' : 'fail');
       setError(
-        isHeic(file)
+        phone ? phoneError(file, err) : isHeic(file)
           ? HEIC_MESSAGE
           : err instanceof Error
             ? err.message
@@ -244,6 +276,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       if (!request.signal.aborted) await handleFile(file, request.signal);
     } catch {
       if (request.signal.aborted) return;
+      importStep('fail:sample');
       setError(t('Could not open that home. Check your connection and try again.'));
       setStage('pick');
     }
@@ -251,8 +284,63 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = ''; // choosing the same file again must count as a choice
+    stopWaiting();
     if (f) handleFile(f);
   };
+
+  // Coming back from Android's file window without a file. Newer web views say so
+  // with a `cancel` event; for the others, no file soon after the app is in front again.
+  const waiting = useRef<(() => void) | null>(null);
+  const stopWaiting = () => { waiting.current?.(); waiting.current = null; };
+  useEffect(() => () => waiting.current?.(), []);
+  const chooseOnPhone = () => {
+    const input = fileRef.current;
+    if (!input) return;
+    stopWaiting();
+    setError(null);
+    setNoFile(false);
+    importStep('file_window');
+    expectImportFile(getActiveId());
+    let timer = 0;
+    const none = () => { stopWaiting(); setNoFile(true); importStep('no_file'); };
+    const away = () => { window.clearTimeout(timer); timer = 0; };
+    const front = () => {
+      if (document.visibilityState !== 'visible') { away(); return; }
+      if (!timer) timer = window.setTimeout(none, NO_FILE_WAIT_MS);
+    };
+    input.addEventListener('cancel', none);
+    document.addEventListener('visibilitychange', front);
+    window.addEventListener('blur', away);
+    window.addEventListener('focus', front);
+    waiting.current = () => {
+      window.clearTimeout(timer);
+      input.removeEventListener('cancel', none);
+      document.removeEventListener('visibilitychange', front);
+      window.removeEventListener('blur', away);
+      window.removeEventListener('focus', front);
+    };
+    input.click();
+  };
+
+  // The window's own start, once: a new import, or the one Android interrupted.
+  const started = useRef(false);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    if (!returned) { importStep('open'); return; }
+    importStep(returned.file ? 'back:file' : returned.lost ? 'back:lost' : 'back:no_file');
+    if (returned.file) void handleFile(returned.file);
+    else if (returned.lost) setError(t("We couldn't read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file."));
+    else setNoFile(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Closed without a plan, by whatever way: Cancel, the backdrop or the phone's back button.
+  const finished = useRef(false);
+  const stageNow = useRef(stage);
+  stageNow.current = stage;
+  useEffect(() => () => { if (!finished.current) importStep(`left:${stageNow.current}`); }, []);
 
   const recalibrate = () => {
     if (rendered) s.updateBackground({ scale: cmPerPx });
@@ -267,6 +355,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const runTrace = (replace: boolean) => {
     if (!rendered) return;
+    importStep('trace');
     recalibrate();
     const segs = autoMode
       ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
@@ -288,6 +377,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
+    importStep('result'); finished.current = true;
     noteImportDone();
     offerScaleCheck();
     onClose();
@@ -315,6 +405,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       s.requestFit();
       s.setView(viewAfterImport());
       trackEvent('import_result', 'ok');
+      importStep('result'); finished.current = true;
       noteImportDone();
       toast.success(t('Room scanned'));
       onClose();
@@ -328,6 +419,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const importDxfWalls = () => {
     if (!dxfText) return;
+    importStep('trace');
     const res = importDxf(dxfText, {
       wallHeight: s.defaultWallHeight,
       wallThickness: s.defaultWallThickness,
@@ -361,6 +453,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
+    importStep('result'); finished.current = true;
     noteImportDone();
     onClose();
   };
@@ -378,6 +471,14 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         <div className="modal-body">
           {stage === 'pick' && (
             <>
+              {phone ? (
+                <ImportPickPhone
+                  onChoose={chooseOnPhone}
+                  noFile={noFile}
+                  error={error}
+                  onSample={isEmptyDesign(useDesign.getState()) ? () => void trySample() : undefined}
+                />
+              ) : (<>
               <div
                 className={`dropzone ${drag ? 'drag' : ''}`}
                 onClick={() => fileRef.current?.click()}
@@ -418,6 +519,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                 </div>
               )}
               {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
+              </>)}
               <input
                 ref={fileRef}
                 type="file"
@@ -613,7 +715,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           </button>
           {stage === 'raster' && (
             <>
-              <button className="btn" onClick={() => { recalibrate(); offerScaleCheck(); onClose(); }}>
+              <button className="btn" onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}>
                 {t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>

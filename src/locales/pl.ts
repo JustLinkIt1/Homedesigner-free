@@ -1476,4 +1476,12 @@ export const PL: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Krzesła przyciągają się do stołów, a meble do ścian; przytrzymaj Alt podczas przeciągania, aby ustawić je swobodnie',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Krzesła przyciągają się do stołów, a meble do ścian; przeciągaj dalej, aby je odczepić',
   'Exploded view': 'Widok rozstrzelony',
+  'Choose your floor plan': 'Wybierz plan mieszkania',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, wyraźne zdjęcie wydrukowanego planu albo plik DXF lub DWG.',
+  'Choose a file': 'Wybierz plik',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Nie wybrano jeszcze pliku. Może to być też zdjęcie wydrukowanego planu. Możesz też wypróbować przykład poniżej.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Nie wybrano jeszcze pliku. Może to być też zdjęcie wydrukowanego planu.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'Nie udało się odczytać tego pliku. Spróbuj z plikiem PDF, zdjęciem JPG lub PNG albo plikiem DXF lub DWG.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Ten PDF jest chroniony hasłem. Spróbuj użyć zrzutu ekranu z planem.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'To zdjęcie jest w formacie HEIC. Zrób jego zrzut ekranu i wybierz ten zrzut.',
 };
