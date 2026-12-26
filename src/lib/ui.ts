@@ -153,11 +153,14 @@ export const drawBridge: {
   /** Set the just-drawn segment to an exact length in cm (3D exact-dimension
    *  input; registered by the 3D drafting layer while a chain is active). */
   setLength: ((cm: number) => void) | null;
+  /** A wall, room or kitchen run has its first point down in 3D. */
+  drafting3D: boolean;
 } = {
   finish: null,
   cancel: null,
   undoPoint: null,
   setLength: null,
+  drafting3D: false,
 };
 
 /** Promise-based confirm matching the app's modal style. */

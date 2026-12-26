@@ -12,17 +12,20 @@
 // templates, AI plans, anything on Android or iPhone, and anything while the
 // person has Pro or we do not know yet whether they have.
 import { Capacitor } from '@capacitor/core';
+import { useState } from 'react';
 import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
 import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { isWebBillingConfigured, type ProTrigger } from './pro';
 import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
-import { toast, useDraw } from './ui';
+import { drawBridge, toast, useDraw } from './ui';
 import { t } from './i18n';
 import { KEEP_PLAN_WORDS } from './keepPlanWords';
-import { planHooks } from '../store/designStore';
+import { planHooks, useDesign } from '../store/designStore';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
+import { proSeen } from './proSeen';
+import { sampleContentKey } from './sampleContent';
 
 /** The Pro screen opens after this many own changes ('edits'). */
 export const ASK_AFTER_EDITS = 10;
@@ -32,11 +35,6 @@ export const ASK_DELAY_MS = 1200;
 /** Does this build ask at all? Never in the apps, nor where Pro cannot be bought. */
 export const keepPlanOn = (): boolean =>
   KEEP_PLAN_MODE !== 'off' && !Capacitor.isNativePlatform() && isWebBillingConfigured();
-
-/** Pro was on in this browser. A web session ends by itself, and a customer who
- *  comes back later is then signed out: that is "not known", not "no Pro". */
-const PRO_SEEN_KEY = 'homedesigner.proSeen.v1';
-const proSeen = (): boolean => { try { return localStorage.getItem(PRO_SEEN_KEY) === '1'; } catch { return false; } };
 
 /** True only when we are sure: signed out where Pro was never on, or the account's
  *  purchases were read and there is no Pro. Not known yet, or not reachable,
@@ -93,18 +91,64 @@ export function useHeldState(id: string | null | undefined): HeldState | null {
   return notPro ? heldState(plan) : null;
 }
 
-/** Would a plan of their own, imported now, be held? The line before the import
- *  shows on exactly this. `design` is the plan on the canvas. */
-export function wouldHoldImport(design: unknown): boolean {
-  if (!keepPlanOn() || !surelyNotPro()) return false;
-  const id = getActiveId();
-  return !!id && (id in readHeld() || isEmptyDesign(design, { underlayOk: true }));
+/** Projects our sample PDF was imported into, with what was in them right then. */
+const SAMPLE_PLANS_KEY = 'homedesigner.keepPlan.samples.v1';
+type Design = Parameters<typeof sampleContentKey>[0];
+function samplePlans(): Record<string, string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SAMPLE_PLANS_KEY) ?? '{}') as unknown;
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
 }
 
-/** Follows the account, so the line appears once we know. */
+/** Is there nothing of the person's own in this project: empty, or our sample as
+ *  it came (the sample PDF or a template)? Then an import into it is a new plan. */
+function nothingOwn(id: string, design: unknown): boolean {
+  return isEmptyDesign(design, { underlayOk: true }) || isSample(id) || samplePlans()[id] === sampleContentKey(design as Design);
+}
+
+/** Would a plan of their own, imported now, be held? `design` is the plan on the canvas. */
+export function wouldHoldImport(design: unknown): boolean {
+  const id = getActiveId();
+  return keepPlanOn() && surelyNotPro() && !!id && (id in readHeld() || nothingOwn(id, design));
+}
+
+/** The same for the import window: the line before the import shows on exactly this.
+ *  What was in the project is read as the window opens (choosing a file already
+ *  puts its picture in); the account may become known later. */
 export function useWouldHoldImport(design: unknown): boolean {
-  useSurelyNotPro();
-  return wouldHoldImport(design);
+  const notPro = useSurelyNotPro();
+  const [target] = useState(() => {
+    const id = getActiveId();
+    return keepPlanOn() && !!id && (id in readHeld() || nothingOwn(id, design));
+  });
+  return target && notPro;
+}
+
+/** For a project file: when the plan in this project was imported, or undefined. */
+export function heldSince(id: string | null): number | undefined {
+  return id && keepPlanOn() && !useProStore.getState().isPro ? readHeld()[id]?.at : undefined;
+}
+
+/** Is this file a plan whose 7 days are over, for this person? */
+export function isLockedFile(since: number | undefined): boolean {
+  return since !== undefined && keepPlanOn() && surelyNotPro() && Date.now() >= since + HOLD_MS;
+}
+
+/** A project file was opened into the active project. With an import date in it, it
+ *  is that held plan again; without one it is free, as ever. */
+export function noteOpenedFile(since: number | undefined): void {
+  const id = getActiveId();
+  if (since === undefined || !id || !keepPlanOn() || useProStore.getState().isPro) return;
+  const at = Math.min(since, Date.now());
+  change((held) => {
+    // The same plan may still be in the list: what it was asked and told counts here too.
+    const same = held[id]?.at === at ? held[id] : Object.values(held).find((p) => p.at === at);
+    return { ...held, [id]: { edits: 0, asked: false, told: false, ...same, at } };
+  });
+  markVisit(id);
 }
 
 /** An own file's walls are on the canvas. `would`: wouldHoldImport() as it was
@@ -112,7 +156,11 @@ export function useWouldHoldImport(design: unknown): boolean {
 export function noteImportToHold(would: boolean, sample: boolean): void {
   const id = getActiveId();
   if (!keepPlanOn() || !id) return;
-  if (sample) { release(id); return; } // the held plan has made way for our sample
+  if (sample) { // the held plan has made way for our sample
+    release(id);
+    try { localStorage.setItem(SAMPLE_PLANS_KEY, JSON.stringify({ [id]: sampleContentKey(useDesign.getState()) })); } catch { /* then it counts as their own */ }
+    return;
+  }
   if (!would || !surelyNotPro()) return;
   // Importing again into a held plan does not start its 7 days, or the count, again.
   if (!change((held) => (held[id] ? held : { ...held, [id]: { at: Date.now(), edits: 0, asked: false, told: false } }))) return;
@@ -189,8 +237,9 @@ export function mayOpenProject(id: string): boolean {
   if (!keepPlanOn() || !surelyNotPro()) return true;
   const plan = readHeld()[id];
   if (heldState(plan)?.state !== 'locked') {
-    // The page was closed before the Pro screen could open: it still does, once.
-    if (plan && isDue(plan)) askSoon(id);
+    // The page was closed before the Pro screen could open: it still does, once. On
+    // a new visit "Your plan is still here" comes alone, and this at their next change.
+    if (plan && isDue(plan) && visited().includes(id)) askSoon(id);
     return true;
   }
   openKeepWall('keepPlan:locked');
@@ -199,6 +248,8 @@ export function mayOpenProject(id: string): boolean {
 
 const isDue = (plan: HeldPlan): boolean => !plan.asked && (KEEP_PLAN_MODE === 'shown' || plan.edits >= ASK_AFTER_EDITS);
 
+/** Something is being dragged. */
+let pressed = false;
 let asking: ReturnType<typeof setTimeout> | null = null;
 /** Opens the Pro screen for this plan, once, a moment after the last change and
  *  when nothing else is going on. */
@@ -210,8 +261,8 @@ function askSoon(id: string): void {
     if (!plan || plan.asked || getActiveId() !== id || !surelyNotPro()) return;
     // Not in the editor any more: opening the plan again starts this again.
     if (!document.querySelector('.stage-wrap')) return;
-    // A wall being drawn, or another window in front: a little later.
-    const busy = useDraw.getState().active || useDraw.getState().calibrating || useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]');
+    // Something being drawn (2D or 3D) or dragged, or another window in front: a little later.
+    const busy = pressed || drawBridge.drafting3D || useDraw.getState().active || useDraw.getState().calibrating || useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]');
     if (busy) { askSoon(id); return; }
     if (!change((held) => (held[id] ? { ...held, [id]: { ...held[id], asked: true } } : held))) return;
     openKeepWall(KEEP_PLAN_MODE === 'shown' ? 'keepPlan:shown' : 'keepPlan:edits');
@@ -246,7 +297,7 @@ const edited: Edited = (prev, next) => {
 export function initKeepPlan(): void {
   if (!keepPlanOn()) {
     // Switched off after a test: every plan is as free as it was before it.
-    try { if (localStorage.getItem(HELD_KEY) !== null) localStorage.removeItem(HELD_KEY); } catch { /* no storage */ }
+    try { for (const key of [HELD_KEY, SAMPLE_PLANS_KEY]) if (localStorage.getItem(key) !== null) localStorage.removeItem(key); } catch { /* no storage */ }
     return;
   }
   const before = { ...planHooks };
@@ -260,18 +311,14 @@ export function initKeepPlan(): void {
       if (id && id in readHeld() && !samePlanAsSaved(id, plan)) release(id);
     } catch { /* stays held */ }
   };
-  const proNow = () => {
-    const pro = useProStore.getState().isPro;
-    const { account, ready, busy, purchasesLinked } = useAuthStore.getState();
-    try {
-      if (pro) localStorage.setItem(PRO_SEEN_KEY, '1');
-      else if (account && ready && !busy && purchasesLinked) localStorage.removeItem(PRO_SEEN_KEY); // it has ended
-    } catch { /* no storage */ }
-    if (pro) keepAll();
-  };
-  proNow();
-  useProStore.subscribe((state, prev) => { if (state.isPro !== prev.isPro) proNow(); });
-  useAuthStore.subscribe(proNow);
+  // Pro was on here (lib/proSeen.ts) is noted before this; here every held plan is kept.
+  if (useProStore.getState().isPro) keepAll();
+  useProStore.subscribe((state, prev) => { if (state.isPro && !prev.isPro) keepAll(); });
+  // A finger or button held down: something is being dragged.
+  const down = () => { pressed = true; };
+  const up = () => { pressed = false; };
+  for (const e of ['pointerdown', 'dragstart']) window.addEventListener(e, down, true);
+  for (const e of ['pointerup', 'pointercancel', 'dragend', 'drop', 'blur']) window.addEventListener(e, up, true);
   window.addEventListener('storage', (e) => { if (e.key === HELD_KEY || e.key === null) useHeldPlans.setState({ held: readHeld() }); });
   // Notes on projects that were deleted meanwhile.
   const ids = new Set(listProjects().map((p) => p.id));

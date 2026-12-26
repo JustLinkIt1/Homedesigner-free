@@ -43,7 +43,9 @@ export * as projects from '${root}/src/lib/projects.ts';
 export { replaceSoleProject, reuseEmptyProject } from '${root}/src/lib/projectReplace.ts';
 export { initImportEdits, holdImportEdits, noteFirstImport } from '${root}/src/lib/importEdits.ts';
 export * as keep from '${root}/src/lib/keepPlan.ts';
-export { useDraw } from '${root}/src/lib/ui.ts';
+export { useDraw, drawBridge } from '${root}/src/lib/ui.ts';
+export { initProSeen } from '${root}/src/lib/proSeen.ts';
+export { exportProject, openProjectFile } from '${root}/src/lib/projectIO.ts';
 export { HELD_KEY, readHeld, keepOffSync, heldFromSync } from '${root}/src/lib/heldPlans.ts';`);
 let n = 0;
 /** A fresh start of the site, built with the switch at `mode`. */
@@ -58,6 +60,7 @@ const start = async (mode, { native = false, account = null } = {}) => {
   const m = { ...(await import(pathToFileURL(outfile))) };
   m.useAuthStore.setState({ account, ready: true, purchasesLinked: account !== null });
   m.initImportEdits();
+  m.initProSeen();
   m.keep.initKeepPlan();
   m.st = () => m.useDesign.getState();
   m.id = () => m.projects.getActiveId();
@@ -127,8 +130,14 @@ try {
     check('a reload or crash keeps the plan, its 7 days and that it has asked', m.st().furniture.length === 40 && m.readHeld()[id].at === at && m.readHeld()[id].asked && m.keep.mayOpenProject(id));
     check('same visit: no greeting', m.keep.takeBackNotice(id) === null);
     now += 3 * DAY; sessionStorage.clear();
+    m.projects.getActiveId(); { const h = JSON.parse(localStorage.getItem(m.HELD_KEY)); h[id].asked = false; localStorage.setItem(m.HELD_KEY, JSON.stringify(h)); m.keep.useHeldPlans.setState({ held: m.readHeld() }); }
+    m.keep.mayOpenProject(id);
     check('back on day 4: greeted once, with the end date', m.keep.takeBackNotice(id)?.until === at + 7 * DAY && m.keep.takeBackNotice(id) === null);
-    m.load();
+    await wait(ASK);
+    check('and no Pro screen on top of that greeting', m.wall() === null);
+    m.edit(1); await wait(ASK);
+    check('it comes at their next change', m.wall() === 'keepPlan:edits' && m.readHeld()[id].asked);
+    m.close(); await m.save(); m.load();
     check('importing again into it does not start the 7 days again', m.readHeld()[id].at === at);
     now = at + 7 * DAY - 1;
     check('last moment of day 7: still opens', m.keep.mayOpenProject(id) && m.keep.heldState(m.held()).daysLeft === 1 && m.wall() === null);
@@ -218,7 +227,11 @@ try {
 
   await wipe(); m = await start('edits'); m.fresh(); m.load(); m.edit(9); m.useDraw.setState({ active: true }); m.edit(1); await wait(ASK);
   check('a wall is being drawn: the Pro screen waits', m.wall() === null);
-  m.useDraw.setState({ active: false }); await wait(ASK);
+  m.drawBridge.drafting3D = true; m.useDraw.setState({ active: false }); await wait(ASK);
+  check('one being drawn in 3D: it waits', m.wall() === null);
+  handlers.pointerdown.forEach((f) => f()); m.drawBridge.drafting3D = false; await wait(ASK);
+  check('something being dragged: it waits', m.wall() === null);
+  handlers.pointerup.forEach((f) => f()); await wait(ASK);
   check('and opens afterwards', m.wall() === 'keepPlan:edits');
 
   await wipe(); m = await start('off'); m.fresh();
@@ -253,6 +266,43 @@ try {
   check('the note cannot be saved: the plan is simply free', !m.held() && m.wall() === null);
   await wipe(); localStorage.setItem('homedesigner.heldPlans.v1', '{"x":{"at":"soon"},"y":null'); m = await start('edits');
   check('a damaged note is ignored', Object.keys(m.readHeld()).length === 0);
+
+  // 6. Project files carry the import date.
+  { const click = [];
+    document.body = { appendChild() {}, removeChild() {} };
+    document.createElement = (tag) => { const el = { tag, style: {}, click() { click.push(el); }, remove() {}, setAttribute() {} }; return el; };
+    const save = async (x) => { await x.exportProject({ ...JSON.parse(JSON.stringify({ walls: x.st().walls, rooms: x.st().rooms, furniture: x.st().furniture, openings: x.st().openings, background: null, projectName: x.st().projectName, floors: x.st().floors, floorGeom: x.st().floorGeom, activeFloorId: x.st().activeFloorId })) }, x.keep.heldSince(x.id())); return JSON.parse(decodeURIComponent(click.at(-1).href.split(',').slice(1).join(','))); };
+    const read = async (x, file) => { const p = x.openProjectFile(); const el = click.at(-1); el.files = [{ text: async () => JSON.stringify(file) }]; await el.onchange(); return p; };
+    await wipe(); m = await start('edits'); m.fresh(); m.load(); m.edit(4); const at = m.held().at, id = m.id();
+    const file = await save(m);
+    check('a held plan: its file has the import date', file.heldSince === at && file.walls.length === 2);
+    now += 2 * DAY; let snap = await read(m, file);
+    m.projects.createProject('x'); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
+    check('opened from the projects screen: the same held plan, same end, same count', m.held()?.at === at && m.held().edits === 4 && m.id() !== id && m.keep.mayOpenProject(m.id()));
+    m.edit(1); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
+    check('opened again inside the editor after a change: still held', m.held()?.at === at);
+    now = at + 8 * DAY;
+    check('after 7 days the file meets the lock', m.keep.isLockedFile(snap.heldSince) && !m.keep.mayOpenProject(m.id()) && m.wall() === 'keepPlan:locked'); m.close();
+    m = await start('edits'); m.fresh('Untitled home'); m.edit(2);
+    { const own = await save(m); check('an own drawing: no date in its file', !('heldSince' in own)); snap = await read(m, own); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince); check('and it opens free', !m.held() && !m.keep.isLockedFile(snap.heldSince)); }
+    { const old = { ...file }; delete old.heldSince; snap = await read(m, old); m.projects.createProject('y'); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince); now += 30 * DAY; check('a file from before: free for good', !m.held() && m.keep.mayOpenProject(m.id())); }
+    for (const [what, since] of [['text', 'soon'], ['nothing', null], ['no number', NaN]]) { snap = await read(m, { ...file, heldSince: since }); check(`a damaged date (${what}) opens free, no error`, snap.heldSince === undefined && snap.walls.length === 2); }
+    snap = await read(m, { ...file, heldSince: now + 90 * DAY }); m.projects.createProject('z'); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
+    check('a date in the future gives 7 days, not more', m.held().at === now);
+    m.useProStore.setState({ isPro: true });
+    check('with Pro: no date goes in, and a dated file opens as a kept plan', !('heldSince' in (await save(m))) && (m.keep.noteOpenedFile(at), !m.held()) && !m.keep.isLockedFile(at));
+    await wipe(); m = await start('off'); m.fresh(); m.load(); snap = await read(m, file); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
+    check('switch off: files are as they always were', !('heldSince' in (await save(m))) && !m.held() && !m.keep.isLockedFile(at)); }
+
+  // 7. Import into our sample.
+  await wipe(); m = await start('edits'); m.fresh(); m.load(true); await m.save(); m = await start('edits');
+  check('our sample as it came: importing their own plan into it counts', m.load() && !!m.held());
+  await wipe(); m = await start('edits'); m.fresh(); m.load(true); m.edit(1); await m.save();
+  check('our sample after one change of theirs: it does not', !m.load() && !m.held());
+  await wipe(); m = await start('edits'); m.projects.createProject('Courtyard', { sample: true }); m.st().loadSample(); await m.save();
+  check('an untouched template: it counts', m.load() && !!m.held());
+  await wipe(); m = await start('edits'); m.projects.createProject('Courtyard', { sample: true }); m.st().loadSample(); await m.save(); m.edit(1); await m.save();
+  check('a template they changed: it does not', !m.load() && !m.held());
 
   // Nothing in the repo switches it on.
   const files = ['.env.production', '.env', 'package.json', 'vite.config.ts', ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`)];

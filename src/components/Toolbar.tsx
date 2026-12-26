@@ -49,7 +49,8 @@ import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
 import { useOpenPlanHeld } from './KeepPlanBar';
-import { keepDate } from '../lib/keepPlan';
+import { heldSince, isLockedFile, keepDate, noteOpenedFile, openKeepWall } from '../lib/keepPlan';
+import { createProject, getActiveId } from '../lib/projects';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import FloorSwitcher from './FloorSwitcher';
 import { notePathStep } from '../lib/path';
@@ -169,7 +170,7 @@ export default function Toolbar({
         floors: s.floors,
         floorGeom: s.floorGeom,
         activeFloorId: s.activeFloorId,
-      });
+      }, heldSince(getActiveId()));
       // Say where it went: "downloaded" alone left people hunting for it.
       // Android hands the file to the share sheet, so there the user chose.
       if (filename && !isNative()) {
@@ -185,8 +186,16 @@ export default function Toolbar({
   const openFromFile = async () => {
     try {
       const snap = await openProjectFile();
-      if (snap) {
+      if (snap && isLockedFile(snap.heldSince)) {
+        // An imported plan whose 7 days are over: beside the open project, not over it.
+        onHome();
+        createProject(snap.projectName || 'Imported home');
         s.loadSnapshot(snap);
+        noteOpenedFile(snap.heldSince);
+        openKeepWall('keepPlan:locked');
+      } else if (snap) {
+        s.loadSnapshot(snap);
+        noteOpenedFile(snap.heldSince);
         toast.success(t('Project opened'));
       }
     } catch {

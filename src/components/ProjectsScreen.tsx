@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { drawingNeedsPro, isLockedPlan, mayOpenProject, useHeldPlans, useHeldState } from '../lib/keepPlan';
+import { drawingNeedsPro, isLockedFile, isLockedPlan, mayOpenProject, noteOpenedFile, openKeepWall, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -235,6 +235,9 @@ export default function ProjectsScreen({
     if (snap) {
       projects.createProject(snap.projectName || 'Imported home');
       loadSnapshot(snap);
+      noteOpenedFile(snap.heldSince);
+      // An imported plan whose 7 days are over: it is in the list now, and needs Pro to open.
+      if (isLockedFile(snap.heldSince)) { openKeepWall('keepPlan:locked'); return; }
       onOpenEditor();
     }
   };
