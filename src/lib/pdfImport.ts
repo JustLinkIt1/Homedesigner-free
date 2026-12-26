@@ -1,8 +1,10 @@
 // Render a PDF page or an image file into a canvas so we can both
 // display it as a tracing background and run wall detection on its pixels.
-import * as pdfjs from 'pdfjs-dist';
+import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs';
+// The legacy build: the plain one calls Promise.withResolvers, which web views and
+// browsers older than Chrome 119 lack, so there every PDF failed (emulator, 26 Dec).
 // Vite resolves this to a hashed URL for the worker bundle.
-import PdfWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?url';
 
 pdfjs.GlobalWorkerOptions.workerSrc = PdfWorker;
 
