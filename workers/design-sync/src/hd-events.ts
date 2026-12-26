@@ -41,6 +41,9 @@ export const HD_EVENT_NAMES = new Set([
   // imported, as they reach 0 (imported), 1, 10 and 50. Only <own|sample>:<that
   // number>; never what was changed, the plan or its name.
   'import_edits',
+  // The Android app, 1.23.18: how far an import got and, if it failed, one fixed
+  // reason. Only the fixed details below; never the file, its name or the plan.
+  'import_step',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -80,6 +83,16 @@ const BILLING_RETRY_DETAILS: readonly string[] = [
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
+  // App src/lib/events.ts IMPORT_STEP_DETAILS keeps the same list.
+  import_step: new Set([
+    'open', 'file_window', 'no_file', 'sample',
+    'file:pdf', 'file:image', 'file:heic', 'file:dxf', 'file:dwg', 'file:other',
+    'preview:plan', 'preview:cad', 'walls_found', 'trace', 'background', 'result',
+    'fail:password', 'fail:no_access', 'fail:empty_file', 'fail:dwg_convert', 'fail:no_walls', 'fail:sample',
+    'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
+    'left:pick', 'left:busy', 'left:raster', 'left:dxf',
+    'back:file', 'back:no_file', 'back:lost',
+  ]),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
