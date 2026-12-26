@@ -811,9 +811,16 @@ const until = async (fn) => {
   await pro().refresh();
   check('tab closed while paying: the next visit finds the payment and turns Pro on', pro().isPro && readWebPurchase().paidAt > 0 && readWebPurchase().id === lost);
   check('and counts the sale once', stagesOf(await drain()) === 'paid');
+  remindToKeepPro();
+  let found = useToasts.getState().toasts;
+  check('that buyer was never asked to save Pro, so the line with Sign in shows on this visit',
+    found.length === 1 && /saved in this browser only/.test(found[0].message) && found[0].actions?.[0]?.label === 'Sign in' && readWebPurchase().remindedAt > 0);
+  remindToKeepPro();
+  check('once', useToasts.getState().toasts.length === 1);
   page();
   await pro().refresh();
-  check('not again on the visit after', pro().isPro && stagesOf(await drain()) === '');
+  remindToKeepPro();
+  check('not again on the visit after', pro().isPro && stagesOf(await drain()) === '' && toasts().length === 0);
 
   // -- RevenueCat cannot be reached on a later visit.
   page(); rc.down = true;
@@ -897,7 +904,7 @@ const until = async (fn) => {
   remindToKeepPro();
   check('no reminder right after the question', toasts().length === 0);
   const day = 24 * 60 * 60_000;
-  const age = (ms) => { const n = JSON.parse(store.get(WEB_PURCHASE_KEY)); store.set(WEB_PURCHASE_KEY, JSON.stringify({ ...n, paidAt: n.paidAt - ms, remindedAt: (n.remindedAt ?? n.paidAt) - ms })); };
+  const age = (ms) => { const n = JSON.parse(store.get(WEB_PURCHASE_KEY)); store.set(WEB_PURCHASE_KEY, JSON.stringify({ ...n, paidAt: n.paidAt - ms, remindedAt: n.remindedAt - ms })); };
   age(day - 60_000);
   remindToKeepPro();
   check('nor within a day', toasts().length === 0);

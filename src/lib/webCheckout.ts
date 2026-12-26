@@ -158,12 +158,14 @@ async function offerToKeepPro(): Promise<void> {
 const KEEP_REMINDER_MS = 24 * 60 * 60_000;
 
 /** App start, once the session is known: a browser that has Pro only through
- * its own purchase is told so, at most once a day, with a way to sign in. */
+ * its own purchase is told so, with a way to sign in. At once when the buyer
+ * was never asked (the payment was found on this visit: the tab was closed on
+ * the last step of checkout), otherwise at most once a day. */
 export function remindToKeepPro(): void {
   if (!proInThisBrowserOnly()) return;
   const note = readWebPurchase();
   if (!note) return;
-  if (Date.now() - Math.max(note.remindedAt ?? 0, note.paidAt ?? 0) < KEEP_REMINDER_MS) return;
+  if (note.remindedAt !== undefined && Date.now() - note.remindedAt < KEEP_REMINDER_MS) return;
   noteWebPurchase({ remindedAt: Date.now() });
   toast.action(
     t('Pro is saved in this browser only. Sign in with Google to keep it.'),

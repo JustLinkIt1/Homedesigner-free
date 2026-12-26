@@ -102,11 +102,12 @@
         opened the Play Store from our message (never the order, product, plan or amount; cancelling
         is not reported);</li>
       <li>on the web, the Pro checkout step reached (only the step, such as sign-in, checkout opened,
-        paid or cancelled; after a purchase made without signing in, whether you chose to sign in and
-        whether the purchase could be saved to your account; and when you come back from Google's
-        sign-in page without being signed in, one of three fixed reasons: you turned back, Google
-        reported an error, or its answer was not valid; never your card, payment or account details,
-        and never the purchase number described below);</li>
+        paid or cancelled; after a purchase made without signing in, whether you chose to sign in,
+        whether the purchase could be saved to your account and whether that account already had
+        Pro; and when you come back from Google's sign-in page without being signed in, one of three
+        fixed reasons: you turned back, Google reported an error, or its answer was not valid; never
+        your card or payment details, never your name, email address or account identifier, and
+        never the purchase number described below);</li>
       <li>in the iPhone app, how long Pro took to appear after a purchase (only a
         range of seconds).</li>
     </ul>
@@ -134,14 +135,16 @@
       ended, or when you clear the browser's site data.
     </p>
     <p>
-      If you buy Pro on the web without signing in, your browser makes a random purchase number and
-      keeps it in its own storage. Our billing provider, RevenueCat, records the purchase under that
-      number, and the browser asks RevenueCat about it to switch Pro on. The number says nothing
-      about who you are, and our server does not receive it while you are signed out. When you sign
-      in, the browser sends the number to our server, which stores it with your account identifier
+      If you open the card checkout on the web without signing in, your browser makes a random
+      purchase number and keeps it in its own storage, also if you do not go on to pay. Our billing
+      provider, RevenueCat, records a purchase under that number, and the browser asks RevenueCat
+      about it to switch Pro on. The number says nothing about who you are, and our server does not
+      receive it while you are signed out. When you sign in, the browser sends the number to our
+      server, which stores it with your account identifier only if a purchase was made under it,
       so that Pro follows your account to your other devices. Until you sign in, Pro lives in that
-      browser only: clearing the browser's site data removes the number, and we can then restore
-      Pro only by hand, from your receipt.
+      browser only: if the browser's site data is cleared, by you or by the browser itself (for
+      example when a private window is closed), the number is gone, and we can then restore Pro
+      only by hand, from your receipt.
     </p>
 
     <h2>Google Sign-In and plan sync</h2>
@@ -272,8 +275,8 @@
       We keep private render job records, result links, point balances and transaction records
       to deliver results, prevent duplicate charges and restore failed-render credits.
       Account deletion removes the render result links and your account identifier from render
-      records. A hashed allowance marker and pseudonymous usage records remain to prevent
-      repeated free-trial claims; the marker is derived from your account identifier with a
+      records. A hashed allowance marker and pseudonymous usage records remain so that the free
+      allowance cannot be claimed again; the marker is derived from your account identifier with a
       one-way hash. Points transaction records are kept as financial records, with your account
       identifier replaced by a one-way hash. These records are pseudonymous rather than
       anonymous: anyone who already knew your account identifier could recompute the hash, but
@@ -295,7 +298,7 @@
     <ul>
       <li><strong>Synced designs</strong> (private cloud storage): kept until you delete them or delete your account.</li>
       <li><strong>Forum profile, posts and images</strong>: kept until you delete them or your account.</li>
-      <li><strong>Points and purchase records</strong>: kept as financial records after deletion, with your account identifier replaced by a one-way hash (see above).</li>
+      <li><strong>Points and purchase records</strong> (except the web Pro link in the next point): kept as financial records after deletion, with your account identifier replaced by a one-way hash (see above).</li>
       <li><strong>Pro bought on the web</strong>: the purchase stays linked to your Google account after deletion, so that signing in again brings it back. For a purchase made before signing in, that link is the purchase number stored with your account identifier on our server. Ask us if you want it removed as well.</li>
       <li><strong>Anonymous usage events</strong>: deleted automatically after 13 months. They are not linked to your account, so they cannot be deleted per person.</li>
       <li><strong>Server logs</strong>: we keep only short-lived error logs from our hosting provider, Cloudflare. We have turned off its per-request logging, so request IP addresses and locations are not recorded in them. Their retention is set by Cloudflare.</li>
