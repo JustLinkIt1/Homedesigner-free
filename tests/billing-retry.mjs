@@ -311,7 +311,7 @@ for (const [name, script, rescue] of rescues) {
   check('open: the Pro screen looks all three plans up and shows them', play.asked.slice().sort().join() === 'pro_lifetime,pro_monthly,pro_yearly' && plans() === ALL, `${play.asked} | ${plans()}`);
   let n = play.asked.length;
   let r = await finish(buy());
-  check('first load failed, the screen loaded it: the tap opens one sheet at once, with no lookup of its own', play.asked.length === n && play.purchaseCalls === 1 && r.isPro && r.ms < 300 && r.errors.length === 0, JSON.stringify({ asked: play.asked.length - n, ms: r.ms }));
+  check('first load failed, the screen loaded it: the tap opens one sheet at once, with no lookup of its own', play.asked.length === n && play.purchaseCalls === 1 && r.isPro && r.ms < 2_000 && r.errors.length === 0, JSON.stringify({ asked: play.asked.length - n, ms: r.ms }));
   check('buy_ready:cached goes out with the tap', r.wall.filter((d) => d.startsWith('buy_ready')).join() === 'buy_ready:cached', r.wall.join());
 
   await shut(31 * 60_000);

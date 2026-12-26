@@ -215,6 +215,8 @@ export class PlayPlanLoader<Id extends string> {
   private failed(id: Id, error: unknown): void {
     this.slot(id).failed = error;
     this.running.delete(id);
+    // A pause set before the tap may be a long one: the tap gets its own.
+    if ([...this.waiters].some((waiter) => waiter.id === id)) this.stopTimer();
     for (const waiter of [...this.waiters]) {
       if (waiter.id !== id) continue;
       waiter.failures += 1;

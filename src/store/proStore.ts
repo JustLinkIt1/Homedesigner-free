@@ -216,6 +216,8 @@ const RESUME_SETTLE_MS = 1_500;
 let cancelResume: (() => void) | null = null;
 /** Counts buy taps, so one given up for another never opens a sheet. */
 let lastTap = 0;
+/** The last tap whose button settleStranded freed. */
+let givenUpTap = 0;
 
 /**
  * A buyer tapped buy with no connection. Open the checkout for them when the
@@ -371,6 +373,7 @@ export const useProStore = create<ProState>((set, get) => ({
       // Offline or store unreachable. Freeing the button is still right: a
       // spinner the user cannot dismiss is worse than one they can retry.
     }
+    givenUpTap = lastTap; // whatever still waits for its plan is given up with the button
     set({ busy: false, connecting: false });
     // The usual reason a sheet never answers: Play is holding the payment for
     // approval in the buyer's UPI or bank app. Tell them now, while they are
@@ -425,7 +428,7 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
-        isGivenUp: () => tap !== lastTap || !get().busy || get().isPro || (onScreen && !get().upsellOpen),
+        isGivenUp: () => tap !== lastTap || tap <= givenUpTap || !get().busy || get().isPro || (onScreen && !get().upsellOpen),
         // The plan is still loading (1.23.17), or a try before the sheet failed
         // and is being repeated (1.23.11).
         onRetrying: () => { if (get().busy && tap === lastTap) set({ connecting: true }); },
@@ -467,6 +470,8 @@ export const useProStore = create<ProState>((set, get) => ({
       // a pending payment gives null and sends nothing.
       const detail = billingErrorDetail(err);
       if (detail) trackProWallAction(detail);
+      // A newer tap has the screen: no message over it.
+      if (tap !== lastTap) return;
       const msg = err instanceof Error ? err.message : '';
       if (!/cancel/i.test(msg)) {
         // No connection at all: reopen the checkout when it comes back. Not
@@ -486,7 +491,7 @@ export const useProStore = create<ProState>((set, get) => ({
     } finally {
       clearTimeout(slow);
       // Given up for a newer tap (settleStranded freed the button): the button is that one's now.
-      if (tap === lastTap) set({ busy: false, connecting: false });
+      if (tap === lastTap && tap > givenUpTap) set({ busy: false, connecting: false });
     }
   },
 
