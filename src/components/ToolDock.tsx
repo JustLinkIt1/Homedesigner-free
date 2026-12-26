@@ -45,7 +45,7 @@ export default function ToolDock() {
   const stairsActive = STAIRS.some((e) => e.type === pendingFurnitureType);
 
   return (
-    <div className="tool-dock">
+    <div className={`tool-dock ${hasBackground ? 'has-plan' : ''}`}>
       {visibleTools(hasBackground).map((t) => {
         const Icon = t.icon;
         return (
