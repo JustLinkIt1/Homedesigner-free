@@ -17,6 +17,8 @@ export interface HeldPlan {
   edits: number;
   /** The Pro screen has opened by itself for this plan: it does so once. */
   asked: boolean;
+  /** They were told that it is locked: also once. */
+  told: boolean;
 }
 
 export const HELD_KEY = 'homedesigner.heldPlans.v1';
@@ -28,7 +30,7 @@ export function readHeld(): Record<string, HeldPlan> {
     const held: Record<string, HeldPlan> = {};
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return held;
     for (const [id, p] of Object.entries(stored)) {
-      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true };
+      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true };
     }
     return held;
   } catch {

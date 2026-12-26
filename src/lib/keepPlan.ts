@@ -16,8 +16,10 @@ import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
 import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { isWebBillingConfigured, type ProTrigger } from './pro';
-import { getActiveId, isEmptyDesign, listProjects, stampProjects } from './projects';
-import { useDraw } from './ui';
+import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
+import { toast, useDraw } from './ui';
+import { t } from './i18n';
+import { KEEP_PLAN_WORDS } from './keepPlanWords';
 import { planHooks } from '../store/designStore';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
@@ -113,7 +115,8 @@ export function noteImportToHold(would: boolean, sample: boolean): void {
   if (sample) { release(id); return; } // the held plan has made way for our sample
   if (!would || !surelyNotPro()) return;
   // Importing again into a held plan does not start its 7 days, or the count, again.
-  if (!change((held) => (held[id] ? held : { ...held, [id]: { at: Date.now(), edits: 0, asked: false } }))) return;
+  if (!change((held) => (held[id] ? held : { ...held, [id]: { at: Date.now(), edits: 0, asked: false, told: false } }))) return;
+  markVisit(id);
   if (KEEP_PLAN_MODE === 'shown') askSoon(id);
 }
 
@@ -128,11 +131,57 @@ function keepAll(): void {
   if (!ids.length) return;
   stampProjects(ids);
   change(() => ({}));
+  toast.success(t(KEEP_PLAN_WORDS.kept));
   try { window.dispatchEvent(new CustomEvent('project-local-change')); } catch { /* tests */ }
 }
 
 export function openKeepWall(trigger: Extract<ProTrigger, `keepPlan:${string}`>): void {
   useProStore.getState().openUpsell('projects', trigger);
+}
+
+/** Is this plan locked for this person right now? */
+export function isLockedPlan(id: string | null): boolean {
+  return !!id && keepPlanOn() && surelyNotPro() && heldState(readHeld()[id])?.state === 'locked';
+}
+
+/** Does starting an own drawing (not an import) need Pro? One project is free, and
+ *  a locked plan does not take that place. While off: as it always was. */
+export function drawingNeedsPro(): boolean {
+  const locked = keepPlanOn() ? listProjects().filter((p) => !isSample(p.id) && isLockedPlan(p.id)).length : 0;
+  return countOwnProjects() - locked >= 1;
+}
+
+/** A plan was imported, or its return was greeted, in this visit (sessionStorage). */
+const VISIT_KEY = 'hd.keepPlan.visit';
+const visited = (): string[] => { try { return (sessionStorage.getItem(VISIT_KEY) ?? '').split(',').filter(Boolean); } catch { return []; } };
+function markVisit(id: string): boolean {
+  try { sessionStorage.setItem(VISIT_KEY, [...visited(), id].join()); return true; } catch { return false; }
+}
+
+/** "Your plan is still here": true once per visit, when a held plan from an earlier
+ *  visit is opened again within its 7 days. Asking uses it up. */
+export function takeBackNotice(id: string | null): HeldState | null {
+  if (!id || !keepPlanOn() || !surelyNotPro() || visited().includes(id)) return null;
+  const held = heldState(readHeld()[id]);
+  return held?.state === 'free' && markVisit(id) ? held : null;
+}
+
+/** "Your plan is locked, not lost": a locked plan they have not been told about yet, once. */
+export function takeLockedNotice(): { id: string; until: number } | null {
+  if (!keepPlanOn() || !surelyNotPro()) return null;
+  const known = new Set(listProjects().map((p) => p.id));
+  const next = Object.entries(readHeld()).find(([id, p]) => known.has(id) && !p.told && heldState(p)?.state === 'locked');
+  if (!next || !change((held) => (held[next[0]] ? { ...held, [next[0]]: { ...held[next[0]], told: true } } : held))) return null;
+  return { id: next[0], until: next[1].at + HOLD_MS };
+}
+
+/** "2 January", in the person's language. */
+export function keepDate(until: number): string {
+  try {
+    return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'long' }).format(until);
+  } catch {
+    return new Date(until).toLocaleDateString();
+  }
 }
 
 /** May this project be opened? If its 7 days are over, opens the Pro screen instead. */

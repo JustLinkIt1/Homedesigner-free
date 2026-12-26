@@ -29,6 +29,9 @@ export const KEEP_PLAN_WORDS = {
   barButton: 'Keep it with Pro',
   locked: 'Needs Pro to open',
 
+  /** A toast, as Pro arrives while a plan is held or locked. */
+  kept: 'Pro is on. Your plan is kept.',
+
   // The Pro screen, by what opened it.
   wall: {
     'keepPlan:edits': {

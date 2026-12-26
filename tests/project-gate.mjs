@@ -98,7 +98,7 @@ const importCard = src.slice(src.indexOf("key: '__import'"), src.indexOf("key: '
 const importGate = importCard.indexOf("if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))) return;");
 check('an import is gated like New, before its project is made',
   importGate > 0 && importGate < importCard.indexOf("projects.createProject('Imported plan')"));
-check('new project is gated on the own-project count', /countOwnProjects\(\) >= 1 && !requirePro\('projects', 'projects:new', replaceExit\('projects:new', 'Untitled home', \(\) => then\?\.\(\)\)\)\)/.test(src));
+check('new project is gated on the own-project count (lib/keepPlan.ts drawingNeedsPro)', /drawingNeedsPro\(\) && !requirePro\('projects', 'projects:new', replaceExit\('projects:new', 'Untitled home', \(\) => then\?\.\(\)\)\)\)/.test(src));
 // Part 59: the replace exit is offered only for one own project and never creates one.
 const exit = src.slice(src.indexOf('const replaceExit = '), src.indexOf('const newProject = '));
 check('the replace exit is offered only when soleOwnProjectId() is non-null', /const id = projects\.soleOwnProjectId\(\);\s*if \(!id\) return undefined;/.test(exit));

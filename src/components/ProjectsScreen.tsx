@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { mayOpenProject } from '../lib/keepPlan';
+import { drawingNeedsPro, mayOpenProject } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -173,7 +173,7 @@ export default function ProjectsScreen({
       return;
     }
     // Second-and-later projects are the Pro 'projects' feature.
-    if (projects.countOwnProjects() >= 1 && !requirePro('projects', 'projects:new', replaceExit('projects:new', 'Untitled home', () => then?.()))) return;
+    if (drawingNeedsPro() && !requirePro('projects', 'projects:new', replaceExit('projects:new', 'Untitled home', () => then?.()))) return;
     projects.createProject();
     newProjectAction();
     onOpenEditor();

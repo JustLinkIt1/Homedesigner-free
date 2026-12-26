@@ -125,13 +125,21 @@ try {
   { const id = m.id(), at = m.held().at;
     m = await start('edits');
     check('a reload or crash keeps the plan, its 7 days and that it has asked', m.st().furniture.length === 40 && m.readHeld()[id].at === at && m.readHeld()[id].asked && m.keep.mayOpenProject(id));
-    now += 3 * DAY; m.load();
+    check('same visit: no greeting', m.keep.takeBackNotice(id) === null);
+    now += 3 * DAY; sessionStorage.clear();
+    check('back on day 4: greeted once, with the end date', m.keep.takeBackNotice(id)?.until === at + 7 * DAY && m.keep.takeBackNotice(id) === null);
+    m.load();
     check('importing again into it does not start the 7 days again', m.readHeld()[id].at === at);
     now = at + 7 * DAY - 1;
     check('last moment of day 7: still opens', m.keep.mayOpenProject(id) && m.keep.heldState(m.held()).daysLeft === 1 && m.wall() === null);
     now = at + 7 * DAY;
     check('after 7 days: needs Pro to open, and nothing is deleted', !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked' && m.projects.readProject(id).walls.length === 2 && m.projects.listProjects().length === 1);
+    check('said once: locked, not lost', m.keep.takeLockedNotice()?.until === at + 7 * DAY && m.keep.takeLockedNotice() === null);
     m.close(); heard.length = 0;
+    check('an own drawing may be started beside a locked plan; another import asks for Pro as today', !m.keep.drawingNeedsPro() && m.projects.nextProjectNeedsPro());
+    { const locked = m.id(); m.fresh('Untitled home'); m.edit(3); await m.save();
+      check('one drawing, not two; the locked plan is as it was', m.keep.drawingNeedsPro() && m.projects.readProject(locked).walls.length === 2 && !m.held());
+      m.projects.deleteProject(m.id()); m.projects.setActiveId(locked); m.st().loadSnapshot(m.projects.readProject(locked)); }
     m.useProStore.setState({ isPro: true });
     check('Pro, even then: kept for good, opens, and may sync', m.keep.mayOpenProject(id) && localStorage.getItem(m.HELD_KEY) === null && heard.includes('project-local-change') && m.projects.getCloudState().projects.length === 1);
     m.useProStore.setState({ isPro: false }); now += 60 * DAY;
@@ -210,6 +218,11 @@ try {
   check('a wall is being drawn: the Pro screen waits', m.wall() === null);
   m.useDraw.setState({ active: false }); await wait(ASK);
   check('and opens afterwards', m.wall() === 'keepPlan:edits');
+
+  await wipe(); m = await start('off'); m.fresh();
+  check('switch off: starting another drawing asks for Pro exactly as before', m.keep.drawingNeedsPro() === m.projects.nextProjectNeedsPro() && m.keep.drawingNeedsPro() && !m.keep.isLockedPlan(m.id()) && m.keep.takeBackNotice(m.id()) === null && m.keep.takeLockedNotice() === null);
+  await wipe(); m = await start('edits'); m.fresh('Untitled home'); await m.save(); m = await start('edits');
+  check('an empty project from before does not count as existing work', m.load() && !!m.held());
 
   // 5. The project is used for something else.
   await wipe(); m = await start('edits'); m.fresh(); m.load();

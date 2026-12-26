@@ -48,7 +48,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
-import { mayOpenProject } from './lib/keepPlan';
+import { drawingNeedsPro, isLockedPlan, mayOpenProject } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -367,16 +367,16 @@ export default function App() {
       const empty = starter && projects.emptyOwnProjectId(design);
       // Only a clearly identified active project may be replaced. Do not
       // overwrite samples, underlays, or another project selected mid-prompt.
-      if (starter && !pro && projects.nextProjectNeedsPro() && !empty &&
+      if (starter && !pro && drawingNeedsPro() && !empty &&
           (!active || projects.soleOwnProjectId() !== active)) {
         requirePro('projects', 'projects:new');
         return;
       }
       const hasWork = starter ? !empty : !projects.isEmptyDesign(design);
-      if ((starter && !projects.nextProjectNeedsPro()) || projects.listProjects().length === 0 || !active) {
+      if ((starter && !drawingNeedsPro()) || projects.listProjects().length === 0 || !active) {
         projects.createProject(blueprint.title);
       } else if (hasWork) {
-        if (pro) {
+        if (pro || (isLockedPlan(active) && !drawingNeedsPro())) {
           projects.createProject(blueprint.title);
         } else {
           // A free account has one project. Never overwrite it without asking.
