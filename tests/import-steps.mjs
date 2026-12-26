@@ -20,10 +20,10 @@ globalThis.document = { addEventListener() {}, visibilityState: 'visible', docum
 globalThis.location = { search: '', pathname: '/', hostname: 'localhost', href: 'https://localhost/' };
 globalThis.CustomEvent = class { constructor(t) { this.type = t; } };
 const sent = [];
-let content = null; // what /_capacitor_content_/ answers
+let content = null; // what the app's own file address answers
 globalThis.fetch = async (url, init) => {
   if (String(url).includes('/v1/events')) { sent.push(...JSON.parse(init.body).events); return { ok: true, status: 202, json: async () => ({}) }; }
-  if (String(url).startsWith('https://localhost/_capacitor_content_/')) return content instanceof Blob ? { ok: true, status: 200, blob: async () => content } : { ok: false, status: 404 };
+  if (String(url).startsWith('https://localhost/_capacitor_file_/')) return content instanceof Blob ? { ok: true, status: 200, blob: async () => content } : { ok: false, status: 404 };
   return { ok: true, status: 200, json: async () => ({}), text: async () => '' };
 };
 
@@ -32,7 +32,7 @@ const core = join(dir, 'core.ts');
 writeFileSync(core, `
 const g = globalThis as any;
 export const Capacitor = { getPlatform: () => g.__platform, isNativePlatform: () => g.__platform !== 'web', isPluginAvailable: () => false,
-  convertFileSrc: (u: string) => u.replace('content:/', 'https://localhost/_capacitor_content_') };
+  convertFileSrc: (u: string) => u.replace('file://', 'https://localhost/_capacitor_file_') };
 export const registerPlugin = (name: string) => new Proxy({}, { get: (_t, m: string) => (o: unknown) => (g.__plugin?.[name]?.[m] ? g.__plugin[name][m](o) : Promise.reject(new Error('missing'))) });
 export const CapacitorHttp = {}; export class WebPlugin {}
 `);
@@ -99,16 +99,21 @@ try {
   check('no plugin: an ordinary start', (await m.takeReturnedImport()) === null);
   m = await load('android', { take: async () => ({ returned: false }) });
   check('nothing kept: an ordinary start', (await m.takeReturnedImport()) === null);
-  m = await load('android', { take: async () => ({ returned: true, project: 'p1' }) });
-  check('came back without a file', JSON.stringify(await m.takeReturnedImport()) === '{"project":"p1","file":null,"lost":false}');
+  m = await load('android', { take: async () => ({ returned: true, project: 'p1', file: false }) });
+  { const r = await m.takeReturnedImport(); check('came back without a file', r.project === 'p1' && !r.read); }
   content = new Blob(['%PDF-1.4']);
-  let calls = 0;
-  m = await load('android', { take: async () => { calls++; return { returned: true, project: 'p1', uri: 'content://docs/document/image%3A12', name: 'plan.pdf', type: 'application/pdf' }; } });
-  const back = await m.takeReturnedImport(); await m.takeReturnedImport();
-  check('came back with a file: its bytes, name and type; asked for once', calls === 1 && back.project === 'p1' && back.file.name === 'plan.pdf' && back.file.type === 'application/pdf' && (await back.file.text()) === '%PDF-1.4');
-  content = null;
-  m = await load('android', { take: async () => ({ returned: true, project: 'p1', uri: 'content://docs/gone' }) });
-  { const lost = await m.takeReturnedImport(); check('a file that cannot be read any more is reported as lost', lost.file === null && lost.lost === true); }
+  let calls = 0, reads = 0;
+  const kept = { take: async () => (++calls < 3 ? { returned: false, pending: true } : { returned: true, project: 'p1', file: true }), read: async () => { reads++; return { path: 'file:///cache/returned-import', name: 'plan.pdf', type: 'application/pdf' }; } };
+  m = await load('android', kept);
+  { const r = await m.takeReturnedImport(); await m.takeReturnedImport();
+    check('waits while the file window is still in front; then answers before the file is read', calls === 3 && reads === 0 && r.project === 'p1');
+    const f = await r.read();
+    check('the file: its bytes, name and type', f.name === 'plan.pdf' && f.type === 'application/pdf' && (await f.text()) === '%PDF-1.4'); }
+  for (const [what, read] of [['the phone gives no path', async () => ({})], ['the copy is gone', async () => ({ path: 'file:///cache/x' })], ['the plugin throws', async () => { throw new Error('x'); }]]) {
+    content = null;
+    m = await load('android', { take: async () => ({ returned: true, project: 'p1', file: true }), read });
+    check(`a file that cannot be read any more (${what}) gives null`, (await (await m.takeReturnedImport()).read()) === null);
+  }
 
   // The right project, and never another one.
   const wall = { id: 'w', start: { x: 0, y: 0 }, end: { x: 300, y: 0 }, thickness: 10, height: 270, color: '#fff' };
@@ -118,6 +123,8 @@ try {
   const b = m.projects.createProject('B'); save(b, []);
   check('the project of the import is opened, whichever was open', m.projectForReturnedImport(a) && m.projects.getActiveId() === a && m.useDesign.getState().walls.length === 1);
   check('a project that is gone: nothing is opened for someone who would need Pro', !m.projectForReturnedImport('gone') && m.projects.getActiveId() === a && m.projects.listProjects().length === 2);
+  { localStorage.setItem('homedesigner.projects.index.v1', JSON.stringify([{ id: 'e', name: 'Imported plan', updatedAt: 1 }, ...m.projects.listProjects()]));
+    check('a listed project that was never written opens empty under its own name', m.projectForReturnedImport('e') && m.useDesign.getState().walls.length === 0 && m.useDesign.getState().projectName === 'Imported plan'); }
   localStorage.clear(); m = await load('android');
   check('the new project was not written yet: it is made again', m.projectForReturnedImport('gone') && m.projects.listProjects().map((p) => p.name).join() === 'Imported plan' && m.useDesign.getState().walls.length === 0);
 

@@ -160,7 +160,8 @@ export default function App() {
   useEffect(() => {
     let live = true;
     void takeReturnedImport().then((back) => {
-      if (!live || !back || !projectForReturnedImport(back.project)) return;
+      if (!live || !back) return;
+      if (!projectForReturnedImport(back.project)) { trackEvent('import_step', 'back:lost', { once: 'detail' }); return; }
       setScreen('editor');
       setReturnedImport(back);
       setImportOpen(true);
@@ -648,7 +649,7 @@ export default function App() {
         {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
         {showImport && (
           <Suspense fallback={null}>
-            <ImportDialog onClose={() => setShowImport(false)} returned={returnedImport} />
+            <ImportDialog key={returnedImport ? 'returned' : 'new'} onClose={() => setShowImport(false)} returned={returnedImport} />
           </Suspense>
         )}
         <AboutDialog open={showAbout} onClose={() => setShowAbout(false)} />
@@ -1366,7 +1367,7 @@ export default function App() {
 
       {showImport && (
         <Suspense fallback={null}>
-          <ImportDialog onClose={() => setShowImport(false)} returned={returnedImport} />
+          <ImportDialog key={returnedImport ? 'returned' : 'new'} onClose={() => setShowImport(false)} returned={returnedImport} />
         </Suspense>
       )}
 

@@ -8,10 +8,16 @@ export function projectForReturnedImport(id: string): boolean {
   const known = id !== '' && projects.listProjects().some((p) => p.id === id);
   if (known) {
     const saved = projects.readProject(id) as MaybeFloored | null;
-    const alreadyOpen = projects.getActiveId() === id;
+    // At start-up the open project is on the canvas already.
+    if (saved && projects.getActiveId() === id) return true;
     projects.setActiveId(id);
-    if (saved) useDesign.getState().loadSnapshot(saved);
-    else if (!alreadyOpen) useDesign.getState().newProject();
+    if (saved) {
+      useDesign.getState().loadSnapshot(saved);
+    } else { // listed, but still empty and never written
+      const name = projects.listProjects().find((p) => p.id === id)?.name;
+      useDesign.getState().newProject();
+      if (name) useDesign.getState().setProjectName(name);
+    }
     return true;
   }
   // Android stopped the app before the new, still empty project was written.

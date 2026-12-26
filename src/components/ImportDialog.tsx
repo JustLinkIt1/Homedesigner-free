@@ -68,7 +68,7 @@ export default function ImportDialog({ onClose, returned }: {
   const widthRange = imperial ? IMPORT_WIDTH_FT : IMPORT_WIDTH_M;
   const t = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [stage, setStage] = useState<Stage>('pick');
+  const [stage, setStage] = useState<Stage>(returned?.read ? 'busy' : 'pick');
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // Android app: the file window was closed without choosing a file.
@@ -250,7 +250,7 @@ export default function ImportDialog({ onClose, returned }: {
       }
     } catch (err) {
       console.error(err);
-      importStep(importFailure(file, err));
+      importStep(sample ? 'fail:sample' : importFailure(file, err));
       // HEIC failures are counted on their own: HEIC conversion is built in only if
       // they reach 10% of import attempts over 28 days (EXEC cycle 77).
       trackEvent('import_result', isHeic(file) ? 'fail_heic' : 'fail');
@@ -325,14 +325,20 @@ export default function ImportDialog({ onClose, returned }: {
 
   // The window's own start, once: a new import, or the one Android interrupted.
   const started = useRef(false);
+  const closed = useRef(false);
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
   useEffect(() => {
     if (started.current) return;
     started.current = true;
     if (!returned) { importStep('open'); return; }
-    importStep(returned.file ? 'back:file' : returned.lost ? 'back:lost' : 'back:no_file');
-    if (returned.file) void handleFile(returned.file);
-    else if (returned.lost) setError(t("We couldn't read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file."));
-    else setNoFile(true);
+    if (!returned.read) { importStep('back:no_file'); setNoFile(true); return; }
+    void returned.read().then((file) => {
+      if (closed.current) return;
+      importStep(file ? 'back:file' : 'back:lost');
+      if (file) { void handleFile(file); return; }
+      setError(t("We couldn't read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file."));
+      setStage('pick');
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

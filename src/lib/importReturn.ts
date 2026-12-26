@@ -8,17 +8,19 @@ import { isAndroidApp } from './platform';
 interface ReturnedFilePlugin {
   /** The import window is about to open the file window, for this project. */
   expect(options: { project: string }): Promise<void>;
-  /** What the file window answered to a start of the app that is gone. */
-  take(): Promise<{ returned: boolean; project?: string; uri?: string; name?: string; type?: string }>;
+  /** Whether a start of the app that is gone was waiting for a file, and what came.
+   *  `pending`: the file window is still in front. Answers at once. */
+  take(): Promise<{ returned: boolean; pending?: boolean; project?: string; file?: boolean }>;
+  /** Copies that file into the app's own cache (cleared at each start). */
+  read(): Promise<{ path?: string; name?: string; type?: string }>;
 }
 const ReturnedFile = registerPlugin<ReturnedFilePlugin>('ReturnedFile');
 
 export interface ReturnedImport {
   project: string;
-  /** null: the person came back without a file. */
-  file: File | null;
-  /** A file was chosen, but it could not be read any more. */
-  lost: boolean;
+  /** The chosen file, or null when it cannot be read any more. No `read`: the
+   *  person came back without a file. */
+  read?: () => Promise<File | null>;
 }
 
 export function expectImportFile(project: string | null): void {
@@ -26,26 +28,36 @@ export function expectImportFile(project: string | null): void {
   try { ReturnedFile.expect({ project: project ?? '' }).catch(() => { /* the import works without it */ }); } catch { /* same */ }
 }
 
+async function readReturned(): Promise<File | null> {
+  try {
+    const got = await ReturnedFile.read();
+    if (!got.path) return null;
+    const response = await fetch(Capacitor.convertFileSrc(got.path));
+    if (!response.ok) return null;
+    const blob = await response.blob();
+    return blob.size > 0 ? new File([blob], got.name || 'plan', { type: got.type || blob.type }) : null;
+  } catch (err) {
+    console.error(err);
+    return null;
+  }
+}
+
+const PENDING_WAIT_MS = 1000;
 let asked: Promise<ReturnedImport | null> | null = null;
 
 /** Once per start: the import that was under way when Android closed the app. */
 export function takeReturnedImport(): Promise<ReturnedImport | null> {
   asked ??= (async () => {
     if (!isAndroidApp()) return null;
-    let got: Awaited<ReturnType<ReturnedFilePlugin['take']>>;
-    try { got = await ReturnedFile.take(); } catch { return null; }
-    if (!got?.returned) return null;
-    const project = got.project ?? '';
-    if (!got.uri) return { project, file: null, lost: false };
     try {
-      const response = await fetch(Capacitor.convertFileSrc(got.uri));
-      if (!response.ok) throw new Error(String(response.status));
-      const blob = await response.blob();
-      if (blob.size === 0) throw new Error('empty');
-      return { project, file: new File([blob], got.name || 'plan', { type: got.type || blob.type }), lost: false };
-    } catch (err) {
-      console.error(err);
-      return { project, file: null, lost: true };
+      for (;;) {
+        const got = await ReturnedFile.take();
+        if (got.returned) return { project: got.project ?? '', ...(got.file ? { read: readReturned } : {}) };
+        if (!got.pending) return null;
+        await new Promise((resolve) => setTimeout(resolve, PENDING_WAIT_MS));
+      }
+    } catch {
+      return null;
     }
   })();
   return asked;

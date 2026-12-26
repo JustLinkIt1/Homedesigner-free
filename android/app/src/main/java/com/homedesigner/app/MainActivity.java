@@ -27,8 +27,9 @@ public class MainActivity extends BridgeActivity {
     // behind the file window; these two then come back in savedInstanceState and
     // the answer has no page left to go to, so it is kept here (1.23.18).
     private volatile String expectedProject = null;
-    private int fileRequest = -1;
-    private boolean askedBefore = false;
+    private volatile boolean armed = false; // the next file window is the import's
+    private volatile int fileRequest = -1;
+    private volatile boolean askedBefore = false;
     private Returned returned = null;
 
     @Override
@@ -46,6 +47,12 @@ public class MainActivity extends BridgeActivity {
 
     void expectFile(String project) {
         expectedProject = project == null ? "" : project;
+        armed = true;
+    }
+
+    /** Restarted behind the file window, and that window has not answered yet. */
+    boolean waitingForFile() {
+        return askedBefore && fileRequest != -1;
     }
 
     synchronized Returned takeReturned() {
@@ -58,8 +65,9 @@ public class MainActivity extends BridgeActivity {
     @SuppressWarnings("deprecation")
     public void startActivityForResult(Intent intent, int requestCode, Bundle options) {
         String action = intent == null ? null : intent.getAction();
-        if (Intent.ACTION_GET_CONTENT.equals(action) || Intent.ACTION_OPEN_DOCUMENT.equals(action)
-            || Intent.ACTION_CHOOSER.equals(action)) {
+        if (Intent.ACTION_GET_CONTENT.equals(action) || Intent.ACTION_OPEN_DOCUMENT.equals(action)) {
+            if (!armed) expectedProject = null; // another part of the app asks for a file
+            armed = false;
             fileRequest = requestCode;
             askedBefore = false;
         }
@@ -92,6 +100,7 @@ public class MainActivity extends BridgeActivity {
             fileRequest = -1;
             expectedProject = null;
             askedBefore = false;
+            armed = false;
         }
         super.onActivityResult(requestCode, resultCode, data);
     }
