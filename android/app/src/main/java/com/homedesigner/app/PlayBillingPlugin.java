@@ -47,10 +47,20 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
      * callbacks read this field on other threads. */
     private volatile BillingClient billingClient;
     private boolean connecting = false;
+    /** Which connection attempt this is, so its time limit only ends that one. */
+    private int connectAttempt = 0;
+    /** Attempts in a row that Play did not answer. */
+    private int unanswered = 0;
+    /** 1.23.19: Play normally connects well within this. After it, the attempt is
+     * replaced once, and after that second one everybody waiting is told. */
+    private static final long CONNECT_LIMIT_MS = 8_000L;
+    private final Handler main = new Handler(Looper.getMainLooper());
     private final List<ConnectionWaiter> connectionWaiters = new ArrayList<>();
     private PluginCall pendingPurchaseCall;
     private String pendingProductId;
     private long purchaseGeneration = 0;
+    /** The purchase whose Play sheet was opened; while it is pending, its client stays. */
+    private long sheetGeneration = -1;
 
     /** 1.23.11: the ProductDetails of each product's last successful query, so
      * a Buy tap opens the sheet without a network lookup of its own (the Pro
@@ -74,15 +84,15 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         billingClient = newClient();
     }
 
-    /** Auto reconnection (billing 8+, 1.23.11): a call made while the service
-     * is disconnected reconnects first instead of failing with
-     * SERVICE_DISCONNECTED. withReady still connects before each call. */
+    /** Without the library's auto reconnection (on from 1.23.11 to 1.23.18). With
+     * it isReady() always says true, so withReady never connected, and the first
+     * lookup had to. The lookups beside it then gave up with SERVICE_DISCONNECTED
+     * after 3 s, although Play was still connecting (PlayBillingConnectionTest). */
     private BillingClient newClient() {
         return BillingClient.newBuilder(getContext())
             .setListener(this)
             .enablePendingPurchases(
                 PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
-            .enableAutoServiceReconnection()
             .build();
     }
 
@@ -125,48 +135,97 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         }
     }
 
+    /** Run `ready` on a connected client. Everybody who asks while Play is
+     * connecting waits for that same connection. */
     private synchronized void withReady(Runnable ready, FailureCallback failed) {
-        if (billingClient != null && billingClient.isReady()) {
+        if (!connecting && billingClient != null && billingClient.isReady()) {
             ready.run();
             return;
         }
         connectionWaiters.add(new ConnectionWaiter(ready, failed));
         if (connecting) return;
+        unanswered = 0;
+        connect();
+    }
+
+    private synchronized void connect() {
+        final BillingClient client = billingClient;
+        final int attempt = ++connectAttempt;
         connecting = true;
         Log.i(TAG, "Connecting to Google Play Billing");
-        billingClient.startConnection(new BillingClientStateListener() {
+        main.postDelayed(() -> connectionUnanswered(attempt), CONNECT_LIMIT_MS);
+        client.startConnection(new BillingClientStateListener() {
             @Override
             public void onBillingSetupFinished(@NonNull BillingResult result) {
-                List<ConnectionWaiter> waiters;
-                synchronized (PlayBillingPlugin.this) {
-                    connecting = false;
-                    waiters = new ArrayList<>(connectionWaiters);
-                    connectionWaiters.clear();
-                }
                 Log.i(TAG, "Billing setup: " + describe(result));
-                if (result.getResponseCode() == BillingClient.BillingResponseCode.OK) {
-                    for (ConnectionWaiter waiter : waiters) waiter.ready.run();
-                } else {
-                    for (ConnectionWaiter waiter : waiters) waiter.failed.fail(result);
-                }
+                connectionEnded(client, attempt, result);
             }
 
             @Override
             public void onBillingServiceDisconnected() {
-                List<ConnectionWaiter> waiters;
-                synchronized (PlayBillingPlugin.this) {
-                    connecting = false;
-                    waiters = new ArrayList<>(connectionWaiters);
-                    connectionWaiters.clear();
-                }
                 Log.w(TAG, "Billing service disconnected; the next call will reconnect");
-                BillingResult disconnected = BillingResult.newBuilder()
-                    .setResponseCode(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED)
-                    .setDebugMessage("Google Play Billing disconnected")
-                    .build();
-                for (ConnectionWaiter waiter : waiters) waiter.failed.fail(disconnected);
+                connectionEnded(client, attempt, disconnected());
             }
         });
+    }
+
+    /** Tell everybody who waited for this attempt. A replaced client or an
+     * attempt that is over has no say in the one that runs now. */
+    private void connectionEnded(BillingClient client, int attempt, BillingResult result) {
+        List<ConnectionWaiter> waiters;
+        synchronized (this) {
+            if (client != billingClient || attempt != connectAttempt || !connecting) return;
+            connecting = false;
+            waiters = new ArrayList<>(connectionWaiters);
+            connectionWaiters.clear();
+        }
+        boolean ok = result.getResponseCode() == BillingClient.BillingResponseCode.OK;
+        for (ConnectionWaiter waiter : waiters) {
+            if (ok) waiter.ready.run();
+            else waiter.failed.fail(result);
+        }
+    }
+
+    /** Play has not answered in time: once more on a fresh client, for the same
+     * waiters. When that one is not answered either, they are told. */
+    private void connectionUnanswered(int attempt) {
+        BillingClient stale;
+        List<ConnectionWaiter> waiters = new ArrayList<>();
+        synchronized (this) {
+            if (billingClient == null || !connecting || attempt != connectAttempt) return;
+            if (pendingPurchaseCall != null && sheetGeneration == purchaseGeneration) {
+                // The sheet's result comes through this client: look again later.
+                main.postDelayed(() -> connectionUnanswered(attempt), CONNECT_LIMIT_MS);
+                return;
+            }
+            Log.w(TAG, "Google Play Billing did not answer the connection");
+            stale = billingClient;
+            billingClient = newClient();
+            if (++unanswered < 2) {
+                connect();
+            } else {
+                connecting = false;
+                waiters.addAll(connectionWaiters);
+                connectionWaiters.clear();
+            }
+        }
+        end(stale);
+        for (ConnectionWaiter waiter : waiters) waiter.failed.fail(disconnected());
+    }
+
+    private static BillingResult disconnected() {
+        return BillingResult.newBuilder()
+            .setResponseCode(BillingClient.BillingResponseCode.SERVICE_DISCONNECTED)
+            .setDebugMessage("Google Play Billing disconnected")
+            .build();
+    }
+
+    private static void end(BillingClient stale) {
+        try {
+            stale.endConnection();
+        } catch (RuntimeException e) {
+            Log.w(TAG, "endConnection on the old client failed", e);
+        }
     }
 
     private static String describe(BillingResult result) {
@@ -185,14 +244,12 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
     }
 
     /**
-     * 1.23.13: replace the BillingClient with a fresh one and connect it. On
-     * 1.23.11 a Buy tap still ended in SERVICE_DISCONNECTED at the product
-     * query after every JS retry: the old client kept reporting isReady(), so
-     * withReady never reconnected and each retry hit the same dead service.
-     * The JS buy tap calls this between its tries, only after a try failed
-     * before any Play sheet existed. Refused while a purchase call is open, so
-     * a sheet on screen is never cut off; a connection already under way is
-     * joined instead of replaced.
+     * 1.23.13: replace the BillingClient with a fresh one and connect it, for a
+     * client that says it is connected while every call on it fails. The JS side
+     * calls this between its tries, only after a try failed before any Play sheet
+     * existed. Refused while a purchase call is open, so a sheet on screen is
+     * never cut off; a connection already under way is joined instead of
+     * replaced (its own limit replaces it: connectionUnanswered).
      */
     @PluginMethod
     public void reconnect(PluginCall call) {
@@ -209,11 +266,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         }
         if (stale != null) {
             Log.i(TAG, "Reconnecting to Google Play Billing with a fresh client");
-            try {
-                stale.endConnection();
-            } catch (RuntimeException e) {
-                Log.w(TAG, "endConnection on the old client failed", e);
-            }
+            end(stale);
         }
         withReady(() -> call.resolve(new JSObject().put("ready", true)),
             result -> reject(call, "Store connection", result));
@@ -492,6 +545,9 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
 
         getActivity().runOnUiThread(() -> {
             if (!isCurrentPurchase(call, generation)) return;
+            synchronized (this) {
+                sheetGeneration = generation;
+            }
             BillingResult launch = billingClient.launchBillingFlow(getActivity(), flow);
             Log.i(TAG, "launchBillingFlow " + productId + (fromCache ? " (cached)" : "") + ": " + describe(launch));
             int code = launch.getResponseCode();

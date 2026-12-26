@@ -49,6 +49,15 @@ jobs:
       - run: npm run build
       - run: npx cap sync android
 
+      # The billing plugin with the real Billing library and a stand-in Play
+      # Store. Google's copy of Maven Central: the original often refuses us.
+      - name: Billing connection tests
+        run: cd android && ./gradlew :app:testDebugUnitTest --tests '*PlayBilling*' --no-daemon
+        env:
+          JAVA_TOOL_OPTIONS: >-
+            -Drobolectric.dependency.repo.id=gcs
+            -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
+
       - name: Restore signing keystore from secrets
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
