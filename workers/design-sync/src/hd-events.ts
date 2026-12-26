@@ -37,6 +37,10 @@ export const HD_EVENT_NAMES = new Set([
   // Exploded view (EXEC 22 Dec): the 3D storeys were pulled apart, once per
   // toggle-on. Only the storey count (floors:1..floors:4, floors:5plus).
   'view_exploded',
+  // Web, 26 Dec 2026: how many changes a visitor made to the first plan they
+  // imported, as they reach 0 (imported), 1, 10 and 50. Only <own|sample>:<that
+  // number>; never what was changed, the plan or its name.
+  'import_edits',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -76,6 +80,7 @@ const BILLING_RETRY_DETAILS: readonly string[] = [
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
+  import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
   home: new Set([
