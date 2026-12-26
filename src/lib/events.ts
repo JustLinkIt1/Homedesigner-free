@@ -165,6 +165,7 @@ export const PRO_WALL_FROM = [
   'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc',
   'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
   'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed',
+  'keepPlan:edits', 'keepPlan:shown', 'keepPlan:bar', 'keepPlan:locked',
   'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',
   'direct',
 ] as const;

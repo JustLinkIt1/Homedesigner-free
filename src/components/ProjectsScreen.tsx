@@ -5,6 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
+import { mayOpenProject } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -127,6 +128,7 @@ export default function ProjectsScreen({
   });
 
   const openProject = (id: string) => {
+    if (!mayOpenProject(id)) return; // an imported plan whose 7 days are over (lib/keepPlan.ts)
     // readProject returns unvalidated storage JSON; loadSnapshot's
     // MaybeFloored contract tolerates missing multi-floor fields.
     const snap = projects.readProject(id) as MaybeFloored | null;

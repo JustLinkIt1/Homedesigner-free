@@ -9,6 +9,7 @@
 // loadInitial had, so the commit() hot path is untouched.
 
 import { uid } from './geometry';
+import { heldFromSync } from './heldPlans';
 
 export interface ProjectMeta {
   id: string;
@@ -430,7 +431,8 @@ export function getCloudState(): { projects: CloudProjectRecord[]; tombstones: P
   // Run again immediately before sync in case an older active tab wrote an
   // orphaned project after this module first loaded.
   repairProjectIndex();
-  const projects = listProjects().flatMap((meta) => {
+  // An imported plan that is not kept yet stays on this device (lib/keepPlan.ts).
+  const projects = listProjects().filter((meta) => !heldFromSync(meta.id)).flatMap((meta) => {
     const snapshot = readProject(meta.id);
     return snapshot ? [{ ...meta, snapshot }] : [];
   });

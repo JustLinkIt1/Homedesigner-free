@@ -47,6 +47,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
+import { mayOpenProject } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -192,6 +193,11 @@ export default function App() {
   const [glRetry, setGlRetry] = useState(0);
   // Projects home first — the editor opens a specific project.
   const [screen, setScreen] = useState<'projects' | 'editor'>('projects');
+  // Every way into the editor: an imported plan whose 7 days are over needs Pro (lib/keepPlan.ts).
+  useEffect(() => {
+    const id = projects.getActiveId();
+    if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');
+  }, [screen]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- glRetry is the probe trigger
   const webglOk = useMemo(() => isWebGLAvailable(), [glRetry]);
   const drawing = useDraw((s) => s.active);

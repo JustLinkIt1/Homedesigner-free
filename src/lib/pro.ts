@@ -36,6 +36,9 @@ export type ProTrigger =
   | 'cleanExport:saved' | 'cleanExport:render'
   /** AI plan dialog, balance below one plan: the "Pro includes N AI plans" card (1.22.86). */
   | 'aiPlans:short'
+  /** An imported plan that is not kept yet (lib/keepPlan.ts, website, off by default): after 10
+   * changes, once it is on the canvas, from the line in the editor, or opened after its 7 days. */
+  | 'keepPlan:edits' | 'keepPlan:shown' | 'keepPlan:bar' | 'keepPlan:locked'
   /** First exit from 3D (lib/exit3dWall.ts): opened with no feature, so the generic Pro pitch. */
   | '3d_exit'
   /** The Pro button of a home screen news article (1.22.95): opened with no feature, so the

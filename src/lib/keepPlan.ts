@@ -1,0 +1,196 @@
+// "Try your plan free, keeping it needs Pro" (EXEC, 26 Dec 2026). Website only, and
+// off unless the site is built with it (heldPlans.ts, KEEP_PLAN_MODE).
+//
+// When on, a plan imported from the person's own file into an empty project is
+// "held": it is saved like any project, but it stays on this device and opens
+// freely for 7 days. After that it needs Pro to be opened. It is never deleted by
+// us. Getting Pro at any time keeps it for good. The Pro screen opens by itself
+// once per plan: after 10 of the person's own changes ('edits'), or as soon as
+// the plan is on the canvas ('shown').
+//
+// Never held: projects from before the import, own drawings, our sample PDF,
+// templates, AI plans, anything on Android or iPhone, and anything while the
+// person has Pro or we do not know yet whether they have.
+import { Capacitor } from '@capacitor/core';
+import { create } from 'zustand';
+import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
+import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, readHeld, writeHeld, type HeldPlan } from './heldPlans';
+import { isWebBillingConfigured, type ProTrigger } from './pro';
+import { getActiveId, isEmptyDesign, listProjects } from './projects';
+import { planHooks } from '../store/designStore';
+import { useAuthStore } from '../store/authStore';
+import { useProStore } from '../store/proStore';
+
+/** The Pro screen opens after this many own changes ('edits'). */
+export const ASK_AFTER_EDITS = 10;
+/** A moment to see the plan, and to finish a drag, before it opens. */
+export const ASK_DELAY_MS = 1200;
+
+/** Does this build ask at all? Never in the apps, nor where Pro cannot be bought. */
+export const keepPlanOn = (): boolean =>
+  KEEP_PLAN_MODE !== 'off' && !Capacitor.isNativePlatform() && isWebBillingConfigured();
+
+/** True only when we are sure: signed out, or the account's purchases were read
+ *  and there is no Pro. Not known yet, or not reachable, counts as Pro. */
+export function surelyNotPro(): boolean {
+  if (useProStore.getState().isPro) return false;
+  const { account, ready, busy, purchasesLinked } = useAuthStore.getState();
+  return ready && !busy && (account === null || purchasesLinked);
+}
+
+/** The held plans, for the screens. Empty while the switch is off. */
+export const useHeldPlans = create<{ held: Record<string, HeldPlan> }>(() => ({ held: keepPlanOn() ? readHeld() : {} }));
+
+function change(next: (held: Record<string, HeldPlan>) => Record<string, HeldPlan>): boolean {
+  // Read again first: another tab may have written.
+  const held = next(readHeld());
+  const ok = writeHeld(held);
+  if (ok) useHeldPlans.setState({ held });
+  return ok;
+}
+
+const without = (held: Record<string, HeldPlan>, id: string) => {
+  const rest = { ...held };
+  delete rest[id];
+  return rest;
+};
+
+export interface HeldState {
+  /** 'free': opens freely until `until`. 'locked': the 7 days are over, it needs Pro. */
+  state: 'free' | 'locked';
+  until: number;
+  /** Whole days left, counting today: 7 on the first day, 1 on the last. */
+  daysLeft: number;
+}
+
+/** How a project stands, or null when it is not held (kept, or never was). */
+export function heldState(plan: HeldPlan | undefined, now = Date.now()): HeldState | null {
+  if (!plan) return null;
+  const until = plan.at + HOLD_MS;
+  return { state: now < until ? 'free' : 'locked', until, daysLeft: Math.max(0, Math.ceil((until - now) / 86_400_000)) };
+}
+
+/** The same, for a screen: null for Pro, and for everyone while the switch is off. */
+export function useHeldState(id: string | null | undefined): HeldState | null {
+  const plan = useHeldPlans((s) => (id ? s.held[id] : undefined));
+  const isPro = useProStore((s) => s.isPro);
+  return isPro ? null : heldState(plan);
+}
+
+/** Would a plan of their own, imported now, be held? The line before the import
+ *  shows on exactly this. `design` is the plan on the canvas. */
+export function wouldHoldImport(design: unknown): boolean {
+  if (!keepPlanOn() || !surelyNotPro()) return false;
+  const id = getActiveId();
+  return !!id && (id in readHeld() || isEmptyDesign(design, { underlayOk: true }));
+}
+
+/** Follows the account, so the line appears once we know. */
+export function useWouldHoldImport(design: unknown): boolean {
+  useProStore((s) => s.isPro);
+  useAuthStore((s) => s.ready && !s.busy && (s.account === null || s.purchasesLinked));
+  return wouldHoldImport(design);
+}
+
+/** An own file's walls are on the canvas. `would`: wouldHoldImport() as it was
+ *  before the import, which is what the person was told. */
+export function noteImportToHold(would: boolean, sample: boolean): void {
+  const id = getActiveId();
+  if (!keepPlanOn() || !id) return;
+  if (sample) { release(id); return; } // the held plan has made way for our sample
+  if (!would || !surelyNotPro()) return;
+  // Importing again into a held plan does not start its 7 days, or the count, again.
+  if (!change((held) => (held[id] ? held : { ...held, [id]: { at: Date.now(), edits: 0, asked: false } }))) return;
+  if (KEEP_PLAN_MODE === 'shown') askSoon(id);
+}
+
+/** This project is no longer held: it is kept, or it is another plan now. */
+function release(id: string): void {
+  if (id in readHeld()) change((held) => without(held, id));
+}
+
+/** Pro: every held plan is kept, and may go to the account from now on. */
+function keepAll(): void {
+  if (!Object.keys(readHeld()).length) return;
+  change(() => ({}));
+  try { window.dispatchEvent(new CustomEvent('project-local-change')); } catch { /* tests */ }
+}
+
+export function openKeepWall(trigger: Extract<ProTrigger, `keepPlan:${string}`>): void {
+  useProStore.getState().openUpsell('projects', trigger);
+}
+
+/** May this project be opened? If its 7 days are over, opens the Pro screen instead. */
+export function mayOpenProject(id: string): boolean {
+  if (!keepPlanOn() || !surelyNotPro()) return true;
+  const plan = readHeld()[id];
+  if (heldState(plan)?.state !== 'locked') {
+    // The page was closed before the Pro screen could open: it still does, once.
+    if (plan && isDue(plan)) askSoon(id);
+    return true;
+  }
+  openKeepWall('keepPlan:locked');
+  return false;
+}
+
+const isDue = (plan: HeldPlan): boolean => !plan.asked && (KEEP_PLAN_MODE === 'shown' || plan.edits >= ASK_AFTER_EDITS);
+
+let asking: ReturnType<typeof setTimeout> | null = null;
+/** Opens the Pro screen for this plan, once, when nothing else is open. */
+function askSoon(id: string): void {
+  if (asking) return;
+  asking = setTimeout(() => {
+    asking = null;
+    const plan = readHeld()[id];
+    if (!plan || plan.asked || getActiveId() !== id || !surelyNotPro()) return;
+    // Another window or a full-screen view is in front: a little later.
+    const busy = useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]') || !document.querySelector('.stage-wrap');
+    if (busy) { askSoon(id); return; }
+    if (!change((held) => (held[id] ? { ...held, [id]: { ...held[id], asked: true } } : held))) return;
+    openKeepWall(KEEP_PLAN_MODE === 'shown' ? 'keepPlan:shown' : 'keepPlan:edits');
+  }, ASK_DELAY_MS);
+}
+
+let lastEditAt = -Infinity;
+let lastStep = '';
+type Edited = typeof planHooks.edited;
+
+/** Counts like import_edits does (importEdits.ts), but for every held plan and over visits. */
+const edited: Edited = (prev, next) => {
+  try {
+    const id = getActiveId();
+    const plan = id ? useHeldPlans.getState().held[id] : undefined;
+    if (!id || !plan || importEditsHeld()) return;
+    const step = stepOf(prev, next);
+    if (!step) return;
+    const now = Date.now();
+    const same = (now - lastEditAt < EDIT_GAP_MS && now >= lastEditAt) || (step !== 'plan' && step === lastStep);
+    lastEditAt = now;
+    lastStep = step;
+    if (!same && plan.edits < ASK_AFTER_EDITS) change((held) => (held[id] ? { ...held, [id]: { ...held[id], edits: held[id].edits + 1 } } : held));
+    const saved = readHeld()[id];
+    if (saved && isDue(saved)) askSoon(id);
+  } catch { /* never in the way of an edit */ }
+};
+
+/** Call once at start-up, after initImportEdits(). Does nothing while off. */
+export function initKeepPlan(): void {
+  if (!keepPlanOn()) return;
+  const before = { ...planHooks };
+  planHooks.edited = (prev, next) => { before.edited(prev, next); edited(prev, next); };
+  planHooks.replaced = (plan) => {
+    before.replaced(plan);
+    // A new, empty or other plan takes the held one's place in its project
+    // ("delete and start new", a file opened over it): that one is not held.
+    try {
+      const id = getActiveId();
+      if (id && id in readHeld() && !samePlanAsSaved(id, plan)) release(id);
+    } catch { /* stays held */ }
+  };
+  if (useProStore.getState().isPro) keepAll();
+  useProStore.subscribe((state, prev) => { if (state.isPro && !prev.isPro) keepAll(); });
+  window.addEventListener('storage', (e) => { if (e.key === HELD_KEY || e.key === null) useHeldPlans.setState({ held: readHeld() }); });
+  // Notes on projects that were deleted meanwhile.
+  const ids = new Set(listProjects().map((p) => p.id));
+  if (Object.keys(readHeld()).some((id) => !ids.has(id))) change((held) => Object.fromEntries(Object.entries(held).filter(([id]) => ids.has(id))));
+}

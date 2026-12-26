@@ -102,6 +102,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'pdfexport:pdf', 'pdfexport:dxf', 'pdfexport:ifc',
     'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
     'cleanexport:saved', 'cleanexport:render', 'aiplans:short', '3d_exit', 'feed',
+    'keepplan:edits', 'keepplan:shown', 'keepplan:bar', 'keepplan:locked',
     'multifloor', 'pdfexport', 'catalog', 'projects', 'airender', 'cleanexport',
     'voicetour', 'aiplans', 'direct', 'other',
   ]),
@@ -142,6 +143,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'later:pdfexport:pdf', 'later:pdfexport:dxf', 'later:pdfexport:ifc',
     'later:catalog:item', 'later:catalog:opening', 'later:catalog:appliance', 'later:catalog:uppers', 'later:catalog:corner',
     'later:cleanexport:saved', 'later:cleanexport:render', 'later:aiplans:short', 'later:3d_exit', 'later:feed',
+    'later:keepplan:edits', 'later:keepplan:shown', 'later:keepplan:bar', 'later:keepplan:locked',
     'later:multifloor', 'later:pdfexport', 'later:catalog', 'later:projects', 'later:airender', 'later:cleanexport',
     'later:voicetour', 'later:aiplans', 'later:direct', 'later:other',
     // The wall closed without a choice (backdrop or Escape), by wall (EXEC cycle 701, web and Android).
@@ -150,6 +152,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'close:pdfexport:pdf', 'close:pdfexport:dxf', 'close:pdfexport:ifc',
     'close:catalog:item', 'close:catalog:opening', 'close:catalog:appliance', 'close:catalog:uppers', 'close:catalog:corner',
     'close:cleanexport:saved', 'close:cleanexport:render', 'close:aiplans:short', 'close:3d_exit', 'close:feed',
+    'close:keepplan:edits', 'close:keepplan:shown', 'close:keepplan:bar', 'close:keepplan:locked',
     'close:multifloor', 'close:pdfexport', 'close:catalog', 'close:projects', 'close:airender', 'close:cleanexport',
     'close:voicetour', 'close:aiplans', 'close:direct', 'close:other',
     // The buy tap, by the wall it came from (part 58); plain 'buy_tap' above
@@ -159,6 +162,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'buy_tap:pdfexport:pdf', 'buy_tap:pdfexport:dxf', 'buy_tap:pdfexport:ifc',
     'buy_tap:catalog:item', 'buy_tap:catalog:opening', 'buy_tap:catalog:appliance', 'buy_tap:catalog:uppers', 'buy_tap:catalog:corner',
     'buy_tap:cleanexport:saved', 'buy_tap:cleanexport:render', 'buy_tap:aiplans:short', 'buy_tap:3d_exit', 'buy_tap:feed',
+    'buy_tap:keepplan:edits', 'buy_tap:keepplan:shown', 'buy_tap:keepplan:bar', 'buy_tap:keepplan:locked',
     'buy_tap:multifloor', 'buy_tap:pdfexport', 'buy_tap:catalog', 'buy_tap:projects', 'buy_tap:airender', 'buy_tap:cleanexport',
     'buy_tap:voicetour', 'buy_tap:aiplans', 'buy_tap:direct', 'buy_tap:other',
     // The wall's free "Replace my current project" exit, confirmed (part 59).
@@ -174,6 +178,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:pdfexport:pdf', 'sheet:pdfexport:dxf', 'sheet:pdfexport:ifc',
     'sheet:catalog:item', 'sheet:catalog:opening', 'sheet:catalog:appliance', 'sheet:catalog:uppers', 'sheet:catalog:corner',
     'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit', 'sheet:feed',
+    'sheet:keepplan:edits', 'sheet:keepplan:shown', 'sheet:keepplan:bar', 'sheet:keepplan:locked',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
   ]),

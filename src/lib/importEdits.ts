@@ -80,13 +80,18 @@ function stop(): void {
   keep();
 }
 
+/** Is `plan` what this project has saved, so the same project being opened again? */
+export function samePlanAsSaved(project: string, plan: Hook<'replaced'>[0]): boolean {
+  const saved = plan && readProject(project);
+  const inside = (p: Partial<Plan>): string => JSON.stringify([p.walls, p.furniture, p.openings]);
+  return !!saved && inside(plan as Partial<Plan>) === inside(saved as Partial<Plan>);
+}
+
 /** Another plan goes into the counted project: over, unless it is that project being opened again. */
 function replaced(plan: Hook<'replaced'>[0]): void {
   try {
     if (!count || getActiveId() !== count.project) return;
-    const saved = plan && readProject(count.project);
-    const inside = (p: Partial<Plan>): string => JSON.stringify([p.walls, p.furniture, p.openings]);
-    if (!saved || inside(plan as Partial<Plan>) !== inside(saved as Partial<Plan>)) stop();
+    if (!samePlanAsSaved(count.project, plan)) stop();
   } catch { stop(); }
 }
 
@@ -96,6 +101,9 @@ export function holdImportEdits(): () => void {
   let held = true;
   return () => { if (held) holds -= 1; held = false; };
 }
+
+/** Is the app writing right now (the import dialog, the AI)? */
+export const importEditsHeld = (): boolean => holds > 0;
 
 /** An import has just put its walls on the canvas. */
 export function noteFirstImport(sample: boolean): void {
