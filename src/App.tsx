@@ -161,7 +161,7 @@ export default function App() {
     let live = true;
     void takeReturnedImport().then((back) => {
       if (!live || !back) return;
-      if (!projectForReturnedImport(back.project)) { trackEvent('import_step', 'back:lost', { once: 'detail' }); return; }
+      if (!projectForReturnedImport(back.project)) { trackEvent('import_step', back.read ? 'back:lost' : 'back:no_file', { once: 'detail' }); return; }
       setScreen('editor');
       setReturnedImport(back);
       setImportOpen(true);

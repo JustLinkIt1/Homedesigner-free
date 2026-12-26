@@ -43,6 +43,7 @@ async function readReturned(): Promise<File | null> {
 }
 
 const PENDING_WAIT_MS = 1000;
+const PENDING_TRIES = 600; // ten minutes, then an answer is not coming
 let asked: Promise<ReturnedImport | null> | null = null;
 
 /** Once per start: the import that was under way when Android closed the app. */
@@ -50,12 +51,13 @@ export function takeReturnedImport(): Promise<ReturnedImport | null> {
   asked ??= (async () => {
     if (!isAndroidApp()) return null;
     try {
-      for (;;) {
+      for (let tries = 0; tries < PENDING_TRIES; tries++) {
         const got = await ReturnedFile.take();
         if (got.returned) return { project: got.project ?? '', ...(got.file ? { read: readReturned } : {}) };
         if (!got.pending) return null;
         await new Promise((resolve) => setTimeout(resolve, PENDING_WAIT_MS));
       }
+      return null;
     } catch {
       return null;
     }
