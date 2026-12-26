@@ -1,3 +1,4 @@
+import { holdImportEdits } from '../lib/importEdits';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Check, Copy, Palette, Sparkles, Tags, WandSparkles, MessageSquareText } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
@@ -210,7 +211,7 @@ function AiDesignSession({ onClose, onAiPlan, onAiChat }: { onClose: () => void;
           {scheme && <div className="ai-suggestion"><strong>{scheme.title}</strong><p>{scheme.rationale}</p><span>{t('Style')}: {t(ROOM_STYLE_BY_ID[scheme.style]?.name ?? scheme.style)}</span></div>}
           <div className="ai-tool-actions">
             <button className="btn" disabled={busy || !enough('colour_scheme')} onClick={suggestScheme}>{t('Suggest style')} · {cost('colour_scheme') ?? '—'} {t('points')}</button>
-            {scheme && <button className="btn primary" disabled={busy} onClick={() => { if (context !== readContext()) return; design.applyRoomStyle('all', scheme.style, false); setScheme(null); toast.success(t('Style applied')); }}><Check className="icon" /> {t('Apply style')}</button>}
+            {scheme && <button className="btn primary" disabled={busy} onClick={() => { if (context !== readContext()) return; const release = holdImportEdits(); design.applyRoomStyle('all', scheme.style, false); release(); setScheme(null); toast.success(t('Style applied')); }}><Check className="icon" /> {t('Apply style')}</button>}
           </div>
         </section>
 

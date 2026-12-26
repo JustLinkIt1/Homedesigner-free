@@ -555,9 +555,16 @@ if (typeof window !== 'undefined') {
  *  store logic can be tested in Node. */
 export const straightenDeps: { warp: typeof warpImageDataUrl } = { warp: warpImageDataUrl };
 
+/** Told of each step the user takes, and of a plan (`null`: an empty one) about to
+ * be put in this one's place (src/lib/importEdits.ts sets them; the store needs
+ * neither, and neither may throw). */
+export const planHooks: { edited: (prev: DesignSnapshot, next: DesignSnapshot) => void; replaced: (plan: MaybeFloored | null) => void } =
+  { edited: () => {}, replaced: () => {} };
+
 export const useDesign = create<DesignState>((set, get) => {
-  /** Wrap a mutation so it pushes onto the undo stack and persists. */
-  const commit = (mutate: (draft: DesignSnapshot) => void) => {
+  /** Wrap a mutation so it pushes onto the undo stack and persists. `by` is 'app'
+   * for what the importer, the AI or the app writes, not the user's own hand. */
+  const commit = (mutate: (draft: DesignSnapshot) => void, by: 'user' | 'app' = 'user') => {
     const prev = snapshotOf(get());
     const next: DesignSnapshot = {
       walls: [...prev.walls],
@@ -584,6 +591,7 @@ export const useDesign = create<DesignState>((set, get) => {
       _future: [],
       savedTick: s.savedTick + 1,
     }));
+    if (by === 'user') planHooks.edited(prev, next);
   };
 
   /** Dollhouse was switched off by adding a roof, not by the user. */
@@ -830,7 +838,7 @@ export const useDesign = create<DesignState>((set, get) => {
           const name = byId.get(room.id);
           return name ? { ...room, name } : room;
         });
-      });
+      }, 'app');
       haptics.tapLight();
     },
 
@@ -1571,7 +1579,7 @@ export const useDesign = create<DesignState>((set, get) => {
           const ids = new Set(walls.map((w) => w.id));
           d.openings.push(...openings.filter((o) => ids.has(o.wallId)));
         }
-      }),
+      }, 'app'),
 
     /** Drop a ready-to-use square room into an empty project.
      *
@@ -1615,7 +1623,7 @@ export const useDesign = create<DesignState>((set, get) => {
             auto: true,
           });
         }
-      });
+      }, 'app');
     },
 
     detectRoomsFromWalls: () => {
@@ -1626,14 +1634,14 @@ export const useDesign = create<DesignState>((set, get) => {
         const synced = syncAutoRooms(d.rooms, d.walls);
         d.rooms = synced.rooms;
         added = synced.added;
-      });
+      }, 'app');
       return added;
     },
 
     setBackground: (bg) =>
       commit((d) => {
         d.background = bg;
-      }),
+      }, 'app'),
 
     updateBackground: (patch) =>
       commit((d) => {
@@ -1738,6 +1746,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     newProject: () => {
+      planHooks.replaced(null);
       const empty = emptySnapshot();
       persist(empty);
       set({
@@ -1751,6 +1760,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     loadSample: (sampleId) => {
+      planHooks.replaced(null);
       const def = (sampleId && SAMPLE_BY_ID[sampleId]) || SAMPLES[0];
       const snap = withFloors(def.build());
       persist(snap);
@@ -1772,7 +1782,7 @@ export const useDesign = create<DesignState>((set, get) => {
         d.rooms = geom.rooms;
         d.openings = geom.openings;
         d.furniture = geom.furniture;
-      }),
+      }, 'app'),
 
     previewFurniture: (furniture) =>
       set((s) => ({
@@ -1783,6 +1793,7 @@ export const useDesign = create<DesignState>((set, get) => {
       })),
 
     loadSnapshot: (snap) => {
+      planHooks.replaced(snap);
       // Tolerate older saves that predate some fields, and lift to multi-floor.
       const full = withFloors({
         walls: snap.walls ?? [],

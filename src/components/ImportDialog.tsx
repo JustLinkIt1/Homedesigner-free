@@ -15,6 +15,7 @@ import { scanToPlan } from '../lib/roomScan';
 import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
 import { trackEvent } from '../lib/events';
 import { noteImportDone } from '../lib/appReview';
+import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { openFirst3DAfterImport, skipFirst3D } from '../lib/first3d';
 import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
@@ -157,9 +158,14 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   };
 
   const sampleRequest = useRef<AbortController | null>(null);
+  /** The plan being imported is our sample PDF, not the visitor's own file. */
+  const isSample = useRef(false);
   useEffect(() => () => sampleRequest.current?.abort(), []);
+  // Whatever changes the plan while this dialog is open is the import's doing.
+  useEffect(() => holdImportEdits(), []);
 
   const handleFile = async (file: File, sample?: AbortSignal) => {
+    isSample.current = sample !== undefined;
     setError(null);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -288,6 +294,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
+    noteFirstImport(isSample.current);
     noteImportDone();
     offerScaleCheck();
     onClose();
@@ -315,6 +322,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       s.requestFit();
       s.setView(viewAfterImport());
       trackEvent('import_result', 'ok');
+      noteFirstImport(isSample.current);
       noteImportDone();
       toast.success(t('Room scanned'));
       onClose();
@@ -361,6 +369,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
+    noteFirstImport(isSample.current);
     noteImportDone();
     onClose();
   };

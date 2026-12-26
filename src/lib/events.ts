@@ -16,7 +16,14 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap' | 'view_exploded';
+  | 'pro_buy_tap' | 'view_exploded' | 'import_edits';
+
+// `import_edits` (web only, EXEC 26 Dec 2026): how many changes a visitor made to
+// the first plan they imported, as they reach 0 (it is on the canvas), 1, 10 and
+// 50; `own` for their own file, `sample` for ours (src/lib/importEdits.ts). Never
+// what was changed, the plan or its name.
+export const IMPORT_EDIT_STEPS = [1, 10, 50] as const;
+export const IMPORT_EDITS_DETAILS: readonly string[] = ['own', 'sample'].flatMap((kind) => [0, ...IMPORT_EDIT_STEPS].map((n) => `${kind}:${n}`));
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
 // once per toggle-on, with how many storeys the project has: `floors:1` to
@@ -501,6 +508,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'sun' && detail !== 'moved') return;
     // And for view_exploded: only floors:<1-4>, the project's storey count.
     if (event === 'view_exploded' && !VIEW_EXPLODED_DETAILS.includes(detail ?? '')) return;
+    // And for import_edits: only <own|sample>:<0|1|10|50>.
+    if (event === 'import_edits' && !IMPORT_EDITS_DETAILS.includes(detail ?? '')) return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {

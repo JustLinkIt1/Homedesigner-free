@@ -10,6 +10,7 @@ import { initTheme } from './lib/theme';
 import { toast } from './lib/ui';
 import { finishStrandedGooglePopup } from './lib/googleAuth';
 import { initEvents } from './lib/events';
+import { initImportEdits } from './lib/importEdits';
 import { primeGpuName } from './lib/perfTier';
 import './index.css';
 
@@ -112,6 +113,7 @@ initTheme();
 primeGpuName();
 // Anonymous first-session events (records the first launch; no-op offline).
 initEvents();
+initImportEdits();
 
 // Expose the design store on window for Playwright tests only (dev builds).
 // The compiled production bundle will still include this because it's
