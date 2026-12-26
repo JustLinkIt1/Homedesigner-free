@@ -23,6 +23,7 @@ import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, m
 import { DWG_CONVERT_ERROR, importFailure, importFileKind, importStep } from '../lib/importSteps';
 import { expectImportFile, type ReturnedImport } from '../lib/importReturn';
 import { isAndroidApp } from '../lib/platform';
+import { App } from '@capacitor/app';
 import ImportPickPhone from './ImportPickPhone';
 import Modal from './Modal';
 
@@ -311,17 +312,16 @@ export default function ImportDialog({ onClose, returned }: {
     };
     input.addEventListener('cancel', none);
     document.addEventListener('visibilitychange', front);
-    // The app's own word for it (Capacitor), for web views that report neither.
-    document.addEventListener('pause', away);
-    document.addEventListener('resume', front);
+    // Android's own word for it, for web views that report neither.
+    const app = App.addListener('appStateChange', ({ isActive }) => (isActive ? front() : away()));
+    app.catch(() => { /* the listeners above remain */ });
     window.addEventListener('blur', away);
     window.addEventListener('focus', front);
     waiting.current = () => {
       window.clearTimeout(timer);
       input.removeEventListener('cancel', none);
       document.removeEventListener('visibilitychange', front);
-      document.removeEventListener('pause', away);
-      document.removeEventListener('resume', front);
+      app.then((listener) => listener.remove()).catch(() => { /* never added */ });
       window.removeEventListener('blur', away);
       window.removeEventListener('focus', front);
     };
