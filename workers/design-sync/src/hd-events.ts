@@ -173,6 +173,8 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
     // 1.23.15: "Open Play Store" tapped on the "Play Store is too old" message (after billing_error:-2).
     'open_play_store',
+    // 1.23.17: with each Android buy tap, whether the plan's details were at hand.
+    'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none',
   ]),
 };
 /**

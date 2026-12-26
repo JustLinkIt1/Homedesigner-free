@@ -26,7 +26,7 @@ const dir = mkdtempSync(join(tmpdir(), 'hdbilling-'));
 const entry = join(root, '.billing-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
-export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, runPlayTries, isRetryableBeforeSheet, reachedPlaySheet, notePlaySheet, PLAY_MAX_TRIES, PLAY_RETRY_DELAYS_MS, PLAY_RETRY_BUDGET_MS, PLAY_BUY_DEADLINE_MS, PLAY_BUY_LOOKUP_TIMEOUT_MS, PLAY_RECONNECT_TIMEOUT_MS } from '${rootImport}/src/lib/pro.ts';
+export { setProProvider, requirePro, playPackage, playStoreProduct, playPlansFromProducts, describeMissingProduct, webPlansFromOfferings, collectStoreDiagnostics, resolveWebEntitlement, isTransientPlayError, playFailureStage, playFailureKind, runPlayTries, isRetryableBeforeSheet, reachedPlaySheet, notePlaySheet, PLAY_MAX_TRIES, PLAY_RETRY_DELAYS_MS, PLAY_RETRY_BUDGET_MS, PLAY_RECONNECT_TIMEOUT_MS } from '${rootImport}/src/lib/pro.ts';
 export { billingErrorDetail } from '${rootImport}/src/lib/events.ts';
 export { purchaseFailureMessage, pendingPaymentNotice } from '${rootImport}/src/store/proStore.ts';
 export { useConfirm, useToasts } from '${rootImport}/src/lib/ui.ts';
@@ -310,7 +310,7 @@ const reset = (isPro) => {
   const proProvider = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
   check('native checkout bypasses offerings and package lookup end to end',
     proProvider.includes('new DirectPlayProvider()') &&
-      proProvider.includes('PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType, preferCache: opts.preferCache })') &&
+      proProvider.includes('PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType })') &&
       proProvider.includes('PlayBilling.purchase({ productId: plan.productId, productType: plan.productType })'));
 
   // Monthly and Yearly were live in Play Console for months while the app
@@ -773,13 +773,11 @@ const reset = (isPro) => {
   // 1.23.13: a buy tap's own quiet retry before the Play sheet (runPlayTries).
   // The behaviour end to end, with a fake Play plugin, is in tests/billing-retry.mjs.
   {
-    const { runPlayTries, isRetryableBeforeSheet, PLAY_MAX_TRIES, PLAY_RETRY_DELAYS_MS, PLAY_RETRY_BUDGET_MS, PLAY_BUY_DEADLINE_MS,
-      PLAY_BUY_LOOKUP_TIMEOUT_MS, PLAY_RECONNECT_TIMEOUT_MS, billingErrorDetail } = mod;
+    const { runPlayTries, isRetryableBeforeSheet, PLAY_MAX_TRIES, PLAY_RETRY_DELAYS_MS, PLAY_RETRY_BUDGET_MS, PLAY_RECONNECT_TIMEOUT_MS, billingErrorDetail } = mod;
     const coded = (code, message) => Object.assign(new Error(message), { code });
     const empty3 = (op) => coded('3', `${op} failed (Play 3 )`);
-    check('retry 1.23.13: three tries, waits of 0.5 and 1.5 s, no try starts after 6 s, the app\'s own timers end by 8 s',
-      PLAY_MAX_TRIES === 3 && PLAY_RETRY_DELAYS_MS.join() === '500,1500' && PLAY_RETRY_BUDGET_MS === 6_000
-      && PLAY_BUY_DEADLINE_MS === 8_000 && PLAY_BUY_LOOKUP_TIMEOUT_MS === 4_000 && PLAY_RECONNECT_TIMEOUT_MS === 2_000);
+    check('retry 1.23.13: three tries, waits of 0.5 and 1.5 s, no try starts after 6 s by default, a reconnect gets 2 s',
+      PLAY_MAX_TRIES === 3 && PLAY_RETRY_DELAYS_MS.join() === '500,1500' && PLAY_RETRY_BUDGET_MS === 6_000 && PLAY_RECONNECT_TIMEOUT_MS === 2_000);
     // The four failures live telemetry showed, and the two other network codes.
     const repeatable = {
       '-1 at the query': playError('Product query', -1),
@@ -908,21 +906,16 @@ const reset = (isPro) => {
     const src = readFileSync(join(root, 'src/lib/pro.ts'), 'utf8');
     const direct = src.slice(src.indexOf('class DirectPlayProvider'), src.indexOf('class WebRevenueCatProvider'));
     const dbuy = direct.slice(direct.indexOf('async purchase('), direct.indexOf('async restore('));
-    check('retry 1.23.13: the Play buy tap runs its lookup and purchase call inside one runPlayTries, reconnecting with a bounded PlayBilling.reconnect',
-      dbuy.split('runPlayTries(').length === 2 && dbuy.indexOf('runPlayTries(') < dbuy.indexOf('this.planProduct(plan, { preferCache: true, timeoutMs })')
-      && dbuy.indexOf('this.planProduct(') < dbuy.indexOf('PlayBilling.purchase(')
-      && dbuy.includes('reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS,')
-      && dbuy.includes('onRetry: opts.onRetrying') && dbuy.includes('onRescued: opts.onRetryOk'));
-    check('retry 1.23.13: each lookup gets at most 4 s of what is left of the 8 s deadline',
-      dbuy.includes('const left = PLAY_BUY_DEADLINE_MS - (Date.now() - started);')
-      && dbuy.includes('Math.min(PLAY_BUY_LOOKUP_TIMEOUT_MS, Math.max(PLAY_MIN_LOOKUP_MS, left))'));
+    check('loader 1.23.17: the buy tap waits for its plan first, then runs the purchase call inside one runPlayTries, reconnecting through the loader',
+      dbuy.split('runPlayTries(').length === 2 && dbuy.indexOf('this.loader.waitFor(') >= 0 && dbuy.indexOf('this.loader.waitFor(') < dbuy.indexOf('runPlayTries(')
+      && dbuy.indexOf('opts.isGivenUp?.()') < dbuy.indexOf('PlayBilling.purchase(') && dbuy.indexOf('runPlayTries(') < dbuy.indexOf('opts.isGivenUp?.()')
+      && dbuy.includes('reconnect: () => this.loader.reconnectAlone()') && dbuy.includes('onRetry: opts.onRetrying'));
+    check('loader 1.23.17: only the loader looks plans up or replaces the connection',
+      direct.split('PlayBilling.getProduct(').length === 2 && direct.split('PlayBilling.reconnect(').length === 2
+      && direct.includes('reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS,'));
     check('retry 1.23.13: the purchase call keeps its long sheet timeout, and a timed-out sheet keeps its try count',
       /PlayBilling\.purchase\(\{ productId: plan\.productId, productType: plan\.productType \}\),\s*PURCHASE_TIMEOUT_MS,\s*PURCHASE_TIMEOUT,/.test(dbuy)
       && /throw markPlayTries\(\s*codedError\("The Play Store didn't answer\.[^\n]*'PURCHASE_TIMEOUT'\),\s*playTries\(error\) \?\? 1,/.test(dbuy));
-    check('cache 1.23.11: the buy tap\'s lookup asks for cached details; the wall\'s price lookup does not',
-      src.includes('this.planProduct(plan, { preferCache: true, timeoutMs })') && src.includes('this.planProduct(plan).catch((error) =>')
-      && src.includes('preferCache: opts.preferCache'));
-
     const plugin = readFileSync(join(root, 'android/app/src/main/java/com/homedesigner/app/PlayBillingPlugin.java'), 'utf8');
     const reconnectBody = plugin.slice(plugin.indexOf('public void reconnect(PluginCall call)'), plugin.indexOf('private static String billingType('));
     check('plugin 1.23.13: reconnect() refuses while a purchase call is open, before touching the client',

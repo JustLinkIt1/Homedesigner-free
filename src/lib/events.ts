@@ -263,6 +263,9 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   'sheet:other',
   // 1.23.15: "Open Play Store" tapped after billing_error:-2 (Play Store too old).
   'open_play_store',
+  // 1.23.17: sent with each Android buy tap: the plan's details were at hand,
+  // still loading, or neither (src/lib/playPlanLoader.ts).
+  'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none',
 ];
 
 /**

@@ -14,6 +14,7 @@ import {
 import { isIosApp } from './platform';
 import { playUnavailableReason, trackProCheckout } from './events';
 import { markPlayTries, playFailureStage, playTries } from './playFailure';
+import { PlayPlanLoader, TAP_WAIT_MS, WaitError, type BuyReadiness, type Waited } from './playPlanLoader';
 import {
   PlayBilling,
   PLAY_PRO_PLANS,
@@ -195,21 +196,18 @@ export function playFailureKind(err: unknown): 'network' | 'unavailable' | 'outd
  * sheet. So the tap now reconnects (PlayBilling.reconnect) and tries again
  * itself, fewer times but each try on a new connection.
  *
- * PLAY_RETRY_BUDGET_MS: no further try starts later than this after the tap.
- * PLAY_BUY_DEADLINE_MS: the steps before the sheet that the app times itself
- * (product lookup, reconnect) all end by then, so a buyer waits at most about
- * 8 s before the error; each try's lookup gets at most
- * PLAY_BUY_LOOKUP_TIMEOUT_MS of what is left, each reconnect at most
- * PLAY_RECONNECT_TIMEOUT_MS. The Pro wall stays open and busy ("Connecting to
- * Google Play…", ProPurchaseOpts.onRetrying) throughout. */
+ * Since 1.23.17 these are the tries of the purchase call only. The plan's
+ * lookup comes before them and is the loader's (src/lib/playPlanLoader.ts):
+ * a phone that needed 5 s for it could never pass the 4 s it had here. A tap
+ * waits at most TAP_WAIT_MS for its plan, and no further try of the purchase
+ * call starts later than that after the tap (PLAY_RETRY_BUDGET_MS is the
+ * default for other callers). Each reconnect gets PLAY_RECONNECT_TIMEOUT_MS.
+ * The Pro wall stays open and busy ("Connecting to Google Play…",
+ * ProPurchaseOpts.onRetrying) throughout. */
 export const PLAY_MAX_TRIES = 3;
 export const PLAY_RETRY_DELAYS_MS: readonly number[] = [500, 1500];
 export const PLAY_RETRY_BUDGET_MS = 6_000;
-export const PLAY_BUY_DEADLINE_MS = 8_000;
-export const PLAY_BUY_LOOKUP_TIMEOUT_MS = 4_000;
 export const PLAY_RECONNECT_TIMEOUT_MS = 2_000;
-/** The shortest lookup a try is given, however little of the deadline is left. */
-const PLAY_MIN_LOOKUP_MS = 1_000;
 
 /** A failed buy-tap try that may be repeated (1.23.13): it failed before any
  * Play sheet existed, in a way Play's own guidance says to try again.
@@ -318,6 +316,11 @@ export interface ProPurchaseOpts {
    * repeat followed and the number of tries. Measurement only (the
    * billing_retry_ok event); it says nothing about what happened on the sheet. */
   onRetryOk?: (retriedAfter: unknown, tries: number) => void;
+  /** Android (DirectPlayProvider) only, 1.23.17: asked right before the plugin
+   * is told to open the Play sheet. True when the buyer has closed the Pro
+   * screen, or the tap was given up, while its plan was still loading: then no
+   * sheet may open. */
+  isGivenUp?: () => boolean;
   /** HD 12314, every provider: called at most once, the moment the store
    * reports this purchase complete (Play PURCHASED, the web checkout's Pro
    * entitlement, an App Store purchased transaction), before the app's own
@@ -342,6 +345,12 @@ export interface ProProvider {
   /** Web only: the price ladder for a visitor who has not signed in. READ-ONLY
    *  catalogue data. It never configures the purchase SDK and can never buy. */
   getSignedOutPlans?(): Promise<ProPlan[]>;
+  /** Android only (1.23.17): the Pro screen is open. Looks the plans up now and
+   *  again while any failed, and hands over the list each time it changes.
+   *  Returns what to call when the screen closes. */
+  watchPlans?(onPlans: (plans: ProPlan[]) => void): () => void;
+  /** Android only (1.23.17): what a buy tap finds, for the buy_ready event. */
+  buyReadiness?(planID?: ProPlanID): BuyReadiness;
   /** Returns true if the user completed the purchase. */
   purchase(planID?: ProPlanID, opts?: ProPurchaseOpts): Promise<boolean>;
   /** Returns true if a previous purchase was restored. */
@@ -913,26 +922,42 @@ export function playPlansFromProducts(products: ReadonlyArray<PlayProduct | null
   return plans;
 }
 
+/** A tap that ended because its Pro screen was closed (or it was given up)
+ * before any sheet: says "cancel", so nothing is shown and no error is sent. */
+const purchaseGivenUp = (): Error => codedError('Purchase cancelled before Google Play opened.', 'GIVEN_UP');
+
 /** Direct Google Play Billing provider. RevenueCat is deliberately absent from
  * this path: the native plugin queries and launches the exact Play product,
  * while the Worker verifies/acknowledges receipts and links them to Google. */
 class DirectPlayProvider implements ProProvider {
   private accountLinked = false;
 
+  /** Every lookup of a plan goes through here (src/lib/playPlanLoader.ts). A
+   * subscription and a one-time product live in different namespaces, so each
+   * is asked for by its type, and on its own: a subscription Play withholds in
+   * one country must not take the lifetime unlock down with it. */
+  private readonly loader = new PlayPlanLoader<ProPlanID>({
+    ids: PLAY_PRO_PLANS.map((plan) => plan.id),
+    lookup: async (id) => {
+      const plan = PLAY_PRO_PLANS.find((entry) => entry.id === id)!;
+      // The loader's own timer (LOADER_LOOKUP_MS) decides when to try again; this
+      // longer one only lets a slow answer still count.
+      return (await withTimeout(
+        PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType }),
+        5 * STORE_TIMEOUT_MS,
+        'Timed out loading the Google Play product.',
+      )).product;
+    },
+    reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS, 'Play reconnect timed out'),
+    retryable: isRetryableBeforeSheet,
+    offline: () => typeof navigator !== 'undefined' && navigator.onLine === false,
+  });
+
   async init(): Promise<void> {
     await withTimeout(
       PlayBilling.connect(), STORE_TIMEOUT_MS,
       'Could not connect to Google Play. Check your connection and try again.',
     );
-  }
-
-  private async product(): Promise<PlayProduct | null> {
-    const { product } = await withTimeout(
-      PlayBilling.getProduct({ productId: PLAY_PRO_PRODUCT_ID }),
-      STORE_TIMEOUT_MS,
-      'Timed out loading the Google Play product.',
-    );
-    return product;
   }
 
   private async owned(): Promise<PlayPurchase[]> {
@@ -967,84 +992,94 @@ class DirectPlayProvider implements ProProvider {
   }
 
   async getPrice(): Promise<string | null> {
-    return (await this.product())?.priceString ?? null;
+    return (await this.getPlans()).find((plan) => plan.id === 'lifetime')?.priceLabel ?? null;
   }
 
-  /** One rung of the ladder, straight from Play. A subscription and a one-time
-   * product live in different namespaces, so each is asked for by its type. */
-  private async planProduct(plan: typeof PLAY_PRO_PLANS[number], opts: { preferCache?: boolean; timeoutMs?: number } = {}): Promise<PlayProduct | null> {
-    // `preferCache` (1.23.11, the buy tap): the plugin answers from the
-    // details the wall's own price lookup (getPlans) cached, without going to
-    // the network; an older plugin ignores it and queries as before.
-    // `timeoutMs` (1.23.13): the buy tap's share of its deadline.
-    const { product } = await withTimeout(
-      PlayBilling.getProduct({ productId: plan.productId, productType: plan.productType, preferCache: opts.preferCache }),
-      opts.timeoutMs ?? STORE_TIMEOUT_MS,
-      'Timed out loading the Google Play product.',
-    );
-    return product;
-  }
-
-  /** Every plan Play will actually sell this buyer, in ladder order. Until
-   * 1.22.31 this returned Lifetime alone, so Monthly and Yearly were live in
-   * Play Console but could not be bought from the app. Each rung is queried on
-   * its own: a subscription Play withholds in one country must not take the
-   * lifetime unlock down with it. */
+  /** Every plan Play will actually sell this buyer, in ladder order. A plan
+   * whose lookup failed keeps its last known price; it only goes when Play
+   * answers that it is not sold here. */
   async getPlans(): Promise<ProPlan[]> {
-    const products = await Promise.all(PLAY_PRO_PLANS.map((plan) =>
-      this.planProduct(plan).catch((error) => {
-        console.warn(`[pro] Play did not return ${plan.productId}`, error);
-        return null;
-      })));
-    return playPlansFromProducts(products);
+    await this.loader.load();
+    return playPlansFromProducts(this.loader.products());
+  }
+
+  watchPlans(onPlans: (plans: ProPlan[]) => void): () => void {
+    const online = (): void => this.loader.online();
+    this.loader.open(() => onPlans(playPlansFromProducts(this.loader.products())));
+    if (typeof window !== 'undefined') window.addEventListener?.('online', online);
+    return () => {
+      if (typeof window !== 'undefined') window.removeEventListener?.('online', online);
+      this.loader.close(purchaseGivenUp());
+    };
+  }
+
+  buyReadiness(planID?: ProPlanID): BuyReadiness {
+    return this.loader.readiness(planID ?? 'lifetime');
   }
 
   async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
     // No plan named means the single-button sheet, which sells the lifetime unlock.
     const plan = PLAY_PRO_PLANS.find((entry) => entry.id === (planID ?? 'lifetime'));
     if (!plan) throw codedError('That plan is not sold on Google Play.', 'PLAN_NOT_SOLD');
-    // One tap, up to PLAY_MAX_TRIES tries of lookup + purchase call (1.23.13),
-    // with a fresh Play connection before each repeat and one deadline.
     const started = Date.now();
+    // First the plan's details (1.23.17): at hand, or from the lookups that began
+    // when the Pro screen opened. The tap waits for those, up to TAP_WAIT_MS.
+    let loaded: Waited;
+    try {
+      loaded = await this.loader.waitFor(plan.id, opts.onRetrying);
+    } catch (error) {
+      if (!(error instanceof WaitError)) throw error;
+      throw markPlayTries(error.reason, Math.min(PLAY_MAX_TRIES, Math.max(1, error.failures)));
+    }
+    if (!loaded.product) {
+      throw codedError('Google Play did not return the Pro product for this account and country.', 'PRODUCT_NOT_FOUND');
+    }
+    // Lookups that failed while the tap waited, and then the sheet: a rescue, told once.
+    let rescueTold = false;
+    const tellRescue = (retriedAfter: unknown, tries: number): void => {
+      if (rescueTold) return;
+      rescueTold = true;
+      try { opts.onRetryOk?.(retriedAfter, tries); } catch { /* measurement only */ }
+    };
+    const tellLoadRescue = (outcome: PlaySheetOutcome): void => {
+      if (loaded.failures > 0 && reachedPlaySheet(outcome)) tellRescue(loaded.lastError, Math.min(PLAY_MAX_TRIES, loaded.failures + 1));
+    };
+    // Then the purchase call: up to PLAY_MAX_TRIES of it (1.23.13), with a fresh
+    // Play connection before each repeat.
     let purchase: PlayPurchase | null;
     try {
       ({ value: purchase } = await runPlayTries(async () => {
-        const left = PLAY_BUY_DEADLINE_MS - (Date.now() - started);
-        const timeoutMs = Math.min(PLAY_BUY_LOOKUP_TIMEOUT_MS, Math.max(PLAY_MIN_LOOKUP_MS, left));
-        const product = await this.planProduct(plan, { preferCache: true, timeoutMs }).catch((error: unknown) => {
-          // A Play rejection already carries its response code; a lookup that
-          // simply ran out of time does not, and is tagged as one. Same error.
-          if (error instanceof Error && (error as { code?: unknown }).code == null) {
-            Object.assign(error, { code: 'STORE_TIMEOUT' });
-          }
-          throw error;
-        });
-        if (!product?.priceString) {
-          throw codedError('Google Play did not return the Pro product for this account and country.', 'PRODUCT_NOT_FOUND');
-        }
+        if (opts.isGivenUp?.()) throw purchaseGivenUp();
         console.warn('[pro] direct launchBillingFlow', JSON.stringify({
-          productID: product.identifier,
-          price: product.priceString,
-          hasOfferToken: !!product.offerToken,
+          productID: loaded.product?.identifier,
+          price: loaded.product?.priceString,
+          hasOfferToken: !!loaded.product?.offerToken,
         }));
         // The plugin connects, uses the product details it cached (1.23.11; it
         // looks them up only when it has none younger than 30 min) and only then
         // opens the sheet. A failure in those first steps is tried again; a
         // failure from the open sheet never is (isRetryableBeforeSheet), and the
         // plugin refuses a second purchase call while one is open.
-        const { purchase: bought } = await withTimeout(
-          PlayBilling.purchase({ productId: plan.productId, productType: plan.productType }),
-          PURCHASE_TIMEOUT_MS,
-          PURCHASE_TIMEOUT,
-        );
-        return bought;
+        this.loader.hold(true);
+        try {
+          const { purchase: bought } = await withTimeout(
+            PlayBilling.purchase({ productId: plan.productId, productType: plan.productType }),
+            PURCHASE_TIMEOUT_MS,
+            PURCHASE_TIMEOUT,
+          );
+          return bought;
+        } finally {
+          this.loader.hold(false);
+        }
       }, {
         started,
+        budgetMs: TAP_WAIT_MS,
         onRetry: opts.onRetrying,
-        reconnect: () => withTimeout(PlayBilling.reconnect(), PLAY_RECONNECT_TIMEOUT_MS, 'Play reconnect timed out'),
-        onRescued: opts.onRetryOk,
+        reconnect: () => this.loader.reconnectAlone(),
+        onRescued: tellRescue,
       }));
     } catch (error) {
+      tellLoadRescue({ status: 'rejected', reason: error });
       notePlaySheet({ status: 'rejected', reason: error }, opts.onSheet);
       if (!(error instanceof Error) || error.message !== PURCHASE_TIMEOUT) throw error;
       await PlayBilling.resetPurchaseFlow().catch(() => {});
@@ -1064,6 +1099,7 @@ class DirectPlayProvider implements ProProvider {
       );
     }
     // Every path through the catch above throws or returns: Play resolved.
+    tellLoadRescue({ status: 'fulfilled' });
     notePlaySheet({ status: 'fulfilled' }, opts.onSheet);
 
     if (purchase?.purchaseState === 2) {

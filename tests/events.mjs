@@ -446,8 +446,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     ...['12', '-1', '2', '-3', 'store_timeout', '3:empty'].flatMap((c) => ['connect', 'query', 'launch'].flatMap((s) => [2, 3].map((n) => `billing_retry_ok:${c}:${s}:t${n}`))),
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
-    ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other', 'open_play_store'].join(),
-    'pro_wall_action has exactly the 319 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11; try count and rescues since 1.23.13; open_play_store since 1.23.15)');
+    ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other', 'open_play_store', 'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none'].join(),
+    'pro_wall_action has exactly the 322 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11; try count and rescues since 1.23.13; open_play_store since 1.23.15; buy_ready since 1.23.17)');
   check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> covers the same 30 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');

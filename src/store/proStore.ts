@@ -291,7 +291,7 @@ export const useProStore = create<ProState>((set, get) => ({
       /* price is cosmetic */
     }
     try {
-      set({ plans: await provider.getPlans() });
+      showPlans(await provider.getPlans());
     } catch {
       /* plan choices are cosmetic until checkout */
     }
@@ -389,6 +389,14 @@ export const useProStore = create<ProState>((set, get) => ({
     // (as pro_wall_shown names it), no plan, product or price (part 58).
     const { upsellTrigger, upsellFeature } = get();
     if (!opts.resumed) trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');
+    if (!opts.resumed) {
+      // Android only (1.23.17): were the plan's details there already?
+      const ready = getProProvider().buyReadiness?.(planID);
+      if (ready) trackProWallAction(`buy_ready:${ready}`);
+    }
+    // The Pro screen this tap came from; closing it, or freeing the button, ends
+    // the tap until the Play sheet is open.
+    const onScreen = get().upsellOpen;
     // The Play sheet normally appears in well under a second. When Play Billing
     // cannot reach its service it appears never — and the provider's bound is
     // deliberately minutes long, because cutting a real purchase short is the
@@ -414,7 +422,9 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
-        // A try before the sheet failed and is being repeated (1.23.11).
+        isGivenUp: () => !get().busy || (onScreen && !get().upsellOpen),
+        // The plan is still loading (1.23.17), or a try before the sheet failed
+        // and is being repeated (1.23.11).
         onRetrying: () => { if (get().busy) set({ connecting: true }); },
         // A repeated try reached the sheet (1.23.13): count the rescue.
         onRetryOk: (retriedAfter, tries) => {
@@ -543,4 +553,24 @@ export const useProStore = create<ProState>((set, get) => ({
 // same set()). noteProShown does nothing unless a purchase started the clock.
 useProStore.subscribe((state, prev) => {
   if (state.isPro && !prev.isPro) noteProShown();
+});
+
+/** Plans that arrived while a purchase was running: shown once it is over, so
+ * the button and the chosen plan never change under a waiting tap. */
+let heldPlans: ProPlan[] | null = null;
+function showPlans(plans: ProPlan[]): void {
+  if (useProStore.getState().busy) { heldPlans = plans; return; }
+  heldPlans = null;
+  useProStore.setState({ plans });
+}
+
+// Android (1.23.17): while the Pro screen is open its plans are looked up, and
+// again if that fails (src/lib/playPlanLoader.ts).
+let stopWatching: (() => void) | null = null;
+useProStore.subscribe((state, prev) => {
+  if (!state.busy && prev.busy && heldPlans) showPlans(heldPlans);
+  const open = state.upsellOpen && !state.isPro;
+  if (open === (prev.upsellOpen && !prev.isPro)) return;
+  stopWatching?.();
+  stopWatching = open ? getProProvider().watchPlans?.(showPlans) ?? null : null;
 });
