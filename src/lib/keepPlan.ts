@@ -11,12 +11,12 @@
 // Never held: projects from before the import, own drawings, our sample PDF,
 // templates, AI plans, anything on Android or iPhone, and anything while the
 // person has Pro or we do not know yet whether they have.
-import { Capacitor } from '@capacitor/core';
 import { useState } from 'react';
 import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
 import { HELD_KEY, HOLD_MS, KEEP_PLAN_MODE, isCompetitionHome, readHeld, writeHeld, type HeldPlan } from './heldPlans';
-import { isWebBillingConfigured, type ProTrigger } from './pro';
+import { keepPlanOn } from './keepPlanOn';
+import type { ProTrigger } from './pro';
 import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
 import { drawBridge, toast, useDraw } from './ui';
 import { t } from './i18n';
@@ -32,9 +32,7 @@ export const ASK_AFTER_EDITS = 10;
 /** A moment to see the plan, and to finish a drag, before it opens. */
 export const ASK_DELAY_MS = 1200;
 
-/** Does this build ask at all? Never in the apps, nor where Pro cannot be bought. */
-export const keepPlanOn = (): boolean =>
-  KEEP_PLAN_MODE !== 'off' && !Capacitor.isNativePlatform() && isWebBillingConfigured();
+export { keepPlanOn };
 
 /** True only when we are sure: signed out where Pro was never on, or the account's
  *  purchases were read and there is no Pro. Not known yet, or not reachable,

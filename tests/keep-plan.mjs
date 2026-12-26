@@ -22,7 +22,13 @@ globalThis.window = { dispatchEvent: (e) => { heard.push(e.type); }, addEventLis
 globalThis.document = { addEventListener() {}, visibilityState: 'visible', hidden: false, documentElement: { lang: 'en', dataset: {} }, querySelector: (q) => (q.includes('aria-modal') ? (modal ? {} : null) : {}) };
 globalThis.location = { search: '', pathname: '/app/', hostname: 'homedesignerapp.com', href: 'https://homedesignerapp.com/app/' };
 globalThis.CustomEvent = class { constructor(t) { this.type = t; } };
-globalThis.fetch = async () => ({ ok: true, status: 202, json: async () => ({}), text: async () => '' });
+/** What the account server answers: true or false for Pro, or 'down'. */
+let server = false;
+globalThis.fetch = async (url) => {
+  if (String(url).endsWith('/v1/entitlement')) return server === 'down' ? { ok: false, status: 502, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ isPro: server }) };
+  if (String(url).endsWith('/v1/sync')) return { ok: true, status: 200, json: async () => ({ projects: [], tombstones: [] }) };
+  return { ok: true, status: 202, json: async () => ({}), text: async () => '' };
+};
 let now = Date.now();
 Date.now = () => now;
 const DAY = 86_400_000;
@@ -34,6 +40,17 @@ writeFileSync(core, `
 import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';
 export * from '${root}/node_modules/@capacitor/core/dist/index.js';
 export const Capacitor = new Proxy(real, { get: (t, k) => (k === 'isNativePlatform' ? () => (globalThis as any).__native === true : k === 'getPlatform' ? () => ((globalThis as any).__native ? 'android' : 'web') : Reflect.get(t, k)) });
+`);
+// Google itself, for a page that is loaded again while signed in.
+const google = join(dir, 'google.ts');
+writeFileSync(google, `
+export const isGoogleSignInConfigured = () => true;
+export const finishStrandedGooglePopup = () => false;
+export const signInWithGoogle = async () => { throw new Error('cancelled'); };
+export const hasGoogleSession = async () => (globalThis as any).__session === true;
+export const signOutFromGoogle = async () => {};
+export const getGoogleIdToken = async () => 'token';
+export const revenueCatUserId = (a: any) => 'google:' + a.subject;
 `);
 const entry = join(dir, 'entry.ts');
 writeFileSync(entry, `export { useDesign, planHooks } from '${root}/src/store/designStore.ts';
@@ -49,16 +66,16 @@ export { exportProject, openProjectFile } from '${root}/src/lib/projectIO.ts';
 export { HELD_KEY, readHeld, keepOffSync, heldFromSync } from '${root}/src/lib/heldPlans.ts';`);
 let n = 0;
 /** A fresh start of the site, built with the switch at `mode`. */
-const start = async (mode, { native = false, account = null } = {}) => {
+const start = async (mode, { native = false, account = null, reload = false } = {}) => {
   globalThis.__native = native;
   const outfile = join(dir, `${n++}.mjs`);
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error', external: ['@revenuecat/*'],
-    define: { 'import.meta.env': JSON.stringify({ BASE_URL: '/', DEV: false, PROD: true, VITE_REVENUECAT_WEB_KEY: 'rcb_test', ...(mode === undefined ? {} : { VITE_KEEP_PLAN: mode }) }), __APP_VERSION__: '"0.0.0"' },
-    plugins: [{ name: 'web', setup(b) { b.onResolve({ filter: /^@capacitor\/core$/ }, (a) => (a.importer === core ? undefined : { path: core })); } }],
+    define: { 'import.meta.env': JSON.stringify({ BASE_URL: '/', DEV: false, PROD: true, VITE_REVENUECAT_WEB_KEY: 'rcb_test', ...(reload ? { VITE_CLOUD_SYNC_URL: 'https://sync.example.test' } : {}), ...(mode === undefined ? {} : { VITE_KEEP_PLAN: mode }) }), __APP_VERSION__: '"0.0.0"' },
+    plugins: [{ name: 'web', setup(b) { b.onResolve({ filter: /^@capacitor\/core$/ }, (a) => (a.importer === core ? undefined : { path: core })); if (reload) b.onResolve({ filter: /\/googleAuth$/ }, () => ({ path: google })); } }],
   });
   const m = { ...(await import(pathToFileURL(outfile))) };
-  m.useAuthStore.setState({ account, ready: true, purchasesLinked: account !== null });
+  if (!reload) m.useAuthStore.setState({ account, ready: true, purchasesLinked: account !== null });
   m.initImportEdits();
   m.initProSeen();
   m.keep.initKeepPlan();
@@ -240,6 +257,30 @@ try {
   await wipe(); m = await start('edits'); m.fresh('Untitled home'); await m.save(); m = await start('edits');
   check('an empty project from before does not count as existing work', m.load() && !!m.held());
 
+  // Signed in and the page is loaded again: the real restoreSession, not signIn.
+  const reloaded = async (pro) => { // as App.tsx starts: refresh, then the session
+    server = pro; globalThis.__session = true;
+    localStorage.setItem('homedesigner.google-account.v1', JSON.stringify({ subject: '1', email: null, name: null, imageUrl: null }));
+    const x = await start('edits', { reload: true });
+    x.before = x.keep.surelyNotPro();
+    await x.useProStore.getState().refresh(); await x.useAuthStore.getState().restoreSession();
+    return x;
+  };
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();
+  { const id = m.id(), at = m.held().at;
+    m = await reloaded(false);
+    check('signed in without Pro, page loaded again: counts as Pro only until the account is read', !m.before && m.keep.surelyNotPro() && m.useAuthStore.getState().account?.subject === '1');
+    check('the plan is still held, with the same end', m.readHeld()[id]?.at === at && m.keep.mayOpenProject(id));
+    m.edit(10); await wait(ASK);
+    check('and the Pro screen still comes after 10 changes', m.wall() === 'keepPlan:edits'); m.close(); await m.save();
+    now = at + 7 * DAY; m = await reloaded(false);
+    check('after 7 days: locked for them too', !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked'); m.close();
+    m.fresh('Imported plan'); check('and a new import after a reload is held', m.load() && !!m.held()); await m.save();
+    m = await reloaded('down');
+    check('the account server does not answer: counts as Pro, nothing is lost', !m.keep.surelyNotPro() && m.keep.mayOpenProject(id) && !!m.readHeld()[id]);
+    m = await reloaded(true);
+    check('signed in with Pro, page loaded again: every plan is kept', m.useProStore.getState().isPro && Object.keys(m.readHeld()).length === 0 && m.keep.mayOpenProject(id)); }
+
   // 5. The project is used for something else.
   await wipe(); m = await start('edits'); m.fresh(); m.load();
   while (m.st().walls.length) m.st().undo();
@@ -314,6 +355,9 @@ try {
   // Nothing in the repo switches it on.
   const files = ['.env.production', '.env', 'package.json', 'vite.config.ts', ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`)];
   check('no build in this repo sets VITE_KEEP_PLAN', files.every((f) => { try { return !readFileSync(f, 'utf8').includes('VITE_KEEP_PLAN'); } catch { return true; } }));
+  { const texts = ['src/components/ErrorBoundary.tsx', 'src/store/authStore.ts'].map((f) => readFileSync(f, 'utf8')).join();
+    check('the crash, signed-out and account-deleted texts ask keepPlanOn (website only), not the build setting', !texts.includes('KEEP_PLAN_MODE') && texts.split('keepPlanOn() ?').length === 4);
+    m = await start('edits', { native: true }); check('which is off in an app built with the switch on', !m.keep.keepPlanOn()); }
   const app = readFileSync('src/App.tsx', 'utf8');
   check('every way into the editor is checked', app.includes("if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');") && readFileSync('src/components/ProjectsScreen.tsx', 'utf8').includes('if (!mayOpenProject(id)) return;'));
   check('every import tells it', readFileSync('src/components/ImportDialog.tsx', 'utf8').split('noteImportToHold(keepNeedsPro, isSample.current);').length === 4);

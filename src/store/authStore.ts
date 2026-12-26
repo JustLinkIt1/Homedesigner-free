@@ -11,7 +11,7 @@ import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { useProStore } from './proStore';
 import { startProjectSync, syncProjects, deleteCloudAccount } from '../lib/cloudSync';
-import { KEEP_PLAN_MODE } from '../lib/heldPlans';
+import { keepPlanOn } from '../lib/keepPlanOn';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import { forgetEmailConsentAccount, setEmailConsentAccount, startEmailOptinCheck } from './emailConsentStore';
 
@@ -221,7 +221,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     ]);
     try {
       if (cleanup?.every((result) => result.status === 'fulfilled')) {
-        toast.success(KEEP_PLAN_MODE === 'off' ? t('Signed out. Designs remain saved on this device.') : t(KEEP_PLAN_WORDS.signedOut));
+        toast.success(keepPlanOn() ? t(KEEP_PLAN_WORDS.signedOut) : t('Signed out. Designs remain saved on this device.'));
       } else {
         toast.info(t('Signed out on this device. Online account cleanup will retry next time.'));
       }
@@ -257,7 +257,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       ]),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
     ]);
-    toast.success(KEEP_PLAN_MODE === 'off' ? t('Account deleted. Plans saved on this device are still here.') : t(KEEP_PLAN_WORDS.accountDeleted));
+    toast.success(keepPlanOn() ? t(KEEP_PLAN_WORDS.accountDeleted) : t('Account deleted. Plans saved on this device are still here.'));
     set({ busy: false });
     return true;
   },

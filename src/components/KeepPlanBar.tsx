@@ -88,7 +88,7 @@ function Back({ wait }: { wait: boolean }) {
   }, [wait, wall, free, id]);
   const close = () => setOpen(false);
   return (
-    <Modal open={open && free} onClose={close} className="confirm" labelledBy="keep-back-title">
+    <Modal open={open && free} onClose={close} className="confirm keep-dialog" labelledBy="keep-back-title">
       <>
         <h3 id="keep-back-title">{t(KEEP_PLAN_WORDS.backTitle)}</h3>
         <p>{until !== null && t(KEEP_PLAN_WORDS.backText).replace('{date}', keepDate(until))}</p>
@@ -126,7 +126,7 @@ function Locked() {
   }, [ready, wall]);
   const close = () => setOpen(false);
   return (
-    <Modal open={open} onClose={close} className="confirm" labelledBy="keep-locked-title">
+    <Modal open={open} onClose={close} className="confirm keep-dialog" labelledBy="keep-locked-title">
       <>
         <h3 id="keep-locked-title">{t(KEEP_PLAN_WORDS.lockedTitle)}</h3>
         <p>{until !== null && t(KEEP_PLAN_WORDS.lockedText).replace('{date}', keepDate(until))}</p>
