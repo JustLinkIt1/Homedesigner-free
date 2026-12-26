@@ -51,6 +51,9 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
     private int connectAttempt = 0;
     /** Attempts in a row that Play did not answer. */
     private int unanswered = 0;
+    /** Attempts in a row that failed at once, as while the Play Store updates itself. */
+    private int failedFast = 0;
+    private static final int CONNECT_TRIES = 3;
     /** 1.23.19: Play normally connects well within this. After it, the attempt is
      * replaced once, and after that second one everybody waiting is told. */
     private static final long CONNECT_LIMIT_MS = 8_000L;
@@ -145,6 +148,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         connectionWaiters.add(new ConnectionWaiter(ready, failed));
         if (connecting) return;
         unanswered = 0;
+        failedFast = 0;
         connect();
     }
 
@@ -154,7 +158,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         connecting = true;
         Log.i(TAG, "Connecting to Google Play Billing");
         main.postDelayed(() -> connectionUnanswered(attempt), CONNECT_LIMIT_MS);
-        client.startConnection(new BillingClientStateListener() {
+        BillingClientStateListener listener = new BillingClientStateListener() {
             @Override
             public void onBillingSetupFinished(@NonNull BillingResult result) {
                 Log.i(TAG, "Billing setup: " + describe(result));
@@ -166,15 +170,56 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
                 Log.w(TAG, "Billing service disconnected; the next call will reconnect");
                 connectionEnded(client, attempt, disconnected());
             }
-        });
+        };
+        try {
+            client.startConnection(listener);
+        } catch (RuntimeException e) {
+            // Android may refuse the binding with an exception; the library passes it on.
+            Log.w(TAG, "Connecting to Google Play Billing failed", e);
+            connectionEnded(client, attempt, disconnected());
+        }
     }
 
-    /** Tell everybody who waited for this attempt. A replaced client or an
+    /** The codes a new attempt can clear, as the library's own reconnection saw it. */
+    private static boolean mayConnectLater(int code) {
+        return code == BillingClient.BillingResponseCode.SERVICE_DISCONNECTED
+            || code == BillingClient.BillingResponseCode.SERVICE_UNAVAILABLE
+            || code == BillingClient.BillingResponseCode.BILLING_UNAVAILABLE
+            || code == BillingClient.BillingResponseCode.NETWORK_ERROR
+            || code == BillingClient.BillingResponseCode.ERROR;
+    }
+
+    private boolean sheetIsOpen() {
+        return pendingPurchaseCall != null && sheetGeneration == purchaseGeneration;
+    }
+
+    /** The pause after an attempt that failed at once is over: a new one, for the same waiters. */
+    private void connectAgain(int attempt) {
+        BillingClient stale = null;
+        synchronized (this) {
+            if (billingClient == null || !connecting || attempt != connectAttempt) return;
+            if (!sheetIsOpen()) {
+                stale = billingClient;
+                billingClient = newClient();
+            }
+            connect();
+        }
+        if (stale != null) end(stale);
+    }
+
+    /** Tell everybody who waited for this attempt, or try again after 1 s and
+     * then 2 s when it failed at once. A replaced client or an
      * attempt that is over has no say in the one that runs now. */
     private void connectionEnded(BillingClient client, int attempt, BillingResult result) {
         List<ConnectionWaiter> waiters;
         synchronized (this) {
             if (client != billingClient || attempt != connectAttempt || !connecting) return;
+            if (mayConnectLater(result.getResponseCode()) && ++failedFast < CONNECT_TRIES) {
+                // Another number, so that this attempt's time limit is over too.
+                final int pause = ++connectAttempt;
+                main.postDelayed(() -> connectAgain(pause), 1_000L * failedFast);
+                return;
+            }
             connecting = false;
             waiters = new ArrayList<>(connectionWaiters);
             connectionWaiters.clear();
@@ -193,23 +238,25 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         List<ConnectionWaiter> waiters = new ArrayList<>();
         synchronized (this) {
             if (billingClient == null || !connecting || attempt != connectAttempt) return;
-            if (pendingPurchaseCall != null && sheetGeneration == purchaseGeneration) {
-                // The sheet's result comes through this client: look again later.
-                main.postDelayed(() -> connectionUnanswered(attempt), CONNECT_LIMIT_MS);
-                return;
-            }
             Log.w(TAG, "Google Play Billing did not answer the connection");
-            stale = billingClient;
-            billingClient = newClient();
-            if (++unanswered < 2) {
+            if (sheetIsOpen()) {
+                // The sheet's result comes through this client, so it stays: tell
+                // the others, and look again later.
+                stale = null;
+                main.postDelayed(() -> connectionUnanswered(attempt), CONNECT_LIMIT_MS);
+            } else {
+                stale = billingClient;
+                billingClient = newClient();
+            }
+            if (stale != null && ++unanswered < 2) {
                 connect();
             } else {
-                connecting = false;
+                if (stale != null) connecting = false;
                 waiters.addAll(connectionWaiters);
                 connectionWaiters.clear();
             }
         }
-        end(stale);
+        if (stale != null) end(stale);
         for (ConnectionWaiter waiter : waiters) waiter.failed.fail(disconnected());
     }
 

@@ -14,6 +14,7 @@ import android.content.ServiceConnection;
 import android.os.Binder;
 import android.os.Bundle;
 import android.os.DeadObjectException;
+import android.os.IBinder;
 import android.os.Looper;
 import android.os.Parcel;
 import android.os.RemoteException;
@@ -47,6 +48,7 @@ public class PlayBillingConnectionTest {
         new ComponentName("com.android.vending", "com.android.vending.billing.InAppBillingService");
     private static final String BILLING = "com.android.vending.billing.IInAppBillingService";
     private static final int PRODUCT_QUERY = 901;
+    private static final int INITIALIZE = 2101;
 
     /** Google Play's side of one binding. */
     private static class Service extends Binder {
@@ -55,18 +57,41 @@ public class PlayBillingConnectionTest {
         volatile CountDownLatch hang;
         volatile boolean dead;
         volatile int queries;
+        /** The highest billing version it knows. From 25 on the library starts up
+         * with one call that is answered through a callback, as on a current phone. */
+        final int version;
+
+        Service(int version) {
+            this.version = version;
+        }
 
         @Override
         protected boolean onTransact(int code, Parcel data, Parcel reply, int flags) throws RemoteException {
             if (dead) throw new DeadObjectException();
-            if (code != PRODUCT_QUERY) {
-                // "Is this billing version supported?" Up to 20: product details, and
-                // no start-up call that wants its answer through a callback.
+            if (code == INITIALIZE) {
                 data.setDataPosition(0);
                 data.enforceInterface(BILLING);
-                int version = data.readInt();
+                data.readInt();
+                data.readString();
+                if (data.readInt() != 0) Bundle.CREATOR.createFromParcel(data);
+                IBinder callback = data.readStrongBinder();
+                Bundle started = new Bundle();
+                started.putInt("RESPONSE_CODE", 0);
+                started.putInt("BILLING_API_VERSION_KEY", version);
+                Parcel out = Parcel.obtain();
+                out.writeInterfaceToken("com.android.vending.billing.IInAppBillingInitializeCallback");
+                out.writeInt(1);
+                started.writeToParcel(out, 0);
+                callback.transact(1, out, null, IBinder.FLAG_ONEWAY);
+                return true;
+            }
+            if (code != PRODUCT_QUERY) {
+                // "Is this billing version supported?"
+                data.setDataPosition(0);
+                data.enforceInterface(BILLING);
+                int asked = data.readInt();
                 reply.writeNoException();
-                reply.writeInt(version <= 20 ? 0 : 3);
+                reply.writeInt(asked <= version ? 0 : 3);
                 return true;
             }
             queries++;
@@ -106,6 +131,10 @@ public class PlayBillingConnectionTest {
     /** Remembers every binding; the test decides when each one is answered. */
     private static class Phone extends ContextWrapper {
         final List<ServiceConnection> bound = new ArrayList<>();
+        /** Bindings refused before one is accepted, and how. */
+        volatile int refuse;
+        volatile boolean refuseByException;
+        volatile int refused;
 
         Phone(Context base) {
             super(base);
@@ -117,6 +146,11 @@ public class PlayBillingConnectionTest {
         }
 
         private synchronized boolean add(ServiceConnection connection) {
+            if (refused < refuse) {
+                refused++;
+                if (refuseByException) throw new SecurityException("not allowed to bind");
+                return false;
+            }
             bound.add(connection);
             return true;
         }
@@ -252,7 +286,11 @@ public class PlayBillingConnectionTest {
     }
 
     private Service answer(int bind) {
-        Service service = new Service();
+        return answer(bind, 20);
+    }
+
+    private Service answer(int bind, int version) {
+        Service service = new Service(version);
         phone.bind(bind).onServiceConnected(PLAY, service);
         return service;
     }
@@ -275,6 +313,55 @@ public class PlayBillingConnectionTest {
         await(8_000, a, b, c);
         say("fast: " + a + " | " + b + " | " + c);
         assertEquals("ok ok ok", results(a, b, c));
+    }
+
+    @Test
+    public void aCurrentPlayStoreAnswersAllThree() {
+        Call a = product("a"), b = product("b"), c = product("c");
+        awaitBinds(1);
+        pump(6_000);
+        answer(0, 25);
+        await(8_000, a, b, c);
+        say("current Play Store, slow connect: " + a + " | " + b + " | " + c + " | binds " + phone.binds());
+        assertEquals("ok ok ok", results(a, b, c));
+        assertEquals(1, phone.binds());
+    }
+
+    /** The Play Store is being updated: Android refuses the binding for a moment. */
+    @Test
+    public void aRefusedBindingIsTriedAgain() {
+        phone.refuse = 2;
+        Call a = product("a"), b = product("b");
+        awaitBinds(1);
+        answer(0);
+        await(5_000, a, b);
+        say("refused twice: " + a + " | " + b + " | refused " + phone.refused);
+        assertEquals("ok ok", results(a, b));
+    }
+
+    @Test
+    public void aBindingRefusedWithAnExceptionDoesNotCrash() {
+        phone.refuse = 1;
+        phone.refuseByException = true;
+        Call a = product("a");
+        awaitBinds(1);
+        answer(0);
+        await(5_000, a);
+        say("refused by exception: " + a);
+        assertEquals("ok", a.result);
+    }
+
+    /** No billing on this phone: said so, once, after three attempts. */
+    @Test
+    public void aPhoneWithoutBillingIsToldSo() {
+        phone.refuse = 99;
+        Call a = product("a"), b = product("b");
+        await(8_000, a, b);
+        say("no billing: " + a + " | " + b + " | refused " + phone.refused);
+        assertEquals("3 3", results(a, b));
+        assertEquals(3, phone.refused);
+        pump(9_000);
+        assertEquals(3, phone.refused);
     }
 
     /** What the Pro screen does: three plans at once, where Play takes 6 s to connect. */
