@@ -1471,4 +1471,14 @@ export const PL: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Krzesła przyciągają się do stołów, a meble do ścian; przytrzymaj Alt podczas przeciągania, aby ustawić je swobodnie',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Krzesła przyciągają się do stołów, a meble do ścian; przeciągaj dalej, aby je odczepić',
   'Exploded view': 'Widok rozstrzelony',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Zapłać kartą, bez konta. Zaloguj się później, aby używać Pro na Androidzie i w innych przeglądarkach.',
+  'Already have Pro? Sign in': 'Masz już Pro? Zaloguj się',
+  'Save Pro to your Google account': 'Zapisz Pro na swoim koncie Google',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro jest aktywne w tej przeglądarce. Zaloguj się przez Google, aby je zachować po wyczyszczeniu danych przeglądarki oraz używać go na Androidzie i w innych przeglądarkach.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro jest zapisane tylko w tej przeglądarce. Zaloguj się przez Google, aby je zachować.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro jest zapisane na Twoim koncie Google. Zaloguj się na Androidzie lub w innej przeglądarce, aby używać go tam.',
+  'This Google account already had Pro': 'To konto Google miało już Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Miało Pro już przed tą płatnością. Jeśli przez pomyłkę zapłacono dwa razy, napisz na {email} w ciągu 48 godzin, a zwrócimy drugą płatność.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'Pro w tej przeglądarce należy do innego konta Google. Tutaj pozostaje aktywne.',
 };

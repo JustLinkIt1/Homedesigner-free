@@ -1406,4 +1406,14 @@ export const IT: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Le sedie si agganciano ai tavoli e i mobili alle pareti; tieni premuto Alt mentre trascini per posizionarli liberamente',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Le sedie si agganciano ai tavoli e i mobili alle pareti; continua a trascinare per staccarli',
   'Exploded view': 'Vista esplosa',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Paga con carta, senza account. Accedi dopo per usare Pro su Android e in altri browser.',
+  'Already have Pro? Sign in': 'Hai già Pro? Accedi',
+  'Save Pro to your Google account': 'Salva Pro nel tuo account Google',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro è attivo in questo browser. Accedi con Google per conservarlo se i dati del browser vengono cancellati e per usarlo su Android e in altri browser.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro è salvato solo in questo browser. Accedi con Google per conservarlo.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro è salvato nel tuo account Google. Accedi su Android o in un altro browser per usarlo lì.',
+  'This Google account already had Pro': 'Questo account Google aveva già Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Aveva già Pro prima di questo pagamento. Se hai pagato due volte per errore, scrivi a {email} entro 48 ore e rimborseremo il secondo pagamento.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'Il Pro di questo browser appartiene a un altro account Google. Qui resta attivo.',
 };

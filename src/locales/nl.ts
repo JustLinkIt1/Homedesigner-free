@@ -1406,4 +1406,14 @@ export const NL: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Stoelen klikken vast aan tafels en meubels aan muren; houd Alt ingedrukt tijdens het slepen om vrij te plaatsen',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Stoelen klikken vast aan tafels en meubels aan muren; sleep verder om ze los te trekken',
   'Exploded view': 'Explosieweergave',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Betaal met een kaart, zonder account. Log daarna in om Pro op Android en in andere browsers te gebruiken.',
+  'Already have Pro? Sign in': 'Heb je Pro al? Log in',
+  'Save Pro to your Google account': 'Bewaar Pro in je Google-account',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro is actief in deze browser. Log in met Google om het te behouden als de browsergegevens worden gewist, en om het op Android en in andere browsers te gebruiken.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro is alleen in deze browser opgeslagen. Log in met Google om het te behouden.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro is opgeslagen in je Google-account. Log in op Android of in een andere browser om het daar te gebruiken.',
+  'This Google account already had Pro': 'Dit Google-account had al Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Het had al Pro vóór deze betaling. Heb je per ongeluk twee keer betaald, schrijf dan binnen 48 uur naar {email} en we betalen de tweede betaling terug.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'Pro in deze browser hoort bij een ander Google-account. Hier blijft het actief.',
 };

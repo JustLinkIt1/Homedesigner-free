@@ -1406,4 +1406,14 @@ export const ZH: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子会吸附到桌子，家具会吸附到墙面；拖动时按住 Alt 可自由放置',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子会吸附到桌子，家具会吸附到墙面；继续拖动即可脱离',
   'Exploded view': '分解视图',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': '无需账户，直接刷卡付款。之后登录，即可在 Android 和其他浏览器上使用 Pro。',
+  'Already have Pro? Sign in': '已有 Pro？登录',
+  'Save Pro to your Google account': '将 Pro 保存到您的 Google 账户',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro 已在此浏览器中启用。使用 Google 登录后，即使清除浏览器数据也能保留 Pro，并可在 Android 和其他浏览器上使用。',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro 仅保存在此浏览器中。使用 Google 登录即可保留。',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro 已保存到您的 Google 账户。在 Android 或其他浏览器上登录即可使用。',
+  'This Google account already had Pro': '此 Google 账户此前已有 Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': '在这次付款之前它就已有 Pro。如果您不小心重复付款，请在 48 小时内写信至 {email}，我们会退还第二笔款项。',
+  'Pro in this browser belongs to another Google account. It stays active here.': '此浏览器中的 Pro 属于另一个 Google 账户。在这里仍可继续使用。',
 };

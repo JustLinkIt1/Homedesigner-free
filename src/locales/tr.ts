@@ -1472,4 +1472,14 @@ export const TR: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; serbest yerleştirmek için sürüklerken Alt tuşunu basılı tutun',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Sandalyeler masalara, mobilyalar duvarlara hizalanır; ayırmak için sürüklemeye devam edin',
   'Exploded view': 'Patlatılmış görünüm',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Kartla ödeyin, hesap gerekmez. Pro’yu Android’de ve diğer tarayıcılarda kullanmak için sonra giriş yapın.',
+  'Already have Pro? Sign in': 'Zaten Pro’nuz var mı? Giriş yapın',
+  'Save Pro to your Google account': 'Pro’yu Google hesabınıza kaydedin',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro bu tarayıcıda etkin. Tarayıcı verileri silinirse kaybetmemek ve Android’de ve diğer tarayıcılarda kullanmak için Google ile giriş yapın.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro yalnızca bu tarayıcıda kayıtlı. Kaybetmemek için Google ile giriş yapın.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro, Google hesabınıza kaydedildi. Orada kullanmak için Android’de veya başka bir tarayıcıda giriş yapın.',
+  'This Google account already had Pro': 'Bu Google hesabında zaten Pro vardı',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Bu ödemeden önce de Pro vardı. Yanlışlıkla iki kez ödediyseniz 48 saat içinde {email} adresine yazın, ikinci ödemeyi iade edelim.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'Bu tarayıcıdaki Pro başka bir Google hesabına ait. Burada etkin kalır.',
 };

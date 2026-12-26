@@ -4,7 +4,8 @@
 // signed out and looks like anyone else. With this note the app can tell "not known"
 // from "no Pro" before it asks them to buy again. It is never sent anywhere, holds
 // no account or purchase, and goes when Pro has really ended or the browser's data
-// is cleared. Nothing reads it yet.
+// is cleared. Read by the web Pro wall (canPayFirst in webCheckout.ts): a browser
+// that had Pro before is asked to sign in first and is not sold Pro by card again.
 import { Capacitor } from '@capacitor/core';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';

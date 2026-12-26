@@ -16,6 +16,7 @@ import Modal from './Modal';
 import { OPTIN_TEXT, WORDING_VERSION } from '../lib/emailConsent';
 import { useEmailConsentStore } from '../store/emailConsentStore';
 import { accountsAvailable } from '../lib/platform';
+import { proInThisBrowserOnly } from '../lib/webCheckout';
 
 const THEME_OPTIONS: { id: ThemePref; label: string; icon: typeof Sun }[] = [
   { id: 'system', label: 'System', icon: Monitor },
@@ -157,9 +158,11 @@ export default function SettingsDialog({
                   {authBusy ? t('Signing in…') : t('Sign in with Google')}
                 </button>
                 <small>
-                  {authConfigured
-                    ? t('Sync plans and Pro access across your devices.')
-                    : t('Google Sign-In needs an OAuth client ID in this build.')}
+                  {!authConfigured
+                    ? t('Google Sign-In needs an OAuth client ID in this build.')
+                    : proInThisBrowserOnly()
+                      ? t('Pro is saved in this browser only. Sign in with Google to keep it.')
+                      : t('Sync plans and Pro access across your devices.')}
                 </small>
               </div>
             )}

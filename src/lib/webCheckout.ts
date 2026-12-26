@@ -1,17 +1,29 @@
-// Web Pro wall: price first, account second.
+// Web Pro wall: price first, payment second, account last.
 //
 // A signed-out web visitor sees the real plan ladder (read-only catalogue, see
-// `loadSignedOutWebPlans` in pro.ts), picks a plan and taps Continue. Only then
-// does Google sign-in start, and when it succeeds checkout opens for the chosen
-// plan with no further tap, through the SAME signed-in purchase path every other
-// web buyer uses (`useProStore.purchase` -> WebRevenueCatProvider.purchase, bound
-// to `google:<sub>`). The anonymous catalogue id never reaches the purchase SDK.
+// `loadSignedOutWebPlans` in pro.ts), picks a plan and taps Continue.
+//
+// Pay first (27 Dec 2026): the card form opens at once, with no account. The
+// browser buys with its own purchase id (webPurchase.ts) and has Pro straight
+// away. One question follows the payment: sign in with Google to keep Pro and
+// use it on other devices. It can be skipped; whenever they do sign in, the
+// purchase is tied to the account (WebRevenueCatProvider.identify).
+//
+// Sign-in first (the path before, kept for two cases): the browser cannot keep
+// a purchase id, or Pro was on in it before, so the visitor most likely owns
+// Pro on an account already. Google sign-in then starts first, and when it
+// succeeds checkout opens for the chosen plan with no further tap, bound to
+// `google:<sub>`. The anonymous catalogue id never reaches the purchase SDK.
 import { Capacitor } from '@capacitor/core';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
 import { trackProCheckout } from './events';
 import { takeNoAccountReason } from './googleAuth';
+import { t } from './i18n';
 import type { ProFeature, ProPlan, ProPlanID, ProTrigger } from './pro';
+import { proSeen } from './proSeen';
+import { confirmDialog, toast } from './ui';
+import { canKeepWebPurchase, noteWebPurchase, readWebPurchase } from './webPurchase';
 
 /**
  * The hosted web sign-in is a same-tab redirect to Google (googleAuth.ts), so
@@ -104,14 +116,76 @@ export function isSignedOutPlanWall(i: Pick<WallPlanInput, 'native' | 'webBillin
   return !i.native && i.webBilling && !i.signedIn;
 }
 
-/** The signed-out Continue tap. Resolves when sign-in (and, on success,
- * checkout) has finished. Never throws. */
+/** Whether a signed-out visitor in this browser is sold Pro without an account
+ * ("pay first"). Not when the browser cannot keep its purchase id: Pro would be
+ * gone with the tab. Not when Pro was on here before: that visitor most likely
+ * owns Pro on their account, so they sign in first, as before, and are never
+ * sold it a second time. */
+export function canPayFirst(): boolean {
+  if (Capacitor.isNativePlatform()) return false;
+  if (proSeen()) return false;
+  return canKeepWebPurchase();
+}
+
+/** Pro is on in this browser through a purchase made here without an account,
+ * and no account has claimed it yet: clearing the browser's data would lose it. */
+export function proInThisBrowserOnly(): boolean {
+  if (Capacitor.isNativePlatform()) return false;
+  if (useAuthStore.getState().account || !useProStore.getState().isPro) return false;
+  const note = readWebPurchase();
+  return !!note?.paidAt && !note.linked;
+}
+
+/** The buyer chose to sign in so that Pro is kept. On the hosted web this
+ * leaves for Google; the purchase is tied to the account when they are back. */
+export async function signInToKeepPro(): Promise<void> {
+  trackProCheckout('keep_click');
+  await useAuthStore.getState().signIn();
+}
+
+/** Right after a payment made without an account: one question, and "Maybe
+ * later" is a full answer. Pro is already on either way. */
+async function offerToKeepPro(): Promise<void> {
+  noteWebPurchase({ remindedAt: Date.now() });
+  const signIn = await confirmDialog(
+    t('Save Pro to your Google account'),
+    t('Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.'),
+    { confirmLabel: t('Sign in with Google'), cancelLabel: t('Maybe later') },
+  );
+  if (signIn) await signInToKeepPro();
+}
+
+const KEEP_REMINDER_MS = 24 * 60 * 60_000;
+
+/** App start, once the session is known: a browser that has Pro only through
+ * its own purchase is told so, at most once a day, with a way to sign in. */
+export function remindToKeepPro(): void {
+  if (!proInThisBrowserOnly()) return;
+  const note = readWebPurchase();
+  if (!note) return;
+  if (Date.now() - Math.max(note.remindedAt ?? 0, note.paidAt ?? 0) < KEEP_REMINDER_MS) return;
+  noteWebPurchase({ remindedAt: Date.now() });
+  toast.action(
+    t('Pro is saved in this browser only. Sign in with Google to keep it.'),
+    { label: t('Sign in'), onClick: () => { void signInToKeepPro(); } },
+  );
+}
+
+/** The signed-out Continue tap. Resolves when checkout (or, on the sign-in
+ * first path, sign-in and then checkout) has finished. Never throws. */
 export async function continueWithPlan(planID: ProPlanID): Promise<void> {
   const pro = useProStore.getState();
   if (pro.checkoutHandoff) return;
   pro.setPendingPlan(planID);
   pro.setCheckoutHandoff(true);
   try {
+    if (!useAuthStore.getState().account && canPayFirst()) {
+      // Pay first: the card form opens now. The store says "thank you" and
+      // closes the sheet; then the one question about keeping Pro.
+      await useProStore.getState().purchase(planID);
+      if (proInThisBrowserOnly()) void offerToKeepPro();
+      return;
+    }
     if (!useAuthStore.getState().account) {
       trackProCheckout('signin_click');
       leaveCheckoutNote(planID);
@@ -137,7 +211,8 @@ export async function continueWithPlan(planID: ProPlanID): Promise<void> {
   }
 }
 
-/** The plain "Sign in with Google" button shown when no prices could load. */
+/** The plain "Sign in with Google" button shown when no prices could load, and
+ * the "Already have Pro? Sign in" line under the plans. */
 export async function signInFromWall(): Promise<void> {
   trackProCheckout('signin_click');
   leaveCheckoutNote(null);

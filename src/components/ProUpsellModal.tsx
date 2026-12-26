@@ -14,7 +14,7 @@ import { useI18n, useLang } from '../lib/i18n';
 import { choiceDialog, toast } from '../lib/ui';
 import * as projects from '../lib/projects';
 import { trackEvent, trackProBuyTap, trackProWallDelete, trackProWallLater, trackProWallClose, PRO_WALL_REPLACE_FROM, type ProWallReplaceFrom } from '../lib/events';
-import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
+import { canPayFirst, continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
 import Modal from './Modal';
@@ -235,6 +235,9 @@ export default function ProUpsellModal() {
   // Google authentication in front of Android checkout: it is a separate
   // provider with separate failure modes, and a failed sign-in otherwise means
   // Play Billing is never invoked. Link the RevenueCat customer afterward.
+  // The web sells the same way since 27 Dec 2026 ("pay first", webCheckout.ts):
+  // the plan button below opens the card form with no account. `needsAccount`
+  // now only decides the plain button of the wall whose prices could not load.
   const requiresAccount = webBilling;
   const needsAccount = requiresAccount && !account;
   // Deliberately NOT `busy || authBusy`. `authBusy` also covers background
@@ -257,6 +260,9 @@ export default function ProUpsellModal() {
     () => wallPlans({ native, webBilling, signedIn, handoff: checkoutHandoff, plans, signedOutPlans }),
     [native, webBilling, signedIn, checkoutHandoff, plans, signedOutPlans]);
   const signedOutWall = isSignedOutPlanWall({ native, webBilling, signedIn });
+  // Read when the sheet opens, not on every render: it tries the browser's storage.
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `open` is the moment to look again
+  const payFirst = useMemo(() => signedOutWall && canPayFirst(), [signedOutWall, open]);
   // Android sells the same monthly/yearly/lifetime ladder as the web build, so
   // the choice grid is no longer web-only. Gated on more than ONE plan so a
   // store that currently offers only the lifetime unlock — a country the
@@ -490,7 +496,9 @@ export default function ProUpsellModal() {
               </button>
               {signedOutWall && (
                 <p className="pro-signin-note">
-                  {t('Sign in with Google to pay by card. Pro then works on web and Android.')}
+                  {payFirst
+                    ? t('Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.')
+                    : t('Sign in with Google to pay by card. Pro then works on web and Android.')}
                 </p>
               )}
               <p className="pro-billing-terms">
@@ -524,6 +532,17 @@ export default function ProUpsellModal() {
               disabled={busy || authBusy}
             >
               {authBusy ? t('Signing in…') : t('Bought on web? Sign in to unlock Pro')}
+            </button>
+          )}
+          {signedOutWall && showContinue && (
+            // Web, signed out: the plan button sells. Someone who owns Pro
+            // already (Android, or an earlier web purchase) signs in instead.
+            <button
+              className="pro-restore pro-have"
+              onClick={() => { void signInFromWall(); }}
+              disabled={actionBusy || authBusy}
+            >
+              {authBusy ? t('Signing in…') : t('Already have Pro? Sign in')}
             </button>
           )}
           {/* Referral-code entry removed — the test-user campaign is closed.

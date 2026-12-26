@@ -98,6 +98,9 @@ interface ConfirmReq {
   /** A third, harmless choice shown between confirm and Cancel (1.23.10: "Open
    *  it to save a picture first"). The dialog then stacks its buttons. */
   altLabel?: string;
+  /** Another word for the way out, where "Cancel" would mislead: after a
+   *  payment nothing is cancelled by "Maybe later". Already translated. */
+  cancelLabel?: string;
   resolve: (answer: ConfirmAnswer) => void;
 }
 /** true = the confirm button, 'alt' = the third choice, false = Cancel / dismissed. */
@@ -164,13 +167,14 @@ export const drawBridge: {
 export function confirmDialog(
   title: string,
   message: string,
-  opts?: { confirmLabel?: string; danger?: boolean },
+  opts?: { confirmLabel?: string; danger?: boolean; cancelLabel?: string },
 ): Promise<boolean> {
   return useConfirm.getState().ask({
     title,
     message,
     confirmLabel: opts?.confirmLabel ?? 'Confirm',
     danger: opts?.danger ?? false,
+    cancelLabel: opts?.cancelLabel,
   }).then((a) => a === true);
 }
 

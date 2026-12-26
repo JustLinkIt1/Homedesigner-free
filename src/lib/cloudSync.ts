@@ -95,6 +95,32 @@ export async function linkPlayPurchases(purchaseTokens: string[]): Promise<boole
   return result.isPro === true;
 }
 
+/** The Worker's answer when a web purchase already belongs to another account. */
+export class WebPurchaseTakenError extends Error {}
+
+/** Web "pay first": tell the Worker that the purchase this browser made before
+ * sign-in (its `web:<32 hex>` id, see webPurchase.ts) belongs to the signed-in
+ * Google account, so Pro follows the account to Android and other browsers.
+ * `linked` is false while RevenueCat does not show a payment for the id.
+ * `hadPro`: the account already owned Pro before, so this may be a second
+ * payment. The id is sent in the body only, never in an address. */
+export async function linkWebPurchase(customerId: string): Promise<{ linked: boolean; hadPro: boolean }> {
+  if (!isCloudSyncConfigured()) throw new Error('Purchase linking is not configured in this build.');
+  const token = await getGoogleIdToken();
+  const response = await fetchWithTimeout(`${SYNC_URL}/v1/web/link`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ customerId }),
+  });
+  const result = await response.json().catch(() => ({})) as { linked?: boolean; hadPro?: boolean; error?: string };
+  if (response.status === 409) throw new WebPurchaseTakenError(result.error || 'This purchase is linked to another account.');
+  if (!response.ok) throw new Error(result.error || `Purchase linking failed (${response.status}).`);
+  return { linked: result.linked === true, hadPro: result.hadPro === true };
+}
+
 /** Ask the Worker to confirm an App Store transaction with Apple (no sign-in
  * needed, like verifyPlayPurchase). The transaction id is checked with the App
  * Store Server API; nothing the device says about it is trusted. */

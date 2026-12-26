@@ -1406,4 +1406,14 @@ export const KO: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '의자는 테이블에, 가구는 벽에 맞춰집니다. Alt 키를 누른 채 끌면 자유롭게 놓을 수 있습니다',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '의자는 테이블에, 가구는 벽에 맞춰집니다. 계속 끌면 떨어집니다',
   'Exploded view': '분해 보기',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': '계정 없이 카드로 결제하세요. 나중에 로그인하면 Android와 다른 브라우저에서도 Pro를 쓸 수 있습니다.',
+  'Already have Pro? Sign in': '이미 Pro가 있으신가요? 로그인',
+  'Save Pro to your Google account': 'Pro를 Google 계정에 저장',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': '이 브라우저에서 Pro가 활성화되어 있습니다. Google로 로그인하면 브라우저 데이터가 지워져도 Pro가 유지되고 Android와 다른 브라우저에서도 사용할 수 있습니다.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro가 이 브라우저에만 저장되어 있습니다. Google로 로그인하여 유지하세요.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro가 Google 계정에 저장되었습니다. Android나 다른 브라우저에서 로그인하면 그곳에서도 사용할 수 있습니다.',
+  'This Google account already had Pro': '이 Google 계정에는 이미 Pro가 있었습니다',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': '이번 결제 전부터 Pro가 있었습니다. 실수로 두 번 결제하셨다면 48시간 이내에 {email}로 알려 주세요. 두 번째 결제를 환불해 드립니다.',
+  'Pro in this browser belongs to another Google account. It stays active here.': '이 브라우저의 Pro는 다른 Google 계정에 속해 있습니다. 여기서는 계속 사용할 수 있습니다.',
 };

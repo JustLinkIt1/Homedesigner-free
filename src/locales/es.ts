@@ -1470,4 +1470,14 @@ export const ES: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Las sillas se ajustan a las mesas y los muebles a las paredes; mantén Alt al arrastrar para colocarlos libremente',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Las sillas se ajustan a las mesas y los muebles a las paredes; sigue arrastrando para soltarlos',
   'Exploded view': 'Vista explosionada',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Paga con tarjeta, sin cuenta. Inicia sesión después para usar Pro en Android y en otros navegadores.',
+  'Already have Pro? Sign in': '¿Ya tienes Pro? Inicia sesión',
+  'Save Pro to your Google account': 'Guarda Pro en tu cuenta de Google',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro está activo en este navegador. Inicia sesión con Google para conservarlo si se borran los datos del navegador y para usarlo en Android y en otros navegadores.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro solo está guardado en este navegador. Inicia sesión con Google para conservarlo.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro está guardado en tu cuenta de Google. Inicia sesión en Android o en otro navegador para usarlo allí.',
+  'This Google account already had Pro': 'Esta cuenta de Google ya tenía Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Ya tenía Pro antes de este pago. Si pagaste dos veces por error, escribe a {email} en un plazo de 48 horas y te devolveremos el segundo pago.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'El Pro de este navegador pertenece a otra cuenta de Google. Aquí sigue activo.',
 };

@@ -1406,4 +1406,14 @@ export const JA: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': '椅子はテーブルに、家具は壁に吸着します。Altキーを押しながらドラッグすると自由に配置できます',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': '椅子はテーブルに、家具は壁に吸着します。さらにドラッグすると離れます',
   'Exploded view': '分解ビュー',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'アカウントなしでカード払いできます。あとでログインすると、Android や他のブラウザでも Pro を使えます。',
+  'Already have Pro? Sign in': 'すでに Pro をお持ちですか？ログイン',
+  'Save Pro to your Google account': 'Pro を Google アカウントに保存',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'このブラウザで Pro が有効です。Google でログインすると、ブラウザのデータを消去しても Pro が残り、Android や他のブラウザでも使えます。',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro はこのブラウザにだけ保存されています。Google でログインして保持してください。',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro を Google アカウントに保存しました。Android や他のブラウザでログインすると、そこでも使えます。',
+  'This Google account already had Pro': 'この Google アカウントはすでに Pro をお持ちでした',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': '今回のお支払いの前から Pro が有効でした。誤って二重にお支払いの場合は、48 時間以内に {email} までご連絡ください。2 回目のお支払いを返金します。',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'このブラウザの Pro は別の Google アカウントのものです。ここでは引き続き使えます。',
 };

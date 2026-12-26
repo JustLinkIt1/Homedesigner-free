@@ -1471,4 +1471,14 @@ export const PT: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'As cadeiras encaixam nas mesas e os móveis nas paredes; mantenha Alt premido ao arrastar para colocar livremente',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'As cadeiras encaixam nas mesas e os móveis nas paredes; continue a arrastar para os soltar',
   'Exploded view': 'Vista explodida',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Pague com cartão, sem conta. Inicie sessão depois para usar o Pro no Android e noutros navegadores.',
+  'Already have Pro? Sign in': 'Já tem o Pro? Inicie sessão',
+  'Save Pro to your Google account': 'Guarde o Pro na sua conta Google',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'O Pro está ativo neste navegador. Inicie sessão com o Google para o manter se os dados do navegador forem apagados e para o usar no Android e noutros navegadores.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'O Pro está guardado apenas neste navegador. Inicie sessão com o Google para o manter.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'O Pro está guardado na sua conta Google. Inicie sessão no Android ou noutro navegador para o usar aí.',
+  'This Google account already had Pro': 'Esta conta Google já tinha o Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Já tinha o Pro antes deste pagamento. Se pagou duas vezes por engano, escreva para {email} no prazo de 48 horas e reembolsamos o segundo pagamento.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'O Pro deste navegador pertence a outra conta Google. Aqui continua ativo.',
 };

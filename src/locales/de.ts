@@ -1405,4 +1405,14 @@ export const DE: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Stühle rasten an Tischen und Möbel an Wänden ein; beim Ziehen Alt halten, um frei zu platzieren',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Stühle rasten an Tischen und Möbel an Wänden ein; zieh weiter, um sie zu lösen',
   'Exploded view': 'Explosionsansicht',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Zahle per Karte, ohne Konto. Melde dich danach an, um Pro auf Android und in anderen Browsern zu nutzen.',
+  'Already have Pro? Sign in': 'Du hast Pro schon? Anmelden',
+  'Save Pro to your Google account': 'Pro in deinem Google-Konto sichern',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro ist in diesem Browser aktiv. Melde dich mit Google an, damit es erhalten bleibt, wenn die Browserdaten gelöscht werden, und um es auf Android und in anderen Browsern zu nutzen.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro ist nur in diesem Browser gespeichert. Melde dich mit Google an, um es zu behalten.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro ist in deinem Google-Konto gespeichert. Melde dich auf Android oder in einem anderen Browser an, um es dort zu nutzen.',
+  'This Google account already had Pro': 'Dieses Google-Konto hatte bereits Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Es hatte Pro schon vor dieser Zahlung. Falls du versehentlich doppelt bezahlt hast, schreib innerhalb von 48 Stunden an {email}, und wir erstatten die zweite Zahlung.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'Pro in diesem Browser gehört zu einem anderen Google-Konto. Hier bleibt es aktiv.',
 };

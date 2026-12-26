@@ -2,7 +2,7 @@
 // snapshots feed undo/persist, and entitlement must never ride along.
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
-import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
+import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProAccountNews, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
 import {
   isValidReferralCode,
   markReferralRedeemed,
@@ -10,6 +10,7 @@ import {
 } from '../lib/referral';
 import { toast, useConfirm } from '../lib/ui';
 import { t } from '../lib/i18n';
+import { SUPPORT_EMAIL } from '../lib/appInfo';
 import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
@@ -161,6 +162,25 @@ function showPendingPaymentNotice(): void {
   void useConfirm.getState()
     .ask({ title, message, confirmLabel: t('OK'), danger: false, notice: true })
     .finally(() => { pendingNoticeOpen = false; });
+}
+
+/** Web "pay first": said once, right after sign-in, about the purchase this
+ * browser made before anyone signed in. A second payment is money, so it gets
+ * a dialog that has to be read; the rest is a line. */
+function tellAccountNews(news: ProAccountNews): void {
+  if (news.paidTwice) {
+    void useConfirm.getState().ask({
+      title: t('This Google account already had Pro'),
+      message: t('It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.').replace('{email}', SUPPORT_EMAIL),
+      confirmLabel: t('OK'),
+      danger: false,
+      notice: true,
+    });
+  } else if (news.saved) {
+    toast.success(t('Pro is saved to your Google account. Sign in on Android or another browser to use it there.'));
+  } else if (news.otherAccount) {
+    toast.notice(t('Pro in this browser belongs to another Google account. It stays active here.'));
+  }
 }
 
 /** On app start or resume, while Play still holds an unapproved Pro payment:
@@ -367,8 +387,10 @@ export const useProStore = create<ProState>((set, get) => ({
     // sessions) that Play was holding a sheet open when Play had never been
     // asked for one. This toast may only appear once a sheet is genuinely the
     // thing being waited on; anything earlier reports its own failure.
+    // Android and iPhone only: on the web `busy` covers the whole time a buyer
+    // types their card into the checkout, where this line would be wrong.
     const slow = setTimeout(() => {
-      if (get().busy) toast.info(t('Still waiting for the Play Store…'));
+      if (get().busy && Capacitor.isNativePlatform()) toast.info(t('Still waiting for the Play Store…'));
     }, STORE_TIMEOUT_MS + 8_000);
     try {
       // Android only: this attempt reached the Play sheet, on the same wall as
@@ -446,10 +468,13 @@ export const useProStore = create<ProState>((set, get) => ({
     const provider = getProProvider();
     await provider.init();
     const entitled = (await provider.identify(appUserID, email, displayName)) || isReferralRedeemed();
+    // Web: what signing in did to a purchase this browser made before sign-in.
+    const news = provider.takeAccountNews?.() ?? null;
     const priceLabel = await provider.getPrice().catch(() => null);
     const plans = await provider.getPlans().catch(() => []);
     set({ isPro: entitled, plans, ...(priceLabel ? { priceLabel } : {}) });
     writeCache(entitled);
+    if (news) tellAccountNews(news);
   },
 
   unlinkAccount: async () => {

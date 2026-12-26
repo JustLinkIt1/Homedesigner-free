@@ -27,7 +27,7 @@
   </head>
   <body>
     <h1>HomeDesigner Privacy Policy</h1>
-    <p class="updated">Last updated: 26 December 2026</p>
+    <p class="updated">Last updated: 27 December 2026</p>
 
     <h2>The short version</h2>
     <p>
@@ -102,9 +102,11 @@
         opened the Play Store from our message (never the order, product, plan or amount; cancelling
         is not reported);</li>
       <li>on the web, the Pro checkout step reached (only the step, such as sign-in, checkout opened,
-        paid or cancelled, and when you come back from Google's sign-in page without being signed in,
-        one of three fixed reasons: you turned back, Google reported an error, or its answer was not
-        valid; never your card, payment or account details);</li>
+        paid or cancelled; after a purchase made without signing in, whether you chose to sign in and
+        whether the purchase could be saved to your account; and when you come back from Google's
+        sign-in page without being signed in, one of three fixed reasons: you turned back, Google
+        reported an error, or its answer was not valid; never your card, payment or account details,
+        and never the purchase number described below);</li>
       <li>in the iPhone app, how long Pro took to appear after a purchase (only a
         range of seconds).</li>
     </ul>
@@ -131,6 +133,16 @@
       account or purchase details. It is never sent to us. It is removed when you are signed in and Pro has
       ended, or when you clear the browser's site data.
     </p>
+    <p>
+      If you buy Pro on the web without signing in, your browser makes a random purchase number and
+      keeps it in its own storage. Our billing provider, RevenueCat, records the purchase under that
+      number, and the browser asks RevenueCat about it to switch Pro on. The number says nothing
+      about who you are, and our server does not receive it while you are signed out. When you sign
+      in, the browser sends the number to our server, which stores it with your account identifier
+      so that Pro follows your account to your other devices. Until you sign in, Pro lives in that
+      browser only: clearing the browser's site data removes the number, and we can then restore
+      Pro only by hand, from your receipt.
+    </p>
 
     <h2>Google Sign-In and plan sync</h2>
     <p>
@@ -155,7 +167,9 @@
       is processed by <strong>Stripe</strong>
       (<a href="https://stripe.com/privacy" rel="noopener">Stripe privacy policy</a>) through a
       checkout page hosted by RevenueCat. <strong>We never see or store your card details</strong>
-      in either case.
+      in either case. If you buy on the web without signing in, the checkout page asks for an email
+      address for your receipt. It is held by RevenueCat and Stripe, not by our server, and we use
+      it only to find your purchase if you ask us for help.
     </p>
     <p>
       For Android purchases, our server verifies the purchase with Google Play and keeps our own
@@ -166,7 +180,9 @@
       RevenueCat
       (<a href="https://www.revenuecat.com/privacy" rel="noopener">RevenueCat privacy policy</a>).
       We also query RevenueCat with a namespaced version of your Google account identifier to
-      check web or older purchases, so Pro access follows you to your other devices. For point
+      check web or older purchases, so Pro access follows you to your other devices. For a web
+      purchase made before signing in, we query it with the purchase number your browser sent us
+      (see above). For point
       packs bought on Android, a one-way hash of your account identifier is passed to Google Play
       to tie the purchase to your account. None of this is used for advertising.
     </p>
@@ -280,6 +296,7 @@
       <li><strong>Synced designs</strong> (private cloud storage): kept until you delete them or delete your account.</li>
       <li><strong>Forum profile, posts and images</strong>: kept until you delete them or your account.</li>
       <li><strong>Points and purchase records</strong>: kept as financial records after deletion, with your account identifier replaced by a one-way hash (see above).</li>
+      <li><strong>Pro bought on the web</strong>: the purchase stays linked to your Google account after deletion, so that signing in again brings it back. For a purchase made before signing in, that link is the purchase number stored with your account identifier on our server. Ask us if you want it removed as well.</li>
       <li><strong>Anonymous usage events</strong>: deleted automatically after 13 months. They are not linked to your account, so they cannot be deleted per person.</li>
       <li><strong>Server logs</strong>: we keep only short-lived error logs from our hosting provider, Cloudflare. We have turned off its per-request logging, so request IP addresses and locations are not recorded in them. Their retention is set by Cloudflare.</li>
     </ul>

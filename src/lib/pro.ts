@@ -6,13 +6,14 @@
 import { Capacitor } from '@capacitor/core';
 import { useProStore } from '../store/proStore';
 import { APP_VERSION, playStoreUrl } from './appInfo';
-import { getCloudProEntitlement, linkApplePurchases, linkPlayPurchases, verifyApplePurchase, verifyPlayPurchase } from './cloudSync';
+import { getCloudProEntitlement, linkApplePurchases, linkPlayPurchases, linkWebPurchase, verifyApplePurchase, verifyPlayPurchase, WebPurchaseTakenError } from './cloudSync';
 import {
   APPLE_PRO_PLANS, AppStoreBilling, isOwnedPro, ownedAppleProTransactions,
   type AppStoreProduct, type AppStoreTransaction,
 } from './appStoreBilling';
 import { isIosApp } from './platform';
 import { trackProCheckout } from './events';
+import { ensureWebPurchaseId, isWebPurchaseId, noteWebPurchase, readWebPurchase, webPurchaseId } from './webPurchase';
 import {
   PlayBilling,
   PLAY_PRO_PLANS,
@@ -269,6 +270,19 @@ export interface ProProvider {
   identify(appUserID: string, email: string | null, displayName: string | null): Promise<boolean>;
   /** Return to a fresh anonymous RevenueCat customer on account sign-out. */
   disconnect(): Promise<boolean>;
+  /** Web only: what the last identify() found out about the purchase this
+   *  browser made before sign-in. Read once, then null. */
+  takeAccountNews?(): ProAccountNews | null;
+}
+
+/** Web "pay first": said to the buyer once, right after they sign in. */
+export interface ProAccountNews {
+  /** The browser's own purchase is now tied to the signed-in account. */
+  saved: boolean;
+  /** That account already owned Pro before: they may have paid twice. */
+  paidTwice: boolean;
+  /** The purchase is tied to a different account than the one signed in. */
+  otherAccount: boolean;
 }
 
 /** RevenueCat public SDK key (Android). Safe to embed — this is the client-
@@ -995,9 +1009,11 @@ class DirectPlayProvider implements ProProvider {
   }
 }
 
-/** The only customer id a web purchase may be made for: `google:<sub>`, the id
- * Android and the sync Worker use too. Anything else (the anonymous catalogue
- * id below, an empty string) must never reach the purchase SDK. */
+/** The customer id a SIGNED-IN web purchase is made for: `google:<sub>`, the id
+ * Android and the sync Worker use too. Signed out, the only id that may buy is
+ * this browser's own `web:<32 hex>` purchase id (webPurchase.ts). Anything else
+ * (the anonymous catalogue id below, an empty string) must never reach the
+ * purchase SDK. */
 export function isGoogleCustomerId(appUserID: string | null | undefined): appUserID is string {
   return typeof appUserID === 'string' && /^google:.+/.test(appUserID);
 }
@@ -1097,21 +1113,76 @@ export async function loadSignedOutWebPlans(
   return webPlansFromCatalogue(offerings, productsByID);
 }
 
-/** Desktop RevenueCat Web Billing provider. It uses the same stable
- * `google:<subject>` customer ID as Android and the sync Worker, so a single
- * entitlement follows the signed-in customer across platforms. */
+/** Whether RevenueCat's customer record (the body of GET /v1/subscribers/<id>)
+ * holds Pro right now. The rule the purchase SDK applies to the same record: a
+ * one-time purchase never ends, a subscription ends at its expiry. */
+export function subscriberHasPro(body: any, nowMs?: number): boolean {
+  const entitlement = body?.subscriber?.entitlements?.[ENTITLEMENT_ID];
+  if (!entitlement || typeof entitlement !== 'object') return false;
+  if (entitlement.expires_date == null) return true;
+  const end = Date.parse(entitlement.expires_date);
+  const now = nowMs ?? (typeof body.request_date_ms === 'number' ? body.request_date_ms : Date.now());
+  return Number.isFinite(end) && end > now;
+}
+
+/** Ask RevenueCat whether a browser's own purchase id owns Pro, with one plain
+ * public GET (the read the purchase SDK makes for its customer). Rejects when
+ * the answer could not be read: "unknown" is never "no". The id travels in
+ * the address of this one request to RevenueCat and nowhere else. */
+export async function loadWebPurchasePro(
+  id: string,
+  fetchImpl: typeof fetch = (...args) => fetch(...args),
+  timeoutMs = 8000,
+): Promise<boolean> {
+  if (!isWebPurchaseId(id)) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const response = await fetchImpl(`${RC_API}/v1/subscribers/${encodeURIComponent(id)}`, {
+      headers: { Authorization: `Bearer ${REVENUECAT_WEB_KEY}`, 'X-Platform': 'web' },
+      signal: controller.signal,
+    });
+    if (!response.ok) throw new Error(`Purchase check failed (${response.status}).`);
+    return subscriberHasPro(await response.json());
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** How long a "this browser's purchase owns Pro" answer is reused. Within a
+ * visit a yes only turns into a no by a refund. A no is never reused, so a
+ * payment shows on the very next look. */
+const OWN_PRO_FRESH_MS = 5 * 60_000;
+
+/** Desktop RevenueCat Web Billing provider.
+ *
+ * Signed in, it uses the same stable `google:<subject>` customer ID as Android
+ * and the sync Worker, so a single entitlement follows the customer across
+ * platforms.
+ *
+ * Signed out ("pay first, sign in after"), the browser buys with its own
+ * `web:<32 hex>` purchase id (webPurchase.ts) and has Pro for as long as
+ * RevenueCat says that id owns it. The purchase is never moved: when the buyer
+ * signs in, the sync Worker is told which account the id belongs to, and the
+ * browser keeps its id and its Pro whatever the Worker answers. */
 export class WebRevenueCatProvider implements ProProvider {
   private purchases: import('@revenuecat/purchases-js').Purchases | null = null;
+  /** The signed-in account's customer id (`google:<sub>`), or null signed out. */
   private appUserID: string | null = null;
   private email: string | null = null;
+  /** When this browser's own purchase was last seen to own Pro. */
+  private ownSeen: { id: string; at: number } | null = null;
+  private news: ProAccountNews | null = null;
+  private linkFailTold = false;
 
-  private async sdk(appUserID = this.appUserID) {
+  private async sdk(appUserID: string | null = this.appUserID) {
     if (!isWebBillingConfigured()) {
       throw new Error('Desktop billing is not configured yet.');
     }
-    // Signed in means a `google:<sub>` id. The anonymous catalogue id (or any
-    // other string) never reaches the purchase SDK.
-    if (!isGoogleCustomerId(appUserID)) {
+    // Two kinds of customer may reach the purchase SDK: a signed-in
+    // `google:<sub>`, or this browser's own `web:` purchase id. The anonymous
+    // catalogue id (or any other string) never does.
+    if (!isGoogleCustomerId(appUserID) && !isWebPurchaseId(appUserID)) {
       throw new Error('Sign in with Google before buying Pro.');
     }
     if (!this.purchases) {
@@ -1128,13 +1199,52 @@ export class WebRevenueCatProvider implements ProProvider {
 
   async init(): Promise<void> {}
 
-  async isEntitled(): Promise<boolean> {
-    if (!this.appUserID) return false;
+  /** The payment for this browser's own purchase id is known to have gone
+   * through. Counted as a sale once, however it was found out. */
+  private ownPaid(id: string): void {
+    this.ownSeen = { id, at: Date.now() };
+    if (readWebPurchase()?.paidAt) return;
+    noteWebPurchase({ paidAt: Date.now() });
+    trackProCheckout('paid');
+  }
+
+  /** Pro from the purchase this browser made before sign-in. False when it
+   * never started one. Rejects when RevenueCat could not be asked. */
+  private async ownPro(): Promise<boolean> {
+    if (!isWebBillingConfigured()) return false;
+    const id = webPurchaseId();
+    if (!id) return false;
+    const seen = this.ownSeen;
+    if (seen && seen.id === id && Date.now() - seen.at < OWN_PRO_FRESH_MS) return true;
+    const pro = await loadWebPurchasePro(id);
+    // A payment this page never saw finish (tab closed on the last step, or
+    // the SDK stopped waiting) is found here, on the next look.
+    if (pro) this.ownPaid(id);
+    else this.ownSeen = null;
+    return pro;
+  }
+
+  /** Pro from the signed-in account: Web Billing for `google:<sub>`, or what
+   * the sync Worker knows (Play, App Store, a claimed browser purchase). */
+  private accountPro(): Promise<boolean> {
     return resolveWebEntitlement(async () => {
       if (!isWebBillingConfigured()) return false;
       const customerInfo = await (await this.sdk()).getCustomerInfo();
       return hasProEntitlement(customerInfo);
     });
+  }
+
+  async isEntitled(): Promise<boolean> {
+    if (!this.appUserID) return this.ownPro();
+    // Signed in: the account's Pro, or this browser's own purchase. Both are
+    // asked. One failing must not hide the other's yes, and a question that
+    // got no answer is "unknown" (a throw), never "no".
+    const [account, own] = await Promise.allSettled([this.accountPro(), this.ownPro()]);
+    if (account.status === 'fulfilled' && account.value) return true;
+    if (own.status === 'fulfilled' && own.value) return true;
+    if (account.status === 'rejected') throw account.reason;
+    if (own.status === 'rejected') throw own.reason;
+    return false;
   }
 
   async getPrice(): Promise<string | null> {
@@ -1162,7 +1272,26 @@ export class WebRevenueCatProvider implements ProProvider {
       window.open(playStoreUrl('pro-wall'), '_blank', 'noopener');
       return false;
     }
-    const purchases = await this.sdk();
+    // Signed in, the account buys. Signed out, this browser buys with its own
+    // purchase id, which is saved BEFORE the card form opens: whatever happens
+    // to this page afterwards, the id that was charged is here on the next visit.
+    const guest = !this.appUserID;
+    const kept = guest ? webPurchaseId() : null;
+    const buyer = this.appUserID ?? kept ?? ensureWebPurchaseId();
+    if (!buyer) throw new Error('Sign in with Google before buying Pro.');
+    // An id from an earlier visit may own Pro already (a payment this browser
+    // never saw finish). Never open a second checkout for it, and never sell
+    // while that cannot be asked.
+    if (kept) {
+      let owned: boolean;
+      try {
+        owned = await this.ownPro();
+      } catch {
+        throw new Error('Could not check your earlier payment. Check your connection and try again.');
+      }
+      if (owned) return true;
+    }
+    const purchases = await this.sdk(buyer);
     const offerings = await withTimeout(
       purchases.getOfferings(),
       10000,
@@ -1179,7 +1308,13 @@ export class WebRevenueCatProvider implements ProProvider {
     try {
       result = await purchases.purchase({
         rcPackage: pkg,
+        // Signed out there is no email to pass: the card form asks for one,
+        // and the receipt goes there.
         customerEmail: this.email ?? undefined,
+        // Signed out, the app's own "keep Pro" question follows the payment at
+        // once. RevenueCat's closing page would hold this code back until its
+        // Continue button is pressed, and a tab closed there never runs it.
+        ...(guest ? { skipSuccessPage: true } : {}),
         // The checkout follows the app's language (<html lang>, set by i18n.ts); RevenueCat falls back
         // to defaultLocale for languages it doesn't have. Checked in en/de/es/fr/pt, EXEC 28c/29.
         selectedLocale: document.documentElement.lang || 'en',
@@ -1188,14 +1323,36 @@ export class WebRevenueCatProvider implements ProProvider {
         discountCode: initialWebDiscountCode(),
       });
     } catch (err) {
+      // The SDK can report a failure or a closed sheet although the card was
+      // charged: it stops waiting about ten seconds after the payment step,
+      // and Back on its last pages counts as a cancel. Ask RevenueCat before
+      // believing it.
+      if (await this.paidAnyway(guest, purchases)) return true;
       // purchases-js reports a closed sheet as ErrorCode.UserCancelledError (1).
       const e = err as { errorCode?: unknown; message?: unknown } | null;
       if (e?.errorCode === 1 || /cancel/i.test(String(e?.message ?? ''))) trackProCheckout('cancel');
       throw err;
     }
     const paid = hasProEntitlement(result.customerInfo);
-    if (paid) trackProCheckout('paid');
+    if (paid) {
+      if (guest) this.ownPaid(buyer);
+      else trackProCheckout('paid');
+    }
     return paid;
+  }
+
+  /** After a checkout that ended in an error or a cancel: did the payment go
+   * through all the same? Never throws; "could not ask" is "no" here, and the
+   * next look (isEntitled) asks again. */
+  private async paidAnyway(guest: boolean, purchases: import('@revenuecat/purchases-js').Purchases): Promise<boolean> {
+    try {
+      if (guest) return await this.ownPro();
+      const paid = hasProEntitlement(await purchases.getCustomerInfo());
+      if (paid) trackProCheckout('paid');
+      return paid;
+    } catch {
+      return false;
+    }
   }
 
   async restore(): Promise<boolean> {
@@ -1218,16 +1375,64 @@ export class WebRevenueCatProvider implements ProProvider {
         /* fall through */
       }
     }
+    await this.linkOwnPurchase();
     return this.isEntitled();
+  }
+
+  /** Tell the sync Worker which account this browser's own purchase belongs
+   * to, so Pro follows the account to Android and other browsers. Asked on
+   * every sign-in and start (the Worker answers the same each time). The
+   * browser keeps its id and its Pro whatever the answer is, so nothing here
+   * may throw or take Pro away. */
+  private async linkOwnPurchase(): Promise<void> {
+    const note = readWebPurchase();
+    if (!note) return;
+    try {
+      const { linked, hadPro } = await linkWebPurchase(note.id);
+      // No payment under this id (yet): nothing to say.
+      if (!linked) return;
+      const saved = !note.linked;
+      if (saved) {
+        noteWebPurchase({ linked: true });
+        trackProCheckout('link_ok');
+      }
+      const paidTwice = hadPro && !note.twiceTold;
+      if (saved || paidTwice) this.news = { saved, paidTwice, otherAccount: false };
+    } catch (error) {
+      if (error instanceof WebPurchaseTakenError) {
+        if (!note.otherTold) {
+          noteWebPurchase({ otherTold: true });
+          trackProCheckout('link_other');
+          this.news = { saved: false, paidTwice: false, otherAccount: true };
+        }
+      } else if (!this.linkFailTold) {
+        this.linkFailTold = true;
+        trackProCheckout('link_fail');
+      }
+    }
+  }
+
+  takeAccountNews(): ProAccountNews | null {
+    const news = this.news;
+    this.news = null;
+    // Marked only now, when the buyer is really being told.
+    if (news?.paidTwice) {
+      noteWebPurchase({ twiceTold: true });
+      trackProCheckout('double_pro');
+    }
+    return news;
   }
 
   async disconnect(): Promise<boolean> {
     // A Google-linked entitlement belongs to the account being disconnected.
     this.appUserID = null;
     this.email = null;
+    this.news = null;
     // Retain the SDK instance so a later account can switch with changeUser(),
     // but signed-out code can no longer query or buy as the previous customer.
-    return false;
+    // The purchase this browser made itself stays with the browser, as a Play
+    // purchase stays with the phone.
+    return this.ownPro().catch(() => false);
   }
 }
 

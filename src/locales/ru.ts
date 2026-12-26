@@ -1406,4 +1406,14 @@ export const RU: Record<string, string> = {
   'Chairs snap to tables and furniture snaps to walls; hold Alt while dragging to place freely': 'Стулья притягиваются к столам, а мебель к стенам; удерживайте Alt при перетаскивании, чтобы ставить свободно',
   'Chairs snap to tables and furniture snaps to walls; keep dragging to pull it free': 'Стулья притягиваются к столам, а мебель к стенам; тяните дальше, чтобы отцепить',
   'Exploded view': 'Разнесённый вид',
+  // Pay first, sign in after (web, 27 Dec 2026).
+  'Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.': 'Оплатите картой, аккаунт не нужен. Войдите позже, чтобы использовать Pro на Android и в других браузерах.',
+  'Already have Pro? Sign in': 'Уже есть Pro? Войдите',
+  'Save Pro to your Google account': 'Сохраните Pro в аккаунте Google',
+  'Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.': 'Pro активирован в этом браузере. Войдите через Google, чтобы сохранить его при очистке данных браузера и использовать на Android и в других браузерах.',
+  'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro сохранён только в этом браузере. Войдите через Google, чтобы не потерять его.',
+  'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro сохранён в вашем аккаунте Google. Войдите на Android или в другом браузере, чтобы использовать его там.',
+  'This Google account already had Pro': 'У этого аккаунта Google уже был Pro',
+  'It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.': 'Pro был у него ещё до этой оплаты. Если вы по ошибке заплатили дважды, напишите на {email} в течение 48 часов, и мы вернём второй платёж.',
+  'Pro in this browser belongs to another Google account. It stays active here.': 'Pro в этом браузере принадлежит другому аккаунту Google. Здесь он остаётся активным.',
 };
