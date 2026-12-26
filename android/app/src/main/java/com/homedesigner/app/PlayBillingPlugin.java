@@ -53,7 +53,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
     private int unanswered = 0;
     /** Attempts in a row that failed at once, as while the Play Store updates itself. */
     private int failedFast = 0;
-    private static final int CONNECT_TRIES = 3;
+    private static final int CONNECT_TRIES = 4;
     /** 1.23.19: Play normally connects well within this. After it, the attempt is
      * replaced once, and after that second one everybody waiting is told. */
     private static final long CONNECT_LIMIT_MS = 8_000L;
@@ -149,6 +149,14 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         if (connecting) return;
         unanswered = 0;
         failedFast = 0;
+        // None of ours is under way, so this client is stuck: the library leaves it
+        // so when Android refuses the binding with an exception.
+        if (billingClient != null && !sheetIsOpen()
+            && billingClient.getConnectionState() == BillingClient.ConnectionState.CONNECTING) {
+            BillingClient stuck = billingClient;
+            billingClient = newClient();
+            end(stuck);
+        }
         connect();
     }
 
@@ -207,8 +215,8 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         if (stale != null) end(stale);
     }
 
-    /** Tell everybody who waited for this attempt, or try again after 1 s and
-     * then 2 s when it failed at once. A replaced client or an
+    /** Tell everybody who waited for this attempt, or try again after 1,
+     * 2 and 4 s when it failed at once. A replaced client or an
      * attempt that is over has no say in the one that runs now. */
     private void connectionEnded(BillingClient client, int attempt, BillingResult result) {
         List<ConnectionWaiter> waiters;
@@ -217,7 +225,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             if (mayConnectLater(result.getResponseCode()) && ++failedFast < CONNECT_TRIES) {
                 // Another number, so that this attempt's time limit is over too.
                 final int pause = ++connectAttempt;
-                main.postDelayed(() -> connectAgain(pause), 1_000L * failedFast);
+                main.postDelayed(() -> connectAgain(pause), 1_000L << (failedFast - 1));
                 return;
             }
             connecting = false;

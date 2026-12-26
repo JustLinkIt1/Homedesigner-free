@@ -923,7 +923,7 @@ const reset = (isPro) => {
       && reconnectBody.indexOf('pendingPurchaseCall != null') < reconnectBody.indexOf('newClient()'));
     check('plugin 1.23.13: reconnect() swaps in a fresh client (unless one is connecting), ends the old one, and connects',
       /if \(!connecting\) \{\s*stale = billingClient;\s*billingClient = newClient\(\);\s*\}/.test(reconnectBody)
-      && reconnectBody.includes('stale.endConnection();')
+      && reconnectBody.includes('end(stale);') && plugin.includes('stale.endConnection();')
       && /withReady\(\(\) -> call\.resolve\(new JSObject\(\)\.put\("ready", true\)\),\s*result -> reject\(call, "Store connection", result\)\);/.test(reconnectBody));
     check('plugin 1.23.13: the client field is volatile and load() uses the same builder',
       plugin.includes('private volatile BillingClient billingClient;') && /public void load\(\) \{\s*billingClient = newClient\(\);\s*\}/.test(plugin));
@@ -931,7 +931,8 @@ const reset = (isPro) => {
     check('plugin 1.23.13: the TypeScript plugin interface has reconnect()', ts.includes('reconnect(): Promise<{ ready: boolean }>;'));
 
     const purchaseBody = plugin.slice(plugin.indexOf('public void purchase(PluginCall call)'), plugin.indexOf('private void queryAndLaunch('));
-    check('plugin 1.23.11: auto service reconnection is on', /\.enableAutoServiceReconnection\(\)\s*\.build\(\)/.test(plugin));
+    // It makes isReady() always true, so nothing would wait for the connection (PlayBillingConnectionTest.java).
+    check('plugin 1.23.19: auto service reconnection is off', !plugin.includes('.enableAutoServiceReconnection()'));
     check('plugin 1.23.11: details are cached for 30 min, by type and product', plugin.includes('DETAILS_MAX_AGE_MS = 30L * 60L * 1000L')
       && plugin.includes('return billingType(productType) + ":" + productId;') && plugin.includes('cacheDetails(key, products.get(0));'));
     check('plugin 1.23.11: purchase launches with cached details and looks up only without them',

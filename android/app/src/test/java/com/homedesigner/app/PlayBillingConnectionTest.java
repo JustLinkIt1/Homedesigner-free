@@ -351,17 +351,34 @@ public class PlayBillingConnectionTest {
         assertEquals("ok", a.result);
     }
 
-    /** No billing on this phone: said so, once, after three attempts. */
+    /** Refused with an exception until everybody was told: the next lookup still works. */
+    @Test
+    public void aClientLeftHalfConnectedIsNotKept() {
+        phone.refuse = 4;
+        phone.refuseByException = true;
+        Call a = product("a");
+        await(10_000, a);
+        assertEquals("-1", a.result);
+        assertEquals(4, phone.refused);
+        Call b = product("b");
+        awaitBinds(1);
+        answer(0);
+        await(5_000, b);
+        say("after four exceptions: " + a + " | next " + b);
+        assertEquals("ok", b.result);
+    }
+
+    /** No billing on this phone: said so, once, after four attempts. */
     @Test
     public void aPhoneWithoutBillingIsToldSo() {
         phone.refuse = 99;
         Call a = product("a"), b = product("b");
-        await(8_000, a, b);
+        await(10_000, a, b);
         say("no billing: " + a + " | " + b + " | refused " + phone.refused);
         assertEquals("3 3", results(a, b));
-        assertEquals(3, phone.refused);
+        assertEquals(4, phone.refused);
         pump(9_000);
-        assertEquals(3, phone.refused);
+        assertEquals(4, phone.refused);
     }
 
     /** What the Pro screen does: three plans at once, where Play takes 6 s to connect. */
