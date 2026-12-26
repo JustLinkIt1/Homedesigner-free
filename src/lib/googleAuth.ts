@@ -127,6 +127,11 @@ export function finishStrandedGooglePopup(): boolean {
   const error = answer.get('error');
   if (error) noteNoAccount(error === 'access_denied' ? 'turned_back' : 'google_error');
   else if (answer.has('id_token') && !finished) noteNoAccount('not_valid');
+  // An answer we turned down is done with: off the address bar, and not judged
+  // again when the visitor comes back to this page. Popups are the provider's.
+  if (!finished && (error || answer.has('id_token')) && answer.get('state') !== 'popup') {
+    history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+  }
   return finished;
 }
 
