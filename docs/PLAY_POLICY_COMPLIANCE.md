@@ -50,7 +50,7 @@ answers are in the Data safety notes for 1.22.43):
 3. **Play purchases** verified server-side (token, order id, product stored);
    RevenueCat is queried with `google:<sub>`; Stripe is used for web points.
 4. **AI features**: Cloudflare Workers AI, Anthropic, ElevenLabs, fal.ai.
-5. **Anonymous usage events** (random install id, nineteen fixed events, install
+5. **Anonymous usage events** (random install id, twenty fixed events, install
    referrer source), kept 13 months. This is app-interaction and device-id data.
    The 7th event, `export` (1.22.47), carries only the format (png/pdf/dxf/ifc).
    The 8th, `pro_checkout` (1.22.47), carries only the checkout stage
@@ -74,6 +74,10 @@ answers are in the Data safety notes for 1.22.43):
    history type, EXEC cycle 130).
    `import_edits` (26 Dec 2026) is web only: `own|sample:0|1|10|50`, how many
    changes were made to the first imported plan. The apps never send it.
+   `import_step` (Android, 1.23.18) says how far an import got: the import and
+   file windows opened, no file chosen, the kind of file (six fixed words),
+   preview, walls found, Trace tapped, closed, or one fixed failure reason. App
+   interactions, already declared. Never the file, its name, size or content.
    The 12th, `ai_chat_opened` (1.22.69), carries only where the plan-chat panel
    was opened from (`toast` or `card`); never the request text or the plan.
    The 13th, `ai_points` (1.22.73), carries only `short|packs_open|pack_tap` and

@@ -169,7 +169,7 @@ try {
   check('main.tsx starts it', /^initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
   const privacy = readFileSync('public/privacy.html', 'utf8');
   const names = [...readFileSync('src/lib/events.ts', 'utf8').match(/export type HdEventName =([^;]+);/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1]);
-  check('the privacy page has the right number of events', privacy.includes('nineteen fixed events') && new Set([...names, 'pro_shown_after_purchase']).size === 19, String(names.length));
+  check('the privacy page has the right number of events', privacy.includes('twenty fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 20, String(names.length));
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
