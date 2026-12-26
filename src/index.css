@@ -7810,6 +7810,8 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   line-height: 1.45;
 }
 .keep-line b { color: var(--text); }
+.keep-line small { display: block; margin-top: 4px; font-size: 12.5px; color: var(--text-3); }
+.saved-badge.not-kept { color: var(--text-2); }
 .keep-line.is-foot {
   flex: none;
   margin: 0;
@@ -7851,5 +7853,4 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 @media (max-width: 767px) { .keep-bar-more { display: none; } }
 .keep-note { display: block; margin: -4px 0 10px; }
 .hs-cont-head .keep-note { margin: 2px 0 0; }
-.keep-note b, .hs-cont-head .keep-note b { display: inline; font-size: inherit; font-weight: 760; color: var(--text-2); }
 .keep-note.is-locked { color: var(--pro-text); }

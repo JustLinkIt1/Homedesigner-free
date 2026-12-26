@@ -9,6 +9,7 @@ import {
   Grid3x3,
   Box,
   Check,
+  Clock,
   Download,
   Ruler,
   Building2,
@@ -47,6 +48,9 @@ import { free3DLimited } from './Free3DClock';
 import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
+import { useOpenPlanHeld } from './KeepPlanBar';
+import { keepDate } from '../lib/keepPlan';
+import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import FloorSwitcher from './FloorSwitcher';
 import { notePathStep } from '../lib/path';
 
@@ -65,12 +69,17 @@ function SavedBadge({ tick }: { tick: number }) {
     const t = setTimeout(() => setSaving(false), 600);
     return () => clearTimeout(t);
   }, [tick]);
-  const label = saving ? tr('Saving…') : tr('Saved');
+  // An imported plan that is not kept yet (lib/keepPlan.ts): "Saved" would promise too much.
+  const held = useOpenPlanHeld();
+  const label = saving ? tr('Saving…') : held ? tr(KEEP_PLAN_WORDS.notKept) : tr('Saved');
+  const tip = !held ? undefined : held.state === 'free'
+    ? `${tr(KEEP_PLAN_WORDS.freeUntil).replace('{date}', keepDate(held.until))}. ${tr(KEEP_PLAN_WORDS.thenLocked)}`
+    : tr(KEEP_PLAN_WORDS.ended).replace('{date}', keepDate(held.until));
   return (
     // The label collapses to icon-only on phones (see .saved-badge in
     // index.css), so it has to stay reachable as an accessible name.
-    <span className={`saved-badge ${saving ? 'saving' : ''}`} role="status" aria-label={label}>
-      {saving ? <span className="spin" style={{ width: 12, height: 12 }} /> : <Check className="icon" style={{ width: 13, height: 13 }} />}
+    <span className={`saved-badge ${saving ? 'saving' : ''}${held ? ' not-kept' : ''}`} role="status" aria-label={label} data-tip={tip}>
+      {saving ? <span className="spin" style={{ width: 12, height: 12 }} /> : held ? <Clock className="icon" style={{ width: 13, height: 13 }} /> : <Check className="icon" style={{ width: 13, height: 13 }} />}
       <span className="saved-badge-text">{label}</span>
     </span>
   );

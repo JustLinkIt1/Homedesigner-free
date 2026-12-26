@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { drawingNeedsPro, mayOpenProject } from '../lib/keepPlan';
+import { drawingNeedsPro, mayOpenProject, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -89,6 +89,11 @@ export default function ProjectsScreen({
   // Bundled samples don't count: only the user's own projects do.
   const ownCount = list.length ? projects.countOwnProjects() : 0;
   const projectsGated = ownCount >= 1 && !isPro;
+  // A drawing of your own: the same, except that a locked imported plan leaves
+  // room for one (lib/keepPlan.ts). Asked again as the account becomes known.
+  useHeldPlans((s) => s.held);
+  useHeldState(null);
+  const drawingGated = projectsGated && drawingNeedsPro();
   const [tab, setTabState] = useState<HomeTabId>(initialTab);
   const [detail, setDetail] = useState<ShowcaseHome | null>(null);
   const [article, setArticle] = useState<{ item: FeedItem; lang: string } | null>(null);
@@ -255,7 +260,7 @@ export default function ProjectsScreen({
       title: t('Start with a room'),
       sub: t('A 5 × 5 m room, ready to furnish'),
       icon: <Square className="icon" />,
-      paid: true,
+      paid: drawingGated,
       onClick: () => newProject(() => addStarterRoom()),
     },
     {
@@ -263,7 +268,7 @@ export default function ProjectsScreen({
       title: t('Start from scratch'),
       sub: t('Draw walls and rooms yourself'),
       icon: <PenTool className="icon" />,
-      paid: true,
+      paid: drawingGated,
       onClick: () => newProject(),
     },
     {
@@ -271,7 +276,7 @@ export default function ProjectsScreen({
       title: t('Import a 2D plan'),
       sub: t('PDF / image / DXF'),
       icon: <Ruler className="icon" />,
-      paid: true,
+      paid: projectsGated,
       onClick: () => {
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
@@ -390,7 +395,7 @@ export default function ProjectsScreen({
           <ProjectsTab
             list={list}
             ways={ways}
-            gated={projectsGated}
+            gated={drawingGated}
             isPro={isPro}
             onOpen={openProject}
             onNew={() => newProject()}
@@ -464,7 +469,7 @@ export default function ProjectsScreen({
                 <span className="hs-cap tpl-sub">{w.sub}</span>
               </span>
               <ChevronRight className="icon hs-way-go" />
-              {projectsGated && w.paid && <ProTag />}
+              {w.paid && <ProTag />}
             </button>
           ))}
           <button className="hs-btn is-quiet" onClick={() => setStartOpen(false)}>{t('Cancel')}</button>

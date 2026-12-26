@@ -17,7 +17,8 @@ import { trackEvent, trackProBuyTap, trackProWallDelete, trackProWallLater, trac
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
-import { keepPlanWall } from '../lib/keepPlanWords';
+import { heldState, keepDate, keepPlanOn, useHeldPlans, useHeldState, type HeldState } from '../lib/keepPlan';
+import { KEEP_PLAN_WORDS, keepPlanWall } from '../lib/keepPlanWords';
 import Modal from './Modal';
 import { free3DLimited } from './Free3DClock';
 
@@ -106,7 +107,7 @@ export function resolveUpsellCopy(feature: ProFeature | null, trigger: ProTrigge
   if (!featureCopy) return null;
   // About one imported plan (lib/keepPlan.ts): the feature's own copy would say something else, so in English at worst.
   const keepCopy = keepPlanWall(trigger);
-  if (keepCopy) return { icon: featureCopy.icon, ...keepCopy };
+  if (keepCopy) return { icon: featureCopy.icon, title: keepCopy.title, blurb: keepCopy.blurb };
   return { icon: featureCopy.icon, title: triggerCopy?.title ?? featureCopy.title, blurb: triggerCopy?.blurb ?? featureCopy.blurb };
 }
 
@@ -133,8 +134,8 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
 const FREE_LINE = 'Import, 2D and 3D walk-through stay free. Pro adds:';
 /** The same line on the web, where 3D is free for three minutes (lib/free3d.ts). */
 const FREE_LINE_WEB = 'Import and 2D planning stay free. Pro adds:';
-/** On the import wall, which has just stopped an import, and where keeping an imported plan
- * is what Pro is for (keepPlan): no word about import being free. */
+/** On the import wall, which has just stopped an import, and on the website while keeping
+ * an imported plan needs Pro (lib/keepPlan.ts): no word about import being free. */
 const FREE_LINE_IMPORT = '2D planning stays free. Pro adds:';
 const UNLIMITED_3D = { icon: Box, label: 'Unlimited 3D view and walk-through' };
 /** Headline and blurb when that time is up. */
@@ -143,6 +144,20 @@ const TIME_UP_COPY = {
   title: 'Keep going in 3D',
   blurb: 'Your 3 free minutes in 3D are up. Your plan is saved, and 2D stays free.',
 };
+
+/** The wall's words while keeping an imported plan needs Pro (lib/keepPlan.ts, website, off by
+ * default), or null: the usual ones. `held`: the open project, on the import wall the only one.
+ * `lockedUntil`: when the locked plan's days ended, if there is just one such plan. */
+function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldState | null, lockedUntil: number | null): { title?: string; blurb: string; until?: number } | null {
+  if (!keepPlanOn()) return null;
+  if (trigger === 'projects:new') return { blurb: KEEP_PLAN_WORDS.newProject };
+  if (trigger === 'keepPlan:locked') return lockedUntil === null ? { blurb: KEEP_PLAN_WORDS.lockedNoDate } : { blurb: KEEP_PLAN_WORDS.lockedText, until: lockedUntil };
+  if (!held) return null;
+  if (timeUp) return { blurb: held.state === 'free' ? KEEP_PLAN_WORDS.timeUp : KEEP_PLAN_WORDS.timeUpEnded, until: held.until };
+  if (trigger === 'projects:import') return held.state === 'free' ? { title: KEEP_PLAN_WORDS.importAnotherTitle, blurb: KEEP_PLAN_WORDS.importAnother, until: held.until } : null;
+  const wall = keepPlanWall(trigger);
+  return wall ? { blurb: wall.blurb, until: held.until } : null;
+}
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
@@ -315,8 +330,21 @@ export default function ProUpsellModal() {
   const shown = (en: string) => lang === 'en' || t(en) !== en;
   const limited3D = free3DLimited();
   const timeUp = limited3D && trigger === '3d_exit';
-  const copy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
-  const freeLine = trigger === 'projects:import' || keepPlanWall(trigger) ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
+  // An imported plan that is not kept yet (lib/keepPlan.ts): other words, with its date.
+  const held = useHeldState(trigger === 'projects:import' ? projects.soleOwnProjectId() : projects.getActiveId());
+  const locked = Object.values(useHeldPlans((s) => s.held)).map((p) => heldState(p)).filter((h) => h?.state === 'locked');
+  const keepNow = keepCopyFor(trigger, timeUp, held, locked.length === 1 ? locked[0]!.until : null);
+  // As Pro arrives the plan is kept at once: the sheet keeps its words while it closes.
+  const keepLast = useRef(keepNow);
+  if (open) keepLast.current = keepNow;
+  const keepCopy = open ? keepNow : keepLast.current;
+  const baseCopy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
+  const copy = baseCopy && keepCopy
+    ? { ...baseCopy, title: keepCopy.title ?? baseCopy.title, blurb: t(keepCopy.blurb).replace('{date}', keepCopy.until ? keepDate(keepCopy.until) : '') }
+    : baseCopy;
+  const keepWall = keepPlanWall(trigger);
+  const freeLine = keepWall || (keepCopy && trigger !== 'projects:new') ? KEEP_PLAN_WORDS.freeLine
+    : trigger === 'projects:import' || keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
   const Icon = copy?.icon;
   const buyLabel = needsAccount
     ? t('Sign in with Google')
@@ -404,7 +432,7 @@ export default function ProUpsellModal() {
             </>
           )}
         </div>
-        <p className="pro-benefits-title pro-free-line">{shown(freeLine) ? t(freeLine) : t('Everything in Pro')}</p>
+        <p className="pro-benefits-title pro-free-line">{shown(freeLine) || freeLine === KEEP_PLAN_WORDS.freeLine ? t(freeLine) : t('Everything in Pro')}</p>
         <ul className="pro-benefits">
           {benefits.map((b) => {
             const BenefitIcon = b.icon;
@@ -541,7 +569,7 @@ export default function ProUpsellModal() {
               closeUpsell();
             }}
           >
-            {t('Maybe later')}
+            {keepWall ? t(keepWall.close) : t('Maybe later')}
           </button>
 
         </div>

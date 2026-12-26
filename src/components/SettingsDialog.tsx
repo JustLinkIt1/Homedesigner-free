@@ -15,6 +15,8 @@ import { openCommunityForum } from '../lib/communityAccess';
 import Modal from './Modal';
 import { OPTIN_TEXT, WORDING_VERSION } from '../lib/emailConsent';
 import { useEmailConsentStore } from '../store/emailConsentStore';
+import { keepPlanOn } from '../lib/keepPlan';
+import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import { accountsAvailable } from '../lib/platform';
 
 const THEME_OPTIONS: { id: ThemePref; label: string; icon: typeof Sun }[] = [
@@ -139,7 +141,7 @@ export default function SettingsDialog({
                   <button
                     className="btn icon-btn"
                     onClick={() => {
-                      if (!window.confirm(t('Delete your account? Your cloud plans, community posts and images, avatar and AI points are deleted and cannot be recovered. Plans saved on this device stay on this device. A Pro purchase made on Google Play stays with your Google Play account. Pro bought on the web stays linked to your Google account: deleting does not refund or cancel it, and signing in again with the same Google account brings it back. You will be signed out.'))) return;
+                      if (!window.confirm(t('Delete your account? Your cloud plans, community posts and images, avatar and AI points are deleted and cannot be recovered. Plans saved on this device stay on this device. A Pro purchase made on Google Play stays with your Google Play account. Pro bought on the web stays linked to your Google account: deleting does not refund or cancel it, and signing in again with the same Google account brings it back. You will be signed out.').replace(KEEP_PLAN_WORDS.deleteOld, (old) => (keepPlanOn() ? t(KEEP_PLAN_WORDS.deleteNew) : old)))) return;
                       void deleteAccount();
                     }}
                     disabled={authBusy}

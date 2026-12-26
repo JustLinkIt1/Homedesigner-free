@@ -427,7 +427,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                 </p>
               </div>
               {keepNeedsPro && (
-                <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)}</p>
+                <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)} <small>{t(KEEP_PLAN_WORDS.importOwn)}</small></p>
               )}
               {isEmptyDesign(useDesign.getState()) && (
                 <button className="btn" style={{ width: '100%', marginTop: 12 }} onClick={() => void trySample()}>
@@ -635,7 +635,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
         {/* Again right above the button that imports, outside the part that scrolls. */}
         {keepNeedsPro && !sampleShown && (stage === 'raster' || stage === 'dxf') && (
-          <p className="keep-line is-foot"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importAgain)}</p>
+          <p className="keep-line is-foot"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)}</p>
         )}
 
         {/* import-foot: below 600 px the actions go full width and Cancel becomes a text link (index.css). */}

@@ -3,6 +3,8 @@ import { ChevronRight, Copy, Crown, FolderOpen, LayoutGrid, Lightbulb, Pencil, P
 import { useI18n } from '../../lib/i18n';
 import type { ProjectMeta } from '../../lib/projects';
 import { pathOf } from '../../lib/path';
+import { keepPlanOn, useHeldPlans } from '../../lib/keepPlan';
+import { KEEP_PLAN_WORDS } from '../../lib/keepPlanWords';
 import ProTag from '../ProTag';
 import { HeldProTag, KeepPlanNote } from '../KeepPlanBar';
 import { PathLine } from './Path';
@@ -14,7 +16,7 @@ export interface StartWay {
   title: string;
   sub: string;
   icon: ReactNode;
-  /** Opens the Pro wall once the free project is used: shows the PRO tag. */
+  /** Opens the Pro wall now: shows the PRO tag. */
   paid: boolean;
   recommended?: boolean;
   onClick: () => void;
@@ -29,7 +31,7 @@ export default function ProjectsTab({
 }: {
   list: ProjectMeta[];
   ways: StartWay[];
-  /** A second project of your own needs Pro. */
+  /** Drawing another project of your own needs Pro. */
   gated: boolean;
   isPro: boolean;
   onOpen: (id: string) => void;
@@ -45,6 +47,7 @@ export default function ProjectsTab({
   const t = useI18n();
   const [renaming, setRenaming] = useState<string | null>(null);
   const empty = list.length === 0;
+  const anyHeld = useHeldPlans((s) => list.some((p) => p.id in s.held)); // lib/keepPlan.ts
 
   const wayButtons = (
     <div className={empty ? 'hs-ways' : 'hs-ways is-grid'}>
@@ -57,7 +60,7 @@ export default function ProjectsTab({
             <span className="hs-cap tpl-sub">{w.sub}</span>
           </span>
           <ChevronRight className="icon hs-way-go" />
-          {gated && w.paid && <ProTag />}
+          {w.paid && <ProTag />}
         </button>
       ))}
       <button className="hs-way is-link" onClick={onTemplates}>
@@ -75,7 +78,7 @@ export default function ProjectsTab({
     <div className="hs-page hs-projects">
       <div className="hs-proj-top">
         <p className="hs-lead">
-          {empty ? t('No project yet. Pick one way to start; you can change everything later.') : t('Your homes, saved on this device.')}
+          {empty ? t('No project yet. Pick one way to start; you can change everything later.') : anyHeld ? t(KEEP_PLAN_WORDS.yourHomes) : t('Your homes, saved on this device.')}
         </p>
         <button className="hs-btn is-primary is-sm ps-hero-new" onClick={onNew}>
           <Plus className="icon" /> {t('New project')}
@@ -153,7 +156,7 @@ export default function ProjectsTab({
             <h2>{t('Start a new project')}</h2>
             {gated && <span className="hs-chip is-pro"><Crown className="icon" />Pro</span>}
           </div>
-          {gated && <p className="hs-small hs-newnote">{t('Free keeps one project. Delete it to start a new one, or get Pro for more.')}</p>}
+          {gated && <p className="hs-small hs-newnote">{keepPlanOn() ? t(KEEP_PLAN_WORDS.oneProject) : t('Free keeps one project. Delete it to start a new one, or get Pro for more.')}</p>}
           {wayButtons}
         </>
       )}
