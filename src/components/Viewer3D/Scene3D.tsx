@@ -1244,8 +1244,10 @@ export default function Scene3D({ onEditSelection, onRender }: {
   const draftRef = useRef<Point[]>([]);
   const setDraft = (d: Point[]) => {
     draftRef.current = d;
+    drawBridge.drafting3D = d.length > 0;
     setDraftState(d);
   };
+  useEffect(() => () => { drawBridge.drafting3D = false; }, []);
   const sunTime = useDesign((s) => s.sunTime);
 
   // Time-of-day sun rig (drives sky + key light + fill so window light and

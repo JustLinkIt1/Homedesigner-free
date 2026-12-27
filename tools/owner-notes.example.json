@@ -1,0 +1,13 @@
+{
+  "updated": "2026-12-27",
+  "watch": [
+    { "date": "2026-12-27", "level": "info", "text": "One line about something the owner should keep an eye on and no report shows. Level is info or warn." }
+  ],
+  "publisherTest": {
+    "name": "The publisher's name",
+    "portal": "https://example.com/the-publishers-portal",
+    "status": "Where the test stands, in one sentence.",
+    "resultsExpected": "2027-01-02",
+    "targets": { "day1": 0.4, "minutesMedian": 12 }
+  }
+}

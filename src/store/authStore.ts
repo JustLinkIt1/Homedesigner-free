@@ -11,6 +11,8 @@ import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { useProStore } from './proStore';
 import { startProjectSync, syncProjects, deleteCloudAccount } from '../lib/cloudSync';
+import { keepPlanOn } from '../lib/keepPlanOn';
+import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import { forgetEmailConsentAccount, setEmailConsentAccount, startEmailOptinCheck } from './emailConsentStore';
 
 const ACCOUNT_CACHE_KEY = 'homedesigner.google-account.v1';
@@ -219,7 +221,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     ]);
     try {
       if (cleanup?.every((result) => result.status === 'fulfilled')) {
-        toast.success(t('Signed out. Designs remain saved on this device.'));
+        toast.success(keepPlanOn() ? t(KEEP_PLAN_WORDS.signedOut) : t('Signed out. Designs remain saved on this device.'));
       } else {
         toast.info(t('Signed out on this device. Online account cleanup will retry next time.'));
       }
@@ -255,7 +257,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       ]),
       new Promise<null>((resolve) => setTimeout(() => resolve(null), 8000)),
     ]);
-    toast.success(t('Account deleted. Plans saved on this device are still here.'));
+    toast.success(keepPlanOn() ? t(KEEP_PLAN_WORDS.accountDeleted) : t('Account deleted. Plans saved on this device are still here.'));
     set({ busy: false });
     return true;
   },

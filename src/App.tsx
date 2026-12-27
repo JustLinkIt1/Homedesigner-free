@@ -15,6 +15,7 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
+import KeepPlanBar, { KeepPlanLocked } from './components/KeepPlanBar';
 import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
 import { nudgeWatermarkedExport } from './lib/watermarkNudge';
@@ -47,6 +48,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
+import { drawingNeedsPro, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -192,6 +194,13 @@ export default function App() {
   const [glRetry, setGlRetry] = useState(0);
   // Projects home first — the editor opens a specific project.
   const [screen, setScreen] = useState<'projects' | 'editor'>('projects');
+  // Every way into the editor: an imported plan from an earlier visit needs Pro
+  // (lib/keepPlan.ts). Asked again once we know whether the account has it.
+  const notPro = useSurelyNotPro();
+  useEffect(() => {
+    const id = projects.getActiveId();
+    if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');
+  }, [screen, notPro]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- glRetry is the probe trigger
   const webglOk = useMemo(() => isWebGLAvailable(), [glRetry]);
   const drawing = useDraw((s) => s.active);
@@ -348,6 +357,8 @@ export default function App() {
         toast.error(translate('This plan link has expired or was removed.'));
         return;
       }
+      await proKnown(); // a locked plan is never written over
+      if (cancelled) return;
       const { blueprint, exterior, roof, units: planUnits } = result.plan;
       const pro = useProStore.getState().isPro;
       const design = useDesign.getState();
@@ -360,17 +371,20 @@ export default function App() {
       const empty = starter && projects.emptyOwnProjectId(design);
       // Only a clearly identified active project may be replaced. Do not
       // overwrite samples, underlays, or another project selected mid-prompt.
-      if (starter && !pro && projects.nextProjectNeedsPro() && !empty &&
+      if (starter && !pro && drawingNeedsPro() && !empty &&
           (!active || projects.soleOwnProjectId() !== active)) {
         requirePro('projects', 'projects:new');
         return;
       }
       const hasWork = starter ? !empty : !projects.isEmptyDesign(design);
-      if ((starter && !projects.nextProjectNeedsPro()) || projects.listProjects().length === 0 || !active) {
+      if ((starter && !drawingNeedsPro()) || projects.listProjects().length === 0 || !active) {
         projects.createProject(blueprint.title);
       } else if (hasWork) {
-        if (pro) {
+        if (pro || (visitIsOver(active) && !drawingNeedsPro())) {
           projects.createProject(blueprint.title);
+        } else if (visitIsOver(active)) {
+          requirePro('projects', 'projects:new'); // a locked plan is never written over
+          return;
         } else {
           // A free account has one project. Never overwrite it without asking.
           const ok = await confirmDialog(
@@ -656,6 +670,7 @@ export default function App() {
             replayTour();
           }}
         />
+        {!showImport && !aiPlanOpen && <KeepPlanLocked />}
         <ProUpsellModal />
         <UpdateBanner />
         <EmailOptinCard />
@@ -697,6 +712,7 @@ export default function App() {
         onAiPlan={() => setAiPlanOpen(true)}
         onHome={goHome}
       />
+      {!walkMode && !photoMode && !showImport && <KeepPlanBar />}
       <div className="body">
         {!walkMode && (
           <CatalogSidebar

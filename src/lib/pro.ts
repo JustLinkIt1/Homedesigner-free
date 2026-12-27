@@ -38,6 +38,9 @@ export type ProTrigger =
   | 'cleanExport:saved' | 'cleanExport:render'
   /** AI plan dialog, balance below one plan: the "Pro includes N AI plans" card (1.22.86). */
   | 'aiPlans:short'
+  /** An imported plan that is not saved without Pro (lib/keepPlan.ts, website, off by default): after 10
+   * changes, once it is on the canvas, from the line in the editor, or opened after that visit. */
+  | 'keepPlan:edits' | 'keepPlan:shown' | 'keepPlan:bar' | 'keepPlan:locked'
   /** First exit from 3D (lib/exit3dWall.ts): opened with no feature, so the generic Pro pitch. */
   | '3d_exit'
   /** The Pro button of a home screen news article (1.22.95): opened with no feature, so the
@@ -289,6 +292,12 @@ export interface ProProvider {
    *  if it turns up; `firstSeen` is false for a payment this browser knew of
    *  already. Does nothing when there is no reason to look again. */
   watchOwnPurchase?(found: (firstSeen: boolean) => void): void;
+  /** Web only: this browser started a checkout without an account, and the last
+   *  time RevenueCat was asked about it there was no answer: it may be paid. */
+  ownPurchaseUnknown?(): boolean;
+  /** Web only: a card form was opened here without an account a short while ago,
+   *  and no payment has been booked for it (yet). */
+  ownPurchasePending?(): boolean;
 }
 
 /** Web "pay first": said to the buyer once, right after they sign in. */
@@ -1480,6 +1489,15 @@ export class WebRevenueCatProvider implements ProProvider {
     }
   }
 
+  ownPurchaseUnknown(): boolean {
+    return this.ownUnanswered;
+  }
+
+  ownPurchasePending(): boolean {
+    const note = readWebPurchase();
+    return !!note && !note.paidAt && note.openedAt !== undefined && Date.now() - note.openedAt < RECENT_CHECKOUT_MS;
+  }
+
   /** App start, once the session is known, with Pro still off: this browser
    * holds a purchase id, and the one look at start may simply have come too
    * early. It did when RevenueCat gave no answer at all, and when a card form
@@ -1494,8 +1512,7 @@ export class WebRevenueCatProvider implements ProProvider {
     if (!isWebBillingConfigured()) return;
     const note = readWebPurchase();
     if (!note) return;
-    const justOpened = !note.paidAt && note.openedAt !== undefined && Date.now() - note.openedAt < RECENT_CHECKOUT_MS;
-    if (!this.ownUnanswered && !justOpened) return;
+    if (!this.ownUnanswered && !this.ownPurchasePending()) return;
     const knew = !!note.paidAt;
     this.watchForLatePayment(true, note.id, null, () => found(!knew));
   }

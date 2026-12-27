@@ -9,6 +9,7 @@ import {
   Grid3x3,
   Box,
   Check,
+  Clock,
   Download,
   Ruler,
   Building2,
@@ -47,6 +48,10 @@ import { free3DLimited } from './Free3DClock';
 import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
+import { useOpenPlanHeld } from './KeepPlanBar';
+import { heldSince, isLockedFile, lockedCopyOf, noteOpenedFile, openKeepWall, visitIsOver } from '../lib/keepPlan';
+import { createProject, getActiveId } from '../lib/projects';
+import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import FloorSwitcher from './FloorSwitcher';
 import { notePathStep } from '../lib/path';
 
@@ -65,12 +70,15 @@ function SavedBadge({ tick }: { tick: number }) {
     const t = setTimeout(() => setSaving(false), 600);
     return () => clearTimeout(t);
   }, [tick]);
-  const label = saving ? tr('Saving…') : tr('Saved');
+  // An imported plan that is not kept yet (lib/keepPlan.ts): "Saved" would promise too much.
+  const held = useOpenPlanHeld();
+  const label = saving ? tr('Saving…') : held ? tr(KEEP_PLAN_WORDS.notKept) : tr('Saved');
+  const tip = held ? tr(KEEP_PLAN_WORDS.thenLocked) : undefined;
   return (
     // The label collapses to icon-only on phones (see .saved-badge in
     // index.css), so it has to stay reachable as an accessible name.
-    <span className={`saved-badge ${saving ? 'saving' : ''}`} role="status" aria-label={label}>
-      {saving ? <span className="spin" style={{ width: 12, height: 12 }} /> : <Check className="icon" style={{ width: 13, height: 13 }} />}
+    <span className={`saved-badge ${saving ? 'saving' : ''}${held ? ' not-kept' : ''}`} role="status" aria-label={label} data-tip={tip}>
+      {saving ? <span className="spin" style={{ width: 12, height: 12 }} /> : held ? <Clock className="icon" style={{ width: 13, height: 13 }} /> : <Check className="icon" style={{ width: 13, height: 13 }} />}
       <span className="saved-badge-text">{label}</span>
     </span>
   );
@@ -150,6 +158,7 @@ export default function Toolbar({
 
   const saveToFile = async () => {
     try {
+      const since = heldSince(getActiveId());
       const filename = await exportProject({
         walls: s.walls,
         rooms: s.rooms,
@@ -160,11 +169,11 @@ export default function Toolbar({
         floors: s.floors,
         floorGeom: s.floorGeom,
         activeFloorId: s.activeFloorId,
-      });
+      }, since);
       // Say where it went: "downloaded" alone left people hunting for it.
       // Android hands the file to the share sheet, so there the user chose.
       if (filename && !isNative()) {
-        toast.success(`${t('Saved to your Downloads folder')}: ${filename}. ${t('Open it again from ⋮ → Open project file.')}`);
+        toast.success(`${t('Saved to your Downloads folder')}: ${filename}. ${t('Open it again from ⋮ → Open project file.')}${since === undefined ? '' : ` ${t(KEEP_PLAN_WORDS.fileNote)}`}`);
       } else if (filename) {
         toast.success(t('Project file saved'));
       }
@@ -176,8 +185,20 @@ export default function Toolbar({
   const openFromFile = async () => {
     try {
       const snap = await openProjectFile();
-      if (snap) {
+      if (snap && isLockedFile(snap.heldSince)) {
+        // An imported plan from an earlier visit: beside the open project, not over it.
+        onHome();
+        if (!lockedCopyOf(snap.heldSince)) {
+          createProject(snap.projectName || 'Imported home');
+          s.loadSnapshot(snap);
+          noteOpenedFile(snap.heldSince);
+        }
+        openKeepWall('keepPlan:locked');
+      } else if (snap) {
+        // Opened before we knew about Pro, and locked: it is never written over.
+        if (visitIsOver(getActiveId())) createProject(snap.projectName || 'Imported home');
         s.loadSnapshot(snap);
+        noteOpenedFile(snap.heldSince);
         toast.success(t('Project opened'));
       }
     } catch {

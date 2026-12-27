@@ -1,4 +1,6 @@
 import { Component, type ReactNode } from 'react';
+import { keepPlanOn } from '../lib/keepPlanOn';
+import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import { APP_NAME, APP_VERSION, SUPPORT_EMAIL } from '../lib/appInfo';
 
 interface State {
@@ -80,7 +82,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode }, St
         <div className="crash-card">
           <h1>Something went wrong</h1>
           <p>
-            {APP_NAME} hit an unexpected error. Your design is autosaved on this device — reload
+            {APP_NAME} hit an unexpected error. {keepPlanOn() ? KEEP_PLAN_WORDS.crash : 'Your design is autosaved on this device'} — reload
             to pick up where you left off.
           </p>
           <pre className="crash-detail">{this.state.error.message}</pre>

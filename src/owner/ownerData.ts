@@ -13,6 +13,11 @@ export const PLATFORM_LABEL: Record<Platform, string> = { android: 'Android', we
 
 export interface DayCounts { date: string; android: number; web: number; ios: number; googleAds?: number }
 
+/** How far a group of devices got, each device counted once per step. */
+export interface FunnelCounts { first_opens: number; editor: number; saw_3d: number; pro_screen: number; buy_tap: number; checkout: number; paid: number }
+/** The buying steps of every device active in the period. link_* and double_pro are the website's "pay first, sign in after". */
+export interface BuyingCounts { pro_screen: number; buy_tap: number; buy_error: number; checkout: number; paid: number; link_ok: number; link_fail: number; double_pro: number }
+
 export interface Telemetry {
   window: { from: string; to: string; last7From: string };
   dailyActive: DayCounts[];
@@ -22,17 +27,37 @@ export interface Telemetry {
     proWallShown: Record<string, number>;
     deleteChoice: { shown: number; tap: number; confirm: number };
     imports: { ok: number; fail: number };
+    // Newer than the page's first version: a worker that is one release behind leaves them out.
+    newUsers?: Record<Platform, FunnelCounts>;
+    buying?: Record<Platform, BuyingCounts>;
+    billingErrors?: Record<string, number>;
+    refusedEvents?: Record<string, number> | null;
   };
 }
 
+export type Cell = string | number | null;
+export type VisitorRow = Record<string, Cell>;
+/** Website visitors (workers/design-sync/src/visitor-report.ts): small tables by key, counts only. */
+export interface Visitors {
+  window: { from: string; to: string; days: number };
+  collectedSince: string;
+  tables: Record<string, VisitorRow[]>;
+  days: Array<{ date: string; page_views: number; arrivals: number; to_app: number }>;
+}
+
 /** A snapshot source either carries its data or says why it could not be read. */
-type Source<T> = (T & { error?: undefined }) | { error: string } | null | undefined;
+export type Source<T> = (T & { error?: undefined }) | { error: string } | null | undefined;
 
 export interface StripeDay { date: string; currency: string; gross: number; refunded: number; fees: number; net: number; charges: number }
 export interface PlayDay {
   date: string; newDevices?: number; lostDevices?: number; activeDevices?: number;
+  /** Google fills the per-user columns; its "device uninstalls" column is always 0. */
+  newUsers?: number; lostUsers?: number;
   listingVisitors?: number; listingAcquisitions?: number; listingConversion?: number | null;
+  /** Average of the ratings given that day, and the app's overall rating. */
+  ratingDay?: number; ratingAll?: number;
 }
+export interface PlayData { days: PlayDay[]; sales?: { days: PlaySaleDay[]; purchasesByCountry?: Record<string, number> }; notes?: string[] }
 export interface PlaySaleDay { date: string; currency: string; purchases: number; refunds: number; charged: number }
 export interface AppleDay { date: string; downloads: number; purchases: number; refunds: number }
 export interface AppleProceeds { date: string; currency: string; amount: number }
@@ -40,20 +65,102 @@ export interface AppleProceeds { date: string; currency: string; amount: number 
  *  worker's forbidden-key check (no key may contain "install") lets it through. */
 export interface AdsDay { date: string; cost: number; clicks: number; impressions: number; conversions: number }
 
+/** Google Search Console: position = average place in the results (1 is the top). */
+export interface SearchTotals { clicks: number; impressions: number; position: number | null }
+export interface SearchDay extends SearchTotals { date: string; aiClicks: number; aiImpressions: number }
+export interface SearchData {
+  site?: string;
+  /** The newest day Google has finished counting; the 28 days end here. */
+  finalDay: string;
+  days: SearchDay[];
+  freshDays?: Array<{ date: string; clicks: number; impressions: number }>;
+  total: SearchTotals; before: SearchTotals; ai: SearchTotals; aiBefore: SearchTotals;
+  queries: Array<SearchTotals & { query: string }>;
+  pages: Array<SearchTotals & { page: string }>;
+  chances: Array<SearchTotals & { page: string }>;
+  countries: Array<SearchTotals & { country: string }>;
+}
+
+/** Google Play's Android vitals. Rates are fractions (0.0047 = 0.47%), user-perceived; 7 and 28 are Google's user-weighted averages. */
+export interface VitalsDay { date: string; anr?: number | null; anr7?: number | null; anr28?: number | null; crash?: number | null; crash7?: number | null; crash28?: number | null; users?: number }
+export interface VitalsApp {
+  package?: string;
+  days: VitalsDay[];
+  versions?: Array<{ version: string; date?: string; anr?: number | null; crash?: number | null; users?: number }>;
+  notes?: string[];
+}
+export interface VitalsLimits { anr: number; crash: number }
+export interface VitalsData { unit?: string; limits?: VitalsLimits; apps?: { homedesigner?: Source<VitalsApp>; battlecrew?: Source<VitalsApp> } }
+
+/** Battle Crew's own statistics, cut down to totals by the PC tool. "players" are devices, by their first day (UTC). */
+export interface BcTestDay {
+  date: string; players: number; day1Cohort: number; day1Returned: number;
+  /** False while the day after this one is still running: the return is not complete yet. */
+  day1Final: boolean;
+  minutesAvg?: number | null; finished1?: number; finished2?: number; adsAvg?: number | null; br?: number; us?: number;
+}
+/** The row "other" is everybody the game's report does not name: it has players only. */
+export interface BcCountry { country: string; players: number; day1Cohort?: number; day1Returned?: number; minutesAvg?: number | null }
+export interface BcTest {
+  since: string; players: number; testPhonesLeftOut?: number; neverStartedABattle?: number;
+  /** Players whose next day is over, and how many of them came back on it. */
+  day1: { cohort: number; returned: number };
+  minutesMedian?: number | null; minutesAvg?: number | null; sessionsAvgFirstDay?: number | null;
+  sawAdFirstDay?: number; sawAd?: number; adsShown?: number; adsRewarded?: number; wonABattle?: number;
+  levels: Array<{ level: number; started: number; finished: number }>;
+  days: BcTestDay[];
+  countries: BcCountry[];
+  active: Array<{ date: string; active: number; minutesAvg?: number | null; adsAvg?: number | null }>;
+}
+export interface BcGame {
+  readAt: string; today: string; unit?: string;
+  test: BcTest;
+  all?: { players90d: number; new7d: number; activeToday: number; active7d: number };
+  firstVersions?: Array<{ version: string; players: number; day1Cohort: number; day1Returned: number }>;
+  modes7d?: { bridgeRuns: number; scrambleFlights: number };
+  purchases?: { times: number; players: number; players7d: number };
+}
+export interface BattleCrewData { game?: Source<BcGame>; play?: Source<PlayData> }
+
+/** A few lines the team keeps for the owner on the PC, and the publisher test's name and targets. */
+export interface OwnerNote { date?: string; level?: string; text: string }
+export interface PublisherTest { name?: string; portal?: string; status?: string; resultsExpected?: string; targets?: { day1?: number; minutesMedian?: number } }
+export interface OwnerNotes { updated?: string; watch?: OwnerNote[]; publisherTest?: PublisherTest }
+
 export interface Snapshot {
   generatedAt?: string;
   days?: number;
+  /** How often the PC uploads; the page warns when a snapshot is much older. */
+  expectedEveryHours?: number;
   stripe?: Source<{ days: StripeDay[]; chargesByCardCountry?: Record<string, number> }>;
-  play?: Source<{ days: PlayDay[]; sales?: { days: PlaySaleDay[]; purchasesByCountry?: Record<string, number> }; notes?: string[] }>;
+  play?: Source<PlayData>;
   apple?: Source<{ days: AppleDay[]; proceeds: AppleProceeds[]; notes?: string[] }>;
   ads?: Source<{ currency: string; days: AdsDay[]; campaigns?: Array<{ name: string; cost: number; conversions: number }> }>;
+  search?: Source<SearchData>;
+  vitals?: Source<VitalsData>;
+  battlecrew?: Source<BattleCrewData>;
+  notes?: Source<OwnerNotes>;
 }
 
 export interface Dashboard {
   generatedAt: string;
   telemetry: Telemetry;
+  /** Missing from a worker that is one release behind. */
+  visitors?: Visitors | { error: string };
   snapshot: { asOf: string; data: Snapshot | null } | null;
 }
+
+export type TabId = 'today' | 'visitors' | 'usage' | 'sales' | 'search' | 'health' | 'battlecrew';
+export const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
+  { id: 'today', label: 'Today' },
+  { id: 'visitors', label: 'Visitors' },
+  { id: 'usage', label: 'App usage' },
+  { id: 'sales', label: 'Sales & ads' },
+  { id: 'search', label: 'Search' },
+  { id: 'health', label: 'App health' },
+  { id: 'battlecrew', label: 'Battle Crew' },
+];
+export const VISITOR_PERIODS: readonly number[] = [1, 7, 28];
 
 export type LoadResult =
   | { kind: 'ok'; dashboard: Dashboard }
@@ -65,8 +172,21 @@ export function isDashboardAvailable(): boolean {
   return /^https:\/\//.test(BASE);
 }
 
-/** Loads the dashboard. Every refusal from the worker is a 404 by design. */
-export async function loadDashboard(): Promise<LoadResult> {
+/** Local development only: /app/?owner&demo shows a dashboard body saved as owner-demo.json.local in the project folder, without signing in. */
+export function isDemo(): boolean {
+  return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
+}
+
+/** Loads the dashboard. `days` is the period of the website-visitor tables. Every refusal from the worker is a 404 by design. */
+export async function loadDashboard(days?: number): Promise<LoadResult> {
+  if (isDemo()) {
+    try {
+      const res = await fetch('/owner-demo.json.local', { cache: 'no-store' });
+      return res.ok ? { kind: 'ok', dashboard: (await res.json()) as Dashboard } : { kind: 'error', message: 'No owner-demo.json.local in the project folder.' };
+    } catch {
+      return { kind: 'error', message: 'owner-demo.json.local could not be read.' };
+    }
+  }
   let token: string;
   try {
     token = await getGoogleIdToken();
@@ -76,7 +196,7 @@ export async function loadDashboard(): Promise<LoadResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${BASE}/v1/owner/dashboard`, {
+    const res = await fetch(`${BASE}/v1/owner/dashboard${days ? `?days=${Math.round(days)}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
       cache: 'no-store',
@@ -95,6 +215,79 @@ export async function loadDashboard(): Promise<LoadResult> {
 
 // ---- Pure helpers (tests/owner-page.mjs) -----------------------------------
 
+/** Three-letter country codes (Google Search Console writes them) to the two-letter ones the browser can name.
+ * Generated from Windows' own region list, plus Kosovo as Google writes it. */
+const ISO3_TO_2 =
+  'ABW:AW,AFG:AF,AGO:AO,AIA:AI,ALA:AX,ALB:AL,AND:AD,ARE:AE,ARG:AR,ARM:AM,ASM:AS,ATG:AG,AUS:AU,AUT:AT,AZE:AZ,BDI:BI,BEL:BE,BEN:BJ,BES:BQ,BFA:BF,BGD:BD,' +
+  'BGR:BG,BHR:BH,BHS:BS,BIH:BA,BLM:BL,BLR:BY,BLZ:BZ,BMU:BM,BOL:BO,BRA:BR,BRB:BB,BRN:BN,BTN:BT,BWA:BW,CAF:CF,CAN:CA,CCK:CC,CHE:CH,CHL:CL,CHN:CN,CIV:CI,' +
+  'CMR:CM,COD:CD,COG:CG,COK:CK,COL:CO,COM:KM,CPV:CV,CRI:CR,CUB:CU,CUW:CW,CXR:CX,CYM:KY,CYP:CY,CZE:CZ,DEU:DE,DJI:DJ,DMA:DM,DNK:DK,DOM:DO,DZA:DZ,ECU:EC,' +
+  'EGY:EG,ERI:ER,ESP:ES,EST:EE,ETH:ET,FIN:FI,FJI:FJ,FLK:FK,FRA:FR,FRO:FO,FSM:FM,GAB:GA,GBR:GB,GEO:GE,GGY:GG,GHA:GH,GIB:GI,GIN:GN,GLP:GP,GMB:GM,GNB:GW,' +
+  'GNQ:GQ,GRC:GR,GRD:GD,GRL:GL,GTM:GT,GUF:GF,GUM:GU,GUY:GY,HKG:HK,HND:HN,HRV:HR,HTI:HT,HUN:HU,IDN:ID,IMN:IM,IND:IN,IOT:IO,IRL:IE,IRN:IR,IRQ:IQ,ISL:IS,' +
+  'ISR:IL,ITA:IT,JAM:JM,JEY:JE,JOR:JO,JPN:JP,KAZ:KZ,KEN:KE,KGZ:KG,KHM:KH,KIR:KI,KNA:KN,KOR:KR,KWT:KW,LAO:LA,LBN:LB,LBR:LR,LBY:LY,LCA:LC,LIE:LI,LKA:LK,' +
+  'LSO:LS,LTU:LT,LUX:LU,LVA:LV,MAC:MO,MAF:MF,MAR:MA,MCO:MC,MDA:MD,MDG:MG,MDV:MV,MEX:MX,MHL:MH,MKD:MK,MLI:ML,MLT:MT,MMR:MM,MNE:ME,MNG:MN,MNP:MP,MOZ:MZ,' +
+  'MRT:MR,MSR:MS,MTQ:MQ,MUS:MU,MWI:MW,MYS:MY,MYT:YT,NAM:NA,NCL:NC,NER:NE,NFK:NF,NGA:NG,NIC:NI,NIU:NU,NLD:NL,NOR:NO,NPL:NP,NRU:NR,NZL:NZ,OMN:OM,PAK:PK,' +
+  'PAN:PA,PCN:PN,PER:PE,PHL:PH,PLW:PW,PNG:PG,POL:PL,PRI:PR,PRK:KP,PRT:PT,PRY:PY,PSE:PS,PYF:PF,QAT:QA,REU:RE,ROU:RO,RUS:RU,RWA:RW,SAU:SA,SDN:SD,SEN:SN,' +
+  'SGP:SG,SHN:SH,SJM:SJ,SLB:SB,SLE:SL,SLV:SV,SMR:SM,SOM:SO,SPM:PM,SRB:RS,SSD:SS,STP:ST,SUR:SR,SVK:SK,SVN:SI,SWE:SE,SWZ:SZ,SXM:SX,SYC:SC,SYR:SY,TCA:TC,' +
+  'TCD:TD,TGO:TG,THA:TH,TJK:TJ,TKL:TK,TKM:TM,TLS:TL,TON:TO,TTO:TT,TUN:TN,TUR:TR,TUV:TV,TWN:TW,TZA:TZ,UGA:UG,UKR:UA,UMI:UM,URY:UY,USA:US,UZB:UZ,VAT:VA,' +
+  'VCT:VC,VEN:VE,VGB:VG,VIR:VI,VNM:VN,VUT:VU,WLF:WF,WSM:WS,XKK:XK,XKS:XK,YEM:YE,ZAF:ZA,ZMB:ZM,ZWE:ZW';
+let iso3: Map<string, string> | null = null;
+/** "IND" or "in" as "IN"; null for anything that is not a country code we know. */
+export function regionCode(code: string | null | undefined): string | null {
+  const text = (code ?? '').trim().toUpperCase();
+  if (/^[A-Z]{2}$/.test(text)) return text;
+  if (!/^[A-Z]{3}$/.test(text)) return null;
+  iso3 ??= new Map(ISO3_TO_2.split(',').map((pair) => pair.split(':') as [string, string]));
+  return iso3.get(text) ?? null;
+}
+
+/** What the app's buying-error names mean (src/lib/events.ts, and the server's list for the iPhone names). The Play ones
+ * follow Google's BillingResponseCode; the App Store ones only spell out the app's own fixed names. */
+const BILLING_KEYS: Record<string, string> = {
+  '-3': 'Google Play took too long', '-2': 'Not supported on that phone', '-1': 'Lost the link to Google Play',
+  0: 'Google Play reported no error, yet buying failed', 2: 'Google Play could not be reached', 3: 'Buying is not possible on that phone',
+  4: 'The item is not for sale there', 5: 'A set-up mistake on our side', 6: 'An error inside Google Play', 7: 'Already owned',
+  8: 'Google Play says the item is not owned', 12: 'No network',
+  in_progress: 'Another purchase was already running', no_product: 'The store returned no product', no_offer: 'The product had no offer to buy',
+  no_purchase: 'The store said OK but returned no purchase', timeout: 'The payment sheet never answered', store_timeout: 'The store did not answer in time',
+  other: 'Another error',
+  apple_network: 'App Store: no network', apple_unavailable: 'App Store: not available', apple_not_found: 'App Store: product not found',
+  apple_not_entitled: 'App Store: not entitled', apple_not_allowed: 'App Store: purchases are not allowed on that device',
+  apple_unverified: 'App Store: the purchase could not be verified', apple_system: 'App Store: a system error', apple_store: 'App Store: an error in the store',
+  apple_rejected: 'App Store: rejected', apple_unknown: 'App Store: an unknown error',
+};
+const BILLING_REASONS: Record<string, string> = {
+  blocked: 'the Play Store is blocked', api_v3: "Play's billing is too old", store_old: 'the Play Store is too old', signed_out: 'no Google account in the Play Store',
+  country: 'not offered in that country', no_service: 'the Play Store is missing or switched off', busy: 'the Play Store was still connecting',
+  empty: 'Play gave no reason', other: 'another reason',
+};
+const BILLING_STEPS: Record<string, string> = {
+  connect: 'while connecting to the store', query: 'while looking up the product', launch: 'while opening the payment sheet',
+};
+/** "12:query:t3" as "No network, while looking up the product, after 3 tries". A name this page does not know comes back unchanged. */
+export function billingErrorText(detail: string): string {
+  const parts = detail.split(':');
+  const last = parts[parts.length - 1];
+  const tries = parts.length > 1 && /^t[1-3]$/.test(last) ? Number(last.slice(1)) : 0;
+  if (tries) parts.pop();
+  const key = parts.shift() ?? '';
+  if (!Object.prototype.hasOwnProperty.call(BILLING_KEYS, key)) return detail;
+  let text = BILLING_KEYS[key];
+  let reason = false;
+  let step = false;
+  for (const part of parts) {
+    if (key === '3' && !reason && !step && Object.prototype.hasOwnProperty.call(BILLING_REASONS, part)) {
+      text += `: ${BILLING_REASONS[part]}`;
+      reason = true;
+    } else if (!step && Object.prototype.hasOwnProperty.call(BILLING_STEPS, part)) {
+      text += `, ${BILLING_STEPS[part]}`;
+      step = true;
+    } else {
+      return detail;
+    }
+  }
+  return tries ? `${text}, after ${tries} ${tries === 1 ? 'try' : 'tries'}` : text;
+}
+
 /** The source's data, or null when it is missing or carries an error. */
 export function sourceData<T>(source: Source<T>): T | null {
   if (!source || typeof source !== 'object' || 'error' in source && source.error) return null;
@@ -109,6 +302,16 @@ export function sourceError(source: Source<unknown>): string | null {
 
 export function total(day: DayCounts): number {
   return day.android + day.web + day.ios;
+}
+
+/** The newest `n` rows of a per-day list, oldest first. */
+export function newestRows<T extends { date: string }>(rows: readonly T[], n: number): T[] {
+  return [...rows].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(-n);
+}
+
+/** A store rating as the page prints it (two decimals), so that a line is judged on the figure the owner reads. */
+export function ratingShown(rating: number): number {
+  return Math.round(rating * 100) / 100;
 }
 
 /** Sum of the last `n` entries (by date order) of a per-day list. */
@@ -201,6 +404,238 @@ export function salesTotals(rows: readonly SalesDay[], fromDate: string): { coun
   return { count, money };
 }
 
+// ---- What needs attention (tests/owner-page.mjs) --------------------------------
+
+/** "12%" of a whole, or a dash when there is no whole. */
+export function pct(part: number, whole: number, digits = 0): string {
+  return whole > 0 ? `${((part / whole) * 100).toFixed(digits)}%` : '–';
+}
+
+/** A fraction as a percentage with two decimals: 0.0047 is "0.47%". */
+export function ratePct(rate: number | null | undefined): string {
+  return rate == null ? '–' : `${(rate * 100).toFixed(2)}%`;
+}
+
+/** Google Play's "bad behaviour" lines (28-day, user-perceived). The snapshot carries them too. */
+export const GOOGLE_LIMITS: VitalsLimits = { anr: 0.0047, crash: 0.0109 };
+/** The team's own line for Battle Crew while its build is frozen for the publisher's test. */
+export const BC_TEAM_LINE = 0.005;
+/** The team's own line for HomeDesigner's Google Play rating. */
+export const RATING_TEAM_LINE = 4.5;
+
+/** Google's installs and uninstalls per day: the per-user columns, which are the ones it fills. */
+export function playInstalls(day: PlayDay): number | undefined {
+  return day.newUsers ?? day.newDevices;
+}
+export function playUninstalls(day: PlayDay): number | undefined {
+  return day.lostUsers ?? day.lostDevices;
+}
+
+/** The newest row of a per-day list in which `pick` has a value. */
+export function latest<T extends { date: string }>(rows: readonly T[] | undefined | null, pick: (row: T) => unknown): T | null {
+  let best: T | null = null;
+  for (const row of rows ?? []) {
+    if (pick(row) == null) continue;
+    if (!best || row.date > best.date) best = row;
+  }
+  return best;
+}
+
+/** The figures Google judges, from the newest day that has them. */
+export function vitalsNow(app: VitalsApp | null): { date: string; anr28: number | null; crash28: number | null; anr7: number | null; crash7: number | null; users: number | null } | null {
+  const anr = latest(app?.days, (d) => d.anr28);
+  const crash = latest(app?.days, (d) => d.crash28);
+  const newest = anr && crash ? (anr.date >= crash.date ? anr : crash) : anr ?? crash;
+  if (!newest) return null;
+  return {
+    date: newest.date, anr28: anr?.anr28 ?? null, crash28: crash?.crash28 ?? null,
+    anr7: anr?.anr7 ?? null, crash7: crash?.crash7 ?? null, users: newest.users ?? null,
+  };
+}
+
+/** How old the PC's upload is. Late = half a period past the next expected run, plus an hour for a slow PC. */
+export function snapshotAge(asOf: string | null | undefined, expectedEveryHours: number | undefined, nowMs: number): { hours: number; every: number; stale: boolean } | null {
+  if (!asOf) return null;
+  const at = new Date(asOf).getTime();
+  if (!Number.isFinite(at)) return null;
+  const every = expectedEveryHours && expectedEveryHours > 0 ? expectedEveryHours : 24;
+  const hours = Math.max(0, (nowMs - at) / 3_600_000);
+  return { hours, every, stale: hours > every * 1.5 + 1 };
+}
+
+/** Installs and uninstalls over the newest `n` days Google has reported, and the devices that have the app at both ends. */
+export function playWeek(days: readonly PlayDay[] | undefined | null, n = 7): { days: number; installs: number; uninstalls: number; activeFirst: number | null; activeLast: number | null } | null {
+  const rows = [...(days ?? [])].filter((d) => playInstalls(d) != null && playUninstalls(d) != null).sort((a, b) => a.date.localeCompare(b.date)).slice(-n);
+  if (!rows.length) return null;
+  return {
+    days: rows.length,
+    installs: rows.reduce((s, d) => s + (playInstalls(d) ?? 0), 0),
+    uninstalls: rows.reduce((s, d) => s + (playUninstalls(d) ?? 0), 0),
+    activeFirst: rows[0].activeDevices ?? null,
+    activeLast: rows[rows.length - 1].activeDevices ?? null,
+  };
+}
+
+export type AttentionLevel = 'bad' | 'warn' | 'info' | 'good';
+export interface AttentionItem { level: AttentionLevel; area: string; text: string; tab: TabId }
+const LEVEL_ORDER: Record<AttentionLevel, number> = { bad: 0, warn: 1, info: 2, good: 3 };
+
+/**
+ * What the owner should look at first, worst first. Every rule is either a
+ * line somebody else drew (Google's vitals limits, the publisher's targets from
+ * the team's notes, the team's own written rules) or a plain fact that speaks
+ * for itself (a payment that did not reach an account, an upload that stopped).
+ */
+export function attentionItems(dashboard: Dashboard, nowMs: number): AttentionItem[] {
+  const out: AttentionItem[] = [];
+  const add = (level: AttentionLevel, area: string, text: string, tab: TabId) => out.push({ level, area, text, tab });
+  const snap = dashboard.snapshot?.data ?? null;
+  const plural = (count: number, one: string, many: string) => `${count} ${count === 1 ? one : many}`;
+
+  const age = snapshotAge(dashboard.snapshot?.asOf, snap?.expectedEveryHours, nowMs);
+  if (!age) add('warn', 'PC upload', 'No upload from the PC yet: sales, search, app health and Battle Crew numbers are missing.', 'today');
+  else if (age.stale) {
+    add('warn', 'PC upload', `The last upload from the PC is ${Math.round(age.hours)} hours old (it should come every ${age.every}). Sales, search, app health and Battle Crew numbers are stale.`, 'today');
+  }
+
+  const vitals = sourceData(snap?.vitals);
+  const bc = sourceData(snap?.battlecrew);
+  const failed = ([
+    ['Stripe', snap?.stripe], ['Google Play', snap?.play], ['Google Ads', snap?.ads], ['Search Console', snap?.search],
+    ['Android vitals', snap?.vitals], ['HomeDesigner vitals', vitals?.apps?.homedesigner], ['Battle Crew vitals', vitals?.apps?.battlecrew],
+    ['Battle Crew', snap?.battlecrew], ["Battle Crew's own numbers", bc?.game], ["Battle Crew's Google Play numbers", bc?.play], ["the team's notes", snap?.notes],
+  ] as Array<[string, Source<unknown>]>).filter(([, source]) => sourceError(source)).map(([name]) => name);
+  if (failed.length) add('warn', 'PC upload', `Could not be read on the PC this time: ${failed.join(', ')}.`, 'today');
+
+  const limits = vitals?.limits ?? GOOGLE_LIMITS;
+  for (const [key, name] of [['homedesigner', 'HomeDesigner'], ['battlecrew', 'Battle Crew']] as const) {
+    const now = vitalsNow(sourceData(vitals?.apps?.[key]));
+    if (!now) continue;
+    const over: string[] = [];
+    if (now.anr28 != null && now.anr28 > limits.anr) over.push(`freezes ${ratePct(now.anr28)} (line ${ratePct(limits.anr)})`);
+    if (now.crash28 != null && now.crash28 > limits.crash) over.push(`crashes ${ratePct(now.crash28)} (line ${ratePct(limits.crash)})`);
+    const overTeam = key === 'battlecrew' && Math.max(now.anr28 ?? 0, now.crash28 ?? 0) > BC_TEAM_LINE;
+    if (over.length) {
+      add('bad', 'App health', `${name} on Android is above Google's line over 28 days: ${over.join(', ')}. Above it, Google can show the app less in the store.`, 'health');
+    } else if (overTeam) {
+      add('warn', 'App health', `${name} on Android: freezes ${ratePct(now.anr28)}, crashes ${ratePct(now.crash28)} over 28 days. Under Google's lines, but above the team's own ${ratePct(BC_TEAM_LINE)} line for the frozen test build.`, 'health');
+    } else if (now.anr28 != null && now.crash28 != null) {
+      add('good', 'App health', `${name} on Android: freezes ${ratePct(now.anr28)}, crashes ${ratePct(now.crash28)} over 28 days, both under Google's lines.`, 'health');
+    }
+  }
+
+  const web = dashboard.telemetry.last7.buying?.web;
+  if (web?.double_pro) {
+    add('bad', 'Website sales', `${plural(web.double_pro, 'account that already had Pro', 'accounts that already had Pro')} paid again on the website in the last 7 days: a refund is probably due.`, 'usage');
+  }
+  // link_fail is the check that ties a purchase made before sign-in to the account. It also fails when the network or
+  // the payment service does not answer, and for a browser that opened the card form without paying: by itself it
+  // does not say that somebody paid. With a payment logged in the same days it is worth a look, otherwise it is a note.
+  if (web?.link_fail) {
+    const who = plural(web.link_fail, 'browser', 'browsers');
+    if (web.paid > 0) {
+      add('warn', 'Website sales', `${who} on the website could not have a purchase tied to the signed-in account in the last 7 days, and ${plural(web.paid, 'browser', 'browsers')} paid in those days. The check is tried again at every start; if a buyer writes in, look in Stripe.`, 'usage');
+    } else {
+      add('info', 'Website sales', `${who} on the website failed the check that ties a purchase to the signed-in account in the last 7 days. No payment was logged in those days, so most likely the check itself did not get through. It is tried again at every start.`, 'usage');
+    }
+  }
+
+  // A sale lost to an error is the most direct loss there is. The level is this page's own rule (no one drew a line):
+  // a warning from three devices that are also a quarter of those who tapped buy, a note below that.
+  for (const p of PLATFORMS) {
+    const row = dashboard.telemetry.last7.buying?.[p];
+    if (!row || p === 'web' || row.buy_error <= 0) continue;
+    const many = row.buy_error >= 3 && row.buy_error * 4 >= row.buy_tap;
+    add(many ? 'warn' : 'info', 'Buying', `${PLATFORM_LABEL[p]}: ${plural(row.buy_error, 'device', 'devices')} hit an error while buying in the last 7 days; ${plural(row.buy_tap, 'device', 'devices')} tapped buy.`, 'usage');
+  }
+
+  const search = sourceData(snap?.search);
+  const lastThree = (search?.days ?? []).slice(-3);
+  if (lastThree.length === 3 && lastThree.every((day) => day.clicks < 10)) {
+    add('warn', 'Search', `Google search clicks were under 10 a day for three days running (${lastThree.map((day) => day.clicks).join(', ')}). The team's rule: read the search numbers at once.`, 'search');
+  }
+
+  const play = sourceData(snap?.play);
+  const rated = latest(play?.days, (d) => d.ratingAll);
+  if (rated?.ratingAll != null && ratingShown(rated.ratingAll) < RATING_TEAM_LINE) {
+    add('warn', 'Google Play', `HomeDesigner's Google Play rating is ${ratingShown(rated.ratingAll).toFixed(2)}; the team's own line is ${RATING_TEAM_LINE}.`, 'sales');
+  }
+  const week = playWeek(play?.days);
+  if (week && week.uninstalls > week.installs) {
+    const base = week.activeFirst != null && week.activeLast != null ? ` Phones with the app: ${week.activeFirst.toLocaleString('en')} to ${week.activeLast.toLocaleString('en')}.` : '';
+    add('warn', 'Google Play', `HomeDesigner on Android: ${week.uninstalls} uninstalls against ${week.installs} installs in the newest ${week.days} days Google has reported.${base}`, 'sales');
+  }
+
+  const refused = dashboard.telemetry.last7.refusedEvents;
+  const unknown = (refused?.name ?? 0) + (refused?.detail ?? 0);
+  if (unknown > 0) {
+    add('info', 'Tracking', `The server refused ${plural(unknown, 'batch', 'batches')} of app events in 7 days because it did not know an event name or detail. A few are normal (old app versions, odd clients); a jump means a new version is ahead of the server and its events are being lost.`, 'usage');
+  }
+
+  const notes = notesOf(snap);
+  const game = sourceData(bc?.game);
+  const targets = notes?.publisherTest?.targets;
+  if (game) {
+    const { cohort, returned } = game.test.day1;
+    if (cohort > 0) {
+      const text = `${pct(returned, cohort, 1)} of new players came back the next day (${returned} of ${cohort})`;
+      if (targets?.day1 != null) add(returned / cohort < targets.day1 ? 'warn' : 'good', 'Battle Crew', `${text}; the publisher's target is ${(targets.day1 * 100).toFixed(0)}%.`, 'battlecrew');
+      else add('info', 'Battle Crew', `${text}.`, 'battlecrew');
+    }
+    const median = game.test.minutesMedian;
+    if (median != null && targets?.minutesMedian != null) {
+      add(median < targets.minutesMedian ? 'warn' : 'good', 'Battle Crew', `Half of the new players play ${median} minutes or less on their first day; the publisher's target is ${targets.minutesMedian}.`, 'battlecrew');
+    }
+  }
+
+  for (const note of notes?.watch ?? []) {
+    if (note.level === 'warn') add('warn', 'Team note', note.text, 'today');
+  }
+
+  return out.map((item, i) => ({ item, i })).sort((a, b) => LEVEL_ORDER[a.item.level] - LEVEL_ORDER[b.item.level] || a.i - b.i).map(({ item }) => item);
+}
+
+/**
+ * The team's notes, as far as they have the right shape. The file is written by hand on the PC, so nothing in it is
+ * taken on trust: a note that is not a list entry with text is left out, and so is anything that is not text or a
+ * number where one is expected. A slip in the file can then cost a line, never the page.
+ */
+export function notesOf(snapshot: Snapshot | null | undefined): OwnerNotes | null {
+  const raw: unknown = sourceData(snapshot?.notes);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const file = raw as Record<string, unknown>;
+  const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+  const figure = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+  const notes: OwnerNotes = { watch: [] };
+  const updated = text(file.updated);
+  if (updated) notes.updated = updated;
+  for (const entry of Array.isArray(file.watch) ? file.watch : []) {
+    const row = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+    const words = text(row.text);
+    if (!words) continue;
+    const note: OwnerNote = { level: row.level === 'warn' ? 'warn' : 'info', text: words };
+    const date = text(row.date);
+    if (date) note.date = date;
+    notes.watch?.push(note);
+  }
+  if (file.publisherTest && typeof file.publisherTest === 'object' && !Array.isArray(file.publisherTest)) {
+    const from = file.publisherTest as Record<string, unknown>;
+    const test: PublisherTest = {};
+    for (const key of ['name', 'portal', 'status', 'resultsExpected'] as const) {
+      const value = text(from[key]);
+      if (value) test[key] = value;
+    }
+    const targets = from.targets && typeof from.targets === 'object' ? (from.targets as Record<string, unknown>) : {};
+    const day1 = figure(targets.day1);
+    const minutesMedian = figure(targets.minutesMedian);
+    if (day1 !== undefined || minutesMedian !== undefined) {
+      test.targets = { ...(day1 !== undefined ? { day1 } : {}), ...(minutesMedian !== undefined ? { minutesMedian } : {}) };
+    }
+    notes.publisherTest = test;
+  }
+  return notes;
+}
+
 // ---- Ask (POST /v1/owner/ask) -----------------------------------------------
 
 export interface AskTurn { role: 'user' | 'assistant'; text: string }
@@ -211,7 +646,8 @@ const ASK_TIMEOUT_MS = 150_000;
 const ASK_HISTORY = 10;
 
 /** Asks Claude a question with the whole dashboard as context. */
-export async function askOwner(question: string, history: readonly AskTurn[]): Promise<AskResult> {
+/** `days` is the visitor period on screen, so that the answer reads the same tables as the owner. */
+export async function askOwner(question: string, history: readonly AskTurn[], days?: number): Promise<AskResult> {
   let token: string;
   try {
     token = await getGoogleIdToken();
@@ -224,7 +660,7 @@ export async function askOwner(question: string, history: readonly AskTurn[]): P
     const res = await fetch(`${BASE}/v1/owner/ask`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, history: history.slice(-ASK_HISTORY) }),
+      body: JSON.stringify({ question, history: history.slice(-ASK_HISTORY), ...(days ? { days } : {}) }),
       signal: controller.signal,
     });
     const body = (await res.json().catch(() => ({}))) as { answer?: unknown; error?: unknown };

@@ -12,6 +12,7 @@ import { finishStrandedGooglePopup } from './lib/googleAuth';
 import { initEvents } from './lib/events';
 import { initImportEdits } from './lib/importEdits';
 import { initProSeen } from './lib/proSeen';
+import { initKeepPlan } from './lib/keepPlan';
 import { primeGpuName } from './lib/perfTier';
 import './index.css';
 
@@ -113,9 +114,12 @@ initTheme();
 // Read the GPU name once, before any canvas exists (lib/perfTier.ts).
 primeGpuName();
 // Anonymous first-session events (records the first launch; no-op offline).
-initEvents();
+// Not on the owner's dashboard: reading the numbers is not using the app, and
+// it would put the owner's own visit into the numbers being read.
+if (!ownerRequested) initEvents();
 initImportEdits();
 initProSeen();
+initKeepPlan();
 
 // Expose the design store on window for Playwright tests only (dev builds).
 // The compiled production bundle will still include this because it's
