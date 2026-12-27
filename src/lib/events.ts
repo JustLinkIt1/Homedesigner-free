@@ -3,7 +3,10 @@
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
 // and one of seventeen fixed event names with a short slug. What is NEVER used: the
-// Android ID, the advertising ID, an account id or an email.
+// Android ID, the advertising ID, an account id or an email. On the web only,
+// `auto: true` rides along when the browser reports that automation software
+// is driving it, so the reads can leave such visits out, and `pad: true` when
+// an iPad presents itself as a Mac, so it is counted as the tablet it is.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
 // in the caller and never touches the UI. Offline, events wait in a small queue
@@ -17,7 +20,7 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap' | 'view_exploded' | 'import_edits';
+  | 'pro_buy_tap' | 'view_exploded' | 'import_edits' | 'session_time';
 
 // `import_edits` (web only, EXEC 26 Dec 2026): how many changes a visitor made to
 // the first plan they imported, as they reach 0 (it is on the canvas), 1, 10 and
@@ -25,6 +28,12 @@ export type HdEventName =
 // what was changed, the plan or its name.
 export const IMPORT_EDIT_STEPS = [1, 10, 50] as const;
 export const IMPORT_EDITS_DETAILS: readonly string[] = ['own', 'sample'].flatMap((kind) => [0, ...IMPORT_EDIT_STEPS].map((n) => `${kind}:${n}`));
+
+// `session_time` (web only, 27 Dec 2026): how long the app has been on screen
+// in this visit, sent as it passes 10 seconds, 1, 3, 10 and 30 minutes. Only
+// that step; never what was done in that time. The worker keeps the same list.
+export const SESSION_TIME_STEPS_S = [10, 60, 180, 600, 1800] as const;
+export const SESSION_TIME_DETAILS: readonly string[] = ['s10', 'm1', 'm3', 'm10', 'm30'];
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
 // once per toggle-on, with how many storeys the project has: `floors:1` to
@@ -272,6 +281,29 @@ function installId(): string | null {
   }
 }
 
+/** Web only: the browser says automation software is driving it (our own smoke
+ * runs, monitors, AI agents). Sent as `auto` so the reads can leave such visits
+ * out. The Android and iPhone apps never send it. */
+function automated(): boolean {
+  try {
+    return !Capacitor.isNativePlatform() && typeof navigator !== 'undefined' && navigator.webdriver === true;
+  } catch {
+    return false;
+  }
+}
+
+/** Web only: iPadOS presents itself to websites as a Mac, and only the page
+ * can tell them apart (a Mac has no touch screen). Sent as `pad` so the
+ * visitor is counted as a tablet. The Android and iPhone apps never send it. */
+function padHint(): boolean {
+  try {
+    return !Capacitor.isNativePlatform() && typeof navigator !== 'undefined'
+      && /Macintosh/.test(navigator.userAgent ?? '') && navigator.maxTouchPoints > 1;
+  } catch {
+    return false;
+  }
+}
+
 /** Play referrer string -> "utm_source:utm_campaign", "google-ads", or "organic".
  *  A Google Ads click reaches Play with a click id (gclid, or gbraid/wbraid)
  *  and no utm_source, so those installs read as organic until 1.23.9: every
@@ -455,20 +487,25 @@ export async function flush(keepalive = false): Promise<void> {
     const install = installId();
     if (!install) { queue = []; return; }
     const source = await readSource();
-    const batch = queue.slice(0, MAX_PER_REQUEST);
+    // session_time never shares a request with another event, and the others
+    // go first: a server that does not know the name yet (an older worker
+    // during a release, or after a rollback) refuses the whole request, and
+    // that must never cost an event the funnels are built on.
+    const others = queue.filter((e) => e.event !== 'session_time');
+    const batch = (others.length > 0 ? others : queue).slice(0, MAX_PER_REQUEST);
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
     try {
       const response = await fetch(`${BASE}/v1/events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ install, app_version: slug(APP_VERSION, 24), source, events: batch }),
+        body: JSON.stringify({ install, app_version: slug(APP_VERSION, 24), source, ...(automated() ? { auto: true } : {}), ...(padHint() ? { pad: true } : {}), events: batch }),
         signal: controller.signal,
         keepalive,
       });
       // 2xx stored; 4xx (invalid / over the daily cap) will not improve on a
       // retry, so drop. Only a server/network failure keeps the batch.
-      if (response.status < 500) queue = queue.slice(batch.length);
+      if (response.status < 500) queue = queue.filter((e) => !batch.includes(e));
       sent = true;
     } finally {
       window.clearTimeout(timer);
@@ -508,6 +545,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'view_exploded' && !VIEW_EXPLODED_DETAILS.includes(detail ?? '')) return;
     // And for import_edits: only <own|sample>:<0|1|10|50>.
     if (event === 'import_edits' && !IMPORT_EDITS_DETAILS.includes(detail ?? '')) return;
+    // And for session_time: web only, and only one of its five steps.
+    if (event === 'session_time' && (Capacitor.isNativePlatform() || !SESSION_TIME_DETAILS.includes(detail ?? ''))) return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {
@@ -644,6 +683,60 @@ export function trackHomeCompetition(what: HomeCompetition): void {
   trackEvent('home', `competition:${what}`);
 }
 
+const SESSION_TICK_MS = 5_000;
+let sessionVisibleMs = 0;
+/** When the visible stretch now running was last counted; null while hidden. */
+let sessionSince: number | null = null;
+let sessionStep = 0;
+let sessionTimer: number | null = null;
+
+/** Adds the visible time since the last count and sends each step passed. A gap
+ * longer than two ticks (a sleeping laptop, a held-back timer) counts as two
+ * ticks, so time away never reads as time spent. */
+function sessionTick(): void {
+  const now = Date.now();
+  if (sessionSince !== null) {
+    sessionVisibleMs += Math.max(0, Math.min(now - sessionSince, 2 * SESSION_TICK_MS));
+    sessionSince = now;
+  }
+  while (sessionStep < SESSION_TIME_STEPS_S.length && sessionVisibleMs >= SESSION_TIME_STEPS_S[sessionStep] * 1000) {
+    trackEvent('session_time', SESSION_TIME_DETAILS[sessionStep]);
+    sessionStep += 1;
+  }
+  if (sessionStep >= SESSION_TIME_STEPS_S.length && sessionTimer !== null) {
+    window.clearInterval(sessionTimer);
+    sessionTimer = null;
+  }
+}
+
+/** The page was hidden or shown: time counts only while it is on screen. */
+export function sessionVisibilityChanged(): void {
+  try {
+    if (sessionTimer === null) return;
+    if (document.visibilityState === 'hidden') {
+      sessionTick();
+      sessionSince = null;
+    } else if (sessionSince === null) {
+      sessionSince = Date.now();
+    }
+  } catch {
+    /* analytics must never break the app */
+  }
+}
+
+/** Starts counting on-screen time for `session_time`. Web only, once per page
+ * load; the Android and iPhone apps never count it. */
+export function startSessionClock(): void {
+  try {
+    if (Capacitor.isNativePlatform() || sessionTimer !== null || sessionStep > 0) return;
+    if (typeof window.setInterval !== 'function') return;
+    sessionSince = document.visibilityState === 'hidden' ? null : Date.now();
+    sessionTimer = window.setInterval(sessionTick, SESSION_TICK_MS);
+  } catch {
+    /* analytics must never break the app */
+  }
+}
+
 /** Call once at startup: records the first launch and wires background flushes. */
 export function initEvents(): void {
   try {
@@ -669,9 +762,11 @@ export function initEvents(): void {
       trackEvent('app_first_open', landing, { landingPath });
     }
     document.addEventListener('visibilitychange', () => {
+      sessionVisibilityChanged();
       if (document.visibilityState === 'hidden') void flush(true);
     });
     window.addEventListener('online', () => scheduleFlush(500));
+    startSessionClock();
   } catch {
     /* ignore */
   }
