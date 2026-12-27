@@ -48,7 +48,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
-import { drawingNeedsPro, isLockedPlan, mayOpenProject, proKnown, useSurelyNotPro } from './lib/keepPlan';
+import { drawingNeedsPro, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -380,9 +380,9 @@ export default function App() {
       if ((starter && !drawingNeedsPro()) || projects.listProjects().length === 0 || !active) {
         projects.createProject(blueprint.title);
       } else if (hasWork) {
-        if (pro || (isLockedPlan(active) && !drawingNeedsPro())) {
+        if (pro || (visitIsOver(active) && !drawingNeedsPro())) {
           projects.createProject(blueprint.title);
-        } else if (isLockedPlan(active)) {
+        } else if (visitIsOver(active)) {
           requirePro('projects', 'projects:new'); // a locked plan is never written over
           return;
         } else {

@@ -5,8 +5,10 @@
 
 export type KeepPlanMode = 'off' | 'edits' | 'shown';
 
-/** THE SWITCH. Set when the site is built (VITE_KEEP_PLAN=edits or =shown);
- *  anything else, or nothing, is off, and the app then behaves as without it. */
+/** THE SWITCH. Set when the site is built (VITE_KEEP_PLAN=shown, which is what we use,
+ *  or =edits); anything else, or nothing, is off, and the app then behaves as without
+ *  it. To switch it off again, build this code without the setting: code from before
+ *  it does not know the notes below, which keep other devices' drawings apart. */
 export const KEEP_PLAN_MODE: KeepPlanMode = ((mode: unknown): KeepPlanMode =>
   (mode === 'edits' || mode === 'shown' ? mode : 'off'))(import.meta.env?.VITE_KEEP_PLAN);
 
@@ -65,9 +67,10 @@ export function writeHeld(held: Record<string, HeldPlan>): boolean {
 }
 
 export const KEPT_KEY = 'homedesigner.keptPlans.v1';
-/** Plans that Pro has kept, with their import time, until the account has told us what
- *  it has under the same id: another device may have drawn there since. Until then they
- *  stay out of the sync (projects.ts, applyCloudState). Not signed in: they just wait. */
+/** Plans that are not held any more (kept by Pro, deleted, replaced, or the feature was
+ *  switched off), with their import time, until the account has told us what it has under
+ *  the same id: another device may have drawn there since. Until then they stay out of
+ *  the sync (projects.ts, settleKept). Not signed in: they just wait. In every mode. */
 export function readKept(): Record<string, number> {
   try {
     const stored = JSON.parse(localStorage.getItem(KEPT_KEY) ?? '{}') as unknown;
@@ -86,6 +89,14 @@ export function writeKept(kept: Record<string, number>): boolean {
   }
 }
 
+/** These are not held any more: from now on they wait for the account's answer. */
+export function noteKept(plans: Record<string, number>): boolean {
+  const kept = readKept();
+  // One that waits already keeps its older time.
+  for (const [id, at] of Object.entries(plans)) kept[id] = Math.min(at, kept[id] ?? at);
+  return writeKept(kept);
+}
+
 const importing = new Set<string>();
 /** While a plan that will be held is being imported: its picture is in the project
  *  before its walls are. Returns what to call when the import window closes. */
@@ -95,7 +106,8 @@ export function keepOffSync(id: string): () => void {
 }
 
 /** Neither uploaded to the account nor changed by it: a plan that is not kept yet
- *  lives on this device only. */
+ *  lives on this device only. Without a note, so for everyone while the feature was
+ *  never on, this is false. */
 export function heldFromSync(id: string): boolean {
-  return KEEP_PLAN_MODE !== 'off' && (importing.has(id) || id in readHeld() || id in readKept());
+  return importing.has(id) || id in readHeld() || id in readKept();
 }

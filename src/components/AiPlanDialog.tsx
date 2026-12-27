@@ -12,7 +12,7 @@ import { isNative } from '../lib/native';
 import { useI18n, useLang } from '../lib/i18n';
 import { requirePro } from '../lib/pro';
 import * as projects from '../lib/projects';
-import { drawingNeedsPro, isLockedPlan } from '../lib/keepPlan';
+import { drawingNeedsPro, visitIsOver } from '../lib/keepPlan';
 import { withPointBalanceRefresh } from '../lib/pointPurchases';
 import { confirmDialog, toast } from '../lib/ui';
 import { useAuthStore } from '../store/authStore';
@@ -277,10 +277,10 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
     if (list.length === 0 || !projects.getActiveId()) {
       projects.createProject(plan.title);
     } else if (hasWork) {
-      if (isPro || (isLockedPlan(projects.getActiveId()) && !drawingNeedsPro())) {
+      if (isPro || (visitIsOver(projects.getActiveId()) && !drawingNeedsPro())) {
         // Pro keeps every project: the plan opens as a new one. (Or the one there is locked, lib/keepPlan.ts.)
         projects.createProject(plan.title);
-      } else if (isLockedPlan(projects.getActiveId())) {
+      } else if (visitIsOver(projects.getActiveId())) {
         requirePro('projects', 'projects:new'); // a locked plan is never written over
         return;
       } else {

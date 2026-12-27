@@ -520,7 +520,7 @@ const writeSnap = (snap: DesignSnapshot, id?: string) => {
 // during furniture drags / rapid edits. Debounce to the trailing edge, bind each
 // queued write to the project it was captured for, and flush on background/close
 // so nothing is ever lost.
-let pendingPersist: { snap: DesignSnapshot; id: string } | null = null;
+let pendingPersist: { snap: DesignSnapshot; id: string; at: number } | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 const flushPersist = () => {
   if (persistTimer) {
@@ -528,9 +528,9 @@ const flushPersist = () => {
     persistTimer = null;
   }
   if (!pendingPersist) return;
-  const { snap, id } = pendingPersist;
+  const { snap, id, at } = pendingPersist;
   pendingPersist = null;
-  writeSnap(snap, id);
+  writeSnap(snap, projects.movedTo(id, at));
 };
 projects.projectHooks.beforeMove = flushPersist;
 const persist = (snap: DesignSnapshot) => {
@@ -543,7 +543,7 @@ const persist = (snap: DesignSnapshot) => {
   // Queuing a different project than the one already pending? Write that one out
   // first so its edits can't be lost or land under the new id.
   if (pendingPersist && pendingPersist.id !== id) flushPersist();
-  pendingPersist = { snap, id };
+  pendingPersist = { snap, id, at: Date.now() };
   if (!persistTimer) persistTimer = setTimeout(flushPersist, 600);
 };
 if (typeof window !== 'undefined') {

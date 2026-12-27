@@ -49,7 +49,7 @@ import { reviewAskedThisSession } from '../lib/appReview';
 import { isModelStudioOwner, openModelStudio } from '../lib/modelStudioAccess';
 import { openCommunityForum } from '../lib/communityAccess';
 import { useOpenPlanHeld } from './KeepPlanBar';
-import { heldSince, isLockedFile, isLockedPlan, lockedCopyOf, noteOpenedFile, openKeepWall } from '../lib/keepPlan';
+import { heldSince, isLockedFile, lockedCopyOf, noteOpenedFile, openKeepWall, visitIsOver } from '../lib/keepPlan';
 import { createProject, getActiveId } from '../lib/projects';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import FloorSwitcher from './FloorSwitcher';
@@ -196,7 +196,7 @@ export default function Toolbar({
         openKeepWall('keepPlan:locked');
       } else if (snap) {
         // Opened before we knew about Pro, and locked: it is never written over.
-        if (isLockedPlan(getActiveId())) createProject(snap.projectName || 'Imported home');
+        if (visitIsOver(getActiveId())) createProject(snap.projectName || 'Imported home');
         s.loadSnapshot(snap);
         noteOpenedFile(snap.heldSince);
         toast.success(t('Project opened'));

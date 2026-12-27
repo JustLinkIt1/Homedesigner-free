@@ -67,7 +67,7 @@ export * as keep from '${root}/src/lib/keepPlan.ts';
 export { useDraw, drawBridge } from '${root}/src/lib/ui.ts';
 export { initProSeen } from '${root}/src/lib/proSeen.ts';
 export { exportProject, openProjectFile } from '${root}/src/lib/projectIO.ts';
-export { HELD_KEY, readHeld, keepOffSync, heldFromSync } from '${root}/src/lib/heldPlans.ts';`);
+export { HELD_KEY, KEPT_KEY, readHeld, readKept, keepOffSync, heldFromSync } from '${root}/src/lib/heldPlans.ts';`);
 let n = 0;
 /** A fresh start of the site, built with the switch at `mode`. */
 const start = async (mode, { native = false, account = null, reload = false } = {}) => {
@@ -128,7 +128,7 @@ try {
     let m = await start('edits'); m.fresh(); m.load(); await m.save(); const id = m.id();
     check('(on: that plan is held and not in the cloud copy)', !!m.held() && m.projects.getCloudState().projects.length === 0);
     now += 30 * DAY; m = await start('off');
-    check('switched off again: an old held plan opens and syncs, and its note is gone', localStorage.getItem(m.HELD_KEY) === null && m.keep.mayOpenProject(id) && m.wall() === null && m.projects.getCloudState().projects.length === 1 && Object.keys(m.keep.useHeldPlans.getState().held).length === 0);
+    check('switched off again: an old held plan opens, its note is gone, and it syncs once the account has answered', localStorage.getItem(m.HELD_KEY) === null && m.keep.mayOpenProject(id) && m.wall() === null && (m.projects.applyCloudState({ projects: [], tombstones: [] }), localStorage.getItem(m.KEPT_KEY) === null) && m.projects.getCloudState().projects.length === 1 && Object.keys(m.keep.useHeldPlans.getState().held).length === 0);
   }
 
   // 2. On, after 10 changes.
@@ -369,6 +369,86 @@ try {
     m.projects.applyCloudState({ projects: [theirs, ...m.projects.getCloudState().projects], tombstones: [] });
     check('and the other drawing is still there beside it', m.projects.listProjects().length === 2 && m.projects.readProject(id).walls.length === 3 && m.projects.readProject(own).furniture.length === 4 && m.projects.getCloudState().tombstones.length === 0); }
 
+  // Two devices on one account. `server` is what the account holds, merged as the Worker
+  // does it (workers/design-sync/src/index.ts, sync): the newest wins.
+  const cloud = (projects = [], tombstones = []) => {
+    const p = new Map(projects.map((x) => [x.id, x])), d = new Map(tombstones.map((x) => [x.id, x]));
+    const merge = (s) => {
+      for (const x of s.projects) if (!(p.get(x.id)?.updatedAt >= x.updatedAt) && !(d.get(x.id)?.updatedAt >= x.updatedAt)) { p.set(x.id, structuredClone(x)); d.delete(x.id); }
+      for (const x of s.tombstones) if (!(d.get(x.id)?.updatedAt >= x.updatedAt) && !(p.get(x.id)?.updatedAt > x.updatedAt)) { d.set(x.id, x); p.delete(x.id); }
+      return structuredClone({ projects: [...p.values()], tombstones: [...d.values()] });
+    };
+    return { p, d, sync: (x) => x.projects.applyCloudState(merge(x.projects.getCloudState())), merge };
+  };
+  /** An imported plan in a project the account knows, and what the other device did there after it. */
+  const two = async (other) => {
+    await wipe(); const x = await start('shown', { account: { subject: '1' } }); x.fresh(); await x.save();
+    const c = cloud(); c.sync(x); const id = x.id(), empty = structuredClone(c.p.get(id));
+    now += 1000; x.load(); await x.save(); now += DAY;
+    if (other === 'drawn') c.merge({ projects: [{ ...empty, updatedAt: now, snapshot: { ...x.projects.readProject(id), walls: [wall(0), wall(400), wall(800)] } }], tombstones: [] });
+    if (other === 'touched') c.merge({ projects: [{ ...empty, updatedAt: now }], tombstones: [] });
+    now += 1000; return { x, c, id };
+  };
+  const walls3 = (x, id) => x.projects.readProject(id)?.walls.length === 3;
+  for (const pro of [false, true]) {
+    const who = pro ? 'kept by Pro, not synced yet' : 'locked';
+    { const { x, c, id } = await two('drawn'); if (pro) x.useProStore.setState({ isPro: true });
+      x.projects.deleteProject(id); for (const f of handlers['projects-updated']) f(); check(`${who}, deleted: gone from this device`, !x.projects.readProject(id) && !(id in x.readHeld()) && !(id in x.keep.useHeldPlans.getState().held));
+      now += 1000; c.sync(x); check(`${who}, deleted: the other device's drawing is still in the account, and comes here`, c.p.get(id)?.snapshot.walls.length === 3 && walls3(x, id) && !(id in x.readKept()));
+      x.projects.setActiveId(id); x.st().loadSnapshot(x.projects.readProject(id)); now += 5000; x.edit(1); await x.save();
+      check(`${who}, deleted: that drawing can be changed and saved`, x.projects.readProject(id).furniture.length === 1);
+      now += 1000; x.projects.deleteProject(id); now += 1000; c.sync(x); check(`${who}: deleting that one too is an ordinary deletion`, !c.p.has(id) && !x.projects.readProject(id)); }
+    for (const other of ['nothing', 'touched']) {
+      const { x, c, id } = await two(other); if (pro) x.useProStore.setState({ isPro: true });
+      x.projects.deleteProject(id); now += 1000; c.sync(x); now += 1000; c.sync(x);
+      check(`${who}, deleted, ${other === 'nothing' ? 'an old' : 'a newer'} empty copy in the account: it does not come back`, !c.p.has(id) && x.projects.listProjects().length === 0); }
+  }
+  { // Deleted while a sync was on its way.
+    const { x, c, id } = await two('nothing'); const answer = c.merge(x.projects.getCloudState());
+    x.projects.deleteProject(id); x.projects.applyCloudState(answer); c.sync(x);
+    check('deleted while a sync was on its way: it stays deleted', !c.p.has(id) && x.projects.listProjects().length === 0); }
+  { // The wall's "Delete ... and start a new one" keeps the project's id.
+    const { x, c, id } = await two('drawn');
+    x.replaceSoleProject(id, 'Mine'); now += 5000; x.st().addWall({ x: 0, y: 0 }, { x: 300, y: 0 }); await x.save(); c.sync(x); now += 1000; c.sync(x);
+    const own = x.id();
+    check('"delete and start new": the new drawing and the other device\'s are both there', own !== id && walls3(x, id) && x.projects.readProject(own).walls.length === 1 && c.p.size === 2 && c.p.get(id).snapshot.walls.length === 3); }
+
+  // Switched off with plans held, or kept by Pro and not synced yet.
+  for (const pro of [false, true]) {
+    const who = pro ? 'a customer\'s plan' : 'a held plan';
+    { const { x, c, id } = await two('drawn'); if (pro) x.useProStore.setState({ isPro: true }); await x.save();
+      const off = await start('off', { account: { subject: '1' } });
+      check(`switched off, ${who}: it opens, nothing is locked`, off.keep.mayOpenProject(id) && localStorage.getItem(off.HELD_KEY) === null && Object.keys(off.keep.useHeldPlans.getState().held).length === 0);
+      c.sync(off); now += 1000; c.sync(off); const own = off.id();
+      check(`switched off, ${who}: it and the other device's drawing both stay`, own !== id && off.projects.readProject(own).walls.length === 2 && walls3(off, id) && c.p.size === 2 && localStorage.getItem(off.KEPT_KEY) === null); }
+    { const { x, c, id } = await two('nothing'); if (pro) x.useProStore.setState({ isPro: true }); await x.save();
+      const off = await start('off', { account: { subject: '1' } }); c.sync(off); now += 1000; c.sync(off);
+      check(`switched off, ${who}, nothing drawn elsewhere: it goes up as it is`, c.p.size === 1 && c.p.get(id).snapshot.walls.length === 2); }
+  }
+  { const { x, c, id } = await two('drawn'); await x.save();
+    globalThis.__full = x.KEPT_KEY; let off = await start('off', { account: { subject: '1' } }); c.sync(off); globalThis.__full = null;
+    check('switched off, no room for the note: nothing changes, not here and not there', off.projects.readProject(id).walls.length === 2 && c.p.get(id).snapshot.walls.length === 3 && off.keep.mayOpenProject(id));
+    off = await start('off', { account: { subject: '1' } }); c.sync(off); check('and at the next start both stay', off.projects.listProjects().length === 2 && walls3(off, id)); }
+
+  // The plan gets an id of its own: no room at each step, and a second tab.
+  for (const [what, key] of [['the project list', 'homedesigner.projects.index.v1'], ['the open project', 'homedesigner.activeProject.v1']]) {
+    const { x, c, id } = await two('drawn'); x.useProStore.setState({ isPro: true });
+    const files = () => Object.keys(Object.fromEntries([...Array(localStorage.length)].map((_, i) => [localStorage.key(i), 1]))).filter((k) => /^homedesigner\.project\.(?!v1$)/.test(k)).length;
+    globalThis.__full = key; c.sync(x); globalThis.__full = null;
+    check(`no room to write ${what}: our plan is untouched, in the list, and waits`, x.id() === id && x.projects.readProject(id).walls.length === 2 && x.projects.listProjects().length === 1 && x.projects.listProjects()[0].id === id && files() === 1 && id in x.readKept());
+    c.sync(x); check('with room again: both are there', x.projects.listProjects().length === 2 && walls3(x, id) && x.projects.readProject(x.id()).walls.length === 2); }
+  { const { x, c, id } = await two('touched'); x.useProStore.setState({ isPro: true });
+    globalThis.__full = 'homedesigner.projects.index.v1'; c.sync(x); globalThis.__full = null;
+    check('no room to write the project list: a newer empty copy does not replace our plan', x.projects.readProject(id).walls.length === 2 && id in x.readKept());
+    c.sync(x); now += 1000; c.sync(x); check('with room again: ours is the newest copy', c.p.get(id).snapshot.walls.length === 2); }
+  { const { x, c, id } = await two('drawn'); x.useProStore.setState({ isPro: true });
+    const tab = await start('shown', { account: { subject: '1' } }); tab.useProStore.setState({ isPro: true });
+    now += 5000; tab.edit(1); now += 100; c.sync(x); const own = x.id();
+    await tab.save();
+    check('a second tab with a change still to be saved: it is saved to our plan, not over the other drawing', own !== id && x.projects.readProject(own).furniture.length === 1 && walls3(x, id) && x.projects.readProject(id).furniture.length === 0);
+    now += 5000; tab.edit(1); await tab.save(); c.sync(tab); now += 1000; c.sync(tab);
+    check('and that tab goes on in our plan', tab.id() === own && c.p.get(own).snapshot.furniture.length === 2 && c.p.get(id).snapshot.walls.length === 3 && c.p.size === 2); }
+
   // 7. Import into our sample.
   await wipe(); m = await start('edits'); m.fresh(); m.load(true); await m.save(); m = await start('edits');
   check('our sample as it came: importing their own plan into it counts', m.load() && !!m.held());
@@ -427,6 +507,19 @@ try {
     check('it answers that nothing was paid: locked as for anyone', m.keep.surelyNotPro() && !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked'); m.close();
     paidHere = true; m = await begin();
     check('it finds the payment later: Pro, and the locked plan is kept and opens', m.useProStore.getState().isPro && m.useAuthStore.getState().account === null && !m.readHeld()[id] && m.keep.mayOpenProject(id));
+    // Paid just now and not booked yet: the page was loaded again, and RevenueCat still says no.
+    m.useProStore.setState({ isPro: false }); localStorage.removeItem('homedesigner.proSeen.v1');
+    localStorage.setItem(m.HELD_KEY, JSON.stringify({ [id]: { at: now - DAY, edits: 0, asked: true, told: false, last: now - DAY } }));
+    for (const k of [...Array(localStorage.length)].map((_, i) => localStorage.key(i))) if (/pro|entitle/i.test(k) && !/project|web-purchase/i.test(k)) localStorage.removeItem(k);
+    localStorage.setItem('homedesigner.web-purchase.v1', JSON.stringify({ id: `web:${'b'.repeat(32)}`, at: now, openedAt: now }));
+    sessionStorage.clear(); paidHere = false; now += MIN; m = await begin();
+    check('paid, not booked yet: we know of no Pro, but the plan opens and nothing says locked', m.keep.surelyNotPro() && m.keep.visitIsOver(id) && !m.keep.isLockedPlan(id) && !m.keep.takeLockedNotice() && !m.keep.isLockedFile(m.readHeld()[id].at) && m.keep.mayOpenProject(id) && m.wall() === null);
+    check('a new import is held all the same', m.keep.wouldHoldImport({ walls: [] }));
+    now += 5000; m.edit(3); await m.save();
+    now += 30 * MIN;
+    check('no payment after half an hour: locked again, whatever was changed meanwhile', m.keep.isLockedPlan(id) && !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked'); m.close();
+    localStorage.setItem('homedesigner.web-purchase.v1', JSON.stringify({ id: `web:${'b'.repeat(32)}`, at: now, openedAt: now }));
+    paidHere = true; m = await begin(); check('booked: Pro, and the plan is kept', m.useProStore.getState().isPro && !m.readHeld()[id] && m.keep.mayOpenProject(id));
     paidHere = 'down'; now += 60 * DAY; m = await begin();
     check('and stays open when RevenueCat is down another day', m.keep.mayOpenProject(id) && !m.keep.wouldHoldImport({ walls: [] })); paidHere = false; }
 

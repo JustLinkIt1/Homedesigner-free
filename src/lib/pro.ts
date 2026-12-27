@@ -295,6 +295,9 @@ export interface ProProvider {
   /** Web only: this browser started a checkout without an account, and the last
    *  time RevenueCat was asked about it there was no answer: it may be paid. */
   ownPurchaseUnknown?(): boolean;
+  /** Web only: a card form was opened here without an account a short while ago,
+   *  and no payment has been booked for it (yet). */
+  ownPurchasePending?(): boolean;
 }
 
 /** Web "pay first": said to the buyer once, right after they sign in. */
@@ -1490,6 +1493,11 @@ export class WebRevenueCatProvider implements ProProvider {
     return this.ownUnanswered;
   }
 
+  ownPurchasePending(): boolean {
+    const note = readWebPurchase();
+    return !!note && !note.paidAt && note.openedAt !== undefined && Date.now() - note.openedAt < RECENT_CHECKOUT_MS;
+  }
+
   /** App start, once the session is known, with Pro still off: this browser
    * holds a purchase id, and the one look at start may simply have come too
    * early. It did when RevenueCat gave no answer at all, and when a card form
@@ -1504,8 +1512,7 @@ export class WebRevenueCatProvider implements ProProvider {
     if (!isWebBillingConfigured()) return;
     const note = readWebPurchase();
     if (!note) return;
-    const justOpened = !note.paidAt && note.openedAt !== undefined && Date.now() - note.openedAt < RECENT_CHECKOUT_MS;
-    if (!this.ownUnanswered && !justOpened) return;
+    if (!this.ownUnanswered && !this.ownPurchasePending()) return;
     const knew = !!note.paidAt;
     this.watchForLatePayment(true, note.id, null, () => found(!knew));
   }

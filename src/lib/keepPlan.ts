@@ -16,7 +16,7 @@
 import { useState } from 'react';
 import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
-import { HELD_KEY, KEEP_PLAN_MODE, KEPT_KEY, SAME_VISIT_MS, isCompetitionHome, readHeld, readKept, writeHeld, writeKept, type HeldPlan } from './heldPlans';
+import { HELD_KEY, KEEP_PLAN_MODE, SAME_VISIT_MS, isCompetitionHome, noteKept, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { keepPlanOn } from './keepPlanOn';
 import { getProProvider, type ProTrigger } from './pro';
 import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects } from './projects';
@@ -46,6 +46,11 @@ export function surelyNotPro(): boolean {
   const { account, ready, busy, purchasesLinked } = useAuthStore.getState();
   return ready && !busy && (account === null ? !proSeen() : purchasesLinked);
 }
+
+/** A card form was opened here a short while ago and its payment may just not be booked
+ *  yet. Only for locking: until we know, a plan is not called locked and opens. A new
+ *  import is held all the same. */
+const maybeJustPaid = (): boolean => getProProvider().ownPurchasePending?.() === true;
 
 /** surelyNotPro(), followed by a screen. */
 export function useSurelyNotPro(): boolean {
@@ -116,7 +121,8 @@ export function heldState(plan: HeldPlan | undefined, now = Date.now()): HeldSta
 export function useHeldState(id: string | null | undefined): HeldState | null {
   const plan = useHeldPlans((s) => (id ? s.held[id] : undefined));
   const notPro = useSurelyNotPro();
-  return notPro ? heldState(plan) : null;
+  const state = notPro ? heldState(plan) : null;
+  return state?.state === 'locked' && maybeJustPaid() ? null : state;
 }
 
 /** Projects that hold only what we put in them (our sample PDF, "Start with a room"), with what that was. */
@@ -189,7 +195,7 @@ export function heldSince(id: string | null): number | undefined {
 /** Is this file a plan from a visit that is over, for this person? It is not while
  *  that plan is open in the list. */
 export function isLockedFile(since: number | undefined): boolean {
-  if (since === undefined || !keepPlanOn() || !surelyNotPro() || inThisVisit(since)) return false;
+  if (since === undefined || !keepPlanOn() || !surelyNotPro() || inThisVisit(since) || maybeJustPaid()) return false;
   return !Object.values(readHeld()).some((p) => p.at === since && heldState(p)?.state === 'free');
 }
 
@@ -239,8 +245,13 @@ export function noteImportToHold(would: boolean, sample: boolean): void {
 
 /** This project is no longer held: it is kept, or it is another plan now. */
 function release(id: string): void {
-  if (id in readHeld()) change((held) => without(held, id));
+  const plan = readHeld()[id];
+  if (!plan) return;
+  noteKept({ [id]: plan.at });
+  change((held) => without(held, id));
 }
+
+const importTimes = (held: Record<string, HeldPlan>) => Object.fromEntries(Object.entries(held).map(([id, p]) => [id, p.at]));
 
 /** Pro: every held plan is kept, and may go to the account from now on. */
 function keepAll(): void {
@@ -248,7 +259,7 @@ function keepAll(): void {
   const ids = Object.keys(held);
   if (!ids.length) return;
   // First the note for the account; without it they stay as they are until the next start.
-  if (!writeKept({ ...readKept(), ...Object.fromEntries(ids.map((id) => [id, held[id].at])) })) return;
+  if (!noteKept(importTimes(held))) return;
   change(() => ({}));
   toast.success(t(KEEP_PLAN_WORDS.kept));
   try { window.dispatchEvent(new CustomEvent('project-local-change')); } catch { /* tests */ }
@@ -258,21 +269,27 @@ export function openKeepWall(trigger: Extract<ProTrigger, `keepPlan:${string}`>)
   useProStore.getState().openUpsell('projects', trigger);
 }
 
+/** Is this an imported plan whose visit is over? Then nothing is written over it, and it
+ *  does not take the place of the free drawing. */
+export function visitIsOver(id: string | null): boolean {
+  return !!id && keepPlanOn() && surelyNotPro() && heldState(readHeld()[id])?.state === 'locked';
+}
+
 /** Is this plan locked for this person right now? */
 export function isLockedPlan(id: string | null): boolean {
-  return !!id && keepPlanOn() && surelyNotPro() && heldState(readHeld()[id])?.state === 'locked';
+  return visitIsOver(id) && !maybeJustPaid();
 }
 
 /** Does starting an own drawing (not an import) need Pro? One project is free, and
  *  a locked plan does not take that place. While off: as it always was. */
 export function drawingNeedsPro(): boolean {
-  const locked = keepPlanOn() ? listProjects().filter((p) => !isSample(p.id) && isLockedPlan(p.id)).length : 0;
+  const locked = keepPlanOn() ? listProjects().filter((p) => !isSample(p.id) && visitIsOver(p.id)).length : 0;
   return countOwnProjects() - locked >= 1;
 }
 
 /** "Your plan is locked, not lost": a locked plan they have not been told about yet, once. */
 export function takeLockedNotice(): boolean {
-  if (!keepPlanOn() || !surelyNotPro()) return false;
+  if (!keepPlanOn() || !surelyNotPro() || maybeJustPaid()) return false;
   const known = new Set(listProjects().map((p) => p.id));
   const next = Object.entries(readHeld()).find(([id, p]) => known.has(id) && !p.told && heldState(p)?.state === 'locked');
   return !!next && change((held) => (held[next[0]] ? { ...held, [next[0]]: { ...held[next[0]], told: true } } : held));
@@ -288,6 +305,8 @@ export function mayOpenProject(id: string): boolean {
     if (plan && isDue(plan)) askSoon(id);
     return true;
   }
+  // Opens, but this does not make it a plan of this visit: without a payment it is locked again.
+  if (maybeJustPaid()) return true;
   // This screen says "locked, not lost" too: no second message after it.
   if (plan && !plan.told) change((held) => (held[id] ? { ...held, [id]: { ...held[id], told: true } } : held));
   openKeepWall('keepPlan:locked');
@@ -351,8 +370,11 @@ const edited: Edited = (prev, next) => {
 /** Call once at start-up, after initImportEdits(). Does nothing while off. */
 export function initKeepPlan(): void {
   if (!keepPlanOn()) {
-    // Switched off after a test: every plan is as free as it was before it.
-    try { for (const key of [HELD_KEY, KEPT_KEY, SAMPLE_PLANS_KEY]) if (localStorage.getItem(key) !== null) localStorage.removeItem(key); } catch { /* no storage */ }
+    // Switched off after a test: every plan is as free as it was before it. Its import
+    // time stays until the account has answered (projects.ts, settleKept).
+    const held = readHeld();
+    if (Object.keys(held).length && !noteKept(importTimes(held))) return; // no room: at the next start
+    try { for (const key of [HELD_KEY, SAMPLE_PLANS_KEY]) if (localStorage.getItem(key) !== null) localStorage.removeItem(key); } catch { /* no storage */ }
     return;
   }
   const before = { ...planHooks };
@@ -375,6 +397,11 @@ export function initKeepPlan(): void {
   for (const e of ['pointerdown', 'dragstart']) window.addEventListener(e, down, true);
   for (const e of ['pointerup', 'pointercancel', 'dragend', 'drop', 'blur']) window.addEventListener(e, up, true);
   window.addEventListener('storage', (e) => { if (e.key === HELD_KEY || e.key === null) useHeldPlans.setState({ held: readHeld() }); });
+  // A deleted project takes its note along (projects.ts).
+  window.addEventListener('projects-updated', () => {
+    const held = readHeld();
+    if (Object.keys(useHeldPlans.getState().held).some((id) => !(id in held))) useHeldPlans.setState({ held });
+  });
   // Notes on projects that were deleted meanwhile.
   const ids = new Set(listProjects().map((p) => p.id));
   if (Object.keys(readHeld()).some((id) => !ids.has(id))) change((held) => Object.fromEntries(Object.entries(held).filter(([id]) => ids.has(id))));
