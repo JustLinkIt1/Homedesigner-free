@@ -1,0 +1,60 @@
+name: Squid release candidate
+on: { push: { branches: ['ci/hd-rc-*'] } }
+permissions: { contents: read }
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm ci --prefix workers/design-sync
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:ci
+  smoke:
+    # shown = the release; back = the way back: switch off and the text commit taken out.
+    strategy: { fail-fast: false, matrix: { build: [shown, back] } }
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { SMOKE_ANGLE: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - if: matrix.build == 'shown'
+        run: npm run build:web
+      - if: matrix.build == 'back'
+        run: |
+          git -c user.name=ci -c user.email=ci@localhost revert --no-edit e3984bea c9c7c11d
+          echo "site pages against the live website:"; git diff --stat 6837466 -- site public; git diff --quiet 6837466 -- site public && echo SAME_AS_LIVE
+          npm run build:web
+      - run: ls dist; grep -c "saving an imported plan needs Pro" dist/upload-floor-plan-free/index.html site-dist/upload-floor-plan-free/index.html 2>/dev/null || true
+      - run: node tests/smoke.mjs
+  play:
+    # One visitor's browser: the release first, then the way back over the same stored data.
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - env: { VITE_CLOUD_SYNC_URL: 'https://sync.example.test' }
+        run: |
+          npm run build:web && mv dist /tmp/shown
+          git -c user.name=ci -c user.email=ci@localhost revert --no-edit e3984bea c9c7c11d
+          npm run build:web && mv dist /tmp/back
+      - run: |
+          set +e; r=0; mkdir shots langs; export SHOTS=shots
+          for b in chromium webkit; do node e2e.mjs /tmp/shown shown shown $b || r=1; node e2e.mjs /tmp/back back off $b || r=1; node back.mjs /tmp/shown /tmp/back $b || r=1; done
+          exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
