@@ -403,6 +403,15 @@ try {
       x.projects.deleteProject(id); now += 1000; c.sync(x); now += 1000; c.sync(x);
       check(`${who}, deleted, ${other === 'nothing' ? 'an old' : 'a newer'} empty copy in the account: it does not come back`, !c.p.has(id) && x.projects.listProjects().length === 0); }
   }
+  { // The other device drew offline before the deletion here, and comes online after it.
+    const { x, c, id } = await two('touched'); const offline = now; now += DAY; x.projects.deleteProject(id); c.sync(x); now += 1000; c.sync(x);
+    c.merge({ projects: [{ id, name: 'B', updatedAt: offline, snapshot: { ...c.p.get(id)?.snapshot, projectName: 'B', walls: [wall(0), wall(400), wall(800)], rooms: [], furniture: [], openings: [] } }], tombstones: [] }); c.sync(x);
+    check('deleted here after they drew offline: their drawing still gets into the account', c.p.get(id)?.snapshot.walls.length === 3 && walls3(x, id)); }
+  { // Deleted and started new, then a second import into the same project, before any sync.
+    const { x, c, id } = await two('drawn'); x.replaceSoleProject(id, 'Imported plan'); now += 1000; x.load(); await x.save(); c.sync(x);
+    check('a new import where a replaced plan still waits: held, not uploaded', !!x.readHeld()[id] && x.id() === id && c.p.size === 1 && c.p.get(id).snapshot.walls.length === 3);
+    x.useProStore.setState({ isPro: true }); c.sync(x); now += 1000; c.sync(x);
+    check('and with Pro both are there', c.p.size === 2 && walls3(x, id) && x.projects.readProject(x.id()).walls.length === 2); }
   { // Deleted while a sync was on its way.
     const { x, c, id } = await two('nothing'); const answer = c.merge(x.projects.getCloudState());
     x.projects.deleteProject(id); x.projects.applyCloudState(answer); c.sync(x);
@@ -515,9 +524,9 @@ try {
     sessionStorage.clear(); paidHere = false; now += MIN; m = await begin();
     check('paid, not booked yet: we know of no Pro, but the plan opens and nothing says locked', m.keep.surelyNotPro() && m.keep.visitIsOver(id) && !m.keep.isLockedPlan(id) && !m.keep.takeLockedNotice() && !m.keep.isLockedFile(m.readHeld()[id].at) && m.keep.mayOpenProject(id) && m.wall() === null);
     check('a new import is held all the same', m.keep.wouldHoldImport({ walls: [] }));
-    now += 5000; m.edit(3); await m.save();
+    now += 5000; m.edit(3); m.load(); await m.save();
     now += 30 * MIN;
-    check('no payment after half an hour: locked again, whatever was changed meanwhile', m.keep.isLockedPlan(id) && !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked'); m.close();
+    check('no payment after half an hour: locked again, whatever was changed or imported meanwhile', m.keep.isLockedPlan(id) && !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked'); m.close();
     localStorage.setItem('homedesigner.web-purchase.v1', JSON.stringify({ id: `web:${'b'.repeat(32)}`, at: now, openedAt: now }));
     paidHere = true; m = await begin(); check('booked: Pro, and the plan is kept', m.useProStore.getState().isPro && !m.readHeld()[id] && m.keep.mayOpenProject(id));
     paidHere = 'down'; now += 60 * DAY; m = await begin();

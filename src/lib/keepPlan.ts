@@ -234,6 +234,8 @@ export function noteImportToHold(would: boolean, sample: boolean): void {
     return;
   }
   if (!would || !surelyNotPro()) return;
+  // Into a locked plan that is open while a payment may still be booked: it stays that plan.
+  if (visitIsOver(id)) return;
   // Importing again into a held plan does not start the count again.
   const now = Date.now();
   if (!change((held) => ({ ...held, [id]: { ...(held[id] ?? { at: now, edits: 0, asked: false, told: false }), last: now } }))) return;

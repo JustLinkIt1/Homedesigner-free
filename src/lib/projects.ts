@@ -397,6 +397,11 @@ function movedProjects(): Record<string, { to: string; at: number }> {
   return readJSON<Record<string, { to: string; at: number }>>(MOVED_KEY) ?? {};
 }
 
+// Another tab gave a project a new id: a project list on this screen still has the old one.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => { if (e.key === MOVED_KEY) window.dispatchEvent(new CustomEvent('projects-updated')); });
+}
+
 /** Where an autosave that was queued for `id` at `since` belongs now: another tab may
  *  have given that project an id of its own meanwhile. */
 export function movedTo(id: string, since: number): string {
@@ -504,12 +509,14 @@ function settleKept(remotes: CloudProjectRecord[]): { ours: Set<string>; moved: 
   let moved = 0;
   const kept = readKept();
   if (!Object.keys(kept).length) return { ours, moved, gone };
+  const held = readHeld();
   const waiting: Record<string, number> = {};
   for (const [id, at] of Object.entries(kept)) {
+    if (id in held) { waiting[id] = at; continue; } // a new import is held there now
     const remote = remotes.find((r) => r.id === id);
     const theirs = !!remote && remote.updatedAt > at && !isEmptyDesign(remote.snapshot, { underlayOk: true });
     if (!listProjects().some((p) => p.id === id)) { // deleted here
-      if (remote && !theirs) gone.push({ id, updatedAt: Math.max(Date.now(), remote.updatedAt) });
+      if (remote && !theirs) gone.push({ id, updatedAt: Math.max(at, remote.updatedAt) }); // not now: they may have drawn offline
     } else if (theirs) {
       if (detachProject(id)) moved++;
       else waiting[id] = at;
