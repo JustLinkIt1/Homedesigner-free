@@ -409,7 +409,7 @@ export default function ProUpsellModal() {
   };
 
   return (
-    <Modal open={open} onClose={closeWall} className="pro-upsell" labelledBy="pro-title">
+    <Modal open={open} onClose={closeWall} className={keepPlanOn() ? 'pro-upsell keep-on' : 'pro-upsell'} labelledBy="pro-title">
       <>
         <div className="pro-hero">
           <span className="pro-badge" id="pro-title">
