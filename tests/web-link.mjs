@@ -21,7 +21,7 @@ let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
   const indexSource = readFileSync('workers/design-sync/src/index.ts', 'utf8');
-  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'owner', 'owner-ask']) {
+  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask']) {
     let source = readFileSync(`workers/design-sync/src/${name}.ts`, 'utf8');
     if (name === 'index') source += '\nexport { linkWebPurchaseRequest, entitlement, isProSubject };\n';
     const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;

@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Build the owner dashboard's sales snapshot on this PC and (optionally) upload it.
+"""Build the owner dashboard's snapshot on this PC and (optionally) upload it.
 
-The store and Stripe keys never leave this PC: this script reads them at run
-time, turns the last 30 days into TOTALS ONLY (no order numbers, buyer cities
-or postcodes, emails, install ids or charge ids), and posts one JSON object to
-the worker's POST /v1/owner/snapshot, signed with a separate upload secret.
+The store, Google and Stripe keys never leave this PC: this script reads them
+at run time, turns the last 30 days into TOTALS ONLY (no order numbers, buyer
+cities or postcodes, emails, install ids, player ids or charge ids), and posts
+one JSON object to the worker's POST /v1/owner/snapshot, signed with a separate
+upload secret.
 
 Dry run by default: prints the JSON it would send (it never contains a key).
 
@@ -22,6 +23,31 @@ still go):
           store_performance country report (listing visitors, acquisitions,
           conversion) and, if the account can read it, the sales report (purchase
           count and charged amount per day and currency, purchases by country).
+          Also from that bucket: the ratings overview (average rating per day
+          and overall).
+  search  Google Search Console for the website, read-only, same service
+          account: the newest 28 finished days against the 28 before (clicks,
+          impressions, average position), Google's AI answers counted apart,
+          and the top searches, pages and countries. Pages only as paths.
+  vitals  Google Play's Android vitals (Play Developer Reporting API),
+          read-only, same service account: user-perceived freeze (ANR) and
+          crash rates per day, with Google's 7-day and 28-day figures, for
+          HomeDesigner and for Battle Crew.
+  battlecrew  Battle Crew's own statistics for its publisher test, through the
+          pull script the game's team already uses (BC_ANALYTICS_PULL names
+          it; by default ../../squid-work/tools/bc-analytics-pull.py next to
+          this script's folder). That script holds its own access; this one
+          only reads the file it writes and keeps totals: new players per day,
+          back the next day, minutes on the first day, the level funnel, ads.
+          Plus Battle Crew's Google Play numbers as for "play" above.
+  notes   Optional owner-notes.json beside this script (or OWNER_NOTES_FILE):
+          a few lines the team keeps for the owner, and the publisher test's
+          name, link and targets. See owner-notes.example.json. Only the
+          fields of that example are used; anything else in the file is left
+          out, and a file with the wrong shape becomes an error line on the
+          dashboard without stopping the other sources. The real file names
+          the publisher: it stays out of this public repository
+          (tools/owner-notes.json is git-ignored).
   ads     Google Ads, read-only, through the google-ads-mcp tool environment the team's
           Ads tools already use (same service account login; GOOGLE_ADS_PY overrides the
           interpreter path): spend, clicks, impressions and conversions per UTC day for
@@ -34,6 +60,9 @@ is the worker secret OWNER_SNAPSHOT_SECRET. It is never taken on the command
 line and never printed.
 
 Needs: python -m pip install --user requests google-auth
+
+  --every-hours N   how often this is scheduled (default 24); the dashboard
+                    warns when the snapshot is much older than that.
 """
 import argparse
 import csv
@@ -45,7 +74,9 @@ import io
 import json
 import os
 import re
+import subprocess
 import sys
+import tempfile
 import time
 import zipfile
 from collections import defaultdict
@@ -59,6 +90,8 @@ DEFAULT_URL = 'https://homedesigner-sync.nathanjoppich.workers.dev/v1/owner/snap
 PLAY_BUCKET = 'pubsite_prod_5546882976912831580'
 DAYS = 30
 MAX_BYTES = 64 * 1024
+BC_PACKAGE = 'com.battlecrew.app'
+NOTES_MAX_BYTES = 4096
 # The worker refuses any key matching this; checked here first so a refusal never surprises.
 FORBIDDEN_KEY = re.compile(r'install|email|order|buyer|customer', re.I)
 
@@ -130,18 +163,32 @@ def play_publish():
     return module
 
 
-def play_session():
+def google_session(scope):
+    """A read-only session for one Google scope, from the Play service account key."""
     from google.auth.transport.requests import AuthorizedSession
     from google.oauth2 import service_account
     pp = play_publish()
     if not os.path.exists(pp.KEY):
         raise RuntimeError('no Play service account key (set PLAY_SA_KEY)')
-    creds = service_account.Credentials.from_service_account_file(
-        pp.KEY, scopes=['https://www.googleapis.com/auth/devstorage.read_only'])
-    return AuthorizedSession(creds), pp.PACKAGE
+    creds = service_account.Credentials.from_service_account_file(pp.KEY, scopes=[scope])
+    return AuthorizedSession(creds)
+
+
+def play_session():
+    return google_session('https://www.googleapis.com/auth/devstorage.read_only'), play_publish().PACKAGE
+
+
+_GCS_CACHE = {}
 
 
 def gcs_get(session, name):
+    # The monthly sales file holds every app of the account: fetch it once a run.
+    if name not in _GCS_CACHE:
+        _GCS_CACHE[name] = _gcs_get(session, name)
+    return _GCS_CACHE[name]
+
+
+def _gcs_get(session, name):
     url = 'https://storage.googleapis.com/storage/v1/b/%s/o/%s' % (PLAY_BUCKET, quote(name, safe=''))
     r = session.get(url, params={'alt': 'media'}, timeout=120)
     if r.status_code == 404:
@@ -168,6 +215,14 @@ def num(value):
         return 0.0
 
 
+def num_or_none(value):
+    """A number, or None for an empty cell or Play's "NA"."""
+    try:
+        return float(str(value).replace(',', '').strip())
+    except ValueError:
+        return None
+
+
 def months_covering(since_day):
     today = dt.datetime.now(dt.timezone.utc).date()
     out, d = [], since_day.replace(day=1)
@@ -177,8 +232,9 @@ def months_covering(since_day):
     return out
 
 
-def play_totals(since):
-    session, package = play_session()
+def play_totals(since, package=None):
+    session, own_package = play_session()
+    package = package or own_package
     since_day = dt.datetime.fromtimestamp(since, dt.timezone.utc).date()
     first = since_day.isoformat()
     days = defaultdict(dict)
@@ -210,6 +266,16 @@ def play_totals(since):
                 'listingAcquisitions': int(acquisitions),
                 'listingConversion': round(acquisitions / visitors, 4) if visitors else None,
             })
+        data = gcs_get(session, 'stats/ratings/ratings_%s_%s_overview.csv' % (package, month))
+        for row in csv_rows(data) if data else []:
+            if row.get('Date', '') < first:
+                continue
+            day_rating, all_rating = num_or_none(row.get('Daily Average Rating')), num_or_none(row.get('Total Average Rating'))
+            # Stars run from 1 to 5; Play writes 0 on a day nobody rated.
+            if day_rating is not None and day_rating >= 1:
+                days[row['Date']]['ratingDay'] = round(day_rating, 2)
+            if all_rating is not None and all_rating >= 1:
+                days[row['Date']]['ratingAll'] = round(all_rating, 3)
         try:
             data = gcs_get(session, 'sales/salesreport_%s.zip' % month)
         except RuntimeError as exc:
@@ -326,6 +392,363 @@ def ads_totals(since):
     }
 
 
+# ---- Google Search Console ---------------------------------------------------
+GSC_SITE = 'sc-domain:homedesignerapp.com'
+GSC_HOST = 'homedesignerapp.com'
+GSC_API = 'https://searchconsole.googleapis.com/webmasters/v3/sites/%s/searchAnalytics/query'
+GSC_AI = 'GENERATIVE_AI'  # Google's AI answers, counted apart from the blue links
+
+
+def gsc_rows(session, dims, start, end, scope=None, state='final', limit=25000):
+    """Rows as dicts: one entry per dimension plus clicks, impressions and position (None for AI rows).
+    Google sorts by clicks, most first; by date when the dimension is the date."""
+    body = {'startDate': str(start), 'endDate': str(end), 'dimensions': dims, 'dataState': state,
+            'type': 'web', 'rowLimit': limit}
+    if scope:
+        body['scope'] = scope
+    r = session.post(GSC_API % quote(GSC_SITE, safe=''), json=body, timeout=60)
+    if r.status_code != 200:
+        raise RuntimeError('Search Console answered %d' % r.status_code)
+    out = []
+    for row in r.json().get('rows', []):
+        item = dict(zip(dims, row.get('keys', [])))
+        item.update(clicks=int(row.get('clicks') or 0), impressions=int(row.get('impressions') or 0),
+                    position=row.get('position'))
+        out.append(item)
+    return out
+
+
+def gsc_sum(rows):
+    clicks, impressions = sum(r['clicks'] for r in rows), sum(r['impressions'] for r in rows)
+    placed = [(r['position'], r['impressions']) for r in rows if r.get('position') is not None]
+    weight = sum(n for _, n in placed)
+    return {'clicks': clicks, 'impressions': impressions,
+            'position': round(sum(p * n for p, n in placed) / weight, 1) if weight else None}
+
+
+def gsc_path(url):
+    """A page of our own site as its path; anything else is left out."""
+    m = re.match(r'https?://(?:www\.)?%s(/[^?#]*)?' % re.escape(GSC_HOST), url or '')
+    return (m.group(1) or '/') if m else None
+
+
+def gsc_place(value):
+    return None if value is None else round(float(value), 1)
+
+
+def search_totals(_since):
+    session = google_session('https://www.googleapis.com/auth/webmasters.readonly')
+    today = dt.datetime.now(dt.timezone.utc).date()
+    finished = [r['date'] for r in gsc_rows(session, ['date'], today - dt.timedelta(days=12), today)]
+    if not finished:
+        raise RuntimeError('Search Console has no finished days in the last 12 days')
+    last = dt.date.fromisoformat(max(finished))
+    start = last - dt.timedelta(days=27)
+    before_start, before_end = start - dt.timedelta(days=28), start - dt.timedelta(days=1)
+    by_day = {r['date']: r for r in gsc_rows(session, ['date'], start, last)}
+    ai_by_day = {r['date']: r for r in gsc_rows(session, ['date'], start, last, scope=GSC_AI)}
+    days = []
+    for i in range(28):
+        d = (start + dt.timedelta(days=i)).isoformat()
+        row, ai = by_day.get(d) or {}, ai_by_day.get(d) or {}
+        days.append({'date': d, 'clicks': row.get('clicks', 0), 'impressions': row.get('impressions', 0),
+                     'position': gsc_place(row.get('position')),
+                     'aiClicks': ai.get('clicks', 0), 'aiImpressions': ai.get('impressions', 0)})
+    pages = []
+    # Google sorts by clicks, and the pages that are shown a lot but far down
+    # have next to none: ask for more rows than the site has pages.
+    for r in gsc_rows(session, ['page'], start, last, limit=5000):
+        path = gsc_path(r.get('page'))
+        if path:
+            pages.append({'page': path, 'clicks': r['clicks'], 'impressions': r['impressions'], 'position': gsc_place(r['position'])})
+    # Seen a lot but far down: where a better place would bring the most.
+    chances = sorted((p for p in pages if p['impressions'] >= 200 and (p['position'] or 0) > 15),
+                     key=lambda p: -p['impressions'])[:8]
+    fresh = gsc_rows(session, ['date'], last + dt.timedelta(days=1), today, state='all') if last < today else []
+    return {
+        'site': GSC_HOST,
+        'finalDay': last.isoformat(),
+        'unit': 'Google web search; position = average place in the results (1 is the top); AI = Google\'s AI answers',
+        'days': days,
+        'freshDays': [{'date': r['date'], 'clicks': r['clicks'], 'impressions': r['impressions']} for r in fresh if r['date'] > last.isoformat()],
+        'total': gsc_sum(list(by_day.values())),
+        'before': gsc_sum(gsc_rows(session, ['date'], before_start, before_end)),
+        'ai': gsc_sum(list(ai_by_day.values())),
+        'aiBefore': gsc_sum(gsc_rows(session, ['date'], before_start, before_end, scope=GSC_AI)),
+        'queries': [{'query': r['query'], 'clicks': r['clicks'], 'impressions': r['impressions'], 'position': gsc_place(r['position'])}
+                    for r in gsc_rows(session, ['query'], start, last, limit=20)],
+        'pages': pages[:20],
+        'chances': chances,
+        'countries': [{'country': (r.get('country') or '?').upper(), 'clicks': r['clicks'], 'impressions': r['impressions'],
+                       'position': gsc_place(r['position'])} for r in gsc_rows(session, ['country'], start, last, limit=12)],
+    }
+
+
+# ---- Android vitals (freezes and crashes) ------------------------------------
+VITALS_API = 'https://playdeveloperreporting.googleapis.com/v1beta1/apps/%s/%s:query'
+# Google Play's "bad behaviour" lines, 28-day user-weighted, user-perceived. An app
+# above one can be shown less in the store.
+VITALS_LIMITS = {'anr': 0.0047, 'crash': 0.0109}
+VITALS_SETS = (('anr', 'anrRateMetricSet', 'userPerceivedAnrRate'), ('crash', 'crashRateMetricSet', 'userPerceivedCrashRate'))
+
+
+def vitals_rate(value):
+    return None if value in (None, '') else round(float(value), 5)
+
+
+def vitals_query(session, package, metric_set, body):
+    r = session.post(VITALS_API % (package, metric_set), json=body, timeout=60)
+    if r.status_code != 200:
+        raise RuntimeError('%s answered %d' % (metric_set, r.status_code))
+    for row in r.json().get('rows', []):
+        t = row.get('startTime') or {}
+        date = '%04d-%02d-%02d' % (t.get('year', 0), t.get('month', 0), t.get('day', 0))
+        values = {m.get('metric'): (m.get('decimalValue') or {}).get('value') for m in row.get('metrics', [])}
+        version = next((d.get('stringValue') or str(d.get('int64Value') or '') for d in row.get('dimensions', [])), '')
+        yield date, version, values
+
+
+def vitals_app(session, package, today):
+    end = today - dt.timedelta(days=1)
+    point = lambda d: {'year': d.year, 'month': d.month, 'day': d.day}
+    span = lambda n: {'aggregationPeriod': 'DAILY', 'startTime': point(end - dt.timedelta(days=n)), 'endTime': point(end)}
+    days = defaultdict(dict)
+    versions = defaultdict(dict)
+    notes = []
+    for key, metric_set, metric in VITALS_SETS:
+        body = {'timelineSpec': span(28), 'metrics': [metric, metric + '7dUserWeighted', metric + '28dUserWeighted', 'distinctUsers']}
+        for date, _, values in vitals_query(session, package, metric_set, body):
+            d = days[date]
+            d[key], d[key + '7'], d[key + '28'] = (vitals_rate(values.get(metric)), vitals_rate(values.get(metric + '7dUserWeighted')),
+                                                   vitals_rate(values.get(metric + '28dUserWeighted')))
+            if values.get('distinctUsers') not in (None, ''):
+                d['users'] = int(float(values['distinctUsers']))
+        try:
+            body = {'timelineSpec': span(7), 'dimensions': ['versionCode'], 'metrics': [metric, 'distinctUsers']}
+            for date, version, values in vitals_query(session, package, metric_set, body):
+                if not version:
+                    continue
+                v = versions[version]
+                if date >= v.get('date', ''):  # the newest day Google has for this version
+                    if date > v.get('date', ''):
+                        v.clear()
+                    v['date'] = date
+                    v[key] = vitals_rate(values.get(metric))
+                    if values.get('distinctUsers') not in (None, ''):
+                        v['users'] = int(float(values['distinctUsers']))
+        except RuntimeError as exc:
+            notes.append('by version unavailable (%s)' % exc)
+    return {
+        'package': package,
+        'days': [dict(date=d, **v) for d, v in sorted(days.items())],
+        'versions': [dict(version=code, **v) for code, v in sorted(versions.items(), key=lambda kv: -int(kv[0]) if kv[0].isdigit() else 0)][:6],
+        'notes': notes,
+    }
+
+
+def vitals_totals(_since):
+    session = google_session('https://www.googleapis.com/auth/playdeveloperreporting')
+    today = dt.datetime.now(dt.timezone.utc).date()
+    apps = {}
+    for name, package in (('homedesigner', play_publish().PACKAGE), ('battlecrew', BC_PACKAGE)):
+        try:
+            apps[name] = vitals_app(session, package, today)
+        except Exception as exc:  # one app failing must not hide the other
+            apps[name] = {'error': safe_error(exc)}
+    return {
+        'unit': 'rates are fractions (0.0047 = 0.47%), user-perceived; 7 and 28 = Google\'s user-weighted averages; days are Pacific time; users is rounded by Google',
+        'limits': VITALS_LIMITS,
+        'apps': apps,
+    }
+
+
+# ---- Battle Crew -------------------------------------------------------------
+def iso_day(day_number):
+    return (dt.date(1970, 1, 1) + dt.timedelta(days=int(day_number))).isoformat()
+
+
+def bc_pull_script():
+    return os.environ.get('BC_ANALYTICS_PULL') or os.path.normpath(
+        os.path.join(HERE, '..', '..', 'squid-work', 'tools', 'bc-analytics-pull.py'))
+
+
+def bc_report():
+    """The game's own statistics report, read through the team's pull script (which holds its own access)."""
+    script = bc_pull_script()
+    if not os.path.exists(script):
+        raise RuntimeError('Battle Crew pull script not found (set BC_ANALYTICS_PULL)')
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith(('ANTHROPIC', 'CLAUDE'))}
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, 'bc.json')
+        # Its output is not passed on: it can quote the server's answer.
+        p = subprocess.run([sys.executable, script, path], capture_output=True, timeout=180, env=env)
+        if not os.path.exists(path):
+            raise RuntimeError('Battle Crew pull wrote no file (exit %d)' % p.returncode)
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+
+
+def version_key(text):
+    return tuple(int(n) for n in re.findall(r'\d+', str(text))[:4])
+
+
+def bc_reduce(report):
+    """Totals for the dashboard from the game's report. Its "pilot" block is the
+    publisher test's scorecard: Android players first seen since the test began,
+    Google's own test phones left out. No id is in the report; countries with
+    fewer than three players are put together so that no row is one person."""
+    pilot = report.get('pilot') or {}
+    today = int(report.get('today') or 0)
+    count = lambda v: int(v or 0)
+    by_day_country = {count(d.get('day')): d for d in pilot.get('byDayCountry') or []}
+    days, final = [], {'cohort': 0, 'returned': 0}
+    for d in sorted(pilot.get('byDay') or [], key=lambda d: count(d.get('day'))):
+        day = count(d.get('day'))
+        # "Back the next day" is complete only once that next day is over (UTC).
+        done = day <= today - 2
+        if done:
+            final['cohort'] += count(d.get('d1_cohort'))
+            final['returned'] += count(d.get('d1_returned'))
+        where = by_day_country.get(day) or {}
+        days.append({'date': iso_day(day), 'players': count(d.get('installs')), 'day1Cohort': count(d.get('d1_cohort')),
+                     'day1Returned': count(d.get('d1_returned')), 'day1Final': done, 'minutesAvg': d.get('minutes_avg'),
+                     'finished1': count(d.get('finished_1')), 'finished2': count(d.get('finished_2')), 'adsAvg': d.get('ads_avg'),
+                     'br': count(where.get('BR')), 'us': count(where.get('US'))})
+    # The whole test's "back the next day". The per-day rows only reach back 14
+    # first days, so the headline is the server's own figure for all test
+    # players. That one counts first days up to yesterday: yesterday's players
+    # are taken out again, because their next day (today) is not over yet.
+    whole = next((r for r in pilot.get('retention') or [] if count(r.get('day')) == 1), None)
+    if whole is not None:
+        not_over = next((d for d in pilot.get('byDay') or [] if count(d.get('day')) == today - 1), {})
+        final = {'cohort': max(0, count(whole.get('cohort')) - count(not_over.get('d1_cohort'))),
+                 'returned': max(0, count(whole.get('returned')) - count(not_over.get('d1_returned')))}
+    countries = []
+    for c in pilot.get('byCountry') or []:
+        row = {'players': count(c.get('installs')), 'day1Cohort': count(c.get('d1_cohort')), 'day1Returned': count(c.get('d1_returned'))}
+        if row['players'] >= 3:
+            countries.append(dict(country=str(c.get('country') or '?'), minutesAvg=c.get('minutes_avg'), **row))
+    # Everybody else in one row, so that the table adds up to the test's players.
+    # The server names only its biggest countries, so how many of the others
+    # came back cannot be worked out here: that row has players only.
+    rest = count(pilot.get('installs')) - sum(c['players'] for c in countries)
+    if rest > 0:
+        countries.append({'country': 'other', 'players': rest})
+    day0, ever, totals = pilot.get('day0') or {}, pilot.get('ever') or {}, report.get('totals') or {}
+    bought = next((s for s in report.get('shop') or [] if s.get('step') == 'shop-bought'), {})
+    last7 = lambda rows, field: sum(count(r.get(field)) for r in rows or [] if count(r.get('day')) > today - 7)
+    bridge, scramble = (report.get('holdTheBridge') or {}).get('daily'), (report.get('scramble') or {}).get('daily')
+    first_versions = sorted(report.get('retentionByFirstApp') or [], key=lambda v: version_key(v.get('app')), reverse=True)[:5]
+    return {
+        'readAt': dt.datetime.fromtimestamp(count(report.get('generatedAt')) / 1000, dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'),
+        'today': iso_day(today),
+        'unit': 'players = devices, by their first day (UTC); the test block is Android only, Google\'s test phones left out',
+        'test': {
+            'since': iso_day(count(pilot.get('since'))),
+            'players': count(pilot.get('installs')),
+            'testPhonesLeftOut': count(pilot.get('labExcluded')),
+            'neverStartedABattle': count((pilot.get('noBattle') or {}).get('installs')),
+            'day1': final,
+            'minutesMedian': day0.get('minutes_median'),
+            'minutesAvg': day0.get('minutes_avg'),
+            'sessionsAvgFirstDay': day0.get('sessions_avg'),
+            'sawAdFirstDay': count(day0.get('saw_ad')),
+            'sawAd': count(ever.get('saw_ad')),
+            'adsShown': count(ever.get('ads')),
+            'adsRewarded': count(ever.get('rewarded')),
+            'wonABattle': count(ever.get('won_a_battle')),
+            'levels': [{'level': count(l.get('level')), 'started': count(l.get('started')), 'finished': count(l.get('finished'))}
+                       for l in pilot.get('levels') or []],
+            'days': days,
+            'countries': countries,
+            'active': [{'date': iso_day(count(d.get('day'))), 'active': count(d.get('active')), 'minutesAvg': d.get('minutes_avg'),
+                        'adsAvg': d.get('ads_avg')} for d in sorted(pilot.get('daily') or [], key=lambda d: count(d.get('day')))],
+        },
+        'all': {'players90d': count(totals.get('installs')), 'new7d': count(totals.get('new_7d')),
+                'activeToday': count(totals.get('active_today')), 'active7d': count(totals.get('active_7d'))},
+        'firstVersions': [{'version': str(v.get('app')), 'players': count(v.get('installs')), 'day1Cohort': count(v.get('d1_cohort')),
+                           'day1Returned': count(v.get('d1_returned'))} for v in first_versions],
+        'modes7d': {'bridgeRuns': last7(bridge, 'runs'), 'scrambleFlights': last7(scramble, 'flights')},
+        'purchases': {'times': count(bought.get('times')), 'players': count(bought.get('installs')), 'players7d': count(bought.get('installs_7d'))},
+    }
+
+
+def battlecrew_totals(since):
+    out = {}
+    for name, fn in (('game', lambda: bc_reduce(bc_report())), ('play', lambda: play_totals(since, BC_PACKAGE))):
+        try:
+            out[name] = fn()
+        except Exception as exc:  # the game's server and Google Play fail apart
+            out[name] = {'error': safe_error(exc)}
+    return out
+
+
+# ---- Notes the team keeps for the owner --------------------------------------
+def read_notes():
+    path = os.environ.get('OWNER_NOTES_FILE') or os.path.join(HERE, 'owner-notes.json')
+    if not os.path.exists(path):
+        return None
+    with open(path, encoding='utf-8-sig') as f:
+        text = f.read()
+    if len(text.encode('utf-8')) > NOTES_MAX_BYTES:
+        raise RuntimeError('owner-notes.json is over %d bytes' % NOTES_MAX_BYTES)
+    notes = json.loads(text)
+    if not isinstance(notes, dict):
+        raise RuntimeError('owner-notes.json must hold one JSON object')
+    return clean_notes(notes)
+
+
+def clean_notes(raw):
+    """The notes file is written by hand. Only the fields the dashboard shows are
+    passed on, in the shape it expects, so that a slip in the file can neither
+    stop the upload (the worker refuses some key names) nor break the page.
+    Raises for a file whose shape is wrong; says on stderr what it left out."""
+    left_out = sorted(set(raw) - {'updated', 'watch', 'publisherTest'})
+    text = lambda value, most: value.strip()[:most] if isinstance(value, str) and value.strip() else None
+    out = {}
+    if text(raw.get('updated'), 40):
+        out['updated'] = text(raw.get('updated'), 40)
+    watch = raw.get('watch')
+    if watch is not None:
+        if not isinstance(watch, list):
+            raise RuntimeError('owner-notes.json: "watch" must be a list of notes')
+        out['watch'] = []
+        for i, note in enumerate(watch[:20]):
+            words = text(note.get('text'), 400) if isinstance(note, dict) else None
+            if not words:
+                left_out.append('watch[%d] (no text)' % i)
+                continue
+            row = {'level': 'warn' if note.get('level') == 'warn' else 'info', 'text': words}
+            if text(note.get('date'), 20):
+                row['date'] = text(note.get('date'), 20)
+            left_out += ['watch[%d].%s' % (i, k) for k in sorted(set(note) - {'date', 'level', 'text'})]
+            out['watch'].append(row)
+        left_out += ['watch[%d] (only the first 20 are shown)' % i for i in range(20, len(watch))][:1]
+    test = raw.get('publisherTest')
+    if test is not None:
+        if not isinstance(test, dict):
+            raise RuntimeError('owner-notes.json: "publisherTest" must be an object')
+        row = {}
+        for k in ('name', 'portal', 'status', 'resultsExpected'):
+            if text(test.get(k), 300):
+                row[k] = text(test.get(k), 300)
+        if 'portal' in row and not row['portal'].startswith('https://'):
+            left_out.append('publisherTest.portal (not an https link)')
+            del row['portal']
+        targets = test.get('targets')
+        if isinstance(targets, dict):
+            numbers = {k: float(targets[k]) for k in ('day1', 'minutesMedian')
+                       if isinstance(targets.get(k), (int, float)) and not isinstance(targets.get(k), bool)}
+            if numbers:
+                row['targets'] = numbers
+            left_out += ['publisherTest.targets.%s' % k for k in sorted(set(targets) - set(numbers))]
+        left_out += ['publisherTest.%s' % k for k in sorted(set(test) - {'name', 'portal', 'status', 'resultsExpected', 'targets'})]
+        out['publisherTest'] = row
+    if left_out:
+        print('owner-notes.json: left out %s' % ', '.join(left_out), file=sys.stderr)
+    return out
+
+
 # ---- Snapshot --------------------------------------------------------------
 def forbidden_keys(value, path=''):
     if isinstance(value, dict):
@@ -338,14 +761,27 @@ def forbidden_keys(value, path=''):
             yield from forbidden_keys(v, '%s[%d]' % (path, i))
 
 
-def build_snapshot():
+SOURCES = (('stripe', stripe_totals), ('play', play_totals), ('ads', ads_totals), ('search', search_totals),
+           ('vitals', vitals_totals), ('battlecrew', battlecrew_totals))
+
+
+def build_snapshot(every_hours=24, only=None):
     since = time.time() - DAYS * 86400
-    snapshot = {'generatedAt': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'days': DAYS}
-    for name, fn in (('stripe', stripe_totals), ('play', play_totals), ('ads', ads_totals)):
+    snapshot = {'generatedAt': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ'), 'days': DAYS,
+                'expectedEveryHours': every_hours}
+    for name, fn in SOURCES:
+        if only and name not in only:
+            continue
         try:
             snapshot[name] = fn(since)
         except Exception as exc:  # one source failing must not stop the others
             snapshot[name] = {'error': safe_error(exc)}
+    try:
+        notes = read_notes()
+        if notes is not None:
+            snapshot['notes'] = notes
+    except Exception as exc:
+        snapshot['notes'] = {'error': safe_error(exc)}
     return snapshot
 
 
@@ -355,9 +791,16 @@ def main():
     ap.add_argument('--secret-file', default=os.environ.get('OWNER_SNAPSHOT_SECRET_FILE') or DEFAULT_SECRET_FILE,
                     help='file holding the upload secret (never the secret itself)')
     ap.add_argument('--url', default=os.environ.get('OWNER_SNAPSHOT_URL') or DEFAULT_URL)
+    ap.add_argument('--every-hours', type=int, default=24, help='how often this run is scheduled (the dashboard warns when a snapshot is much older)')
+    ap.add_argument('--only', default='', help='dry run only: comma-separated sources to read (%s)' % ', '.join(name for name, _ in SOURCES))
     args = ap.parse_args()
+    only = {name.strip() for name in args.only.split(',') if name.strip()}
+    if only and args.send:
+        raise SystemExit('--only is for dry runs: an upload replaces the whole snapshot')
+    if only - {name for name, _ in SOURCES}:
+        raise SystemExit('Unknown source in --only: %s' % ', '.join(sorted(only - {name for name, _ in SOURCES})))
 
-    snapshot = build_snapshot()
+    snapshot = build_snapshot(max(1, min(168, args.every_hours)), only)
     bad = list(forbidden_keys(snapshot))
     if bad:
         raise SystemExit('Refusing: snapshot has keys the worker forbids: %s' % ', '.join(bad))
