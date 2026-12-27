@@ -17,6 +17,7 @@ import { trackEvent, trackProBuyTap, trackProWallDelete, trackProWallLater, trac
 import { continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
+import { classicProScreen } from '../lib/proScreen';
 import Modal from './Modal';
 import { free3DLimited } from './Free3DClock';
 
@@ -228,6 +229,8 @@ export default function ProUpsellModal() {
   const trigger = upsellFeature ? upsellTrigger : lastTrigger.current;
 
   const native = Capacitor.isNativePlatform();
+  // The Android app keeps the 1.23.13 look of this sheet (HD 12320).
+  const classic = classicProScreen();
   const webBilling = !native && isWebBillingConfigured();
   // Google Play and RevenueCat both support anonymous purchases. Do not put
   // Google authentication in front of Android checkout: it is a separate
@@ -273,8 +276,8 @@ export default function ProUpsellModal() {
     if (!showContinue) return;
     setSelectedPlanID((current) => shownPlans.some((plan) => plan.id === current)
       ? current
-      : defaultPlanID(shownPlans, pendingPlanID));
-  }, [shownPlans, showContinue, pendingPlanID]);
+      : defaultPlanID(shownPlans, pendingPlanID, classic));
+  }, [shownPlans, showContinue, pendingPlanID, classic]);
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
   // "Best value" has to be true at the prices the store actually returns.
   // Lifetime wins once it costs no more than two years of Yearly — at the
@@ -351,10 +354,11 @@ export default function ProUpsellModal() {
     ...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),
     ...(voiceTours ? [{ icon: Mic, label: 'AI voice tours of your home' }] : []),
   ];
-  // "Unlimited floors & projects" first, then the bullet that matches the wall the user hit, then the rest (orderBenefits).
+  // "Unlimited floors & projects" first, then the bullet that matches the wall the user hit, then the rest;
+  // on Android plan export first instead of the projects line (orderBenefits).
   const benefits = [
     ...(timeUp ? [UNLIMITED_3D] : []),
-    ...orderBenefits(benefitList, feature),
+    ...orderBenefits(benefitList, feature, classic),
     // Only claim what is on sale (Fable 25 Nov): several plans -> the choice; one Lifetime plan, or
     // native with its one-time unlock -> one-time; a single subscription or no prices -> no claim.
     ...(shownPlans.length > 1
@@ -372,7 +376,7 @@ export default function ProUpsellModal() {
   };
 
   return (
-    <Modal open={open} onClose={closeWall} className="pro-upsell" labelledBy="pro-title">
+    <Modal open={open} onClose={closeWall} className={`pro-upsell${classic ? ' pro-classic' : ''}`} labelledBy="pro-title">
       <>
         <div className="pro-hero">
           <span className="pro-badge" id="pro-title">
@@ -400,7 +404,9 @@ export default function ProUpsellModal() {
             </>
           )}
         </div>
-        <p className="pro-benefits-title pro-free-line">{shown(freeLine) ? t(freeLine) : t('Everything in Pro')}</p>
+        {classic
+          ? <p className="pro-benefits-title">{t('Everything in Pro')}</p>
+          : <p className="pro-benefits-title pro-free-line">{shown(freeLine) ? t(freeLine) : t('Everything in Pro')}</p>}
         <ul className="pro-benefits">
           {benefits.map((b) => {
             const BenefitIcon = b.icon;
@@ -434,7 +440,8 @@ export default function ProUpsellModal() {
                   aria-pressed={selectedPlanID === plan.id}
                   // 12314: the sheet opens with focus on the preselected plan (Lifetime),
                   // not on Monthly, so the focus ring never sits on a plan that isn't chosen.
-                  data-autofocus={selectedPlanID === plan.id ? '' : undefined}
+                  // Not on Android, where the sheet opens as it did in 1.23.13.
+                  data-autofocus={!classic && selectedPlanID === plan.id ? '' : undefined}
                 >
                   {plan.id === bestValueID && <span className="pro-plan-badge">{t('Best value')}</span>}
                   <span className="pro-plan-name">{t(plan.label)}</span>

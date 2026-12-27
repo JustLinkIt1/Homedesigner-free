@@ -3469,6 +3469,11 @@ button.brand:hover .brand-name {
 .btn.pro-delete:disabled {
   opacity: 0.5;
 }
+/* Android keeps the 1.23.13 sheet (HD 12320, lib/proScreen.ts). */
+.pro-classic .pro-continue,
+.pro-classic .btn.pro-delete {
+  text-wrap: balance;
+}
 .pro-restore .icon {
   width: 14px;
   height: 14px;
@@ -3509,6 +3514,16 @@ button.brand:hover .brand-name {
     grid-template-columns: 1fr;
     gap: 4px;
     padding: 8px 20px 0;
+  }
+  /* Android keeps the 1.23.13 spacing (HD 12320). */
+  .pro-classic .pro-hero {
+    padding: 20px 20px 18px;
+  }
+  .pro-classic .pro-hero-icon {
+    margin: 12px auto 8px;
+  }
+  .pro-classic .pro-benefits {
+    gap: 6px;
   }
   .pro-benefit-ico {
     width: 26px;

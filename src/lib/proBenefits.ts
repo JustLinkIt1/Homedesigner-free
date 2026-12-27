@@ -23,10 +23,15 @@ export function benefitIsFor(b: ProBenefit, feature: ProFeature | null): boolean
  * This replaces the export-first order of EXEC cycle 646/650 and its AI plan
  * wall exception (cycle 651): on an AI plan wall "N AI plans included" is now
  * 2nd, as the matched bullet, and plan export is back in its list place.
+ *
+ * `classic` (the Android app, lib/proScreen.ts, HD 12320) keeps the earlier
+ * order: plan export first, then the matched bullet, then the rest; on the AI
+ * plan walls "N AI plans included" stays 1st and export comes 2nd.
  */
-export function orderBenefits<T extends ProBenefit>(list: readonly T[], feature: ProFeature | null): T[] {
-  const first = list.filter((b) => b.feature === 'projects');
+export function orderBenefits<T extends ProBenefit>(list: readonly T[], feature: ProFeature | null, classic = false): T[] {
+  const first = list.filter((b) => b.feature === (classic ? 'pdfExport' : 'projects'));
   const matched = list.filter((b) => !first.includes(b) && benefitIsFor(b, feature));
   const rest = list.filter((b) => !first.includes(b) && !matched.includes(b));
+  if (classic && feature === 'aiPlans') return [...matched, ...first, ...rest];
   return [...first, ...matched, ...rest];
 }
