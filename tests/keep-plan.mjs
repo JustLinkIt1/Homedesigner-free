@@ -563,9 +563,11 @@ try {
     const bad = readdirSync('src/locales').filter((f) => /^..\.ts$/.test(f)).filter((f) => { const s = readFileSync(`src/locales/${f}`, 'utf8'); const v = (k) => { const i = s.indexOf(`'${k}': '`); return i < 0 ? null : s.slice(i + k.length + 5).match(/^(?:\\'|[^'])*/)[0]; }; const old = v('Plans saved on this device stay on this device.'); return !old || !v(long)?.includes(old); });
     check('the account question: its old sentence is found in all 12 languages', bad.length === 0, bad.join()); }
 
-  // Nothing in the repo switches it on.
-  const files = ['.env.production', '.env', 'package.json', 'vite.config.ts', ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`)];
-  check('no build in this repo sets VITE_KEEP_PLAN', files.every((f) => { try { return !readFileSync(f, 'utf8').includes('VITE_KEEP_PLAN'); } catch { return true; } }));
+  // One place switches it on: .env.production, with `shown`.
+  check('switched on in .env.production, as soon as the plan is shown', readFileSync('.env.production', 'utf8').split('
+').some((l) => l.trim() === 'VITE_KEEP_PLAN=shown'));
+  const files = ['.env', 'package.json', 'vite.config.ts', ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`)];
+  check('nothing else in this repo sets VITE_KEEP_PLAN', files.every((f) => { try { return !readFileSync(f, 'utf8').includes('VITE_KEEP_PLAN'); } catch { return true; } }));
   { const texts = ['src/components/ErrorBoundary.tsx', 'src/store/authStore.ts'].map((f) => readFileSync(f, 'utf8')).join();
     check('the crash, signed-out and account-deleted texts ask keepPlanOn (website only), not the build setting', !texts.includes('KEEP_PLAN_MODE') && texts.split('keepPlanOn() ?').length === 4);
     m = await start('edits', { native: true }); check('which is off in an app built with the switch on', !m.keep.keepPlanOn()); }
