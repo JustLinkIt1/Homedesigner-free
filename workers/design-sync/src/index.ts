@@ -2367,7 +2367,9 @@ export default {
 
     // Anonymous first-session events. Public (no sign-in: the point is to see
     // what a newcomer does before any account exists). Validated, capped per
-    // install id per UTC day, and stored without IP or user agent.
+    // install id per UTC day, and stored without the IP address or the user
+    // agent text (for the website a few coarse classes are kept instead:
+    // hd-events.ts visitorClass). The site's own pages post here too.
     if (request.method === 'POST' && url.pathname === '/v1/events') {
       try {
         const result = await recordHdEvents(request, env.COMMUNITY);

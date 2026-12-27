@@ -1,7 +1,13 @@
 // Anonymous first-session events (POST /v1/events). The app sends a random
-// install id it made for itself, never an account or device id. Nothing about
-// the request (IP, user agent) is stored. The whole request is validated first
-// and either stored or refused: a partial write would skew the funnel.
+// install id it made for itself, never an account or device id. The IP address
+// and the user agent text are never stored. For the website only (the `web`
+// and `site` sources) a few coarse classes are worked out from the request and
+// kept once per browser in hd_visitors: country, kind of device, operating
+// system family, browser family and main language (visitorClass below). The
+// whole request is validated first and either stored or refused: a partial
+// write would skew the funnel. One exception: session_time, the web app's
+// time-on-screen steps, is kept beside the site's page events and may be
+// dropped on its own, so it can never cost another event.
 export const HD_EVENT_NAMES = new Set([
   'app_first_open',
   'template_chosen',
@@ -37,6 +43,11 @@ export const HD_EVENT_NAMES = new Set([
   // Exploded view (EXEC 22 Dec): the 3D storeys were pulled apart, once per
   // toggle-on. Only the storey count (floors:1..floors:4, floors:5plus).
   'view_exploded',
+  // Web, 27 Dec 2026: how long the app has been on screen in this visit, as it
+  // passes 10 seconds, 1, 3, 10 and 30 minutes. Only that step (s10, m1, m3,
+  // m10, m30); never what was done in that time. Kept in hd_site_events, not
+  // in hd_events (recordSessionTime below).
+  'session_time',
   // Web, 26 Dec 2026: how many changes a visitor made to the first plan they
   // imported, as they reach 0 (imported), 1, 10 and 50. Only <own|sample>:<that
   // number>; never what was changed, the plan or its name.
@@ -78,6 +89,8 @@ const BILLING_RETRY_DETAILS: readonly string[] = [
  * `pack_sheet:<dialog>` is the same signal for an AI point pack.
  */
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
+  // App src/lib/events.ts SESSION_TIME_DETAILS keeps the same list.
+  session_time: new Set(['s10', 'm1', 'm3', 'm10', 'm30']),
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
@@ -193,6 +206,20 @@ export const HD_EVENT_DETAIL_PATTERNS: Record<string, RegExp> = {
 };
 export const HD_EVENTS_PER_REQUEST = 20;
 export const HD_EVENTS_PER_INSTALL_PER_DAY = 60;
+/**
+ * A site page sends up to five events (the view and four steps of time), so a
+ * visitor who reads through the floor plan pages needs more room in a day than
+ * an app session does.
+ */
+export const HD_SITE_EVENTS_PER_INSTALL_PER_DAY = 300;
+/**
+ * session_time has its own daily count per browser. Past it a step is dropped,
+ * never refused, and it never uses the room of the events above.
+ */
+export const HD_SESSION_TIME_PER_INSTALL_PER_DAY = 30;
+const SITE_EVENT_INSERT = 'INSERT INTO hd_site_events (install, event, detail, path, day, created_at) VALUES (?, ?, ?, ?, ?, ?)';
+/** The Android and iPhone apps load their pages from these origins (index.ts allows them for CORS). */
+const NATIVE_APP_ORIGINS: ReadonlySet<string> = new Set(['https://localhost', 'capacitor://localhost']);
 const MAX_BODY_CHARS = 8192;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DETAIL = /^[A-Za-z0-9][A-Za-z0-9:_.-]*$/;
@@ -206,10 +233,108 @@ const VERSION = /^[A-Za-z0-9][A-Za-z0-9._+-]*$/;
  */
 const LANDING_PATH = /^\/[a-z0-9/_-]{0,79}$/;
 
+/**
+ * The site's own pages (site/assets/site-menu.js, 27 Dec 2026). They send
+ * batches whose source is `site`, with these names only, and the rows go to
+ * hd_site_events, never to hd_events: a site visitor who does not open the app
+ * is not an app install, so no read of hd_events changes. `landing_path`
+ * carries the page's own path on every site event.
+ * - `site_view`: a page was opened. Detail: where from. `direct` (no other
+ *   site and no tag), `in` (from another page of ours) or the slug
+ *   app_first_open carries ("ref:google.com", "chatgpt.com", "reddit:j6").
+ * - `site_stay`: the page has been on screen for 10 or 30 seconds, 1 or 3
+ *   minutes (`s10`, `s30`, `m1`, `m3`). Hidden time does not count.
+ * - `site_cta`: a button was tapped that opens the app (`app`, or `app:` and
+ *   the link's own tag), a store page (`play`, `appstore`), the buy page
+ *   (`buy`) or the checkout in the app (`pay`). Never the address tapped.
+ * A site page keeps no id in the browser: its `install` is a random number
+ * made for that one page view, unless the batch says `kept: true` (the page
+ * used the web app's stored id; site/assets/site-menu.js KEEP_ID).
+ */
+export const HD_SITE_SOURCE = 'site';
+/** The web app's source (src/lib/events.ts webSourceFor). */
+export const HD_WEB_SOURCE = 'web';
+export const HD_SITE_EVENT_DETAILS: Record<string, RegExp> = {
+  site_view: /^[a-z0-9][a-z0-9:_.-]{0,63}$/,
+  site_stay: /^(?:s10|s30|m1|m3)$/,
+  site_cta: /^(?:app(?::[a-z0-9][a-z0-9:_.-]{0,59})?|play|appstore|buy|pay)$/,
+};
+export const HD_SITE_EVENT_NAMES: ReadonlySet<string> = new Set(Object.keys(HD_SITE_EVENT_DETAILS));
+
+/**
+ * Who a website visitor is, as a few coarse classes (27 Dec 2026, migration
+ * 0020). Worked out from the request when a browser first sends a batch, and
+ * only for the website (`web` and `site` sources): the Android and iPhone apps
+ * never get a row. The IP address and the user agent text themselves are never
+ * stored, logged or returned.
+ */
+export interface HdVisitorClass { device: string; os: string; browser: string }
+
+// A crawler says so: its name ends in "bot/", it gives an address to read
+// about it ("+https://..."), or it is a known fetcher or test runner.
+const CRAWLER_UA = /\+https?:\/\/|bot\/|crawl|spider|slurp|headless|lighthouse|pagespeed|googleother|bingpreview|inspectiontool|chatgpt-user|oai-searchbot|claude-user|phantomjs|puppeteer|playwright|selenium|python|curl\/|wget\/|node-fetch|axios\/|go-http-client|okhttp/;
+
+/** Device kind, operating system family and browser family for a user agent. */
+export function visitorClass(userAgent: string | null): HdVisitorClass {
+  const ua = (userAgent ?? '').toLowerCase().slice(0, 512);
+  if (!ua.trim() || CRAWLER_UA.test(ua)) return { device: 'bot', os: 'other', browser: 'other' };
+  const os = /windows nt/.test(ua) ? 'windows'
+    : /android/.test(ua) ? 'android'
+    : /iphone|ipad|ipod/.test(ua) ? 'ios'
+    : /mac os x|macintosh/.test(ua) ? 'macos'
+    : /\bcros\b/.test(ua) ? 'chromeos'
+    : /linux|x11/.test(ua) ? 'linux'
+    : 'other';
+  const device = /ipad|tablet|kindle|silk\/|playbook/.test(ua) || (os === 'android' && !/mobile/.test(ua)) ? 'tablet'
+    : /mobi|iphone|ipod|windows phone/.test(ua) ? 'mobile'
+    : os === 'other' ? 'other'
+    : 'desktop';
+  // A page opened inside another app (its built-in browser) is named first:
+  // such apps hide the site that sent the visitor, so this is the only trace.
+  const browser = /fban|fbav|fb_iab|instagram/.test(ua) ? 'inapp-meta'
+    : /tiktok|musical_ly|bytedance/.test(ua) ? 'inapp-tiktok'
+    : /\bgsa\//.test(ua) ? 'inapp-google'
+    : /; wv\)|snapchat|pinterest|linkedinapp|micromessenger|\bline\//.test(ua) || (os === 'ios' && !/safari\//.test(ua)) ? 'inapp-other'
+    : /\bedg(?:e|a|ios)?\//.test(ua) ? 'edge'
+    : /\bopr\/|opera/.test(ua) ? 'opera'
+    : /samsungbrowser/.test(ua) ? 'samsung'
+    : /firefox|fxios/.test(ua) ? 'firefox'
+    : /chrome|crios|chromium/.test(ua) ? 'chrome'
+    : /safari/.test(ua) ? 'safari'
+    : 'other';
+  return { device, os, browser };
+}
+
+/** Cloudflare's two-letter country for the request, or null (unknown, Tor, a test). */
+export function visitorCountry(request: Request): string | null {
+  const cf = (request as unknown as { cf?: { country?: unknown } }).cf;
+  const country = cf && typeof cf.country === 'string' ? cf.country.toUpperCase() : '';
+  return /^[A-Z]{2}$/.test(country) && country !== 'XX' ? country : null;
+}
+
+/** The first language of Accept-Language, main part only ("pt" for "pt-BR"). */
+export function visitorLang(header: string | null): string | null {
+  const first = (header ?? '').slice(0, 128).split(',', 1)[0].split(';', 1)[0].trim().toLowerCase();
+  const main = first.split('-', 1)[0];
+  return /^[a-z]{2,3}$/.test(main) ? main : null;
+}
+
 interface Parsed {
   install: string;
   appVersion: string | null;
   source: string | null;
+  /** The batch came from a site page (source `site`): its rows go to hd_site_events. */
+  site: boolean;
+  /** Web only: the browser reported automation software (`auto: true` in the body). */
+  auto: boolean;
+  /** Web only: an iPad that presents itself as a Mac said so (`pad: true` in the body). */
+  pad: boolean;
+  /**
+   * False for a site page that keeps no id in the browser: its `install` is a
+   * random number made for one page view. True for the web app, and for a
+   * site batch that says `kept: true`.
+   */
+  kept: boolean;
   events: { event: string; detail: string | null; landingPath: string | null }[];
 }
 
@@ -240,26 +365,36 @@ function parse(raw: unknown): { ok: true; parsed: Parsed } | { ok: false; reason
   }
   if (!Array.isArray(body.events) || body.events.length < 1) return no('parse');
   if (body.events.length > HD_EVENTS_PER_REQUEST) return no('size');
+  // A batch is the site's or the app's, never both: that decides which names
+  // it may carry and which table it goes to. A site page says `site` and sends
+  // no version; the apps always send theirs, so an Android install whose Play
+  // link happened to say utm_source=site is still an app.
+  const site = source === HD_SITE_SOURCE && appVersion === null;
   const events: Parsed['events'] = [];
   for (const item of body.events) {
     if (!item || typeof item !== 'object' || Array.isArray(item)) return no('parse');
     const e = item as Record<string, unknown>;
     if (typeof e.event !== 'string') return no('parse');
-    if (!HD_EVENT_NAMES.has(e.event)) return no('name');
+    if (!(site ? HD_SITE_EVENT_NAMES : HD_EVENT_NAMES).has(e.event)) return no('name');
     let detail: string | null = null;
     if (e.detail != null) {
       if (typeof e.detail !== 'string' || e.detail.length > 64 || !DETAIL.test(e.detail)) return no('detail');
       detail = e.detail;
     }
-    const allowed = HD_EVENT_DETAILS[e.event];
-    const pattern = HD_EVENT_DETAIL_PATTERNS[e.event];
-    if (allowed && (detail === null || (!allowed.has(detail) && !(pattern && pattern.test(detail))))) return no('detail');
-    const landingPath = e.event === 'app_first_open' && typeof e.landing_path === 'string' && LANDING_PATH.test(e.landing_path)
+    if (site) {
+      if (detail === null || !HD_SITE_EVENT_DETAILS[e.event].test(detail)) return no('detail');
+    } else {
+      const allowed = HD_EVENT_DETAILS[e.event];
+      const pattern = HD_EVENT_DETAIL_PATTERNS[e.event];
+      if (allowed && (detail === null || (!allowed.has(detail) && !(pattern && pattern.test(detail))))) return no('detail');
+    }
+    // Every site event carries its page's path; in the app only the first open does.
+    const landingPath = (site || e.event === 'app_first_open') && typeof e.landing_path === 'string' && LANDING_PATH.test(e.landing_path)
       ? e.landing_path
       : null;
     events.push({ event: e.event, detail, landingPath });
   }
-  return { ok: true, parsed: { install: body.install.toLowerCase(), appVersion, source, events } };
+  return { ok: true, parsed: { install: body.install.toLowerCase(), appVersion, source, site, auto: body.auto === true, pad: body.pad === true, kept: !site || body.kept === true, events } };
 }
 
 /**
@@ -273,6 +408,44 @@ async function countRefusal(db: D1Database, day: number, reason: HdEventRefusal)
     ).bind(day, reason).run();
   } catch {
     // Counting must never turn a 400/429 into a 503.
+  }
+}
+
+/**
+ * Writes the id's hd_visitors row if it has none yet: one per web app browser
+ * (kept = 1), and one per page view of a site page, which keeps no id
+ * (kept = 0). Best effort: a failed write (the table is not there yet, D1 is
+ * down) is swallowed, so the visitor row never costs the events themselves.
+ */
+async function recordVisitor(request: Request, db: D1Database, parsed: Parsed, day: number, now: number): Promise<void> {
+  try {
+    const seen = visitorClass(request.headers.get('User-Agent'));
+    // iPadOS presents itself as a Mac. Only the page can tell (a Mac has no
+    // touch screen), and it says so with `pad`.
+    const { device, os, browser } = parsed.pad && seen.device === 'desktop' && seen.os === 'macos' ? { ...seen, device: 'tablet', os: 'ios' } : seen;
+    await db.prepare(
+      'INSERT OR IGNORE INTO hd_visitors (install, day, created_at, country, device, os, browser, lang, auto, kept) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    ).bind(parsed.install, day, now, visitorCountry(request), device, os, browser, visitorLang(request.headers.get('Accept-Language')), parsed.auto ? 1 : 0, parsed.kept ? 1 : 0).run();
+  } catch {
+    // Counting visitors must never turn a stored batch into a 503.
+  }
+}
+
+/**
+ * Keeps the web app's session_time steps beside the site's page events (path
+ * NULL), up to the browser's daily count. Returns how many were stored. Best
+ * effort: a failed write (the table is not there yet, D1 is down) drops the
+ * steps and nothing else.
+ */
+async function recordSessionTime(db: D1Database, install: string, steps: Parsed['events'], day: number, now: number): Promise<number> {
+  try {
+    const used = await db.prepare("SELECT COUNT(*) AS n FROM hd_site_events WHERE install = ? AND day = ? AND event = 'session_time'")
+      .bind(install, day).first<{ n: number }>();
+    if ((used?.n ?? 0) + steps.length > HD_SESSION_TIME_PER_INSTALL_PER_DAY) return 0;
+    await db.batch(steps.map((e) => db.prepare(SITE_EVENT_INSERT).bind(install, e.event, e.detail, null, day, now)));
+    return steps.length;
+  } catch {
+    return 0;
   }
 }
 
@@ -304,16 +477,40 @@ export async function recordHdEvents(
   if (!result.ok) return invalid(result.reason);
   const parsed = result.parsed;
 
-  const used = await db.prepare('SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND day = ?')
-    .bind(parsed.install, day).first<{ n: number }>();
-  if ((used?.n ?? 0) + parsed.events.length > HD_EVENTS_PER_INSTALL_PER_DAY) {
+  const tooMany = async () => {
     await countRefusal(db, day, 'cap');
     return { status: 429, body: { error: 'Too many events' }, headers: { 'Retry-After': '3600' } };
+  };
+  // Website only: a request from inside the Android or iPhone app never gets a
+  // visitor row and never stores session_time, whatever its source says.
+  const website = (parsed.site || parsed.source === HD_WEB_SOURCE)
+    && !NATIVE_APP_ORIGINS.has((request.headers.get('Origin') ?? '').toLowerCase());
+  let stored = 0;
+  if (parsed.site) {
+    // The site's page events have their own table and their own daily count
+    // (the web app's session_time rows share the table, not the count).
+    const used = await db.prepare("SELECT COUNT(*) AS n FROM hd_site_events WHERE install = ? AND day = ? AND event <> 'session_time'")
+      .bind(parsed.install, day).first<{ n: number }>();
+    if ((used?.n ?? 0) + parsed.events.length > HD_SITE_EVENTS_PER_INSTALL_PER_DAY) return tooMany();
+    await db.batch(parsed.events.map((e) => db.prepare(SITE_EVENT_INSERT).bind(parsed.install, e.event, e.detail, e.landingPath, day, now)));
+    stored = parsed.events.length;
+  } else {
+    // session_time never reaches hd_events, so no read of that table changes.
+    const steps = parsed.events.filter((e) => e.event === 'session_time');
+    const others = parsed.events.filter((e) => e.event !== 'session_time');
+    if (others.length > 0) {
+      const used = await db.prepare('SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND day = ?')
+        .bind(parsed.install, day).first<{ n: number }>();
+      if ((used?.n ?? 0) + others.length > HD_EVENTS_PER_INSTALL_PER_DAY) return tooMany();
+      await db.batch(others.map((e) => db.prepare(
+        'INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      ).bind(parsed.install, e.event, e.detail, parsed.appVersion, parsed.source, day, now, e.landingPath)));
+      stored = others.length;
+    }
+    if (website && steps.length > 0) stored += await recordSessionTime(db, parsed.install, steps, day, now);
   }
-  await db.batch(parsed.events.map((e) => db.prepare(
-    'INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-  ).bind(parsed.install, e.event, e.detail, parsed.appVersion, parsed.source, day, now, e.landingPath)));
-  return { status: 202, body: { ok: true, stored: parsed.events.length } };
+  if (website) await recordVisitor(request, db, parsed, day, now);
+  return { status: 202, body: { ok: true, stored } };
 }
 
 /** Anonymous events are kept for 13 months (396 days), then deleted. */
@@ -323,5 +520,14 @@ export const HD_EVENTS_RETENTION_DAYS = 396;
 export async function purgeOldHdEvents(db: D1Database, now = Date.now()): Promise<number> {
   const cutoff = Math.floor(now / 86_400_000) - HD_EVENTS_RETENTION_DAYS;
   const result = await db.prepare('DELETE FROM hd_events WHERE day < ?').bind(cutoff).run();
+  // The website tables (migration 0020) keep the same 13 months. Best effort:
+  // a missing table must not stop the purge above from being reported.
+  for (const table of ['hd_site_events', 'hd_visitors']) {
+    try {
+      await db.prepare(`DELETE FROM ${table} WHERE day < ?`).bind(cutoff).run();
+    } catch {
+      // not there yet
+    }
+  }
   return result.meta?.changes ?? 0;
 }
