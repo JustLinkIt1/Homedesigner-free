@@ -536,6 +536,7 @@ export default function App() {
     noteAppOpened();
     // Resolve the Pro entitlement (billing on Android, mock on web).
     void useProStore.getState().refresh().finally(() => {
+      useProStore.getState().offerWaitingBuy();
       void useAuthStore.getState().restoreSession();
     });
     // Mount-once by design: the handler reads live state via refs/getState.

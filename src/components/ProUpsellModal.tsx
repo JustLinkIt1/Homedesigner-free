@@ -151,6 +151,8 @@ export default function ProUpsellModal() {
   // The free way out of the "new project" and "import" walls. Their opener sets
   // it; on every other wall it is null and the exit is not rendered.
   const upsellReplace = useProStore((s) => s.upsellReplace);
+  const buyWait = useProStore((s) => s.buyWait);
+  const setBuyWaitAuto = useProStore((s) => s.setBuyWaitAuto);
   // True while the replace confirm is up. The confirm sits on top of this sheet,
   // and Escape reaches both dialogs: it must answer the confirm only, so that
   // "Cancel" always lands back on the wall.
@@ -422,6 +424,22 @@ export default function ProUpsellModal() {
           </p>
         )}
         <div className="pro-actions">
+          {buyWait && !actionBusy && (
+            <div className="pro-wait" role="status">
+              <p>{buyWait.back
+                ? t('Google Play is back. You can finish your purchase now.')
+                : t('Google Play can’t be reached right now. You were not charged.')}</p>
+              {!buyWait.back && (
+                <label>
+                  <input type="checkbox" checked={buyWait.auto} onChange={(e) => setBuyWaitAuto(e.target.checked)} />
+                  <span>
+                    {t('Open the payment window as soon as it’s back')}
+                    <small>{t('You still confirm the payment there.')}</small>
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
           {showPlanChoices ? (
             <div className="pro-plan-grid" aria-label="Choose a Pro plan">
               {shownPlans.map((plan) => (

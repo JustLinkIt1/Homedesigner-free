@@ -244,7 +244,7 @@ try {
     'billing_error:4:t2', 'billing_error:timeout:t3', 'billing_retry_ok:-1:query:t2', 'billing_retry_ok:3:empty:connect:t3', 'billing_retry_ok:store_timeout:query:t2']
     .every((d) => HD_EVENT_DETAILS.pro_wall_action.has(d)), 'retry 1.23.13: the worker accepts the documented examples');
   check(retryDetails.every((d) => d.length <= 64 && /^[a-z0-9][a-z0-9:_.-]*$/.test(d)), 'retry 1.23.13: every new detail is lowercase and within 64 characters');
-  wallDetails.push(...retryDetails, 'open_play_store', 'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none'); // 1.23.15, 1.23.17
+  wallDetails.push(...retryDetails, 'open_play_store', 'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none', 'buy_wait:shown', 'buy_wait:tick', 'buy_wait:untick', 'buy_wait:open', 'buy_wait:offer', 'buy_wait:offer_tap'); // 1.23.15, 1.23.17
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 30, 'sheet:<wall> mirrors the 30 buy_tap walls');
   check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 322 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.13)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),

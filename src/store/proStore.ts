@@ -2,13 +2,14 @@
 // snapshots feed undo/persist, and entitlement must never ride along.
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
-import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
+import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, isRetryableBeforeSheet, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
 import {
   isValidReferralCode,
   markReferralRedeemed,
   isReferralRedeemed,
 } from '../lib/referral';
-import { toast, useConfirm } from '../lib/ui';
+import { clearWish, readWish, saveWish, watchStore } from '../lib/buyWait';
+import { toast, useConfirm, useToasts } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { billingErrorDetail, billingRetryOkDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 import { PlayBilling } from '../lib/playBilling';
@@ -88,6 +89,13 @@ interface ProState {
    *  current project" exit that runs this after the user confirms. Only the
    *  projects:new and projects:import walls set it. */
   upsellReplace: ReplaceExit | null;
+  /** Android: a buy tap that could not reach Google Play. `auto`: the buyer's
+   *  box, open the payment window when Play is back. `back`: Play answered and
+   *  the box is not ticked, so the buyer taps again. */
+  buyWait: { planID: ProPlanID; auto: boolean; back: boolean } | null;
+  setBuyWaitAuto: (auto: boolean) => void;
+  /** App start: a purchase left waiting last time is offered once, when Play answers. */
+  offerWaitingBuy: () => void;
   refresh: () => Promise<void>;
   /** Web only. Loads (once per page, retried after a failure) the signed-out
    *  price ladder. Never throws; leaves `signedOutPlans` empty on failure. */
@@ -245,6 +253,79 @@ function resumeWhenOnline(planID: ProPlanID | undefined): void {
   cancelResume = stop;
 }
 
+// ---- Waiting for Google Play (Android, src/lib/buyWait.ts) ----
+let stopStoreWatch: (() => void) | null = null;
+/** The wait came from an earlier app start: offered in a dialog, once. */
+let fromLastTime = false;
+
+function endBuyWait(): void {
+  stopStoreWatch?.();
+  stopStoreWatch = null;
+  fromLastTime = false;
+  clearWish();
+  if (useProStore.getState().buyWait) useProStore.setState({ buyWait: null });
+}
+
+function askUntilBack(planID: ProPlanID): void {
+  const provider = getProProvider();
+  stopStoreWatch?.();
+  stopStoreWatch = provider.askStore ? watchStore(() => provider.askStore!(planID), storeIsBack) : null;
+}
+
+/** Google Play could not be reached for this tap: show the note and keep asking. */
+function waitForStore(planID: ProPlanID, offline: boolean): void {
+  const before = useProStore.getState().buyWait;
+  // With no connection at all the app has always reopened the checkout by
+  // itself, so there the box starts ticked. Otherwise the buyer ticks it.
+  const auto = before ? before.auto : offline;
+  fromLastTime = false;
+  useProStore.setState({ buyWait: { planID, auto, back: false } });
+  if (auto) saveWish(planID);
+  if (!before) trackProWallAction('buy_wait:shown');
+  askUntilBack(planID);
+}
+
+function storeIsBack(answer: 'yes' | 'stop'): void {
+  stopStoreWatch = null;
+  const { buyWait, isPro, busy, upsellOpen, purchase } = useProStore.getState();
+  if (!buyWait || isPro) { endBuyWait(); return; }
+  if (busy) { askUntilBack(buyWait.planID); return; } // Restore is running (a buy tap stops the asking itself)
+  if (upsellOpen) {
+    if (!buyWait.auto) { useProStore.setState({ buyWait: { ...buyWait, back: true } }); return; }
+    trackProWallAction('buy_wait:open');
+    // Also when Play now refuses ('stop'): the purchase says why.
+    void purchase(buyWait.planID, { resumed: true });
+    return;
+  }
+  // The Pro screen is closed: never a payment window over the plan, only an offer.
+  if (answer === 'stop') { endBuyWait(); return; }
+  useProStore.setState({ buyWait: { ...buyWait, back: true } }); // what the Pro screen says if it is opened now
+  const message = t('Google Play is back. You can finish your purchase now.');
+  const label = t('Continue to Google Play');
+  if (!fromLastTime) {
+    trackProWallAction('buy_wait:offer');
+    useToasts.getState().push(message, 'info', { label, onClick: takeOffer, tone: 'pro' }, OFFER_TTL);
+    return;
+  }
+  if (useConfirm.getState().req) { askUntilBack(buyWait.planID); return; } // another question first
+  trackProWallAction('buy_wait:offer');
+  void useConfirm.getState()
+    .ask({ title: t('Finish getting Pro?'), message, confirmLabel: label, danger: false })
+    .then((ok) => { if (ok === true) takeOffer(); else endBuyWait(); });
+}
+
+const OFFER_TTL = 12_000;
+
+/** The buyer tapped the offer: the Pro screen on their plan, and Google's window. */
+function takeOffer(): void {
+  const { buyWait, isPro, busy, openUpsell, setPendingPlan, purchase } = useProStore.getState();
+  if (!buyWait || isPro || busy) return;
+  trackProWallAction('buy_wait:offer_tap');
+  openUpsell();
+  setPendingPlan(buyWait.planID);
+  void purchase(buyWait.planID, { resumed: true });
+}
+
 export const useProStore = create<ProState>((set, get) => ({
   // Seeded synchronously so gates work instantly and offline. A redeemed
   // referral code counts even if the entitlement cache was clobbered.
@@ -260,6 +341,25 @@ export const useProStore = create<ProState>((set, get) => ({
   upsellTrigger: null,
   upsellOpen: false,
   upsellReplace: null,
+  buyWait: null,
+
+  setBuyWaitAuto: (auto) => {
+    const { buyWait } = get();
+    if (!buyWait || buyWait.auto === auto) return;
+    trackProWallAction(auto ? 'buy_wait:tick' : 'buy_wait:untick');
+    set({ buyWait: { ...buyWait, auto } });
+    if (auto) saveWish(buyWait.planID); else clearWish();
+  },
+
+  offerWaitingBuy: () => {
+    if (get().buyWait || !getProProvider().askStore) return;
+    const planID = readWish();
+    if (!planID) return;
+    if (get().isPro) { clearWish(); return; }
+    set({ buyWait: { planID, auto: true, back: false } });
+    fromLastTime = true;
+    askUntilBack(planID);
+  },
 
   refresh: async () => {
     const provider = getProProvider();
@@ -390,6 +490,8 @@ export const useProStore = create<ProState>((set, get) => ({
     set({ busy: true });
     // A new attempt replaces any checkout that was waiting for a connection.
     cancelResume?.();
+    stopStoreWatch?.();
+    stopStoreWatch = null;
     // Android only (a no-op on web): one buy tap and the wall it came from
     // (as pro_wall_shown names it), no plan, product or price (part 58).
     const { upsellTrigger, upsellFeature } = get();
@@ -451,7 +553,8 @@ export const useProStore = create<ProState>((set, get) => ({
         set({ isPro: true, upsellFeature: null, upsellTrigger: null });
         writeCache(true);
         if (!alreadyKnown) toast.success(t('Pro unlocked — thank you!'));
-      } else if (Capacitor.isNativePlatform()) {
+      } else endBuyWait();
+      if (!ok && Capacitor.isNativePlatform()) {
         // The provider resolved false without throwing: the flow ended without a
         // confirmed transaction (e.g. sheet dismissed in a way that isn't
         // reported as a cancel error). Never leave the user with zero feedback —
@@ -462,6 +565,7 @@ export const useProStore = create<ProState>((set, get) => ({
     } catch (err) {
       if (isPendingPurchaseError(err)) {
         // Not a failure: the store is waiting for the buyer's approval.
+        endBuyWait();
         pendingReminderShown = true;
         showPendingPaymentNotice();
         return;
@@ -473,11 +577,24 @@ export const useProStore = create<ProState>((set, get) => ({
       // A newer tap has the screen: no message over it.
       if (tap !== lastTap) return;
       const msg = err instanceof Error ? err.message : '';
+      const offlineNow = typeof navigator !== 'undefined' && navigator.onLine === false;
+      // Google Play could not be reached and no payment window was opened: wait
+      // for it, with the note on the Pro screen instead of a message that goes.
+      if (getProProvider().askStore && playFailureKind(err) === 'network' && (isRetryableBeforeSheet(err) || offlineNow)) {
+        waitForStore(planID ?? 'lifetime', offlineNow);
+        if (!get().upsellOpen) toast.error(purchaseFailureMessage(err, false)!);
+        return;
+      }
+      // Given up before any window (the app went to the background, the screen
+      // was closed): what the buyer ticked still holds. Any other end, a cancel
+      // in Google's window included, ends the wait.
+      const waiting = get().buyWait;
+      if ((err as { code?: unknown } | null)?.code === 'GIVEN_UP' && waiting?.auto) askUntilBack(waiting.planID);
+      else endBuyWait();
       if (!/cancel/i.test(msg)) {
         // No connection at all: reopen the checkout when it comes back. Not
         // after a resumed attempt, so one tap can open at most two checkouts.
-        const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-        const willResume = offline && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';
+        const willResume = offlineNow && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';
         // Play's codes only mean something on Android; the web checkout keeps
         // its own error text.
         if (Capacitor.getPlatform() === 'android' && playFailureKind(err) === 'outdated') {
@@ -553,6 +670,8 @@ export const useProStore = create<ProState>((set, get) => ({
   openUpsell: (f = null, trigger = null, onReplace = null) => set({ upsellFeature: f, upsellTrigger: trigger, upsellOpen: true, upsellReplace: onReplace }),
   closeUpsell: () => {
     cancelResume?.();
+    // With the box ticked the wait goes on and is offered when Play is back.
+    if (get().buyWait && !get().buyWait!.auto) endBuyWait();
     set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null });
   },
 }));
@@ -562,6 +681,10 @@ export const useProStore = create<ProState>((set, get) => ({
 // same set()). noteProShown does nothing unless a purchase started the clock.
 useProStore.subscribe((state, prev) => {
   if (state.isPro && !prev.isPro) noteProShown();
+});
+// Pro from anywhere (bought, restored, a code) ends a waiting purchase.
+useProStore.subscribe((state, prev) => {
+  if (state.isPro && !prev.isPro) endBuyWait();
 });
 
 /** Plans that arrived while a purchase was running: shown once it is over, so

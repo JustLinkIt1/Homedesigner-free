@@ -281,6 +281,10 @@ export const PRO_WALL_ACTIONS: readonly string[] = [
   // 1.23.17: sent with each Android buy tap: the plan's details were at hand,
   // still loading, or neither (src/lib/playPlanLoader.ts).
   'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none',
+  // Android: Google Play could not be reached for a buy tap and the note with
+  // the box was shown; the box ticked or unticked; the payment window opened by
+  // the app when Play answered; "finish getting Pro" offered later, and tapped.
+  'buy_wait:shown', 'buy_wait:tick', 'buy_wait:untick', 'buy_wait:open', 'buy_wait:offer', 'buy_wait:offer_tap',
 ];
 
 /**
