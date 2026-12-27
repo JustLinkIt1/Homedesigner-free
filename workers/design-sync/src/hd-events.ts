@@ -41,6 +41,9 @@ export const HD_EVENT_NAMES = new Set([
   // imported, as they reach 0 (imported), 1, 10 and 50. Only <own|sample>:<that
   // number>; never what was changed, the plan or its name.
   'import_edits',
+  // The Android app, 1.23.18: how far an import got and, if it failed, one fixed
+  // reason. Only the fixed details below; never the file, its name or the plan.
+  'import_step',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -80,6 +83,16 @@ const BILLING_RETRY_DETAILS: readonly string[] = [
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
+  // App src/lib/events.ts IMPORT_STEP_DETAILS keeps the same list.
+  import_step: new Set([
+    'open', 'file_window', 'no_file', 'sample',
+    'file:pdf', 'file:image', 'file:heic', 'file:dxf', 'file:dwg', 'file:other',
+    'preview:plan', 'preview:cad', 'walls_found', 'trace', 'background', 'result',
+    'fail:password', 'fail:no_access', 'fail:empty_file', 'fail:dwg_convert', 'fail:no_walls', 'fail:sample',
+    'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
+    'left:pick', 'left:busy', 'left:raster', 'left:dxf',
+    'back:file', 'back:no_file', 'back:lost',
+  ]),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
@@ -120,6 +133,17 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:in_progress', 'billing_error:no_product', 'billing_error:no_offer',
     'billing_error:no_purchase', 'billing_error:timeout', 'billing_error:store_timeout',
     'billing_error:other',
+    // The App Store's own error, by fixed name (iPhone, 25 Dec 2026): never Apple's text.
+    'billing_error:apple_network',
+    'billing_error:apple_unavailable',
+    'billing_error:apple_not_found',
+    'billing_error:apple_not_entitled',
+    'billing_error:apple_not_allowed',
+    'billing_error:apple_unverified',
+    'billing_error:apple_system',
+    'billing_error:apple_store',
+    'billing_error:apple_rejected',
+    'billing_error:apple_unknown',
     // Code 3 (BILLING_UNAVAILABLE) with the reason picked on the phone (1.22.86): never Play's text.
     'billing_error:3:blocked', 'billing_error:3:api_v3', // 1.22.95+ (R15, EXEC cycle 664)
     'billing_error:3:store_old', 'billing_error:3:signed_out', 'billing_error:3:country', 'billing_error:3:no_service',
@@ -176,6 +200,10 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:cleanexport:saved', 'sheet:cleanexport:render', 'sheet:aiplans:short', 'sheet:3d_exit', 'sheet:feed',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
+    // 1.23.15: "Open Play Store" tapped on the "Play Store is too old" message (after billing_error:-2).
+    'open_play_store',
+    // 1.23.17: with each Android buy tap, whether the plan's details were at hand.
+    'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none',
   ]),
 };
 /**
