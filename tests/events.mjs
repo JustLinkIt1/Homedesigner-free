@@ -556,6 +556,33 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     trackEvent('session_time');
     for (let i = 0; i < 3; i++) await flush();
     check(sent.flatMap((r) => r.body.events).map((e) => `${e.event}=${e.detail}`).join() === 'session_time=m1', 'only one of the five steps can be sent');
+    // session_time travels alone and last. A server that does not know the name
+    // (an older worker during a release, or after a rollback) refuses the whole
+    // request it is in, and that must never cost another event.
+    {
+      const realFetch = globalThis.fetch;
+      const got = [];
+      globalThis.fetch = async (url, init) => {
+        const body = JSON.parse(init.body);
+        const status = body.events.some((e) => e.event === 'session_time') ? 400 : 202;
+        got.push({ status, events: body.events.map((e) => `${e.event}=${e.detail}`).join() });
+        return { status };
+      };
+      try {
+        trackEvent('session_time', 's10');
+        trackEvent('export', 'png');
+        trackEvent('session_time', 'm1');
+        trackEvent('export', 'png');
+        for (let i = 0; i < 4; i++) await flush();
+        check(got.length === 2 && got[0].status === 202 && got[0].events === 'export=png,export=png', 'the other events go first, in a request without session_time');
+        check(got[1].status === 400 && got[1].events === 'session_time=s10,session_time=m1', 'session_time follows in a request of its own, so an older server can refuse only that');
+        trackEvent('export', 'png');
+        for (let i = 0; i < 2; i++) await flush();
+        check(got.length === 3 && got[2].events === 'export=png', 'and the refused steps are not sent again');
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+    }
     check(/export function startSessionClock\(\): void \{\s*try \{\s*if \(Capacitor\.isNativePlatform\(\) \|\| /.test(ev)
       && /if \(event === 'session_time' && \(Capacitor\.isNativePlatform\(\) \|\| !SESSION_TIME_DETAILS\.includes\(detail \?\? ''\)\)\) return;/.test(ev)
       && /window\.addEventListener\('online', \(\) => scheduleFlush\(500\)\);\s*startSessionClock\(\);/.test(ev),
@@ -628,9 +655,21 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
         await flush();
         check(sent.length === 1 && Object.keys(sent[0].body).sort().join() === 'app_version,events,install,source', `any other browser (webdriver ${String(webdriver)}) sends the four fields it always sent`);
       }
+      // `pad`: an iPad that presents itself as a Mac says it is a tablet.
+      const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+      for (const [name, userAgent, maxTouchPoints, pad] of [['an iPad as a Mac', MAC, 5, true], ['a Mac', MAC, 0, false], ['a Mac that says nothing', MAC, undefined, false],
+        ['an iPhone', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1', 5, false],
+        ['a Windows touch screen', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 10, false]]) {
+        Object.defineProperty(globalThis, 'navigator', { value: { webdriver: false, userAgent, maxTouchPoints }, configurable: true, writable: true });
+        sent.length = 0;
+        trackEvent('export', 'png');
+        await flush();
+        check(sent.length === 1 && Object.keys(sent[0].body).sort().join() === (pad ? 'app_version,events,install,pad,source' : 'app_version,events,install,source') && (!pad || sent[0].body.pad === true), `${name} ${pad ? 'says it is a tablet' : 'sends no pad'}`);
+      }
     } finally {
       if (real) Object.defineProperty(globalThis, 'navigator', real); else delete globalThis.navigator;
     }
+    check(/function padHint\(\): boolean \{\s*try \{\s*return !Capacitor\.isNativePlatform\(\) && /.test(ev), 'the Android and iPhone apps never send pad');
     check(/return !Capacitor\.isNativePlatform\(\) && typeof navigator !== 'undefined' && navigator\.webdriver === true;/.test(ev), 'the Android and iPhone apps never send it');
   }
   {
@@ -643,16 +682,16 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     const own = 'homedesignerapp.com';
     const V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
     const CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
-    const page = ({ code = filled, href = `https://${own}/`, referrer = '', webdriver = false, ua = CHROME, stored = {}, storage = true, beacon = true, prerendering = false, crypto = globalThis.crypto, clock = null } = {}) => {
+    const page = ({ code = filled, href = `https://${own}/`, referrer = '', webdriver = false, ua = CHROME, stored = {}, storage = true, beacon = true, prerendering = false, crypto = globalThis.crypto, clock = null, touch = 0, visibility = 'visible' } = {}) => {
       const url = new URL(href);
       const data = new Map(Object.entries(stored));
       const beacons = []; const fetches = []; const handlers = {}; const timers = []; const cleared = [];
       const localStorage = storage
         ? { getItem: (k) => (data.has(k) ? data.get(k) : null), setItem: (k, v) => { data.set(k, String(v)); } }
         : { getItem: () => { throw new Error('denied'); }, setItem: () => { throw new Error('denied'); } };
-      const navigator = { webdriver, userAgent: ua };
+      const navigator = { webdriver, userAgent: ua, maxTouchPoints: touch };
       if (beacon !== null) navigator.sendBeacon = (to, body) => { if (beacon) beacons.push({ url: to, body }); return beacon; };
-      const document = { referrer, prerendering, visibilityState: 'visible', querySelector: () => null, addEventListener: (name, f, o) => { handlers[name] = { f, o }; } };
+      const document = { referrer, prerendering, visibilityState: visibility, querySelector: () => null, addEventListener: (name, f, o) => { handlers[name] = { f, o }; } };
       const window = {
         location: { hostname: url.hostname, pathname: url.pathname, search: url.search, href: url.href }, navigator, localStorage, URLSearchParams, crypto,
         fetch: (to, init) => { fetches.push({ url: to, init }); return Promise.resolve({ status: 202 }); },
@@ -673,14 +712,28 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     let p = page({ href: `https://${own}/upload-floor-plan-free/`, referrer: 'https://chatgpt.com/' });
     let got = p.bodies();
     check(p.error === null && p.beacons.length === 1 && p.fetches.length === 0 && p.beacons[0].url === 'https://sync.example.test/v1/events' && typeof p.beacons[0].body === 'string', 'a page view is sent once, as a plain-text beacon to the events server');
-    check(got.length === 1 && Object.keys(got[0]).sort().join() === 'events,install,source' && got[0].source === worker.HD_SITE_SOURCE && V4.test(got[0].install) && p.data.get('homedesigner.install.v1') === got[0].install, "with a new random id, kept under the app's own key");
+    check(got.length === 1 && Object.keys(got[0]).sort().join() === 'events,install,source' && got[0].source === worker.HD_SITE_SOURCE && V4.test(got[0].install) && !p.data.has('homedesigner.install.v1'), 'with a random number made for this page view, which is kept nowhere');
     check(JSON.stringify(got[0].events) === '[{"event":"site_view","detail":"ref:chatgpt.com","landing_path":"/upload-floor-plan-free/"}]', "and only the page's path and the other site's host");
     check(!p.data.has('homedesigner.firstOpen.v1') && p.data.has('homedesigner.landing.v1'), 'the app still sees its own first open, and the arrival record is written as before');
     const mine = '3f2b8c1e-5a47-4d9b-8e21-0c6f7a9d1b34';
     p = page({ stored: { 'homedesigner.install.v1': mine } });
-    check(p.bodies()[0].install === mine && p.data.get('homedesigner.install.v1') === mine, "a browser that has the app's id keeps it");
+    check(V4.test(p.bodies()[0].install) && p.bodies()[0].install !== mine && p.data.get('homedesigner.install.v1') === mine, "a site page never sends the web app's id, and leaves it alone");
+    check(page().bodies()[0].install !== page().bodies()[0].install, 'two page views have nothing in common');
     p = page({ crypto: { getRandomValues: (a) => globalThis.crypto.getRandomValues(a) } });
-    check(p.error === null && V4.test(p.bodies()[0].install), 'an older browser still gets a proper random id');
+    check(p.error === null && V4.test(p.bodies()[0].install), 'an older browser still gets a proper random number');
+    p = page({ storage: false });
+    check(p.error === null && p.bodies().length === 1 && V4.test(p.bodies()[0].install), 'a browser that refuses storage is counted too: nothing is stored');
+    // The switch that would keep an id in the browser is off. Switched on, a
+    // page uses the web app's own id and says so.
+    check(raw.split('const KEEP_ID = false;').length === 2 && !raw.includes('KEEP_ID = true'), 'the site script ships with no stored id');
+    const keeping = filled.replace('const KEEP_ID = false;', 'const KEEP_ID = true;');
+    p = page({ code: keeping });
+    check(Object.keys(p.bodies()[0]).sort().join() === 'events,install,kept,source' && p.bodies()[0].kept === true && V4.test(p.bodies()[0].install)
+      && p.data.get('homedesigner.install.v1') === p.bodies()[0].install, "switched on, a page makes the web app's id and says it is a kept one");
+    p = page({ code: keeping, stored: { 'homedesigner.install.v1': mine } });
+    check(p.bodies()[0].install === mine && p.bodies()[0].kept === true, 'and uses the one the browser has');
+    p = page({ code: keeping, storage: false });
+    check(p.error === null && p.bodies().length === 0 && p.timers.length === 0, 'and sends nothing where storage is refused');
 
     // Where from: named as the app names a first open.
     for (const [search, referrer] of [
@@ -717,7 +770,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     silent({ webdriver: true }, 'an automated browser sends nothing');
     silent({ ua: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' }, 'a crawler sends nothing');
     silent({ ua: 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36' }, 'a headless browser sends nothing');
-    silent({ storage: false }, 'a browser that refuses storage sends nothing, and nothing breaks');
+    silent({ ua: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.69 Mobile Safari/537.36 (compatible; GoogleOther)' }, "Google's other crawler sends nothing");
 
     // How it is sent.
     p = page({ beacon: false });
@@ -730,6 +783,18 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     check(p.bodies().length === 0 && p.timers.length === 0 && typeof p.handlers.prerenderingchange?.f === 'function', 'a page loaded ahead of time is not counted yet');
     p.handlers.prerenderingchange.f();
     check(p.bodies().length === 1 && p.timers.length === 1, 'it is counted when it is shown');
+    p = page({ visibility: 'hidden' });
+    check(p.error === null && p.bodies().length === 0 && p.timers.length === 0 && p.handlers.visibilitychange?.o?.once === true, 'a page loaded in a background tab, or ahead of time by Safari, is not counted yet');
+    p.document.visibilityState = 'visible'; p.handlers.visibilitychange.f();
+    check(p.bodies().length === 1 && p.events()[0].event === 'site_view' && p.timers.length === 1, 'it is counted when it is first on screen');
+    p = page({ prerendering: true, visibility: 'hidden' });
+    p.handlers.prerenderingchange.f();
+    check(p.bodies().length === 0 && p.timers.length === 0 && typeof p.handlers.visibilitychange?.f === 'function', 'a page loaded ahead of time and then opened in a hidden tab still waits');
+    // An iPad presents itself as a Mac; a Mac has no touch screen.
+    const MAC_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+    p = page({ ua: MAC_UA, touch: 5 });
+    check(p.bodies()[0].pad === true && Object.keys(p.bodies()[0]).sort().join() === 'events,install,pad,source', 'an iPad that presents itself as a Mac says it is a tablet');
+    check(!('pad' in page({ ua: MAC_UA, touch: 0 }).bodies()[0]) && !('pad' in page({ ua: CHROME, touch: 10 }).bodies()[0]) && !('pad' in page({ ua: MAC_UA, touch: undefined }).bodies()[0]), 'a Mac, or a touch screen on any other system, does not');
 
     // Taps on the buttons that lead on.
     p = page({ href: `https://${own}/upload-floor-plan-free/` });
@@ -743,11 +808,14 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
       ['https://play.google.com/store/apps/details?id=com.homedesigner.app&referrer=utm_source%3Dwebsite', 'play'],
       ['https://apps.apple.com/app/home-designer-floor-plans-3d/id6845379900', 'appstore'],
       [`https://${own}/buy/`, 'buy'],
+      [`https://${own}/app/?buy=pro`, 'pay'],
+      [`https://www.${own}/app/index.html?buy=pro&utm_source=website&utm_campaign=buy-page`, 'pay'],
+      [`https://${own}/app/?buy=later&utm_source=website`, 'app:website'],
     ];
     for (const [to] of taps) p.click(to);
     for (const to of [`https://${own}/floor-plans/`, `https://${own}/app/model-studio/`, `https://${own}/community/`, 'https://www.youtube.com/watch?v=x', 'https://evil.example/app/', 'https://evil.example/buy/', 'mailto:x@example.com', null]) p.click(to);
     got = p.events().slice(1);
-    check(got.map((e) => e.detail).join() === taps.map((t) => t[1]).join(), 'a tap on an app, store or buy link sends which kind, and any other link nothing');
+    check(got.map((e) => e.detail).join() === taps.map((t) => t[1]).join(), 'a tap on an app, store, buy or checkout link sends which kind, and any other link nothing');
     check(got.every((e) => e.event === 'site_cta' && e.landing_path === '/upload-floor-plan-free/' && worker.HD_SITE_EVENT_DETAILS.site_cta.test(e.detail) && Object.keys(e).sort().join() === 'detail,event,landing_path'), 'each with the page it was on, in a form the server takes');
     check(!/fp3bedhouse|http|start=|import/.test(JSON.stringify(got)), 'never the address that was tapped');
 
@@ -779,6 +847,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     run(600);
     check(stays() === 's10,s30,m1,m3' && p.events().filter((e) => e.event === 'site_view').length === 1, 'nothing more is sent however long the page stays open');
     check(p.events().filter((e) => e.event === 'site_stay').every((e) => e.landing_path === '/room-planner/' && worker.HD_SITE_EVENT_DETAILS.site_stay.test(e.detail)), 'each step carries the page, in a form the server takes');
+    check(new Set(p.bodies().map((b) => b.install)).size === 1, "one page view's events share its random number");
     // A hidden page that is closed: the time up to then is still reported.
     const clock2 = { t: 1_800_000_000_000 };
     p = page({ href: `https://${own}/kitchen-planner/`, clock: clock2 });

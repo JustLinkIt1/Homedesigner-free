@@ -70,13 +70,16 @@
 // What a site visitor does (27 Dec 2026): one `site_view` for each page opened,
 // one `site_stay` as the page passes 10 and 30 seconds, 1 and 3 minutes on
 // screen, and one `site_cta` for each tap on a button that opens the app, a
-// store page or the buy page. They go to the same events server as the app's,
-// with the same random id the web app keeps (made here when the browser has
-// none yet), so a visit can be followed from its first page into the app.
+// store page, the buy page or the checkout. They go to the same events server
+// as the app's. No identifier is kept in the browser for them (KEEP_ID below):
+// each page view gets a random number that lives as long as the page, so that
+// its view, its time on screen and its taps can be counted together. Nothing
+// connects one page view with another, or with the app.
 // Sent: the three fixed names, this page's path, where the visit came from
 // (the tag fields or the other site's host, named as src/lib/events.ts
-// webLanding() names them), the time step, and which kind of button was
-// tapped. Never a full address, a click id or anything typed. Crawlers,
+// webLanding() names them), the time step, which kind of button was tapped,
+// and from an iPad that presents itself as a Mac, that it is a tablet. Never
+// a full address, a click id or anything typed. Crawlers,
 // automated browsers and copies of the site on any other host send nothing.
 // scripts/assemble-web.mjs writes the server's address over the placeholder
 // below; without it nothing is sent.
@@ -86,14 +89,23 @@
     const nav = window.navigator;
     const own = window.location.hostname.toLowerCase();
     if (!/^https:\/\//.test(BASE) || !/^(www\.)?homedesignerapp\.com$/.test(own)) return;
-    if (nav.webdriver || /bot\/|crawl|spider|slurp|headless|lighthouse|\+https?:\/\//i.test(nav.userAgent || '')) return;
+    if (nav.webdriver || /bot\/|crawl|spider|slurp|headless|lighthouse|googleother|\+https?:\/\//i.test(nav.userAgent || '')) return;
+    // Whether a site page keeps an identifier in the browser. Off: every page
+    // view gets a random number of its own, held in memory only, and nothing
+    // is stored. On: the pages use, and make, the web app's own stored id
+    // (src/lib/events.ts installId()), so a visit can be followed from page to
+    // page and into the app. Turning it on stores an identifier in the
+    // visitor's browser: the privacy page (public/privacy.html, section
+    // "events") has to say so first, and in the EU the visitor has to agree
+    // before it is set.
+    const KEEP_ID = false;
     const KEY = 'homedesigner.install.v1';
-    let id = window.localStorage.getItem(KEY);
+    let id = KEEP_ID ? window.localStorage.getItem(KEY) : null;
     if (!id || id.length !== 36) {
       id = window.crypto.randomUUID
         ? window.crypto.randomUUID()
         : '10000000-1000-4000-8000-100000000000'.replace(/[018]/g, (c) => (c ^ (window.crypto.getRandomValues(new Uint8Array(1))[0] & (15 >> (c / 4)))).toString(16));
-      window.localStorage.setItem(KEY, id);
+      if (KEEP_ID) window.localStorage.setItem(KEY, id);
     }
     // Same rule as landingPathOf() in src/lib/events.ts.
     let path = window.location.pathname.toLowerCase().replace(/\/{2,}/g, '/').replace(/index\.html$/, '');
@@ -117,10 +129,15 @@
     }
     if (!from) from = 'direct';
     const url = `${BASE}/v1/events`;
+    // iPadOS presents itself as a Mac; a Mac has no touch screen.
+    const pad = /Macintosh/.test(nav.userAgent || '') && nav.maxTouchPoints > 1;
     const send = (event, detail) => {
       const item = { event, detail };
       if (path) item.landing_path = path;
-      const body = JSON.stringify({ install: id, source: 'site', events: [item] });
+      const batch = { install: id, source: 'site', events: [item] };
+      if (pad) batch.pad = true;
+      if (KEEP_ID) batch.kept = true;
+      const body = JSON.stringify(batch);
       try {
         if (nav.sendBeacon && nav.sendBeacon(url, body)) return;
       } catch { /* try the other way */ }
@@ -171,6 +188,7 @@
         if (to.hostname === 'play.google.com') what = 'play';
         else if (to.hostname === 'apps.apple.com') what = 'appstore';
         else if (here && /^\/buy\/?(index\.html)?$/.test(to.pathname)) what = 'buy';
+        else if (here && /^\/app\/?(index\.html)?$/.test(to.pathname) && to.searchParams.get('buy') === 'pro') what = 'pay';
         else if (here && /^\/app\/?(index\.html)?$/.test(to.pathname)) {
           const s = (to.searchParams.get('utm_source') || '').trim();
           const c = (to.searchParams.get('utm_campaign') || '').trim();
@@ -180,8 +198,14 @@
         if (what) send('site_cta', what);
       } catch { /* a tap must never break */ }
     }, true);
-    // A page the browser loads ahead of time is counted only once it is shown.
-    if (document.prerendering) document.addEventListener('prerenderingchange', start, { once: true });
-    else start();
-  } catch { /* no storage, or a browser too old: nothing is sent */ }
+    // A page is counted when it is first on screen: not while the browser
+    // loads it ahead of time (Chrome's prerender, Safari's top hit), and not
+    // in a background tab that is never looked at.
+    const begin = () => {
+      if (document.visibilityState === 'hidden') document.addEventListener('visibilitychange', start, { once: true });
+      else start();
+    };
+    if (document.prerendering) document.addEventListener('prerenderingchange', begin, { once: true });
+    else begin();
+  } catch { /* a browser too old (or, with KEEP_ID, no storage): nothing is sent */ }
 })();

@@ -5,7 +5,8 @@
 // and one of seventeen fixed event names with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email. On the web only,
 // `auto: true` rides along when the browser reports that automation software
-// is driving it, so the reads can leave such visits out.
+// is driving it, so the reads can leave such visits out, and `pad: true` when
+// an iPad presents itself as a Mac, so it is counted as the tablet it is.
 //
 // Everything here is fire-and-forget: `trackEvent` never throws, never awaits
 // in the caller and never touches the UI. Offline, events wait in a small queue
@@ -291,6 +292,18 @@ function automated(): boolean {
   }
 }
 
+/** Web only: iPadOS presents itself to websites as a Mac, and only the page
+ * can tell them apart (a Mac has no touch screen). Sent as `pad` so the
+ * visitor is counted as a tablet. The Android and iPhone apps never send it. */
+function padHint(): boolean {
+  try {
+    return !Capacitor.isNativePlatform() && typeof navigator !== 'undefined'
+      && /Macintosh/.test(navigator.userAgent ?? '') && navigator.maxTouchPoints > 1;
+  } catch {
+    return false;
+  }
+}
+
 /** Play referrer string -> "utm_source:utm_campaign", "google-ads", or "organic".
  *  A Google Ads click reaches Play with a click id (gclid, or gbraid/wbraid)
  *  and no utm_source, so those installs read as organic until 1.23.9: every
@@ -474,20 +487,25 @@ export async function flush(keepalive = false): Promise<void> {
     const install = installId();
     if (!install) { queue = []; return; }
     const source = await readSource();
-    const batch = queue.slice(0, MAX_PER_REQUEST);
+    // session_time never shares a request with another event, and the others
+    // go first: a server that does not know the name yet (an older worker
+    // during a release, or after a rollback) refuses the whole request, and
+    // that must never cost an event the funnels are built on.
+    const others = queue.filter((e) => e.event !== 'session_time');
+    const batch = (others.length > 0 ? others : queue).slice(0, MAX_PER_REQUEST);
     const controller = new AbortController();
     const timer = window.setTimeout(() => controller.abort(), SEND_TIMEOUT_MS);
     try {
       const response = await fetch(`${BASE}/v1/events`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ install, app_version: slug(APP_VERSION, 24), source, ...(automated() ? { auto: true } : {}), events: batch }),
+        body: JSON.stringify({ install, app_version: slug(APP_VERSION, 24), source, ...(automated() ? { auto: true } : {}), ...(padHint() ? { pad: true } : {}), events: batch }),
         signal: controller.signal,
         keepalive,
       });
       // 2xx stored; 4xx (invalid / over the daily cap) will not improve on a
       // retry, so drop. Only a server/network failure keeps the batch.
-      if (response.status < 500) queue = queue.slice(batch.length);
+      if (response.status < 500) queue = queue.filter((e) => !batch.includes(e));
       sent = true;
     } finally {
       window.clearTimeout(timer);
