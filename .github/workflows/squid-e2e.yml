@@ -1,0 +1,25 @@
+name: Squid keep-plan e2e
+on: { push: { branches: ['ci/hd-keep-*'] } }
+permissions: { contents: read }
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium webkit
+      - env: { VITE_CLOUD_SYNC_URL: 'https://sync.example.test' }
+        run: |
+          npm run build:web && mv dist /tmp/off
+          VITE_KEEP_PLAN=edits npm run build:web && mv dist /tmp/edits
+          VITE_KEEP_PLAN=shown npm run build:web && mv dist /tmp/shown
+          rm -rf src && git checkout -q 6837466 -- src vite.config.ts && npm run build:web && mv dist /tmp/live
+      - run: |
+          set +e; r=0; mkdir shots langs; export SHOTS=shots LANGS=1; for b in chromium webkit; do node e2e.mjs /tmp/live live off $b; done
+          for m in off edits shown; do for b in chromium webkit; do node e2e.mjs /tmp/$m $m $m $b || r=1; done; done; sudo apt-get install -y imagemagick >/dev/null; for n in a-card b-bar c-pro d-locked e-import; do montage langs/$n-*.png -tile 6x2 -geometry +6+6 shots/langs-$n.png; done; exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shots, path: shots }
