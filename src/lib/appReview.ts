@@ -2,14 +2,21 @@
 // The rules live in reviewPolicy.ts; this file only connects them to the
 // device: Play on Android, the App Store on iOS (1.22.97). On the web build both functions do nothing.
 import { Capacitor } from '@capacitor/core';
-import { createImportMoment, createReviewPrompt, legacyReviewState, reviewPlatformSupported } from './reviewPolicy';
+import { createImportMoment, createOwnPlanMoment, createReviewPrompt, legacyReviewState, reviewPlatformSupported } from './reviewPolicy';
+import { cachedCompetition, competitionProjectId } from './competition';
+import { coverOf } from './path';
+import { getActiveId, isSample } from './projects';
 import { useConfirm } from './ui';
+import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
 
 const STATE_KEY = 'homedesigner.review.v2';
 /** Written by earlier builds: the time of the last request and nothing else. */
 const LEGACY_KEY = 'homedesigner.review.lastRequestedAt.v1';
+
+const dialogOpen = () =>
+  useProStore.getState().upsellOpen || usePointsStore.getState().walletOpen || useConfirm.getState().req !== null;
 
 const prompt = createReviewPrompt({
   // `android` is the policy's name for "a store review card exists here": Play or the App Store.
@@ -20,17 +27,17 @@ const prompt = createReviewPrompt({
     localStorage.setItem(STATE_KEY, value);
     localStorage.removeItem(LEGACY_KEY);
   },
-  dialogOpen: () =>
-    useProStore.getState().upsellOpen || usePointsStore.getState().walletOpen || useConfirm.getState().req !== null,
+  dialogOpen,
   launch: async () => {
     const { AppReview } = await import('@capawesome/capacitor-app-review');
     await AppReview.requestReview();
   },
 });
 
-/** The store's review card was asked for during this launch (Android and iOS). */
+/** The store's review card was asked for during this launch (Android and iOS), for
+ * anything but the user's own plan: the Pro screen on leaving 3D then waits. */
 export function reviewAskedThisSession(): boolean {
-  return prompt.askedThisSession();
+  return prompt.holdsBackProScreen();
 }
 
 /** The app was opened or came back to the foreground. */
@@ -64,7 +71,39 @@ export function noteNotAnImport(): void {
   importMoment.discard();
 }
 
-/** The 3D view has drawn its first frame. Counts a waiting import, once. */
+const ownPlanMoment = createOwnPlanMoment({
+  // Any other dialog counts as well: this moment waits for the next 3D view.
+  dialogOpen: () => dialogOpen() || !!document.querySelector('[aria-modal="true"]'),
+  onMoment: () => { void prompt.moment(false); },
+});
+
+/** Walls on every storey; the active one is mirrored in floorGeom. */
+const planWalls = () => Object.values(useDesign.getState().floorGeom).flatMap((floor) => floor.walls);
+
+/** Started from a sample, showcase or competition home, also after it was edited. */
+function startedFromTemplate(): boolean {
+  const id = getActiveId();
+  if (!id) return false;
+  const competition = cachedCompetition();
+  return isSample(id) || coverOf(id) !== null || (!!competition && competitionProjectId(competition) === id);
+}
+
+/** Runs a drawing action and remembers the walls it added as the user's own. */
+export function noteWallsDrawn(draw: () => void): void {
+  const before = new Set(useDesign.getState().walls.map((wall) => wall.id));
+  draw();
+  ownPlanMoment.drew(useDesign.getState().walls.filter((wall) => !before.has(wall.id)).map((wall) => wall.id));
+}
+
+/** The user put an AI plan on the canvas (call it after the plan is loaded).
+ * It counts as a good moment once 3D has drawn it. */
+export function noteAiPlanApplied(): void {
+  ownPlanMoment.aiApplied(planWalls().map((wall) => wall.id));
+}
+
+/** The 3D view has drawn its first frame. Counts a waiting import, once, or
+ * else the user's own plan (an AI plan, or 4+ walls they drew). */
 export function noteRendered3D(): void {
-  importMoment.rendered3D();
+  if (importMoment.rendered3D()) return;
+  ownPlanMoment.rendered3D(() => ({ walls: planWalls(), fromTemplate: startedFromTemplate() }));
 }

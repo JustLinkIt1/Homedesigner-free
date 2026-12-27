@@ -11,6 +11,8 @@
 //     states from older builds with counts up to 3, is never asked again;
 //   * nothing on the web, nothing while a paywall is open;
 //   * unreadable storage means "do not ask", never "ask again";
+//   * the user's own plan seen in 3D counts (an AI plan, or 4+ walls they
+//     drew), never a sample, and never over a dialog;
 //   * no failure escapes to the export or render that triggered it.
 //
 //   node tests/review-policy.mjs
@@ -325,6 +327,205 @@ const openOn = (target, n) => { for (let i = 0; i < n; i++) { target.env.now = d
     /noteNotAnImport\(\);[^]*?loadSample\(sampleId\)/.test(screen.slice(screen.indexOf('const openSample')))
     && screen.indexOf('noteNotAnImport()', screen.indexOf('const openSample')) < screen.indexOf('loadSample(sampleId)'));
   check('App first-3D auto-open discards', /if \((?:!free3DUsedUp\(\) && )?takeFirst3D\(.*\)\) \{\s*noteNotAnImport\(\);/.test(app));
+}
+
+// ---- the user's own plan seen in 3D (AI plan, or 4+ walls they drew) ----------
+// The real appReview.ts on the real stores; only Capacitor and Play are stand-ins.
+{
+  const { build } = await import('esbuild');
+  const mem = new Map();
+  globalThis.localStorage = {
+    getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, String(v)), removeItem: (k) => mem.delete(k),
+    key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; }, clear: () => mem.clear(),
+  };
+  globalThis.window = { dispatchEvent() {}, addEventListener() {}, removeEventListener() {} };
+  let modal = false;
+  globalThis.document = {
+    addEventListener() {}, visibilityState: 'visible',
+    querySelector: (q) => (modal && q === '[aria-modal="true"]' ? {} : null),
+  };
+  globalThis.CustomEvent = class { constructor(type) { this.type = type; } };
+  const root = process.cwd().replace(/\\/g, '/');
+  const work = mkdtempSync(join(tmpdir(), 'hdreview-own-'));
+  const outfile = join(work, 'bundle.mjs');
+  await build({
+    stdin: {
+      contents: `export * as review from '${root}/src/lib/appReview.ts';
+export * as projects from '${root}/src/lib/projects.ts';
+export { noteCover } from '${root}/src/lib/path.ts';
+export { buildCompetitionPlan } from '${root}/src/data/competitionPlan.ts';
+export { useDesign } from '${root}/src/store/designStore.ts';
+export { useProStore } from '${root}/src/store/proStore.ts';
+export { usePointsStore } from '${root}/src/store/pointsStore.ts';
+export { useConfirm } from '${root}/src/lib/ui.ts';`,
+      loader: 'ts', resolveDir: root,
+    },
+    bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error',
+    define: { 'import.meta.env': '{}', 'import.meta.env.BASE_URL': '"/"', 'import.meta.env.DEV': 'false', 'import.meta.env.PROD': 'true' },
+    plugins: [{ name: 'native-stand-ins', setup(b) {
+      b.onResolve({ filter: /^@capacitor\/core$|^@capawesome\/capacitor-app-review$/ }, (a) => ({ path: a.path, namespace: 'stub' }));
+      b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: a.path === '@capacitor/core'
+        ? `export const Capacitor = { isNativePlatform: () => globalThis.__native, getPlatform: () => (globalThis.__native ? 'android' : 'web'), isPluginAvailable: () => false };
+export const registerPlugin = () => ({}); export class WebPlugin {} export const CapacitorHttp = {};`
+        : 'export const AppReview = { requestReview: async () => { globalThis.__asks += 1; } };' }));
+    } }],
+  });
+
+  let launch = 0;
+  /** A new process: fresh modules. `keep` keeps the phone's storage (a restart). */
+  const start = async ({ keep = false, native = true } = {}) => {
+    if (!keep) mem.clear();
+    globalThis.__native = native;
+    globalThis.__asks = 0;
+    modal = false;
+    const app = await import(`${pathToFileURL(outfile).href}?launch=${launch++}`);
+    const d = () => app.useDesign.getState();
+    const P = (x, y) => ({ x, y });
+    const corners = [P(0, 0), P(400, 0), P(400, 300), P(0, 300), P(0, 0)];
+    const bare = { rooms: [], furniture: [], openings: [], background: null };
+    const walls = (name) => corners.slice(0, 4).map((c, i) => (
+      { id: `${name}${launch}_${i}`, start: c, end: corners[i + 1], thickness: 15, height: 270, color: '#fff' }));
+    return {
+      ...app, d, walls,
+      own() { app.projects.createProject(); d().newProject(); },
+      draw(n = 4, kind = 'wall') {
+        app.review.noteWallsDrawn(() => { for (let i = 0; i < n; i++) d().addWall(corners[i], corners[i + 1], kind); });
+      },
+      box() { app.review.noteWallsDrawn(() => d().addRoomWithWalls(corners.slice(0, 4))); },
+      sample() { // as ProjectsScreen.openSample
+        const id = app.projects.createProject('Sample', { sample: true });
+        app.noteCover(id, 'sample:test');
+        app.review.noteNotAnImport();
+        d().loadSample();
+        return id;
+      },
+      ai() { // as AiPlanDialog.apply: every wall id is new
+        d().loadSnapshot({ ...bare, walls: walls('ai'), projectName: 'AI' });
+        app.review.noteAiPlanApplied();
+      },
+      open(id) { app.projects.setActiveId(id); d().loadSnapshot(app.projects.readProject(id)); },
+      wipe() { d().loadSnapshot({ ...bare, walls: [], projectName: 'x' }); },
+      /** 3D opened and its first frame drawn; how often the store was asked so far. */
+      async see3D() {
+        app.review.noteRendered3D();
+        await new Promise((r) => setTimeout(r, 5));
+        return globalThis.__asks;
+      },
+    };
+  };
+  const saved = () => new Promise((r) => setTimeout(r, 750)); // the store's autosave
+
+  let a = await start();
+  a.own(); a.draw(3);
+  check('own plan: 3 walls do not count', await a.see3D() === 0);
+  a.draw(1);
+  check('own plan: the 4th wall counts at the next 3D view', await a.see3D() === 1);
+  check('own plan: later 3D views do not ask again', await a.see3D() === 1);
+  check('own plan: the Pro screen on leaving 3D is not held back by this request', a.review.reviewAskedThisSession() === false);
+  a.review.notePositiveMoment(); // an export later in the same visit: still one request, still no hold
+  await new Promise((r) => setTimeout(r, 5));
+  check('own plan: a later export neither asks again nor holds the Pro screen back', globalThis.__asks === 1 && a.review.reviewAskedThisSession() === false);
+  a = await start(); a.own(); a.review.noteImportDone();
+  check('import: asks as before, and the Pro screen on leaving 3D waits as before', await a.see3D() === 1 && a.review.reviewAskedThisSession() === true);
+  a = await start(); a.own(); a.draw(); await a.see3D();
+  a.ai();
+  check('own plan: an AI plan after it does not ask again', await a.see3D() === 1);
+  a.review.noteImportDone();
+  check('own plan, then an import: one request per install', await a.see3D() === 1);
+  a = await start({ keep: true });
+  a.own(); a.draw();
+  check('own plan: never again after a restart', await a.see3D() === 0);
+
+  a = await start(); a.own(); a.box();
+  check('own plan: a room dragged as a rectangle counts', await a.see3D() === 1);
+  a = await start(); a.own(); a.draw(4, 'fence');
+  check('own plan: fences are not walls', await a.see3D() === 0);
+  a = await start(); a.own(); a.draw(3); a.draw(1); a.d().undo();
+  check('own plan: an undone wall does not count', await a.see3D() === 0);
+  a = await start(); a.own(); a.d().addStarterRoom();
+  check('own plan: the ready-made 5 x 5 m room does not count', await a.see3D() === 0);
+
+  a = await start();
+  const sampleId = a.sample();
+  check('sample: no request', await a.see3D() === 0);
+  await saved(); // the untouched sample is on record
+  a.draw();
+  check('sample with 4 walls drawn into it: no request', await a.see3D() === 0);
+  await saved(); // the edited sample is now "own" for the free limit
+  check('(that sample no longer carries its sample mark)', !a.projects.isSample(sampleId));
+  const copy = a.projects.duplicateProject(sampleId);
+  a.open(copy);
+  a.useProStore.setState({ upsellOpen: false }); // nothing but the rule itself may hold it back
+  check('edited sample duplicated: no request', !!copy && await a.see3D() === 0);
+  a = await start({ keep: true });
+  a.open(sampleId); a.draw();
+  check('edited sample reopened after a restart and drawn in: no request', await a.see3D() === 0);
+  a.wipe(); a.draw();
+  check('sample emptied and redrawn: still no request', await a.see3D() === 0);
+  a.own(); a.draw();
+  check('a real own plan after samples still asks', await a.see3D() === 1);
+  a = await start();
+  a.own(); a.draw(); a.sample();
+  check('own plan left in 2D, then a sample in 3D: no request', await a.see3D() === 0);
+  a = await start();
+  const home = a.projects.createProject('Competition', { sample: true });
+  a.d().loadSnapshot(a.buildCompetitionPlan()); a.draw();
+  check('competition home drawn in: no request', !!home && await a.see3D() === 0);
+  a = await start(); a.own(); a.d().importWalls(a.walls('old')); a.draw(); // a project file, or walls from an earlier launch
+  check('4 walls added to a plan with walls of unknown origin: no request', await a.see3D() === 0);
+
+  a = await start(); a.own(); a.ai();
+  check('AI plan applied, then seen in 3D: asks', await a.see3D() === 1);
+  a = await start(); a.own(); a.ai(); a.review.noteNotAnImport(); // what App.tsx calls before the auto-open
+  check('AI plan shown by the first-3D auto-open: asks', await a.see3D() === 1);
+  a = await start(); a.sample(); a.review.noteNotAnImport();
+  check('sample shown by the first-3D auto-open: no request', await a.see3D() === 0);
+  a = await start(); a.own(); a.ai(); a.sample();
+  check('AI plan left in 2D, then a sample in 3D: no request', await a.see3D() === 0);
+  a = await start(); a.sample(); a.ai();
+  check('AI plan that replaced an open sample: asks', await a.see3D() === 1);
+
+  a = await start(); a.own(); a.d().importWalls(a.walls('im'));
+  check('imported walls alone are not a drawn plan', await a.see3D() === 0);
+  a.review.noteImportDone();
+  check('a finished import asks as before', await a.see3D() === 1);
+  a = await start(); a.own(); a.draw(); a.review.noteImportDone();
+  check('import and own plan in one 3D view: one request, one moment', await a.see3D() === 1
+    && parseReviewState(mem.get('homedesigner.review.v2'), Date.now()).moments === 1);
+
+  for (const [name, open, close] of [
+    ['the Pro screen', () => a.useProStore.setState({ upsellOpen: true }), () => a.useProStore.setState({ upsellOpen: false })],
+    ['the points wallet', () => a.usePointsStore.setState({ walletOpen: true }), () => a.usePointsStore.setState({ walletOpen: false })],
+    ['a confirmation', () => a.useConfirm.setState({ req: {} }), () => a.useConfirm.setState({ req: null })],
+    ['any other dialog', () => { modal = true; }, () => { modal = false; }],
+  ]) {
+    a = await start(); a.own(); a.draw(); open();
+    const over = await a.see3D();
+    const stored = parseReviewState(mem.get('homedesigner.review.v2') ?? null, Date.now());
+    check(`own plan with ${name} open: not asked, request not used up`, over === 0 && stored.requests === 0);
+    close();
+    check(`own plan after ${name} closed: the next 3D view asks`, await a.see3D() === 1);
+  }
+
+  a = await start({ native: false }); a.own(); a.draw();
+  const webDrawn = await a.see3D();
+  a.ai();
+  check('web: an own plan asks nothing and stores nothing', webDrawn === 0 && await a.see3D() === 0 && !mem.has('homedesigner.review.v2'));
+
+  a = await start(); a.own(); a.draw(); await a.see3D();
+  a.useDesign.setState({ floorGeom: null });
+  let threw = false;
+  try { await a.see3D(); } catch { threw = true; }
+  check('own plan: a failure never reaches the 3D view', !threw && globalThis.__asks === 0);
+  await saved();
+  rmSync(work, { recursive: true, force: true });
+
+  const src = (f) => readFileSync(f, 'utf8');
+  const canvas = src('src/components/Editor2D/Canvas2D.tsx');
+  check('2D drawing marks walls and rectangles as drawn', /noteWallsDrawn\(\(\) => \{ for .*\bs\.addWall\(/.test(canvas)
+    && /noteWallsDrawn\(\(\) => s\.addRoomWithWalls\(/.test(canvas));
+  check('3D drawing marks walls as drawn', /noteWallsDrawn\(\(\) => \{ for .*\bst\.addWall\(/.test(src('src/components/Viewer3D/Scene3D.tsx')));
+  check('the AI plan is noted after it was applied', /loadSnapshot\(snapshot\);\s*noteAiPlanApplied\(\);/.test(src('src/components/AiPlanDialog.tsx')));
 }
 
 console.log(failures === 0 ? '\nAll review-policy checks passed.' : `\n${failures} review-policy check(s) FAILED.`);
