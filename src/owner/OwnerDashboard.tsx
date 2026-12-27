@@ -1,173 +1,303 @@
 // The owner dashboard: homedesignerapp.com/app/?owner (web only, see main.tsx).
 //
-// Usage comes live from the worker; sales, store and ad numbers come from the
-// snapshot tools/owner-snapshot.py uploads from the owner's PC every few hours.
-// The worker answers 404 to anyone but the owner's Google account, so this
-// page shows nothing to anyone else (it only learns "not the owner").
+// Seven tabs (Today, Visitors, App usage, Sales & ads, Search, App health,
+// Battle Crew); the tab is kept in the address as ?owner&tab=<id>. Usage and
+// website visitors come live from the worker; sales, store, search, app health
+// and Battle Crew numbers come from the snapshot tools/owner-snapshot.py
+// uploads from the owner's PC. The worker answers 404 to anyone but the owner's
+// Google account, so this page shows nothing to anyone else (it only learns
+// "not the owner").
+//
+// Working on the page without the owner's sign-in: on the dev server,
+// /?owner&demo shows a dashboard body saved as owner-demo.json.local in the
+// project folder (ownerData.isDemo). That switch does not exist in a build.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import {
-  PLATFORMS, PLATFORM_LABEL, askOwner, formatMoney, isDashboardAvailable, loadDashboard, salesByDay, salesTotals,
-  shiftDate, sourceData, sourceError, sumLast, total,
+  PLATFORMS, PLATFORM_LABEL, TABS, askOwner, attentionItems, billingErrorText, formatMoney, isDashboardAvailable, isDemo, loadDashboard, pct, salesByDay, salesTotals,
+  shiftDate, snapshotAge, sourceData, sumLast, total,
 } from './ownerData';
-import type { AskTurn, DayCounts, Dashboard, LoadResult, Platform, Snapshot } from './ownerData';
+import type { AskTurn, AttentionItem, BuyingCounts, Dashboard, FunnelCounts, LoadResult, Platform, Snapshot, TabId } from './ownerData';
+import { Chip, SourceNote, StackedBars, Tile, n, shortDate, when } from './OwnerCharts';
+import { BattleCrewPanel, HealthPanel, HomeDesignerPlay, SearchPanel, VisitorsPanel } from './OwnerPanels';
 import './owner.css';
 
-const DATE_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short' });
-const TIME_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const tabLabel = (id: TabId) => TABS.find((tab) => tab.id === id)?.label ?? id;
 
-const shortDate = (iso: string) => DATE_FMT.format(new Date(`${iso}T00:00:00Z`));
-const when = (iso: string) => TIME_FMT.format(new Date(iso));
-const n = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString());
-
-function hoursAgo(iso: string): number {
-  return (Date.now() - new Date(iso).getTime()) / 3_600_000;
+function readTab(): TabId {
+  const wanted = new URLSearchParams(window.location.search).get('tab');
+  return TABS.some((tab) => tab.id === wanted) ? (wanted as TabId) : 'today';
 }
 
-// ---- Stacked bars (14 days, three platforms) --------------------------------
+/** Keeps the tab in the address, so a refresh, a bookmark or the sign-in round trip comes back to it. */
+function writeTab(id: TabId) {
+  const parts: string[] = [];
+  new URLSearchParams(window.location.search).forEach((value, key) => {
+    if (key !== 'tab') parts.push(value === '' ? key : `${key}=${encodeURIComponent(value)}`);
+  });
+  if (id !== 'today') parts.push(`tab=${id}`);
+  window.history.replaceState(null, '', `${window.location.pathname}?${parts.join('&')}${window.location.hash}`);
+}
 
-function StackedBars({ title, days, note }: { title: string; days: DayCounts[]; note?: string }) {
-  const [hover, setHover] = useState<number | null>(null);
-  const [table, setTable] = useState(false);
-  // Drawn at the container's real width so labels stay 10-11px on a phone too.
-  const box = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(640);
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const ro = new ResizeObserver(([entry]) => setWidth(Math.max(280, Math.round(entry.contentRect.width))));
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [table]);
-  const max = Math.max(1, ...days.map(total));
-  const W = width;
-  const H = 190;
-  const PAD_L = 34;
-  const PAD_B = 22;
-  const plotW = W - PAD_L - 6;
-  const plotH = H - PAD_B - 8;
-  const slot = plotW / days.length;
-  const barW = Math.max(6, Math.min(28, slot - 8));
-  const labelEvery = slot >= 44 ? 1 : slot >= 24 ? 2 : 3;
-  const step = niceStep(max);
-  const ticks: number[] = [];
-  for (let v = 0; v <= max; v += step) ticks.push(v);
-  const top = Math.max(max, ticks[ticks.length - 1]);
-  const yy = (v: number) => 8 + plotH - (v / top) * plotH;
-  const last = days[days.length - 1];
-  const shown = hover == null ? null : days[hover];
+// ---- Today ------------------------------------------------------------------
 
+function Attention({ items, onTab }: { items: AttentionItem[]; onTab: (tab: TabId) => void }) {
+  const [showRest, setShowRest] = useState(false);
+  const open = items.filter((item) => item.level === 'bad' || item.level === 'warn');
+  const rest = items.filter((item) => item.level === 'info' || item.level === 'good');
+  const row = (item: AttentionItem, i: number) => (
+    <li key={`${item.level}:${i}`}>
+      <Chip level={item.level} />
+      <div>
+        <strong>{item.area}.</strong> {item.text}
+        {item.tab !== 'today' && <> <button type="button" className="od-link" onClick={() => onTab(item.tab)}>Open {tabLabel(item.tab)}</button></>}
+      </div>
+    </li>
+  );
   return (
     <section className="od-card">
       <header className="od-card-head">
-        <h2>{title}</h2>
-        <button type="button" className="od-link" onClick={() => setTable((v) => !v)}>
-          {table ? 'Show chart' : 'Show table'}
-        </button>
+        <h2>{open.length ? `Needs a look (${open.length})` : 'Nothing needs a look'}</h2>
+        {rest.length > 0 && (
+          <button type="button" className="od-link" onClick={() => setShowRest((v) => !v)}>
+            {showRest ? 'Hide the rest' : `Show what is fine (${rest.length})`}
+          </button>
+        )}
       </header>
-      <ul className="od-legend" aria-label="Platforms">
-        {PLATFORMS.map((p) => (
-          <li key={p}><span className={`od-swatch od-s-${p}`} aria-hidden />{PLATFORM_LABEL[p]}</li>
-        ))}
-      </ul>
-      {table ? (
-        <table className="od-table">
-          <thead><tr><th>Day</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}<th>All</th></tr></thead>
-          <tbody>
-            {[...days].reverse().map((d) => (
-              <tr key={d.date}>
-                <td>{shortDate(d.date)}</td>
-                {PLATFORMS.map((p) => <td key={p}>{n(d[p])}</td>)}
-                <td><strong>{n(total(d))}</strong></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      ) : (
-        <div className="od-chart" ref={box}>
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}, last ${days.length} days. Today ${total(last)}.`}>
-            {ticks.map((v) => (
-              <g key={v}>
-                <line className="od-grid" x1={PAD_L} x2={W - 6} y1={yy(v)} y2={yy(v)} />
-                <text className="od-axis" x={PAD_L - 6} y={yy(v) + 4} textAnchor="end">{v}</text>
-              </g>
-            ))}
-            {days.map((d, i) => {
-              const x = PAD_L + i * slot + (slot - barW) / 2;
-              let base = 0;
-              const segments = PLATFORMS.filter((p) => d[p] > 0);
-              return (
-                <g key={d.date} opacity={hover == null || hover === i ? 1 : 0.45}>
-                  {segments.map((p: Platform, k) => {
-                    const y0 = yy(base);
-                    const y1 = yy(base + d[p]);
-                    base += d[p];
-                    const isTop = k === segments.length - 1;
-                    const h = Math.max(0, y0 - y1 - (isTop ? 0 : 2)); // 2px surface gap between segments
-                    return isTop
-                      ? <path key={p} className={`od-f-${p}`} d={roundTop(x, y1, barW, h, 4)} />
-                      : <rect key={p} className={`od-f-${p}`} x={x} y={y1 + 2} width={barW} height={h} />;
-                  })}
-                  {(days.length - 1 - i) % labelEvery === 0 && (
-                    <text className="od-axis" x={x + barW / 2} y={H - 6} textAnchor="middle">{shortDate(d.date)}</text>
-                  )}
-                  <rect
-                    className="od-hit" x={PAD_L + i * slot} y={0} width={slot} height={H - PAD_B}
-                    onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)}
-                    onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}
-                    aria-label={`${shortDate(d.date)}: ${PLATFORMS.map((p) => `${PLATFORM_LABEL[p]} ${d[p]}`).join(', ')}`}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-          {shown && (
-            <div className="od-tip" style={{ left: `${((PAD_L + (hover ?? 0) * slot + slot / 2) / W) * 100}%` }}>
-              <strong>{shortDate(shown.date)}</strong>
-              {PLATFORMS.map((p) => (
-                <span key={p}><i className={`od-swatch od-s-${p}`} aria-hidden />{PLATFORM_LABEL[p]} <b>{shown[p]}</b></span>
-              ))}
-              <span>All <b>{total(shown)}</b>{shown.googleAds ? ` · from Google Ads ${shown.googleAds}` : ''}</span>
-            </div>
-          )}
-        </div>
-      )}
-      {note && <p className="od-note">{note}</p>}
+      {(open.length > 0 || showRest) && <ul className="od-attn">{open.map(row)}{showRest && rest.map(row)}</ul>}
+      <p className="od-note">
+        Checked on every load: Google's lines for freezes and crashes, the team's own lines for the store rating and search clicks,
+        the publisher's targets for Battle Crew, errors while buying, website payments that did not reach an account, uninstalls
+        against installs, and whether the PC's upload is on time.
+      </p>
     </section>
   );
 }
 
-function niceStep(max: number): number {
-  const raw = max / 4;
-  const mag = 10 ** Math.floor(Math.log10(Math.max(1, raw)));
-  const norm = raw / mag;
-  return (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
-}
-
-/** A bar with rounded top corners only, anchored flat on its base. */
-function roundTop(x: number, y: number, w: number, h: number, r: number): string {
-  const rr = Math.min(r, w / 2, h);
-  return `M${x},${y + h} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h} Z`;
-}
-
-// ---- Pieces -----------------------------------------------------------------
-
-function Tile({ label, value, sub }: { label: string; value: string; sub?: string }) {
+function TeamNotes({ snapshot }: { snapshot: Snapshot | null }) {
+  const notes = sourceData(snapshot?.notes);
+  // Notes marked "warn" are already in the list above.
+  const lines = (notes?.watch ?? []).filter((note) => note && typeof note.text === 'string' && note.level !== 'warn');
+  if (!notes || lines.length === 0) return null;
   return (
-    <div className="od-tile">
-      <span className="od-tile-label">{label}</span>
-      <span className="od-tile-value">{value}</span>
-      {sub && <span className="od-tile-sub">{sub}</span>}
-    </div>
+    <section className="od-card">
+      <header className="od-card-head">
+        <h2>Also kept by the team</h2>
+        {notes.updated && <span className="od-aside">updated {notes.updated}</span>}
+      </header>
+      <ul className="od-attn">
+        {lines.map((note, i) => (
+          <li key={i}><Chip level="info" /><div>{note.date && <strong>{note.date}. </strong>}{note.text}</div></li>
+        ))}
+      </ul>
+      <p className="od-note">Things no report shows: store reviews in progress, tests that are running, decisions that wait. The team keeps them in a file on the PC.</p>
+    </section>
   );
 }
 
-function SourceNote({ name, source }: { name: string; source: unknown }) {
-  const error = sourceError(source as never);
-  if (error) return <p className="od-warn">{name}: could not be read on the PC ({error}).</p>;
-  if (source == null) return <p className="od-note">{name}: not in this snapshot.</p>;
-  return null;
+function UploadLine({ dashboard }: { dashboard: Dashboard }) {
+  const asOf = dashboard.snapshot?.asOf ?? null;
+  const age = snapshotAge(asOf, dashboard.snapshot?.data?.expectedEveryHours, Date.now());
+  if (!asOf || !age) {
+    return <p className="od-note">Sales, store, search, app health and Battle Crew numbers appear after the first upload from the PC.</p>;
+  }
+  const every = age.every === 24 ? 'once a day' : `every ${age.every} hours`;
+  return (
+    <p className={age.stale ? 'od-warn' : 'od-note'}>
+      Sales, store, search, app health and Battle Crew numbers were uploaded from the PC {when(asOf)} (it uploads {every})
+      {age.stale ? ': that is late, so the upload may have stopped.' : '.'}
+    </p>
+  );
 }
+
+function Today({ dashboard, items, onTab }: { dashboard: Dashboard; items: AttentionItem[]; onTab: (tab: TabId) => void }) {
+  const t = dashboard.telemetry;
+  const snap = dashboard.snapshot?.data ?? null;
+  const today = t.dailyActive[t.dailyActive.length - 1];
+  const yesterday = t.dailyActive[t.dailyActive.length - 2];
+  const newWeek = PLATFORMS.map((p) => sumLast(t.dailyFirstOpens, 7, (d) => d[p]));
+  const adsWeek = sumLast(t.dailyFirstOpens, 7, (d) => d.googleAds ?? 0);
+  const salesWeek = salesTotals(salesByDay(snap), shiftDate(t.window.to, -6));
+  const visitors = dashboard.visitors && !('error' in dashboard.visitors) ? dashboard.visitors : null;
+  const siteToday = visitors?.days[visitors.days.length - 1] ?? null;
+  const search = sourceData(snap?.search);
+  const game = sourceData(sourceData(snap?.battlecrew)?.game);
+
+  return (
+    <>
+      <div className="od-tiles od-tiles-3">
+        <Tile label="HomeDesigner: active today" value={today ? n(total(today)) : '–'}
+          sub={today ? `${PLATFORMS.map((p) => `${PLATFORM_LABEL[p]} ${today[p]}`).join(' · ')}${yesterday ? ` — yesterday ${total(yesterday)}` : ''}` : undefined} />
+        <Tile label="HomeDesigner: new users, 7 days" value={n(newWeek.reduce((a, b) => a + b, 0))}
+          sub={`${PLATFORMS.map((p, i) => `${PLATFORM_LABEL[p]} ${newWeek[i]}`).join(' · ')}${adsWeek ? ` · ${adsWeek} from Google Ads` : ''}`} />
+        <Tile label="HomeDesigner: sales, 7 days" value={snap ? n(salesWeek.count) : '–'}
+          sub={snap ? formatMoney(salesWeek.money) : 'Waiting for the first upload from the PC'} />
+        <Tile label="Website: page views today" value={siteToday ? n(siteToday.page_views) : '–'}
+          sub={siteToday ? `${n(siteToday.arrivals)} arrivals · ${n(siteToday.to_app)} went on to the web app` : 'No visitor numbers yet'} />
+        <Tile label="Google search: clicks, 28 days" value={search ? n(search.total.clicks) : '–'}
+          sub={search ? `${n(search.before.clicks)} in the 28 days before · average place ${search.total.position?.toFixed(1) ?? '–'}` : 'Not in the upload yet'} />
+        <Tile label="Battle Crew: playing today" value={game?.all ? n(game.all.activeToday) : '–'}
+          sub={game?.all ? `${n(game.all.new7d)} new players in 7 days` : 'Not in the upload yet'} />
+      </div>
+      <Attention items={items} onTab={onTab} />
+      <TeamNotes snapshot={snap} />
+      <AskBox />
+      <UploadLine dashboard={dashboard} />
+    </>
+  );
+}
+
+// ---- App usage ----------------------------------------------------------------
+
+const FUNNEL_STEPS: Array<[keyof FunnelCounts, string]> = [
+  ['first_opens', 'Opened the app for the first time'], ['editor', 'Opened the editor'], ['saw_3d', 'Saw 3D'],
+  ['pro_screen', 'Saw the Pro screen'], ['buy_tap', 'Tapped buy'], ['checkout', 'Opened the checkout'], ['paid', 'Paid'],
+];
+const BUYING_STEPS: Array<[keyof BuyingCounts, string]> = [
+  ['pro_screen', 'Saw the Pro screen'], ['buy_tap', 'Tapped buy'], ['buy_error', 'Buying failed with an error'],
+  ['checkout', 'Opened the checkout'], ['paid', 'Paid'], ['link_ok', 'Payment tied to an account'],
+  ['link_fail', 'Payment could not be tied to an account'], ['double_pro', 'Paid although the account had Pro'],
+];
+/** Steps only the website's checkout reports; the store apps keep purchases out of their own events on purpose. */
+const WEB_ONLY = new Set<string>(['checkout', 'paid', 'link_ok', 'link_fail', 'double_pro']);
+
+function NewUserFunnel({ t }: { t: Dashboard['telemetry'] }) {
+  const users = t.last7.newUsers;
+  if (!users) return null;
+  return (
+    <section className="od-card">
+      <header className="od-card-head"><h2>New users of the last 7 days: how far they got</h2></header>
+      <table className="od-table">
+        <thead><tr><th>Step</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}</tr></thead>
+        <tbody>
+          {FUNNEL_STEPS.map(([key, label]) => (
+            <tr key={key}>
+              <td>{label}</td>
+              {PLATFORMS.map((p: Platform) => {
+                const row = users[p];
+                if (WEB_ONLY.has(key) && p !== 'web') return <td key={p}>–</td>;
+                // Small shares keep a decimal: 1 of 300 is 0.3%, not 0%.
+                const digits = row[key] * 10 < row.first_opens ? 1 : 0;
+                return <td key={p}>{n(row[key])}{key !== 'first_opens' && row.first_opens > 0 ? ` (${pct(row[key], row.first_opens, digits)})` : ''}</td>;
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="od-note">
+        Each device is counted once per step; percentages are of the first opens. The store apps do not report purchases in their own
+        events (on purpose), so Android and iPhone sales are on the Sales &amp; ads tab.
+      </p>
+    </section>
+  );
+}
+
+function Buying({ t }: { t: Dashboard['telemetry'] }) {
+  const buying = t.last7.buying;
+  if (!buying) return null;
+  const errors = Object.entries(t.last7.billingErrors ?? {}).sort((a, b) => b[1] - a[1]);
+  const refused = t.last7.refusedEvents;
+  const refusedRows = Object.entries(refused ?? {}).sort((a, b) => b[1] - a[1]);
+  return (
+    <>
+      <section className="od-card">
+        <header className="od-card-head"><h2>Buying, last 7 days, every device</h2></header>
+        <table className="od-table">
+          <thead><tr><th>Step</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}</tr></thead>
+          <tbody>
+            {BUYING_STEPS.map(([key, label]) => (
+              <tr key={key}>
+                <td>{label}</td>
+                {PLATFORMS.map((p: Platform) => <td key={p}>{WEB_ONLY.has(key) && p !== 'web' ? '–' : n(buying[p][key])}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p className="od-note">
+          Devices, new and old, that did each thing in the last 7 days. On the website people pay first and sign in after: the last
+          three rows show whether the payment then reached an account.
+        </p>
+      </section>
+      <div className="od-cols">
+        <section className="od-card">
+          <header className="od-card-head"><h2>In the apps: why buying failed</h2></header>
+          {errors.length === 0 ? <p className="od-note od-flush">No failed buy attempts in the last 7 days.</p> : (
+            <table className="od-table od-compact">
+              <tbody>
+                {errors.map(([code, count]) => {
+                  const meaning = billingErrorText(code);
+                  return <tr key={code}><td>{meaning}{meaning !== code && <span className="od-code"> {code}</span>}</td><td>{n(count)}</td></tr>;
+                })}
+              </tbody>
+            </table>
+          )}
+          <p className="od-note">Times it happened, with the step and the number of tries where the app knows them. The grey text is the name the app sends. People who simply cancel are not counted.</p>
+        </section>
+        <section className="od-card">
+          <header className="od-card-head"><h2>Events the server refused</h2></header>
+          {refused == null ? <p className="od-note od-flush">Not counted on this server yet.</p>
+            : refusedRows.length === 0 ? <p className="od-note od-flush">None in the last 7 days.</p> : (
+              <table className="od-table od-compact">
+                <tbody>{refusedRows.map(([reason, count]) => <tr key={reason}><td>{reason}</td><td>{n(count)}</td></tr>)}</tbody>
+              </table>
+            )}
+          <p className="od-note">
+            Batches of app events the server turned away, by reason. "name" or "detail" means an app sent something the server does not
+            know: a few are normal, a jump means a new app version is ahead of the server and its numbers are being lost.
+          </p>
+        </section>
+      </div>
+    </>
+  );
+}
+
+function Funnel({ t }: { t: Dashboard['telemetry'] }) {
+  const walls = Object.entries(t.last7.proWallShown).sort((a, b) => b[1] - a[1]);
+  const web = t.webSince11Dec;
+  return (
+    <section className="od-card">
+      <header className="od-card-head"><h2>In the app, last 7 days</h2></header>
+      <div className="od-cols">
+        <div>
+          <h3>Pro screen shown, by where</h3>
+          <table className="od-table od-compact">
+            <tbody>
+              {walls.length === 0 && <tr><td>None</td></tr>}
+              {walls.map(([kind, count]) => <tr key={kind}><td>{kind}</td><td>{n(count)}</td></tr>)}
+            </tbody>
+          </table>
+        </div>
+        <div>
+          <h3>Other</h3>
+          <table className="od-table od-compact">
+            <tbody>
+              <tr><td>Imports that worked</td><td>{n(t.last7.imports.ok)} of {n(t.last7.imports.ok + t.last7.imports.fail)}</td></tr>
+              <tr><td>"Delete and start new" shown / tapped / done</td><td>{t.last7.deleteChoice.shown} / {t.last7.deleteChoice.tap} / {t.last7.deleteChoice.confirm}</td></tr>
+              <tr><td>Web visitors since 11 Dec who opened checkout</td><td>{n(web.reachedCheckout)} of {n(web.firstOpens)}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Usage({ dashboard }: { dashboard: Dashboard }) {
+  const t = dashboard.telemetry;
+  return (
+    <>
+      <StackedBars title="Active users per day" days={t.dailyActive}
+        note="People who opened the app that day (each device counted once). Days are UTC." />
+      <StackedBars title="New users per day" days={t.dailyFirstOpens}
+        note="First opens. Android installs that came from the website's links count as Android." />
+      <NewUserFunnel t={t} />
+      <Buying t={t} />
+      <Funnel t={t} />
+    </>
+  );
+}
+
+// ---- Sales & ads ----------------------------------------------------------------
 
 function Sales({ snapshot }: { snapshot: Snapshot | null }) {
   const rows = useMemo(() => salesByDay(snapshot), [snapshot]);
@@ -199,32 +329,6 @@ function Sales({ snapshot }: { snapshot: Snapshot | null }) {
         Google Play = what the buyer was charged (tax included where Play includes it). Web = Stripe payments
         after refunds. App Store = your proceeds after Apple's share. Play and Apple reports run 1–2 days behind.
       </p>
-    </section>
-  );
-}
-
-function PlayStore({ snapshot }: { snapshot: Snapshot | null }) {
-  const play = sourceData(snapshot?.play);
-  const days = [...(play?.days ?? [])].reverse().slice(0, 14);
-  if (!play) return null;
-  return (
-    <section className="od-card">
-      <header className="od-card-head"><h2>Google Play store</h2></header>
-      <table className="od-table">
-        <thead><tr><th>Day</th><th>Installs</th><th>Uninstalls</th><th>Store visitors</th><th>Converted</th></tr></thead>
-        <tbody>
-          {days.map((d) => (
-            <tr key={d.date}>
-              <td>{shortDate(d.date)}</td>
-              <td>{n(d.newDevices)}</td>
-              <td>{n(d.lostDevices)}</td>
-              <td>{n(d.listingVisitors)}</td>
-              <td>{d.listingConversion == null ? '–' : `${(d.listingConversion * 100).toFixed(1)}%`}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      {(play.notes ?? []).map((note) => <p key={note} className="od-note">{note}</p>)}
     </section>
   );
 }
@@ -266,43 +370,36 @@ function Ads({ snapshot }: { snapshot: Snapshot | null }) {
   );
 }
 
-function Funnel({ t }: { t: Dashboard['telemetry'] }) {
-  const walls = Object.entries(t.last7.proWallShown).sort((a, b) => b[1] - a[1]);
-  const web = t.webSince11Dec;
+function SalesAndAds({ dashboard }: { dashboard: Dashboard }) {
+  const t = dashboard.telemetry;
+  const snap = dashboard.snapshot?.data ?? null;
+  const salesWeek = salesTotals(salesByDay(snap), shiftDate(t.window.to, -6));
+  const ads = sourceData(snap?.ads);
+  const adsDays = ads?.days ?? [];
+  const spendWeek = sumLast(adsDays, 7, (d) => d.cost);
+  const installsWeek = sumLast(adsDays, 7, (d) => d.conversions);
   return (
-    <section className="od-card">
-      <header className="od-card-head"><h2>In the app, last 7 days</h2></header>
-      <div className="od-cols">
-        <div>
-          <h3>Pro screen shown, by where</h3>
-          <table className="od-table od-compact">
-            <tbody>
-              {walls.length === 0 && <tr><td>None</td></tr>}
-              {walls.map(([kind, count]) => <tr key={kind}><td>{kind}</td><td>{n(count)}</td></tr>)}
-            </tbody>
-          </table>
-        </div>
-        <div>
-          <h3>Other</h3>
-          <table className="od-table od-compact">
-            <tbody>
-              <tr><td>Imports that worked</td><td>{n(t.last7.imports.ok)} of {n(t.last7.imports.ok + t.last7.imports.fail)}</td></tr>
-              <tr><td>"Delete and start new" shown / tapped / done</td><td>{t.last7.deleteChoice.shown} / {t.last7.deleteChoice.tap} / {t.last7.deleteChoice.confirm}</td></tr>
-              <tr><td>Web visitors since 11 Dec who opened checkout</td><td>{n(web.reachedCheckout)} of {n(web.firstOpens)}</td></tr>
-            </tbody>
-          </table>
-        </div>
+    <>
+      <div className="od-tiles">
+        <Tile label="Sales, last 7 days" value={snap ? n(salesWeek.count) : '–'}
+          sub={snap ? formatMoney(salesWeek.money) : 'Waiting for the first upload from the PC'} />
+        <Tile label="Google Ads, newest 7 days with spend" value={ads ? formatMoney({ [ads.currency]: spendWeek }) : '–'}
+          sub={ads ? `${Math.round(installsWeek)} installs${installsWeek >= 1 ? ` · ${formatMoney({ [ads.currency]: spendWeek / installsWeek })} each` : ''}${adsDays.length ? ` · newest day ${shortDate(adsDays[adsDays.length - 1].date)}` : ''}` : 'Not in the upload yet'} />
       </div>
-    </section>
+      <Sales snapshot={snap} />
+      <HomeDesignerPlay snapshot={snap} />
+      <Ads snapshot={snap} />
+    </>
   );
 }
 
 // ---- Ask Claude ---------------------------------------------------------------
 
 const SUGGESTIONS = [
-  'What should we change about the ads this week?',
-  'Why are web visitors not buying, and what would you try?',
   'What is the single biggest problem in these numbers right now?',
+  'Where do website visitors come from, and where do we lose them?',
+  'Which search pages should we work on first, and why?',
+  'How is Battle Crew doing against the publisher\'s targets?',
 ];
 
 /** Questions go to Claude on the server with every number on this page as context. */
@@ -340,7 +437,7 @@ export function AskBox({ ask = askOwner }: { ask?: typeof askOwner }) {
         )}
       </header>
       <p className="od-note od-ask-intro">
-        Claude sees everything on this page (live usage, sales, store and ad numbers) and answers with recommendations.
+        Claude sees every number on every tab (usage, visitors, sales, search, app health, Battle Crew) and answers with recommendations.
       </p>
       {turns.length > 0 && (
         <ol className="od-ask-log" aria-live="polite">
@@ -381,6 +478,7 @@ export function AskBox({ ask = askOwner }: { ask?: typeof askOwner }) {
 // ---- Page -------------------------------------------------------------------
 
 export default function OwnerDashboard() {
+  const demo = isDemo();
   const account = useAuthStore((s) => s.account);
   const ready = useAuthStore((s) => s.ready);
   const busy = useAuthStore((s) => s.busy);
@@ -389,32 +487,37 @@ export default function OwnerDashboard() {
   const signOut = useAuthStore((s) => s.signOut);
   const [result, setResult] = useState<LoadResult | null>(null);
   const [loading, setLoading] = useState(false);
+  /** Days of website visitors to show; the worker takes it as ?days=N. */
+  const [period, setPeriod] = useState(7);
+  const newest = useRef(0);
 
   useEffect(() => {
     document.title = 'Owner dashboard · HomeDesigner';
-    void restoreSession();
-  }, [restoreSession]);
+    if (!demo) void restoreSession();
+  }, [demo, restoreSession]);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (days: number) => {
+    const mine = ++newest.current;
     setLoading(true);
     try {
-      setResult(await loadDashboard());
+      const next = await loadDashboard(days);
+      if (mine === newest.current) setResult(next); // a slower, older answer never replaces a newer one
     } finally {
-      setLoading(false);
+      if (mine === newest.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    if (ready && account) void refresh();
-    if (ready && !account) setResult({ kind: 'signed-out' });
-  }, [ready, account, refresh]);
+    if (demo || (ready && account)) void refresh(period);
+    else if (ready && !account) setResult({ kind: 'signed-out' });
+  }, [demo, ready, account, refresh, period]);
 
   let body: JSX.Element;
-  if (!isDashboardAvailable()) {
+  if (!demo && !isDashboardAvailable()) {
     body = <p className="od-empty">This build has no server address.</p>;
-  } else if (!ready || (loading && !result)) {
+  } else if ((!demo && !ready) || (loading && !result)) {
     body = <p className="od-empty">Loading…</p>;
-  } else if (!account || result?.kind === 'signed-out') {
+  } else if (!demo && (!account || result?.kind === 'signed-out')) {
     body = (
       <div className="od-empty">
         <p>Sign in with the owner's Google account.</p>
@@ -424,7 +527,7 @@ export default function OwnerDashboard() {
   } else if (result?.kind === 'not-owner') {
     body = (
       <div className="od-empty">
-        <p>Nothing to show for {account.email ?? 'this account'}.</p>
+        <p>Nothing to show for {account?.email ?? 'this account'}.</p>
         <button type="button" className="od-btn od-btn-quiet" onClick={() => void signOut()}>Use another account</button>
       </div>
     );
@@ -432,11 +535,11 @@ export default function OwnerDashboard() {
     body = (
       <div className="od-empty">
         <p>{result.message}</p>
-        <button type="button" className="od-btn" onClick={() => void refresh()}>Try again</button>
+        <button type="button" className="od-btn" onClick={() => void refresh(period)}>Try again</button>
       </div>
     );
   } else if (result?.kind === 'ok') {
-    body = <OwnerDashboardContent dashboard={result.dashboard} />;
+    body = <OwnerDashboardContent dashboard={result.dashboard} period={period} onPeriod={setPeriod} loading={loading} />;
   } else {
     body = <p className="od-empty">Loading…</p>;
   }
@@ -445,68 +548,77 @@ export default function OwnerDashboard() {
     <div className="od-root">
       <header className="od-top">
         <div>
-          <h1>HomeDesigner · owner dashboard</h1>
-          {result?.kind === 'ok' && <p className="od-sub">Usage live as of {when(result.dashboard.generatedAt)}</p>}
+          <h1>Owner dashboard</h1>
+          <p className="od-sub">
+            HomeDesigner and Battle Crew{result?.kind === 'ok' ? ` · live numbers as of ${when(result.dashboard.generatedAt)}` : ''}
+          </p>
         </div>
         <div className="od-top-actions">
           {result?.kind === 'ok' && (
-            <button type="button" className="od-btn od-btn-quiet" onClick={() => void refresh()} disabled={loading}>
+            <button type="button" className="od-btn od-btn-quiet" onClick={() => void refresh(period)} disabled={loading}>
               {loading ? 'Refreshing…' : 'Refresh'}
             </button>
           )}
-          {account && <span className="od-account">{account.email}</span>}
+          {account && !demo && <span className="od-account">{account.email}</span>}
         </div>
       </header>
+      {demo && <p className="od-warn od-banner">Local preview from owner-demo.json.local. This is not the live page.</p>}
       {body}
     </div>
   );
 }
 
-export function OwnerDashboardContent({ dashboard }: { dashboard: Dashboard }) {
-  const t = dashboard.telemetry;
+export function OwnerDashboardContent({ dashboard, period = 7, onPeriod, loading = false }: {
+  dashboard: Dashboard; period?: number; onPeriod?: (days: number) => void; loading?: boolean;
+}) {
+  const [tab, setTab] = useState<TabId>(readTab);
+  const main = useRef<HTMLElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const items = useMemo(() => attentionItems(dashboard, Date.now()), [dashboard]);
   const snap = dashboard.snapshot?.data ?? null;
-  const asOf = dashboard.snapshot?.asOf ?? null;
-  const today = t.dailyActive[t.dailyActive.length - 1];
-  const yesterday = t.dailyActive[t.dailyActive.length - 2];
-  const newWeek = PLATFORMS.map((p) => sumLast(t.dailyFirstOpens, 7, (d) => d[p]));
-  const adsWeek = sumLast(t.dailyFirstOpens, 7, (d) => d.googleAds ?? 0);
-  const sales = salesByDay(snap);
-  const salesWeek = salesTotals(sales, shiftDate(t.window.to, -6));
-  const ads = sourceData(snap?.ads);
-  const adsDays = ads?.days ?? [];
-  const spendWeek = sumLast(adsDays, 7, (d) => d.cost);
-  const installsWeek = sumLast(adsDays, 7, (d) => d.conversions);
-  const stale = asOf != null && hoursAgo(asOf) > 12;
+  const toLookAt = (id: TabId) => (id === 'today' ? 0 : items.filter((item) => item.tab === id && (item.level === 'bad' || item.level === 'warn')).length);
+
+  const select = useCallback((id: TabId) => {
+    setTab(id);
+    writeTab(id);
+    main.current?.closest('.od-root')?.scrollTo({ top: 0 });
+  }, []);
+
+  // On a phone the tab strip scrolls sideways: keep the open tab in view, also when the page opens on a later tab.
+  useEffect(() => {
+    const row = strip.current;
+    const open = row?.querySelector<HTMLElement>('[aria-selected="true"]');
+    if (row && open) row.scrollLeft = open.offsetLeft - (row.clientWidth - open.offsetWidth) / 2;
+  }, [tab]);
 
   return (
-    <main className="od-main">
-      <div className="od-tiles">
-        <Tile label="Active users today" value={n(total(today))}
-          sub={`${PLATFORMS.map((p) => `${PLATFORM_LABEL[p]} ${today[p]}`).join(' · ')}${yesterday ? ` — yesterday ${total(yesterday)}` : ''}`} />
-        <Tile label="New users, last 7 days" value={n(newWeek.reduce((a, b) => a + b, 0))}
-          sub={`${PLATFORMS.map((p, i) => `${PLATFORM_LABEL[p]} ${newWeek[i]}`).join(' · ')}${adsWeek ? ` · ${adsWeek} from Google Ads` : ''}`} />
-        <Tile label="Sales, last 7 days" value={snap ? n(salesWeek.count) : '–'}
-          sub={snap ? formatMoney(salesWeek.money) : 'Waiting for the first upload from the PC'} />
-        <Tile label="Google Ads, last 7 days" value={ads ? formatMoney({ [ads.currency]: spendWeek }) : '–'}
-          sub={ads ? `${Math.round(installsWeek)} installs${installsWeek >= 1 ? ` · ${formatMoney({ [ads.currency]: spendWeek / installsWeek })} each` : ''}` : 'Not in the snapshot yet'} />
-      </div>
-
-      <AskBox />
-
-      <p className={stale ? 'od-warn' : 'od-note'}>
-        {asOf
-          ? `Sales, store and ad numbers were uploaded from the PC ${when(asOf)}${stale ? ': over 12 hours ago, so the PC upload may have stopped.' : '.'}`
-          : 'Sales, store and ad numbers appear after the first upload from the PC.'}
-      </p>
-
-      <StackedBars title="Active users per day" days={t.dailyActive}
-        note="People who opened the app that day (each device counted once). Days are UTC." />
-      <StackedBars title="New users per day" days={t.dailyFirstOpens}
-        note="First opens. Android installs that came from the website's links count as Android." />
-      <Sales snapshot={snap} />
-      <Ads snapshot={snap} />
-      <PlayStore snapshot={snap} />
-      <Funnel t={t} />
-    </main>
+    <>
+      <nav className="od-tabs" aria-label="Sections of the dashboard">
+        <div className="od-tabs-in" role="tablist" ref={strip}>
+          {TABS.map((item) => {
+            const count = toLookAt(item.id);
+            return (
+              <button
+                key={item.id} type="button" role="tab" id={`od-tab-${item.id}`} className="od-tab"
+                aria-selected={item.id === tab} aria-controls="od-panel"
+                onClick={() => select(item.id)}
+              >
+                {item.label}
+                {count > 0 && <span className="od-tab-count" aria-label={`${count} to look at`}>{count}</span>}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+      <main className="od-main" id="od-panel" role="tabpanel" aria-labelledby={`od-tab-${tab}`} ref={main}>
+        {tab === 'today' && <Today dashboard={dashboard} items={items} onTab={select} />}
+        {tab === 'visitors' && <VisitorsPanel dashboard={dashboard} period={period} onPeriod={onPeriod ?? (() => undefined)} loading={loading} />}
+        {tab === 'usage' && <Usage dashboard={dashboard} />}
+        {tab === 'sales' && <SalesAndAds dashboard={dashboard} />}
+        {tab === 'search' && <SearchPanel snapshot={snap} />}
+        {tab === 'health' && <HealthPanel snapshot={snap} />}
+        {tab === 'battlecrew' && <BattleCrewPanel snapshot={snap} />}
+      </main>
+    </>
   );
 }

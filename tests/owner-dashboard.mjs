@@ -20,6 +20,7 @@ const transpile = (name) => {
 };
 try {
   transpile('stripe');
+  transpile('visitor-report');
   transpile('owner');
   transpile('owner-ask');
   const owner = await import(pathToFileURL(join(dir, 'owner.mjs')).href);
@@ -120,12 +121,45 @@ try {
   check(t.last7.imports.ok === 1 && t.last7.imports.fail === 1, 'imports ok/fail, last 7 days only');
   check(body.snapshot === null, 'no snapshot yet');
 
+  // --- New devices' funnel and the buying steps. Every count is worked out by hand from the rows above.
+  const nu = t.last7.newUsers;
+  check(nu.android.first_opens === 4 && nu.android.pro_screen === 1 && nu.android.buy_tap === 1 && nu.android.editor === 0 && nu.android.paid === 0,
+    'new Android devices of the last 7 days (two from the website\'s links) and how far they got');
+  check(nu.web.first_opens === 1 && nu.web.checkout === 1 && nu.web.buy_tap === 0 && nu.ios.first_opens === 0,
+    'new web devices; an iPhone without a first open is not a new device; local development left out');
+  const buying = t.last7.buying;
+  check(buying.android.pro_screen === 1 && buying.android.buy_tap === 1 && buying.android.buy_error === 0
+    && buying.web.checkout === 1 && buying.web.paid === 0 && buying.web.pro_screen === 0 && buying.ios.pro_screen === 0, 'buying steps of the last 7 days by platform');
+  check(JSON.stringify(t.last7.billingErrors) === '{}', 'no failed buy attempts yet');
+  // The refusals table and the visitor tables came with later migrations: without them the page still loads.
+  check(t.last7.refusedEvents === null, 'no refusals table: null, not an error');
+  check(typeof body.visitors.error === 'string' && /not in the database yet/.test(body.visitors.error), 'no visitor tables: the dashboard still answers, and says so');
+
   // --- Snapshot upload.
   const SECRET = 'x'.repeat(40);
   const sign = (tsS, raw, secret = SECRET) => createHmac('sha256', secret).update(`${tsS}.${raw}`).digest('hex');
   const nowS = Math.floor(NOW / 1000);
   const upload = (raw, headers, secret = SECRET) => owner.ownerSnapshotUpload(
     new Request('https://x/v1/owner/snapshot', { method: 'POST', body: raw, headers }), { secret, bucket, now: NOW });
+  // What the PC tool sends since the search, app health and game sources were added (key names as the tool writes them).
+  const snapNew = JSON.stringify({
+    generatedAt: '2026-12-16T11:00:00Z', days: 30, expectedEveryHours: 24,
+    play: { days: [{ date: '2026-12-15', newDevices: 12, lostDevices: 3, activeDevices: 2200, ratingDay: 5, ratingAll: 4.612 }] },
+    search: { site: 'homedesignerapp.com', finalDay: '2026-12-14', days: [{ date: '2026-12-14', clicks: 7, impressions: 500, position: 30.5, aiClicks: 1, aiImpressions: 20 }],
+      freshDays: [], total: { clicks: 100, impressions: 9000, position: 30.5 }, before: { clicks: 50, impressions: 4000, position: 35.5 }, ai: { clicks: 10, impressions: 300, position: null },
+      aiBefore: { clicks: 2, impressions: 100, position: null }, queries: [{ query: 'an example search', clicks: 20, impressions: 900, position: 12.5 }],
+      pages: [{ page: '/', clicks: 40, impressions: 2000, position: 15.5 }], chances: [], countries: [{ country: 'IND', clicks: 10, impressions: 400, position: 20.5 }] },
+    vitals: { limits: { anr: 0.0047, crash: 0.0109 }, apps: { homedesigner: { package: 'com.homedesigner.app', days: [{ date: '2026-12-14', anr: 0, anr7: 0, anr28: 0.003, crash: 0, crash7: 0, crash28: 0.004, users: 100 }], versions: [], notes: [] },
+      battlecrew: { error: 'anrRateMetricSet answered 500' } } },
+    battlecrew: { game: { readAt: '2026-12-16T10:59:00Z', today: '2026-12-16', test: { since: '2026-12-10', players: 500, testPhonesLeftOut: 20, neverStartedABattle: 30, day1: { cohort: 400, returned: 100 },
+      minutesMedian: 6.5, minutesAvg: 9.5, sawAd: 50, adsShown: 200, adsRewarded: 10, wonABattle: 300, levels: [{ level: 1, started: 450, finished: 350 }],
+      days: [{ date: '2026-12-15', players: 30, day1Cohort: 30, day1Returned: 0, day1Final: false, minutesAvg: 2.5, finished1: 12, finished2: 6, adsAvg: 0, br: 15, us: 7 }],
+      countries: [{ country: 'BR', players: 300, day1Cohort: 250, day1Returned: 60, minutesAvg: 7.5 }], active: [{ date: '2026-12-15', active: 40, minutesAvg: 3.5, adsAvg: 0.5 }] },
+      all: { players90d: 3000, new7d: 400, activeToday: 20, active7d: 450 }, firstVersions: [{ version: '1.2.3', players: 8, day1Cohort: 4, day1Returned: 0 }],
+      modes7d: { bridgeRuns: 100, scrambleFlights: 90 }, purchases: { times: 2, players: 2, players7d: 1 } }, play: { days: [], sales: { days: [] }, notes: [] } },
+    notes: { updated: '2026-12-16', watch: [{ date: '2026-12-16', level: 'info', text: 'One line the team keeps for the owner.' }],
+      publisherTest: { name: 'A publisher', portal: 'https://example.com/portal', status: 'running', targets: { day1: 0.4, minutesMedian: 12 } } },
+  });
   const snap = JSON.stringify({ stripe: { days: [{ date: '2026-12-15', currency: 'usd', gross: 1299, fees: 68, net: 1231, charges: 1 }], byCardCountry: { US: 1 } }, play: { days: [{ date: '2026-12-15', newDevices: 12, lostDevices: 3 }] }, ads: null });
   const good = (raw = snap, tsS = nowS) => ({ 'x-owner-ts': String(tsS), 'x-owner-signature': sign(tsS, raw) });
 
@@ -145,6 +179,12 @@ try {
   const leaky = JSON.stringify({ play: { recentOrders: [{ orderId: 'GPA.1' }] } });
   check(await upload(leaky, good(leaky)) === false, 'order/buyer-looking keys refused');
   check(store.size === 0, 'nothing stored by any refused upload');
+  check(await upload(snapNew, { 'x-owner-ts': String(nowS), 'x-owner-signature': sign(nowS, snapNew) }) === true, 'the search, app health, game and notes blocks pass the key rules');
+  for (const key of ['installs', 'newInstalls', 'orders', 'buyerCountry', 'customer']) {
+    const bad = JSON.stringify({ battlecrew: { game: { test: { days: [{ [key]: 1 }] } } } });
+    check(await upload(bad, { 'x-owner-ts': String(nowS), 'x-owner-signature': sign(nowS, bad) }) === false, `a key named ${key} is refused wherever it sits`);
+  }
+  store.clear();
 
   check(await upload(snap, good()) === true, 'good signature: stored');
   check(await upload(snap, good(snap, nowS - 590)) === true, 'ts within 10 min: stored');
@@ -152,11 +192,82 @@ try {
   check(body.snapshot && body.snapshot.asOf === new Date((nowS - 590) * 1000).toISOString(), 'dashboard returns the snapshot with asOf');
   check(body.snapshot.data.stripe.days[0].net === 1231 && body.snapshot.data.ads === null, 'snapshot data round-trips');
 
+  // --- Website visitors, failed buy attempts and refused events, once their tables exist.
+  for (const m of ['0014_event_refusals', '0018_hd_events_landing_path', '0020_site_visitors']) sql.exec(readFileSync(`workers/design-sync/migrations/${m}.sql`, 'utf8'));
+  const LATER = Date.UTC(2026, 11, 29, 12); // two days after the visitor tables started to fill
+  const D2 = Math.floor(LATER / DAY);
+  const who = sql.prepare('INSERT INTO hd_visitors (install, day, created_at, country, device, os, browser, lang, auto, kept) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+  const siteIns = sql.prepare('INSERT INTO hd_site_events (install, event, detail, path, day, created_at) VALUES (?, ?, ?, ?, ?, ?)');
+  const visit = (n, kept, country, device, os, browser, lang, day) => who.run(id(n), day, day * DAY + 1000, country, device, os, browser, lang, 0, kept);
+  const siteEv = (n, event, detail, path, day) => siteIns.run(id(n), event, detail, path, day, day * DAY + 2000);
+  visit(20, 0, 'BR', 'mobile', 'android', 'chrome', 'pt', D2); // a page view that came from Google and went on to the app
+  siteEv(20, 'site_view', 'ref:google.com', '/room-planner/', D2);
+  siteEv(20, 'site_stay', 's10', '/room-planner/', D2);
+  siteEv(20, 'site_cta', 'app', '/room-planner/', D2);
+  visit(21, 0, 'DE', 'desktop', 'windows', 'firefox', 'de', D2 - 1); // a move between our own pages, then the checkout button
+  siteEv(21, 'site_view', 'in', '/buy/', D2 - 1);
+  siteEv(21, 'site_cta', 'pay', '/buy/', D2 - 1);
+  visit(22, 0, 'US', 'bot', 'other', 'other', 'en', D2); // a crawler
+  siteEv(22, 'site_view', 'direct', '/', D2);
+  visit(23, 0, 'FR', 'desktop', 'macos', 'safari', 'fr', D2 - 5); // five days ago
+  siteEv(23, 'site_view', 'direct', '/', D2 - 5);
+  visit(24, 1, 'FR', 'desktop', 'macos', 'safari', 'fr', D2); // a web app browser: arrived, drew, paid, and the payment could not be tied to the account
+  sql.prepare('INSERT INTO hd_events (install, event, detail, app_version, source, landing_path, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+    .run(id(24), 'app_first_open', 'ref:google.com', '1.23.19', 'web', '/room-planner/', D2, LATER - 5000);
+  add(24, 'editor_opened', null, 'web', LATER - 4000);
+  add(24, 'pro_checkout', 'paid', 'web', LATER - 2500);
+  add(24, 'pro_checkout', 'link_fail', 'web', LATER - 2000);
+  siteEv(24, 'session_time', 's10', null, D2);
+  siteEv(24, 'session_time', 'm1', null, D2);
+  add(30, 'pro_wall_action', 'buy_tap:projects:new', 'google-play', LATER - 3500); // two Android devices whose buy attempt failed
+  add(30, 'pro_wall_action', 'billing_error:3:blocked', 'google-play', LATER - 3400);
+  add(30, 'pro_wall_action', 'billing_error:3:blocked', 'google-play', LATER - 3300);
+  add(31, 'pro_wall_action', 'billing_error:12', 'google-play', LATER - 3000);
+  const refuse = sql.prepare('INSERT INTO hd_event_refusals (day, reason, n) VALUES (?, ?, ?)');
+  refuse.run(D2, 'name', 3);
+  refuse.run(D2 - 1, 'cap', 2);
+  refuse.run(D2 - 10, 'name', 50); // older than 7 days
+  const dashAt = async (query = '') => owner.ownerDashboard(
+    new Request(`https://x/v1/owner/dashboard${query}`, { headers: await bearer({ email: OWNER, email_verified: true }) }),
+    { authenticate, ownerEmails: OWNER_EMAILS, db, bucket, now: LATER });
+  body = await dashAt('?days=3');
+  const v = body.visitors;
+  check(v.window.from === '2026-12-27' && v.window.to === '2026-12-29' && v.window.days === 3 && v.collectedSince === '2026-12-27', '?days=3: the last three UTC days, today included');
+  check(JSON.stringify(v.tables.totals) === '[{"site_page_views":2,"arrivals_on_the_site":1,"new_web_app_browsers":1,"crawlers_and_automated":1}]', 'visitors: people only, the period only');
+  check(JSON.stringify(v.days) === JSON.stringify([
+    { date: '2026-12-27', page_views: 0, arrivals: 0, to_app: 0 },
+    { date: '2026-12-28', page_views: 1, arrivals: 0, to_app: 0 },
+    { date: '2026-12-29', page_views: 1, arrivals: 1, to_app: 1 },
+  ]), 'visitors: page views per day, a day without any included');
+  check(JSON.stringify(v.tables.sources) === '[{"came_from":"ref:google.com","arrivals":1}]', 'visitors: where arrivals came from, without moves between our own pages');
+  const page = (path) => v.tables.pages.find((r) => r.page === path) ?? {};
+  check(v.tables.pages.length === 2 && page('/room-planner/').to_app === 1 && page('/room-planner/').stayed_10s === 1 && page('/buy/').pay_tap === 1 && page('/buy/').to_app === 0,
+    'visitors: pages with time on the page and taps; the crawler\'s page is not there');
+  check(JSON.stringify(v.tables.landing) === '[{"arrived_on":"/room-planner/","first_opens":1,"editor":1,"saw_3d":0,"stayed_3min":0,"pro_screen":0,"buy_tap":0,"paid":1}]', 'visitors: what web app browsers did, by the page they arrived on');
+  check(JSON.stringify(v.tables.app_time) === '[{"on_screen_for":"s10","browsers":1},{"on_screen_for":"m1","browsers":1}]', 'visitors: time in the web app');
+  check(JSON.stringify(v.tables.not_people) === '[{"kind":"crawler or script","ids":1,"app_events":0}]', 'visitors: who was left out');
+  check(!('site_days' in v.tables) && Object.keys(v.tables).length === 14, 'visitors: fourteen tables; the per-day one became the series');
+  const wide = await dashAt();
+  check(wide.visitors.window.days === 7 && wide.visitors.tables.totals[0].site_page_views === 3 && wide.visitors.days.length === 3,
+    'no ?days: 7 days (the page view of five days ago is in), and the series starts on the day collection began');
+  const span = async (query) => (await dashAt(query)).visitors.window.days;
+  check(await span('?days=0') === 7 && await span('?days=abc') === 7 && await span('?days=-3') === 7 && await span('?days=500') === 90 && await span('?days=2.9') === 2,
+    '?days is held to 1..90 whole days; anything else is the default');
+  const week = body.telemetry.last7;
+  check(week.billingErrors['3:blocked'] === 2 && week.billingErrors['12'] === 1 && Object.keys(week.billingErrors).length === 2, 'failed Android buy attempts by Google\'s code');
+  check(week.buying.android.buy_error === 2 && week.buying.android.buy_tap === 1 && week.buying.android.pro_screen === 0, 'buying: devices with a failed attempt, devices that tapped Buy');
+  check(week.buying.web.paid === 1 && week.buying.web.link_fail === 1 && week.buying.web.link_ok === 0 && week.buying.web.double_pro === 0, 'buying on the web: a payment that could not be tied to the account shows');
+  check(week.newUsers.web.first_opens === 1 && week.newUsers.web.editor === 1 && week.newUsers.web.paid === 1 && week.newUsers.android.first_opens === 0, 'new devices: the 16 Dec rows are older than 7 days by now');
+  check(week.refusedEvents.name === 3 && week.refusedEvents.cap === 2 && Object.keys(week.refusedEvents).length === 2, 'refused event batches of the last 7 days, by reason');
+  const down = await owner.ownerVisitors({ prepare() { throw new Error('D1 is down'); } }, LATER, 7);
+  check(down.error === 'The visitor tables could not be read.', 'visitors: a failed read is an error value, never an exception (an exception would turn the page into a 404)');
+  check((await owner.ownerVisitors(db, LATER, Number.NaN)).window.days === 7, 'visitors: a period that is not a number is the default');
+
   // --- Payload: no install/email/order field anywhere in the response.
   const keys = [];
   const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) { keys.push(k); walk(x); } };
   walk(body);
-  check(keys.length > 20 && !keys.some((k) => /install|email|order/i.test(k)), 'no install/email/order field in the response');
+  check(keys.length > 150 && !keys.some((k) => /install|email|order/i.test(k)), 'no install/email/order field in the response, visitor tables included');
   check(!JSON.stringify(body).includes('00000000-0000-4000'), 'no install id value in the response');
   check(!JSON.stringify(body).toLowerCase().includes('owner@example.com'), 'no email value in the response');
 
@@ -190,6 +301,8 @@ try {
   const call = askCalls[0];
   check(call.messages.map((m) => m.role).join() === 'user,assistant,user' && call.messages[2].text === 'How are ads doing?', 'ask: history cleaned, alternating, question last');
   check(call.system.includes('"dailyActive"') && call.system.includes('HomeDesigner') && call.system.includes('2026-12-16'), 'ask: dashboard data and date in the system prompt');
+  check(call.system.includes('"visitors"') && call.system.includes('PAGE VIEWS, never people') && call.system.includes('snapshot.vitals') && call.system.includes('snapshot.battlecrew'),
+    'ask: the visitor tables reach Claude, and the brief says how to read the new blocks');
   check(!/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-/.test(call.system), 'ask: no install id reaches Claude');
   ar = await ask(ownerHeaders, { question: 'x'.repeat(2001) });
   check(ar.status === 400 && askCalls.length === 1, 'ask: over-long question refused before Claude');
@@ -217,6 +330,30 @@ try {
     store.set(`owner/ask-count/${day}.json`, 'garbage');
     ar = await ask(ownerHeaders, { question: 'bad counter' });
     check(ar.status === 200, 'ask: an unreadable counter does not lock the owner out');
+  }
+
+  // ---- tools/owner-preview.mjs: the two things it adds to the worker's own code ----
+  const preview = await import(pathToFileURL(join(process.cwd(), 'tools/owner-preview.mjs')).href);
+  check(preview.inline("SELECT a FROM t WHERE x = ? AND y = '?' AND z = ?;", [5, "it's"]) === "SELECT a FROM t WHERE x = 5 AND y = '?' AND z = 'it''s'",
+    'bound values go in by position; a ? inside quoted text stays text');
+  check(preview.inline("SELECT 'a''?' , ?", [1.5]) === "SELECT 'a''?' , 1.5" && preview.inline('SELECT 1') === 'SELECT 1', 'a doubled quote inside text; no values');
+  for (const [sql, args] of [['SELECT ?', []], ['SELECT 1', [1]], ['SELECT ?', [null]], ['SELECT ?', [Number.NaN]], ['SELECT ?', [{}]], ['SELECT ?, ?', [1]]]) {
+    let threw = false;
+    try { preview.inline(sql, args); } catch { threw = true; }
+    check(threw, `refuses to bind ${JSON.stringify(args)} into "${sql}"`);
+  }
+  const bound = new DatabaseSync(':memory:');
+  bound.exec("CREATE TABLE t (a INTEGER, b TEXT); INSERT INTO t VALUES (1, 'x'), (2, 'it''s'), (3, '?')");
+  const viaInline = bound.prepare(preview.inline('SELECT a FROM t WHERE b = ? OR a = ? ORDER BY a', ["it's", 3])).all().map((r) => r.a).join();
+  const viaBind = bound.prepare('SELECT a FROM t WHERE b = ? OR a = ? ORDER BY a').all("it's", 3).map((r) => r.a).join();
+  check(viaInline === '2,3' && viaInline === viaBind, 'the inlined statement finds the same rows as the bound one');
+  bound.close();
+  for (const sql of ['SELECT 1', ' with x as (select 1) select * from x', "SELECT ';DROP TABLE t' AS a", 'SELECT created, updated FROM t']) {
+    check(preview.readOnly(sql) === true, `reads pass: ${sql}`);
+  }
+  for (const sql of ['SELECT 1; DELETE FROM t', 'DELETE FROM t', 'UPDATE t SET a = 1', 'INSERT INTO t VALUES (1)', 'INSERT OR REPLACE INTO t VALUES (1)', 'WITH x AS (SELECT 1) DELETE FROM t',
+    'WITH x AS (SELECT 1) UPDATE t SET a = 1', 'PRAGMA table_info(t)', 'DROP TABLE t', 'CREATE TABLE u (a)', '']) {
+    check(preview.readOnly(sql) === false, `writes are refused: ${sql}`);
   }
 
   console.log(`owner dashboard: ${checks} checks passed`);

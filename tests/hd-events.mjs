@@ -714,7 +714,7 @@ try {
       const out = execFileSync(process.execPath, ['tools/visitors-report.mjs', '--sql', '--days', '3', '--until', new Date(D * 86400000).toISOString().slice(0, 10), '--exclude', '038a'], { encoding: 'utf8' });
       const tables = out.trim().split('\n').map((statement) => rdb.prepare(statement).all());
       const row = (t, key, value) => tables[t].find((r) => r[key] === value) ?? {};
-      check(tables.length === 14, 'the report asks fourteen questions, and each runs on these tables');
+      check(tables.length === 15, 'the report asks fifteen questions, and each runs on these tables');
       check(JSON.stringify(tables[0]) === '[{"site_page_views":3,"arrivals_on_the_site":2,"new_web_app_browsers":1,"crawlers_and_automated":2}]', 'report: people only, the period only, our own test browser left out');
       check(JSON.stringify(tables[1]) === '[{"came_from":"ref:chatgpt.com","arrivals":1},{"came_from":"ref:google.com","arrivals":1}]', 'report: where arrivals came from, without moves between our own pages');
       const [buy, maker, upload] = ['/buy/', '/floor-plan-maker/', '/upload-floor-plan-free/'].map((page) => row(2, 'page', page));
@@ -728,6 +728,9 @@ try {
       check(JSON.stringify(tables[8]) === '[{"country":"DE","browsers":1,"editor":1,"saw_3d":1,"stayed_3min":1,"pro_screen":1,"buy_tap":1,"paid":1}]', 'report: web app browsers by country, without automated ones and page views');
       check(JSON.stringify(tables[12]) === '[{"on_screen_for":"s10","browsers":1},{"on_screen_for":"m1","browsers":1},{"on_screen_for":"m3","browsers":1}]', 'report: time in the web app, in order');
       check(JSON.stringify(tables[13]) === '[{"kind":"automated browser","ids":1,"app_events":1},{"kind":"crawler or script","ids":1,"app_events":0}]', 'report: who was left out');
+      const sum = (key) => tables[14].reduce((total, r) => total + r[key], 0);
+      check(tables[14].length >= 1 && tables[14].every((r) => Number.isInteger(r.day) && r.day <= D && r.day > D - 3) && sum('page_views') === 3 && sum('arrivals') === 2 && sum('to_app') === 1,
+        'report: page views per day add up to the totals');
     }
   }
   console.log(`hd-events: ${checks} checks passed`);

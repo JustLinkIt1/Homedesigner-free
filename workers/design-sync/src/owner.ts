@@ -1,6 +1,7 @@
 // Owner dashboard: GET /v1/owner/dashboard and POST /v1/owner/snapshot.
 //
-// Business totals for the site owner only. Both routes answer exactly like an
+// Business totals for the site owner only. The dashboard takes ?days=1..90 for
+// the period of its website-visitor tables (default 7). Both routes answer exactly like an
 // unknown route (the caller's 404) on every failure, so nobody else can tell
 // they exist:
 //  - the dashboard needs a Google ID token that verifies (index.ts
@@ -17,6 +18,7 @@
 // Self-contained apart from the shared constant-time compare, so tests run it
 // against the real hd_events migration without standing up a Worker.
 import { timingSafeEqual } from './stripe';
+import { VISITORS_SINCE_DAY, visitorSections } from './visitor-report';
 
 export interface OwnerIdentity {
   email: string | null;
@@ -56,6 +58,12 @@ export function isOwner(identity: OwnerIdentity | null, ownerEmails: string | un
 type Platform = 'android' | 'web' | 'ios';
 interface DayRow { day: number; platform: Platform; n: number; ads?: number }
 interface DetailRow { event: string; detail: string | null; n: number }
+interface FunnelCounts { first_opens: number; editor: number; saw_3d: number; pro_screen: number; buy_tap: number; checkout: number; paid: number }
+interface FunnelRow extends FunnelCounts { platform: Platform }
+const emptyFunnel = (): FunnelCounts => ({ first_opens: 0, editor: 0, saw_3d: 0, pro_screen: 0, buy_tap: 0, checkout: 0, paid: 0 });
+interface BuyingCounts { pro_screen: number; buy_tap: number; buy_error: number; checkout: number; paid: number; link_ok: number; link_fail: number; double_pro: number }
+interface BuyingRow extends BuyingCounts { platform: Platform }
+const emptyBuying = (): BuyingCounts => ({ pro_screen: 0, buy_tap: 0, buy_error: 0, checkout: 0, paid: 0, link_ok: 0, link_fail: 0, double_pro: 0 });
 
 function isoDay(day: number): string {
   return new Date(day * DAY_MS).toISOString().slice(0, 10);
@@ -77,7 +85,7 @@ function dailySeries(rows: DayRow[], firstDay: number, lastDay: number, withAds:
   return out;
 }
 
-/** Live telemetry totals from hd_events: four GROUP BY queries, day and created_at bounded. */
+/** Live telemetry totals from hd_events: a handful of GROUP BY queries, day and created_at bounded. */
 export async function ownerTelemetry(db: D1Database, now: number) {
   const today = Math.floor(now / DAY_MS);
   const firstDay = today - 13;
@@ -86,7 +94,7 @@ export async function ownerTelemetry(db: D1Database, now: number) {
   const since7 = weekDay * DAY_MS;
   const funnelDay = Math.floor(WEB_FUNNEL_SINCE_MS / DAY_MS);
 
-  const [actives, firstOpens, funnel, details] = await Promise.all([
+  const [actives, firstOpens, funnel, details, cohort, refused, buyers] = await Promise.all([
     db.prepare(`SELECT day, ${PLATFORM_SQL} AS platform, COUNT(DISTINCT install) AS n
       FROM hd_events WHERE day >= ? AND created_at >= ? AND ${NOT_DEV_SQL} GROUP BY day, platform`)
       .bind(firstDay, since14).all<DayRow>(),
@@ -102,14 +110,57 @@ export async function ownerTelemetry(db: D1Database, now: number) {
       .bind(funnelDay, WEB_FUNNEL_SINCE_MS, funnelDay, WEB_FUNNEL_SINCE_MS).first<{ opens: number; checkouts: number }>(),
     db.prepare(`SELECT event, detail, COUNT(*) AS n FROM hd_events
       WHERE day >= ? AND created_at >= ? AND (event = 'pro_wall_shown' OR event = 'import_result'
-        OR (event = 'pro_wall_action' AND detail LIKE 'delete\\_%' ESCAPE '\\'))
+        OR (event = 'pro_wall_action' AND (detail LIKE 'delete\\_%' ESCAPE '\\' OR detail LIKE 'billing\\_error%' ESCAPE '\\')))
       GROUP BY event, detail`)
       .bind(weekDay, since7).all<DetailRow>(),
+    // How far the devices that first opened the app in the last 7 days have got.
+    db.prepare(`SELECT f.platform AS platform, COUNT(DISTINCT f.install) AS first_opens,
+      COUNT(DISTINCT CASE WHEN a.event = 'editor_opened' THEN a.install END) AS editor,
+      COUNT(DISTINCT CASE WHEN a.event = 'view_3d_opened' THEN a.install END) AS saw_3d,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_wall_shown' THEN a.install END) AS pro_screen,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_buy_tap' OR (a.event = 'pro_wall_action'
+        AND (a.detail = 'buy_tap' OR a.detail LIKE 'buy\\_tap:%' ESCAPE '\\')) THEN a.install END) AS buy_tap,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_checkout' AND a.detail = 'checkout_open' THEN a.install END) AS checkout,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_checkout' AND a.detail = 'paid' THEN a.install END) AS paid
+      FROM (SELECT install, MIN(${PLATFORM_SQL}) AS platform FROM hd_events
+        WHERE event = 'app_first_open' AND day >= ? AND created_at >= ? AND ${NOT_DEV_SQL} GROUP BY install) f
+      LEFT JOIN hd_events a ON a.install = f.install AND a.day >= ? AND a.created_at >= ?
+      GROUP BY f.platform`)
+      .bind(weekDay, since7, weekDay, since7).all<FunnelRow>(),
+    // Event batches the server refused (hd-events.ts countRefusal). The table
+    // came with a later migration than hd_events, so its absence is not an error.
+    // Wrapped whole: a missing table may fail when the query is prepared or when it runs.
+    (async () => {
+      try {
+        return await db.prepare('SELECT reason, SUM(n) AS n FROM hd_event_refusals WHERE day >= ? GROUP BY reason')
+          .bind(weekDay).all<{ reason: string; n: number }>();
+      } catch {
+        return null;
+      }
+    })(),
+    // The buying steps of the last 7 days, every device (not only new ones).
+    // "paid" exists on the web only: the store apps do not log purchases here.
+    db.prepare(`SELECT ${PLATFORM_SQL} AS platform,
+      COUNT(DISTINCT CASE WHEN event = 'pro_wall_shown' THEN install END) AS pro_screen,
+      COUNT(DISTINCT CASE WHEN event = 'pro_buy_tap' OR (event = 'pro_wall_action'
+        AND (detail = 'buy_tap' OR detail LIKE 'buy\\_tap:%' ESCAPE '\\')) THEN install END) AS buy_tap,
+      COUNT(DISTINCT CASE WHEN event = 'pro_wall_action' AND detail LIKE 'billing\\_error%' ESCAPE '\\' THEN install END) AS buy_error,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'checkout_open' THEN install END) AS checkout,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'paid' THEN install END) AS paid,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'link_ok' THEN install END) AS link_ok,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'link_fail' THEN install END) AS link_fail,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'double_pro' THEN install END) AS double_pro
+      FROM hd_events WHERE day >= ? AND created_at >= ? AND ${NOT_DEV_SQL}
+        AND event IN ('pro_wall_shown', 'pro_buy_tap', 'pro_wall_action', 'pro_checkout')
+      GROUP BY platform`)
+      .bind(weekDay, since7).all<BuyingRow>(),
   ]);
 
   const proWallShown: Record<string, number> = {};
   const deleteChoice = { shown: 0, tap: 0, confirm: 0 };
   const imports = { ok: 0, fail: 0 };
+  /** Failed Android buy attempts by Google's code (and the reason or step where the app knows it). */
+  const billingErrors: Record<string, number> = {};
   for (const row of details.results ?? []) {
     const n = Number(row.n);
     const detail = row.detail ?? '(none)';
@@ -122,16 +173,82 @@ export async function ownerTelemetry(db: D1Database, now: number) {
       if (stage === 'delete_shown') deleteChoice.shown += n;
       else if (stage === 'delete_tap') deleteChoice.tap += n;
       else if (stage === 'delete_confirm') deleteChoice.confirm += n;
+      else if (stage === 'billing_error') {
+        const code = detail.slice('billing_error:'.length) || 'other';
+        billingErrors[code] = (billingErrors[code] ?? 0) + n;
+      }
     }
   }
+
+  const newUsers7 = { android: emptyFunnel(), web: emptyFunnel(), ios: emptyFunnel() };
+  for (const row of cohort.results ?? []) {
+    if (!(row.platform in newUsers7)) continue;
+    newUsers7[row.platform] = {
+      first_opens: Number(row.first_opens), editor: Number(row.editor), saw_3d: Number(row.saw_3d), pro_screen: Number(row.pro_screen),
+      buy_tap: Number(row.buy_tap), checkout: Number(row.checkout), paid: Number(row.paid),
+    };
+  }
+  const buying = { android: emptyBuying(), web: emptyBuying(), ios: emptyBuying() };
+  for (const row of buyers.results ?? []) {
+    if (!(row.platform in buying)) continue;
+    const counts = emptyBuying();
+    for (const key of Object.keys(counts) as Array<keyof BuyingCounts>) counts[key] = Number(row[key] ?? 0);
+    buying[row.platform] = counts;
+  }
+  const refusedEvents: Record<string, number> | null = refused
+    ? Object.fromEntries((refused.results ?? []).map((row) => [String(row.reason), Number(row.n)]))
+    : null;
 
   return {
     window: { from: isoDay(firstDay), to: isoDay(today), last7From: isoDay(weekDay) },
     dailyActive: dailySeries(actives.results ?? [], firstDay, today, false),
     dailyFirstOpens: dailySeries(firstOpens.results ?? [], firstDay, today, true),
     webSince11Dec: { firstOpens: Number(funnel?.opens ?? 0), reachedCheckout: Number(funnel?.checkouts ?? 0) },
-    last7: { proWallShown, deleteChoice, imports },
+    last7: { proWallShown, deleteChoice, imports, newUsers: newUsers7, buying, billingErrors, refusedEvents },
   };
+}
+
+type Cell = string | number | null;
+export interface OwnerVisitors {
+  window: { from: string; to: string; days: number };
+  /** The day the visitor tables started to fill. */
+  collectedSince: string;
+  /** One list of rows per table of visitor-report.ts, by its key. */
+  tables: Record<string, Array<Record<string, Cell>>>;
+  /** Site page views per UTC day of the window, days without any included. */
+  days: Array<{ date: string; page_views: number; arrivals: number; to_app: number }>;
+}
+
+export const OWNER_VISITOR_DAYS_DEFAULT = 7;
+export const OWNER_VISITOR_DAYS_MAX = 90;
+
+/**
+ * Who visits the website and what they do there, for the last `days` UTC days
+ * (today included): the tables of visitor-report.ts. Counts only. Never
+ * throws: a failed read (the tables are not there yet, D1 is down) becomes
+ * { error }, so it cannot turn the owner's dashboard into a 404.
+ */
+export async function ownerVisitors(db: D1Database, now: number, days: number = OWNER_VISITOR_DAYS_DEFAULT): Promise<OwnerVisitors | { error: string }> {
+  const today = Math.floor(now / DAY_MS);
+  const span = Number.isFinite(days) ? Math.max(1, Math.min(OWNER_VISITOR_DAYS_MAX, Math.floor(days))) : OWNER_VISITOR_DAYS_DEFAULT;
+  const since = today - span + 1;
+  try {
+    const sections = visitorSections({ since, today });
+    const results = await Promise.all(sections.map((section) => db.prepare(section.sql).all<Record<string, Cell>>()));
+    const tables: OwnerVisitors['tables'] = {};
+    sections.forEach((section, i) => { tables[section.key] = results[i].results ?? []; });
+    const perDay = new Map((tables.site_days ?? []).map((row) => [Number(row.day), row]));
+    delete tables.site_days;
+    const series: OwnerVisitors['days'] = [];
+    for (let day = Math.max(since, VISITORS_SINCE_DAY); day <= today; day += 1) {
+      const row = perDay.get(day);
+      series.push({ date: isoDay(day), page_views: Number(row?.page_views ?? 0), arrivals: Number(row?.arrivals ?? 0), to_app: Number(row?.to_app ?? 0) });
+    }
+    return { window: { from: isoDay(since), to: isoDay(today), days: span }, collectedSince: isoDay(VISITORS_SINCE_DAY), tables, days: series };
+  } catch (error) {
+    const text = error instanceof Error ? error.message : '';
+    return { error: /no such table/i.test(text) ? 'The visitor tables are not in the database yet.' : 'The visitor tables could not be read.' };
+  }
 }
 
 export async function readOwnerSnapshot(bucket: R2Bucket): Promise<{ asOf: string; data: unknown } | null> {
@@ -151,6 +268,8 @@ export interface OwnerDeps {
   db: D1Database;
   bucket: R2Bucket;
   now?: number;
+  /** Period of the website-visitor tables, in days (default 7). */
+  visitorDays?: number;
 }
 
 /** True only for a verified Google token whose verified email is in OWNER_EMAILS. */
@@ -166,11 +285,15 @@ export async function requestIsOwner(request: Request, deps: Pick<OwnerDeps, 'au
   return isOwner(identity, deps.ownerEmails);
 }
 
-/** The dashboard body: live usage from hd_events plus the latest PC snapshot. */
-export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' | 'now'>): Promise<Record<string, unknown>> {
+/** The dashboard body: live usage and website visitors from D1 plus the latest PC snapshot. */
+export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' | 'now' | 'visitorDays'>): Promise<Record<string, unknown>> {
   const now = deps.now ?? Date.now();
-  const [telemetry, snapshot] = await Promise.all([ownerTelemetry(deps.db, now), readOwnerSnapshot(deps.bucket)]);
-  return { generatedAt: new Date(now).toISOString(), telemetry, snapshot };
+  const [telemetry, visitors, snapshot] = await Promise.all([
+    ownerTelemetry(deps.db, now),
+    ownerVisitors(deps.db, now, deps.visitorDays),
+    readOwnerSnapshot(deps.bucket),
+  ]);
+  return { generatedAt: new Date(now).toISOString(), telemetry, visitors, snapshot };
 }
 
 /**
@@ -180,7 +303,8 @@ export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' 
  */
 export async function ownerDashboard(request: Request, deps: OwnerDeps): Promise<Record<string, unknown> | null> {
   if (!(await requestIsOwner(request, deps))) return null;
-  return buildOwnerDashboard(deps);
+  const asked = Number(new URL(request.url).searchParams.get('days') ?? '');
+  return buildOwnerDashboard(Number.isFinite(asked) && asked >= 1 ? { ...deps, visitorDays: asked } : deps);
 }
 
 async function hmacHex(secret: string, message: Uint8Array<ArrayBuffer>): Promise<string> {

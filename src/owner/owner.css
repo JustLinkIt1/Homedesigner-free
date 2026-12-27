@@ -1,18 +1,24 @@
-/* Owner dashboard (src/owner/OwnerDashboard.tsx). Uses the app's theme tokens;
-   the three platform colours are the dataviz reference palette's slots 1-3,
-   validated against this app's surfaces (#ffffff light, #141924 dark): CVD
-   ΔE ≥ 12.6, normal ΔE ≥ 27. Light orange/aqua sit under 3:1 on white, so every
-   chart has a legend, a hover readout and a table view. */
+/* Owner dashboard (src/owner/OwnerDashboard.tsx, OwnerPanels.tsx, OwnerCharts.tsx).
+   Uses the app's theme tokens. The three platform colours are the dataviz
+   reference palette's slots 1-3, validated against this app's surfaces (#ffffff
+   light, #141924 dark): CVD ΔE ≥ 12.6, normal ΔE ≥ 27. Light orange/aqua sit
+   under 3:1 on white, so every chart has a legend, a hover readout and a table
+   view. Charts with one series are drawn in a neutral ink (--od-ink), never in
+   a platform colour. The status tokens (--ok, --warn, --danger) colour state
+   only, and always sit next to an icon and a word. */
 .od-root {
   --od-android: #257de0;
   --od-web: #f47230;
   --od-ios: #00b894;
+  --od-ink: #59616d;
   min-height: 100vh;
   background: var(--bg);
   color: var(--text);
   font-size: 14px;
-  padding: 20px clamp(12px, 3vw, 32px) 48px;
+  /* No top padding here: the header carries it, so the sticky tab bar sits flush with the top in every browser. */
+  padding: 0 clamp(12px, 3vw, 32px) 48px;
   overflow-y: auto;
+  overflow-x: hidden;
   height: 100vh;
   box-sizing: border-box;
 }
@@ -20,6 +26,7 @@
   --od-android: #338ced;
   --od-web: #e76624;
   --od-ios: #00a888;
+  --od-ink: #a3adbe;
 }
 .od-top {
   display: flex;
@@ -29,6 +36,7 @@
   flex-wrap: wrap;
   max-width: 1100px;
   margin: 0 auto 16px;
+  padding-top: 20px;
 }
 .od-top h1 { font-size: 20px; margin: 0; font-weight: 650; }
 .od-sub { margin: 4px 0 0; color: var(--text-2); }
@@ -36,6 +44,7 @@
 .od-account { color: var(--text-2); font-size: 13px; }
 .od-main { max-width: 1100px; margin: 0 auto; display: grid; gap: 16px; }
 .od-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.od-tiles-3 { grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
 .od-tile {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -43,7 +52,10 @@
   padding: 14px 16px;
   display: grid;
   gap: 4px;
+  min-width: 0;
+  align-content: start;
 }
+.od-tile .od-state { white-space: normal; border-radius: 12px; }
 .od-tile-label { color: var(--text-2); font-size: 13px; }
 .od-tile-value { font-size: 28px; font-weight: 650; font-variant-numeric: tabular-nums; }
 .od-tile-sub { color: var(--text-2); font-size: 12.5px; line-height: 1.4; }
@@ -65,6 +77,8 @@
 .od-s-android, .od-f-android { background: var(--od-android); fill: var(--od-android); }
 .od-s-web, .od-f-web { background: var(--od-web); fill: var(--od-web); }
 .od-s-ios, .od-f-ios { background: var(--od-ios); fill: var(--od-ios); }
+.od-s-one, .od-f-one { background: var(--od-ink); fill: var(--od-ink); }
+.od-s-soft, .od-f-soft { opacity: 0.4; }
 .od-chart { position: relative; }
 .od-chart svg { width: 100%; height: auto; display: block; overflow: visible; }
 .od-grid { stroke: var(--border); stroke-width: 1; }
@@ -148,3 +162,89 @@
   padding: 8px 10px;
 }
 .od-ask-form textarea:focus { outline: 2px solid var(--brand); outline-offset: 0; }
+
+/* ---- Tabs ---- */
+.od-tabs { position: sticky; top: 0; z-index: 5; background: var(--bg); margin: 0 calc(-1 * clamp(12px, 3vw, 32px)) 16px; border-bottom: 1px solid var(--border); }
+.od-tabs-in { position: relative; max-width: 1100px; margin: 0 auto; padding: 0 clamp(12px, 3vw, 32px); display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; box-sizing: content-box; }
+.od-tabs-in::-webkit-scrollbar { display: none; }
+.od-tab {
+  flex: none;
+  background: none;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  padding: 10px 12px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.od-tab:hover { color: var(--text); }
+.od-tab[aria-selected='true'] { color: var(--text); border-bottom-color: var(--brand); }
+.od-tab:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; border-radius: var(--r-sm); }
+.od-tab-count { min-width: 18px; padding: 1px 5px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border-strong); color: var(--text); font-size: 11.5px; line-height: 1.3; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---- State: an icon, a word, and the status colour on the icon only ---- */
+.od-state { display: inline-flex; align-items: center; gap: 5px; justify-self: start; padding: 2px 8px 2px 6px; border-radius: 999px; background: var(--surface-2); border: 1px solid var(--border); color: var(--text); font-size: 12px; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.od-state-icon { flex: none; fill: var(--text-3); }
+.od-lv-good .od-state-icon { fill: var(--ok); }
+.od-lv-warn .od-state-icon { fill: var(--warn); }
+.od-lv-bad .od-state-icon { fill: var(--danger); }
+.od-attn { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 12px; }
+.od-attn li { display: grid; grid-template-columns: 92px 1fr; gap: 4px 10px; align-items: start; line-height: 1.5; }
+.od-attn .od-link { font-size: inherit; white-space: nowrap; }
+.od-aside { color: var(--text-2); font-size: 12.5px; }
+.od-flush { margin-top: 0; }
+.od-block + .od-block { margin-top: 16px; }
+.od-scroll { overflow-x: auto; }
+.od-more { display: block; margin-top: 8px; }
+.od-code { color: var(--text-2); font-size: 12px; white-space: nowrap; }
+.od-banner { max-width: 1100px; margin: 0 auto 12px; box-sizing: border-box; }
+.od-big { font-size: 24px; font-weight: 650; font-variant-numeric: tabular-nums; margin: 0 0 8px; }
+.od-cols > .od-card { align-self: start; }
+
+/* ---- Period buttons ---- */
+.od-seg { display: inline-flex; border: 1px solid var(--border); border-radius: var(--r); overflow: hidden; flex: none; }
+.od-seg button { background: var(--surface); border: 0; padding: 6px 12px; font: inherit; font-size: 13px; color: var(--text-2); cursor: pointer; }
+.od-seg button + button { border-left: 1px solid var(--border); }
+.od-seg button[aria-pressed='true'] { background: var(--surface-2); color: var(--text); font-weight: 600; }
+.od-seg button:disabled { cursor: default; }
+
+/* ---- One-series charts ---- */
+.od-line { fill: none; stroke: var(--od-ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.od-dot { fill: var(--surface); stroke: var(--od-ink); stroke-width: 2; }
+.od-cross { stroke: var(--border-strong); stroke-width: 1; }
+.od-limit { stroke: var(--text); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.od-limit-label { fill: var(--text); font-size: 10.5px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+
+/* ---- A value against a line ---- */
+.od-meter { margin: 0 0 4px; }
+.od-meter-track { position: relative; height: 10px; border-radius: 5px; background: var(--surface-2); border: 1px solid var(--border); }
+.od-meter-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 4px; background: var(--od-ink); }
+.od-meter-fill.od-lv-good { background: var(--ok); }
+.od-meter-fill.od-lv-warn { background: var(--warn); }
+.od-meter-fill.od-lv-bad { background: var(--danger); }
+.od-meter-tick { position: absolute; top: -4px; bottom: -4px; width: 2px; margin-left: -1px; background: var(--text); }
+.od-meter-scale { position: relative; height: 18px; margin-top: 5px; font-size: 11.5px; color: var(--text-2); }
+.od-meter-scale span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+
+/* ---- Part of a whole, row by row ---- */
+.od-share { display: grid; gap: 8px; }
+.od-share-row { display: grid; grid-template-columns: 62px 1fr; gap: 2px 8px; align-items: center; }
+.od-share-label { font-size: 12.5px; color: var(--text-2); white-space: nowrap; }
+.od-share-bar { position: relative; height: 14px; }
+.od-share-bar i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 0 4px 4px 0; background: var(--od-ink); }
+.od-share-whole { opacity: 0.4; }
+.od-share-text { grid-column: 2; font-size: 12px; color: var(--text-2); font-variant-numeric: tabular-nums; }
+
+@media (max-width: 560px) {
+  .od-tiles, .od-tiles-3 { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .od-tile { padding: 10px 12px; }
+  .od-attn li { grid-template-columns: 1fr; }
+  .od-card-head { flex-wrap: wrap; }
+  .od-top h1 { font-size: 18px; }
+}
