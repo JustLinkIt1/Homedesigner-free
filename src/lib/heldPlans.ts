@@ -21,6 +21,9 @@ export interface HeldPlan {
   told: boolean;
   /** Their last change to it, or the import (ms, to within half a minute). */
   last: number;
+  /** When another device last drew in the account's copy of this project, if that was
+   *  after the import (ms). Then the two are different plans: getting Pro keeps both. */
+  cloud?: number;
 }
 
 export const HELD_KEY = 'homedesigner.heldPlans.v1';
@@ -45,7 +48,7 @@ export function readHeld(): Record<string, HeldPlan> {
     const held: Record<string, HeldPlan> = {};
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return held;
     for (const [id, p] of Object.entries(stored)) {
-      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0 };
+      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0, ...(typeof p.cloud === 'number' ? { cloud: p.cloud } : {}) };
     }
     return held;
   } catch {
@@ -62,6 +65,12 @@ export function writeHeld(held: Record<string, HeldPlan>): boolean {
   } catch {
     return false;
   }
+}
+
+/** The account holds a copy of this project with a drawing in it, from `updatedAt`. */
+export function noteCloudCopy(id: string, updatedAt: number): void {
+  const held = readHeld();
+  if (held[id] && updatedAt > held[id].at && held[id].cloud !== updatedAt) writeHeld({ ...held, [id]: { ...held[id], cloud: updatedAt } });
 }
 
 const importing = new Set<string>();

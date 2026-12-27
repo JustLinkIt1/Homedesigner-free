@@ -9,7 +9,7 @@
 // loadInitial had, so the commit() hot path is untouched.
 
 import { uid } from './geometry';
-import { heldFromSync } from './heldPlans';
+import { heldFromSync, noteCloudCopy } from './heldPlans';
 
 export interface ProjectMeta {
   id: string;
@@ -364,6 +364,22 @@ export function stampProjects(ids: readonly string[]): void {
   writeIndex(listProjects().map((p) => (ids.includes(p.id) ? { ...p, updatedAt: now } : p)));
 }
 
+/** Gives a project on this device an id of its own, so that the account's copy under
+ *  the old id stays what it is and comes back with the next sync. No tombstone: nothing
+ *  is deleted. False when there was no room to do it: then nothing has changed. */
+export function detachProject(id: string): boolean {
+  const snapshot = readJSON(projectKey(id));
+  const index = listProjects();
+  if (!snapshot || !index.some((p) => p.id === id)) return false;
+  const own = uid();
+  if (!writeJSON(projectKey(own), snapshot)) return false;
+  noteCreatedHere(own);
+  if (getActiveId() === id) setActiveId(own);
+  writeIndex(index.map((p) => (p.id === id ? { ...p, id: own, updatedAt: Date.now() } : p)));
+  try { localStorage.removeItem(projectKey(id)); } catch { /* the sync writes over it */ }
+  return true;
+}
+
 export function renameProject(id: string, name: string): void {
   touchMeta(id, { name, updatedAt: Date.now() });
   // Keep the snapshot's own projectName in sync, otherwise the next autosave
@@ -455,7 +471,10 @@ export function applyCloudState(state: {
   let changed = 0;
 
   for (const remote of state.projects) {
-    if (heldFromSync(remote.id)) continue; // the account may hold an older, empty copy of it
+    if (heldFromSync(remote.id)) { // the account may hold an older, empty copy of it
+      if (!isEmptyDesign(remote.snapshot, { underlayOk: true })) noteCloudCopy(remote.id, remote.updatedAt);
+      continue;
+    }
     const deleted = tombstoneById.get(remote.id);
     if (deleted && deleted.updatedAt >= remote.updatedAt) continue;
     const local = localById.get(remote.id);

@@ -350,6 +350,19 @@ try {
     await wipe(); m = await start('off'); m.fresh(); m.load(); snap = await read(m, file); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
     check('switch off: files are as they always were', !('heldSince' in (await save(m))) && !m.held() && !m.keep.isLockedFile(at)); }
 
+  // Drawn in on another device since the import: Pro keeps both plans.
+  await wipe(); m = await start('edits', { account: { subject: '1' } }); m.fresh(); await m.save();
+  { const id = m.id(), first = m.projects.getCloudState().projects[0]; m.load(); await m.save();
+    const theirs = { ...first, updatedAt: now + DAY, snapshot: { ...m.projects.readProject(id), walls: [wall(0), wall(400), wall(800)] } };
+    m.projects.applyCloudState({ projects: [theirs], tombstones: [] });
+    check('their drawing on another device does not replace the held plan', m.projects.readProject(id).walls.length === 2 && !!m.held());
+    now += 2 * DAY; m.edit(1); m.useProStore.setState({ isPro: true });
+    const up = m.projects.getCloudState().projects, own = m.id();
+    check('Pro: the plan gets its own place, with its last change, and is the open one', own !== id && up.length === 1 && up[0].id === own && up[0].snapshot.walls.length === 2 && up[0].snapshot.furniture.length === 1);
+    m.edit(1); await m.save();
+    m.projects.applyCloudState({ projects: [theirs, ...m.projects.getCloudState().projects], tombstones: [] });
+    check('and the other drawing is still there beside it', m.projects.listProjects().length === 2 && m.projects.readProject(id).walls.length === 3 && m.projects.readProject(own).furniture.length === 2 && m.projects.getCloudState().tombstones.length === 0); }
+
   // 7. Import into our sample.
   await wipe(); m = await start('edits'); m.fresh(); m.load(true); await m.save(); m = await start('edits');
   check('our sample as it came: importing their own plan into it counts', m.load() && !!m.held());
@@ -357,7 +370,11 @@ try {
   check('our sample after one change of theirs: it does not', !m.load() && !m.held());
   await wipe(); m = await start('edits'); m.projects.createProject('Courtyard', { sample: true }); m.st().loadSample(); await m.save();
   { const would = m.load(); await m.save();
-    check('an untouched template: it counts, and nothing calls it a free project', would && !!m.held() && m.wall() === null); }
+    check('an untouched template: it counts, and nothing calls it a free project', would && !!m.held() && m.wall() === null);
+    const id = m.id(); while (m.st()._past.length && m.st().walls.some((w) => w.id === 'w0' || w.id === 'w400')) m.st().undo();
+    now += 5000; m.edit(2);
+    check('the import undone and the template furnished instead: an own drawing', m.st().walls.length > 2 && !m.held()); m = await nextVisit('edits');
+    check('which opens the next day', m.keep.mayOpenProject(id) && m.wall() === null); }
   await wipe(); m = await start('edits'); m.fresh('Untitled home'); m.edit(3); m.load(true);
   check('our sample imported beside their own furniture: that project stays theirs', !m.load() && !m.held());
   await wipe(); m = await start('edits'); m.projects.createProject('Competition', { sample: true }); localStorage.setItem('homedesigner.competition.project.x', m.id()); m.st().loadSample(); await m.save();

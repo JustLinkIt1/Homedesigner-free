@@ -19,11 +19,11 @@ import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importE
 import { HELD_KEY, KEEP_PLAN_MODE, SAME_VISIT_MS, isCompetitionHome, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { keepPlanOn } from './keepPlanOn';
 import { getProProvider, type ProTrigger } from './pro';
-import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
+import { countOwnProjects, detachProject, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
 import { drawBridge, toast, useDraw } from './ui';
 import { t } from './i18n';
 import { KEEP_PLAN_WORDS } from './keepPlanWords';
-import { planHooks, useDesign } from '../store/designStore';
+import { flushAutosave, planHooks, useDesign } from '../store/designStore';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
 import { proSeen } from './proSeen';
@@ -131,8 +131,8 @@ function samplePlans(): Record<string, string> {
   }
 }
 
-function noteAsItCame(id: string): void {
-  try { localStorage.setItem(SAMPLE_PLANS_KEY, JSON.stringify({ ...samplePlans(), [id]: sampleContentKey(useDesign.getState()) })); } catch { /* then it counts as their own */ }
+function noteAsItCame(id: string, key = sampleContentKey(useDesign.getState())): void {
+  try { localStorage.setItem(SAMPLE_PLANS_KEY, JSON.stringify({ ...samplePlans(), [id]: key })); } catch { /* then it counts as their own */ }
 }
 
 /** Is this project's content exactly what we had put in it? */
@@ -153,10 +153,18 @@ function nothingOwn(id: string, design: unknown): boolean {
   return isEmptyDesign(design, { underlayOk: true }) || (isSample(id) && !isCompetitionHome(id)) || asItCame(id, design);
 }
 
+/** What was in the project before the import, to know it again after an undo. */
+let beforeImport: { id: string; key: string } | null = null;
+function noteBefore(id: string, design: unknown): void {
+  beforeImport = id in readHeld() ? null : { id, key: sampleContentKey(design as Design) };
+}
+
 /** Would a plan of their own, imported now, be held? `design` is the plan on the canvas. */
 export function wouldHoldImport(design: unknown): boolean {
   const id = getActiveId();
-  return keepPlanOn() && surelyNotPro() && !!id && (id in readHeld() || nothingOwn(id, design));
+  if (!keepPlanOn() || !surelyNotPro() || !id) return false;
+  noteBefore(id, design);
+  return id in readHeld() || nothingOwn(id, design);
 }
 
 /** The same for the import window: the line before the import shows on exactly this.
@@ -166,7 +174,9 @@ export function useWouldHoldImport(design: unknown): boolean {
   const notPro = useSurelyNotPro();
   const [target] = useState(() => {
     const id = getActiveId();
-    return keepPlanOn() && !!id && (id in readHeld() || nothingOwn(id, design));
+    if (!keepPlanOn() || !id) return false;
+    noteBefore(id, design);
+    return id in readHeld() || nothingOwn(id, design);
   });
   return target && notPro;
 }
@@ -222,6 +232,8 @@ export function noteImportToHold(would: boolean, sample: boolean): void {
   const now = Date.now();
   if (!change((held) => ({ ...held, [id]: { ...(held[id] ?? { at: now, edits: 0, asked: false, told: false }), last: now } }))) return;
   markVisit(readHeld()[id]?.at ?? now);
+  // A template too: if the import is undone, what comes back is not the imported plan.
+  if (beforeImport?.id === id) noteAsItCame(id, beforeImport.key);
   if (KEEP_PLAN_MODE === 'shown') askSoon(id);
 }
 
@@ -232,8 +244,13 @@ function release(id: string): void {
 
 /** Pro: every held plan is kept, and may go to the account from now on. */
 function keepAll(): void {
-  const ids = Object.keys(readHeld());
+  const held = readHeld();
+  const ids = Object.keys(held);
   if (!ids.length) return;
+  // Drawn in on another device since the import: that drawing stays, this plan goes beside it.
+  const beside = ids.filter((id) => held[id].cloud !== undefined);
+  if (beside.length) flushAutosave();
+  for (const id of beside) detachProject(id);
   stampProjects(ids);
   change(() => ({}));
   toast.success(t(KEEP_PLAN_WORDS.kept));
@@ -315,8 +332,8 @@ const edited: Edited = (prev, next) => {
     const id = getActiveId();
     const plan = id ? useHeldPlans.getState().held[id] : undefined;
     if (!id || !plan || importEditsHeld()) return;
-    // The import was undone or cleared away (back to nothing, or to the room or sample
-    // we had put there) and they draw it themselves: an own drawing.
+    // The import was undone or cleared away (back to nothing, or to the room, sample
+    // or template we had put there) and they draw it themselves: an own drawing.
     if (isEmptyDesign(prev, { underlayOk: true }) || asItCame(id, prev)) { release(id); return; }
     const step = stepOf(prev, next);
     if (!step) return;
