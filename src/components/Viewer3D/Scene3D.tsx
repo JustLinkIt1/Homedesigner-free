@@ -27,7 +27,7 @@ import { getActiveId } from '../../lib/projects';
 import { renderViewOf } from '../../lib/renderView';
 import { captureRenderer } from '../../lib/renderCapture';
 import { saveImage } from '../../lib/native';
-import { notePositiveMoment, noteRendered3D } from '../../lib/appReview';
+import { notePositiveMoment, noteRendered3D, noteWallsDrawn } from '../../lib/appReview';
 import { useDesign } from '../../store/designStore';
 import { useProStore } from '../../store/proStore';
 import { applyWatermark } from '../../lib/watermark';
@@ -1058,7 +1058,7 @@ function SceneTextureWake() {
   return null;
 }
 
-/** Reports the first drawn frame of the 3D view (an import seen in 3D is a good moment). */
+/** Reports the first drawn frame of the 3D view (an import or the user's own plan seen in 3D is a good moment). */
 function RenderedBeacon() {
   const done = useRef(false);
   useFrame(() => {
@@ -1395,7 +1395,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
     setDraft([]);
     if ((st.tool === 'wall' || st.tool === 'halfWall' || st.tool === 'fence') && d.length >= 2) {
       const kind = st.tool === 'fence' ? 'fence' : st.tool === 'halfWall' ? 'half' : 'wall';
-      for (let i = 0; i < d.length - 1; i++) st.addWall(d[i], d[i + 1], kind);
+      noteWallsDrawn(() => { for (let i = 0; i < d.length - 1; i++) st.addWall(d[i], d[i + 1], kind); });
       if (st.tool === 'wall') st.detectRoomsFromWalls();
     } else if (st.tool === 'room' && d.length >= 3) {
       st.addRoom(d);
