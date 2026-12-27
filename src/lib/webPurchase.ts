@@ -23,6 +23,8 @@ export interface WebPurchaseNote {
   id: string;
   /** When the id was made (ms). */
   at: number;
+  /** When a card form was last opened for this id (ms). */
+  openedAt?: number;
   /** When this browser first knew the payment had gone through (ms). */
   paidAt?: number;
   /** Our server has tied the purchase to a Google account. */
@@ -54,6 +56,7 @@ export function readWebPurchase(): WebPurchaseNote | null {
     return {
       id: note.id,
       at: time(note.at) ?? 0,
+      openedAt: time(note.openedAt),
       paidAt: time(note.paidAt),
       linked: note.linked === true ? true : undefined,
       otherTold: note.otherTold === true ? true : undefined,

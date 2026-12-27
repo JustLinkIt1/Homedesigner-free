@@ -1414,7 +1414,7 @@ export const NL: Record<string, string> = {
   'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro is alleen in deze browser opgeslagen. Log in met Google om het te behouden.',
   'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro is opgeslagen in je Google-account. Log in op Android of in een andere browser om het daar te gebruiken.',
   'This Google account already had Pro': 'Dit Google-account had al Pro',
-  'This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.': 'Dit account had al Pro. Heb je per ongeluk twee keer betaald, schrijf dan naar {email} en we betalen de extra betaling terug.',
+  'This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.': 'Dit account had al Pro. Heb je per ongeluk twee keer betaald, schrijf dan naar {email} en we storten het extra bedrag terug.',
   'Pro in this browser belongs to another Google account. It stays active here.': 'Pro in deze browser hoort bij een ander Google-account. Hier blijft het actief.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'We konden niet controleren of deze browser al Pro heeft. Er is niets nieuws afgeschreven. Controleer je verbinding en probeer het opnieuw.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'De betaling eindigde met een fout. Als er geld van je kaart is afgeschreven, gaat Pro hier binnen een minuut aan. Blijft het uit, probeer het dan opnieuw.',

@@ -192,6 +192,16 @@ export function remindToKeepPro(): void {
   else remindLine();
 }
 
+/** A payment made in this browser was found only after the page had started
+ * (watchOwnPurchase in proStore.ts). New to this browser: the question, as
+ * after any payment made without an account. Known already: the usual
+ * reminder, if one is due. */
+export function ownPurchaseFound(firstSeen: boolean): void {
+  if (!proInThisBrowserOnly()) return;
+  if (firstSeen) askOrRemind();
+  else remindToKeepPro();
+}
+
 /** The signed-out Continue tap. Resolves when checkout (or, on the sign-in
  * first path, sign-in and then checkout) has finished. Never throws. */
 export async function continueWithPlan(planID: ProPlanID): Promise<void> {

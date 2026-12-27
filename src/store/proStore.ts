@@ -8,12 +8,18 @@ import {
   markReferralRedeemed,
   isReferralRedeemed,
 } from '../lib/referral';
-import { toast, useConfirm } from '../lib/ui';
+import { toast, useConfirm, useToasts } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { SUPPORT_EMAIL } from '../lib/appInfo';
 import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
+
+/** How long a web checkout's own error message stays (ms). It says what became
+ *  of the buyer's money in up to three sentences, and one of them asks the
+ *  buyer to wait before trying again: an ordinary toast is gone before that
+ *  can be read. As long as a notice (ui.ts). */
+const WEB_CHECKOUT_ERROR_MS = 12_000;
 
 /** Resume fires on every screen unlock, so the promo-code re-check is rate
  *  limited. Redemption takes a trip to the Play Store, so a minute is nowhere
@@ -106,6 +112,12 @@ interface ProState {
   restore: () => Promise<void>;
   linkAccount: (account: { appUserID: string; email: string | null; displayName: string | null }) => Promise<void>;
   unlinkAccount: () => Promise<void>;
+  /** Web only, at app start once the session is known: a payment made in this
+   *  browser that the first look could not see (it was booked a little late,
+   *  or RevenueCat gave no answer) is looked for again, and Pro switches on
+   *  without a reload when it turns up. `then` runs after that, with whether
+   *  this browser learns of the payment only now. */
+  watchOwnPurchase: (then?: (firstSeen: boolean) => void) => void;
   redeemCode: (code: string) => boolean;
   /** Omit the feature for a direct "buy Pro" entry with no feature framing. */
   openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: ReplaceExit | null) => void;
@@ -451,7 +463,9 @@ export const useProStore = create<ProState>((set, get) => ({
         // Play's codes only mean something on Android; the web checkout keeps
         // its own error text.
         const friendly = Capacitor.isNativePlatform() ? purchaseFailureMessage(err, willResume) : null;
-        toast.error(friendly ?? (msg || 'Purchase did not complete. You were not charged.'));
+        const text = friendly ?? (msg || 'Purchase did not complete. You were not charged.');
+        if (Capacitor.isNativePlatform()) toast.error(text);
+        else useToasts.getState().push(text, 'error', undefined, WEB_CHECKOUT_ERROR_MS);
         if (willResume) resumeWhenOnline(planID);
       }
     } finally {
@@ -507,6 +521,19 @@ export const useProStore = create<ProState>((set, get) => ({
       set({ isPro: entitled, plans: [], priceLabel: null, upsellFeature: null, upsellTrigger: null, upsellOpen: false, upsellReplace: null });
       writeCache(entitled);
     }
+  },
+
+  watchOwnPurchase: (then) => {
+    if (Capacitor.isNativePlatform() || get().isPro) return;
+    getProProvider().watchOwnPurchase?.((firstSeen) => {
+      if (get().isPro) return;
+      set({ isPro: true, upsellFeature: null, upsellTrigger: null });
+      writeCache(true);
+      // Thanked when the payment is news to this browser. A purchase it knew
+      // of already simply comes back.
+      if (firstSeen) toast.success(t('Pro unlocked — thank you!'));
+      then?.(firstSeen);
+    });
   },
 
   redeemCode: (code: string) => {

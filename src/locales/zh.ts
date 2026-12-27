@@ -1414,7 +1414,7 @@ export const ZH: Record<string, string> = {
   'Pro is saved in this browser only. Sign in with Google to keep it.': 'Pro 仅保存在此浏览器中。使用 Google 登录即可保留。',
   'Pro is saved to your Google account. Sign in on Android or another browser to use it there.': 'Pro 已保存到您的 Google 账号。在 Android 或其他浏览器上登录即可使用。',
   'This Google account already had Pro': '此 Google 账号此前已有 Pro',
-  'This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.': '此账号此前已有 Pro。如果您不小心重复付款，请写信至 {email}，我们会退还多付的款项。',
+  'This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.': '此账号此前已有 Pro。如果您不小心重复付款，请发送邮件至 {email}，我们会退还多付的款项。',
   'Pro in this browser belongs to another Google account. It stays active here.': '此浏览器中的 Pro 属于另一个 Google 账号。在这里仍可继续使用。',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': '无法确认此浏览器是否已有 Pro。没有产生新的扣款。请检查网络连接后重试。',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': '付款过程因出错而结束。如果您的银行卡已被扣款，Pro 会在一分钟内在此启用。如果仍未启用，请届时再试。',

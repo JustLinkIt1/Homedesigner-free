@@ -284,6 +284,11 @@ export interface ProProvider {
   /** Web only: what the last identify() found out about the purchase this
    *  browser made before sign-in. Read once, then null. */
   takeAccountNews?(): ProAccountNews | null;
+  /** Web only, at app start with Pro still off: look again for a payment made
+   *  in this browser that the first look could not see yet. `found` runs once
+   *  if it turns up; `firstSeen` is false for a payment this browser knew of
+   *  already. Does nothing when there is no reason to look again. */
+  watchOwnPurchase?(found: (firstSeen: boolean) => void): void;
 }
 
 /** Web "pay first": said to the buyer once, right after they sign in. */
@@ -1173,6 +1178,11 @@ const OWN_PRO_FRESH_MS = 5 * 60_000;
  * test can shorten it. */
 export const LATE_PAYMENT_CHECKS_MS: number[] = [5_000, 15_000, 40_000, 90_000];
 
+/** A card form opened in this browser less than this long ago (ms) may still
+ * have a payment on its way: the buyer approved it in their bank's app, and the
+ * browser loaded the page again before RevenueCat had booked it. */
+const RECENT_CHECKOUT_MS = 30 * 60_000;
+
 /** Desktop RevenueCat Web Billing provider.
  *
  * Signed in, it uses the same stable `google:<subject>` customer ID as Android
@@ -1191,6 +1201,10 @@ export class WebRevenueCatProvider implements ProProvider {
   private email: string | null = null;
   /** When this browser's own purchase was last seen to own Pro. */
   private ownSeen: { id: string; at: number } | null = null;
+  /** The last question about this browser's own purchase got no answer. */
+  private ownUnanswered = false;
+  /** The signed-in buyer whose payment this page has counted as a sale. */
+  private accountPaidFor: string | null = null;
   private news: ProAccountNews | null = null;
   private linkFailTold = false;
   /** Stops the look-out for a payment that was booked late (see purchase). */
@@ -1229,6 +1243,14 @@ export class WebRevenueCatProvider implements ProProvider {
     trackProCheckout('paid');
   }
 
+  /** The same for a signed-in buyer: one sale per account on this page, whether
+   * the checkout reported it, a later look found it, or both did. */
+  private accountPaid(buyer: string): void {
+    if (this.accountPaidFor === buyer) return;
+    this.accountPaidFor = buyer;
+    trackProCheckout('paid');
+  }
+
   /** Pro from the purchase this browser made before sign-in. False when it
    * never started one. Rejects when RevenueCat could not be asked. */
   private async ownPro(): Promise<boolean> {
@@ -1237,7 +1259,14 @@ export class WebRevenueCatProvider implements ProProvider {
     if (!id) return false;
     const seen = this.ownSeen;
     if (seen && seen.id === id && Date.now() - seen.at < OWN_PRO_FRESH_MS) return true;
-    const pro = await loadWebPurchasePro(id);
+    let pro: boolean;
+    try {
+      pro = await loadWebPurchasePro(id);
+    } catch (error) {
+      this.ownUnanswered = true;
+      throw error;
+    }
+    this.ownUnanswered = false;
     // A payment this page never saw finish (tab closed on the last step, or
     // the SDK stopped waiting) is found here, on the next look.
     if (pro) this.ownPaid(id);
@@ -1334,6 +1363,10 @@ export class WebRevenueCatProvider implements ProProvider {
     if (!sameBuyer || purchases.getAppUserId() !== buyer) {
       throw new Error('Your sign-in changed while the checkout was opening. Please try again.');
     }
+    // A card form is about to open for this browser's own id. If the page is
+    // loaded again before its payment is booked, the next start does not stop
+    // at one look (watchOwnPurchase).
+    if (guest) noteWebPurchase({ openedAt: Date.now() });
     // The checkout sheet mounts inside purchases.purchase(). Funnel events
     // carry the stage only: no plan, price, id or account (see events.ts).
     trackProCheckout('checkout_open');
@@ -1360,7 +1393,11 @@ export class WebRevenueCatProvider implements ProProvider {
       // charged: it stops waiting about ten seconds after the payment step,
       // and Back on its last pages counts as a cancel. Ask RevenueCat before
       // believing it.
-      if (await this.paidAnyway(guest, purchases)) return true;
+      if (await this.paidAnyway(guest, buyer, purchases)) {
+        // Paid: an earlier attempt's look-out has nothing left to find.
+        this.lateWatch?.();
+        return true;
+      }
       // "Not there yet" is not "not paid": the payment can be booked after the
       // checkout gave up waiting for it. Keep looking for a while.
       this.watchForLatePayment(guest, buyer, purchases, opts.onLatePayment);
@@ -1379,8 +1416,10 @@ export class WebRevenueCatProvider implements ProProvider {
     }
     const paid = hasProEntitlement(result.customerInfo);
     if (paid) {
+      // Paid: an earlier attempt's look-out has nothing left to find.
+      this.lateWatch?.();
       if (guest) this.ownPaid(buyer);
-      else trackProCheckout('paid');
+      else this.accountPaid(buyer);
     }
     return paid;
   }
@@ -1391,22 +1430,24 @@ export class WebRevenueCatProvider implements ProProvider {
    * A browser's own purchase stays the browser's, so it is looked for whether
    * or not the buyer has signed in since. An account's purchase is looked for
    * only while that account is still the one signed in. One look-out at a
-   * time: a later attempt that also ends unpaid replaces it. */
+   * time: a later attempt that also ends unpaid replaces it, and one that ends
+   * paid stops it. A browser's own purchase needs no SDK customer to be
+   * looked for (`purchases` null: the look-out started with the page). */
   private watchForLatePayment(
     guest: boolean,
     buyer: string,
-    purchases: import('@revenuecat/purchases-js').Purchases,
+    purchases: import('@revenuecat/purchases-js').Purchases | null,
     found?: () => void,
   ): void {
     this.lateWatch?.();
     let over = false;
     const same = (): boolean => (guest
       ? webPurchaseId() === buyer
-      : this.appUserID === buyer && purchases.getAppUserId() === buyer);
+      : !!purchases && this.appUserID === buyer && purchases.getAppUserId() === buyer);
     const look = async (): Promise<void> => {
       if (over) return;
       if (!same()) { stop(); return; }
-      const paid = await this.paidAnyway(guest, purchases);
+      const paid = await this.paidAnyway(guest, buyer, purchases);
       if (over || !paid) return;
       if (!same()) { stop(); return; }
       stop();
@@ -1427,15 +1468,36 @@ export class WebRevenueCatProvider implements ProProvider {
   /** After a checkout that ended in an error or a cancel: did the payment go
    * through all the same? Never throws; "could not ask" is "no" here, and the
    * next look (isEntitled) asks again. */
-  private async paidAnyway(guest: boolean, purchases: import('@revenuecat/purchases-js').Purchases): Promise<boolean> {
+  private async paidAnyway(guest: boolean, buyer: string, purchases: import('@revenuecat/purchases-js').Purchases | null): Promise<boolean> {
     try {
       if (guest) return await this.ownPro();
+      if (!purchases) return false;
       const paid = hasProEntitlement(await purchases.getCustomerInfo());
-      if (paid) trackProCheckout('paid');
+      if (paid) this.accountPaid(buyer);
       return paid;
     } catch {
       return false;
     }
+  }
+
+  /** App start, once the session is known, with Pro still off: this browser
+   * holds a purchase id, and the one look at start may simply have come too
+   * early. It did when RevenueCat gave no answer at all, and when a card form
+   * was opened here a short while ago and its payment is not booked yet (the
+   * buyer approved it in their bank's app, and the browser loaded the page
+   * again). Then the payment is looked for again, as after a checkout that
+   * ended unpaid, and `found` runs once when it turns up; `firstSeen` says
+   * whether this browser learns of the payment only now. A plain "no" stands
+   * for an id with no recent card form, and for one that was paid before (a
+   * refund). */
+  watchOwnPurchase(found: (firstSeen: boolean) => void): void {
+    if (!isWebBillingConfigured()) return;
+    const note = readWebPurchase();
+    if (!note) return;
+    const justOpened = !note.paidAt && note.openedAt !== undefined && Date.now() - note.openedAt < RECENT_CHECKOUT_MS;
+    if (!this.ownUnanswered && !justOpened) return;
+    const knew = !!note.paidAt;
+    this.watchForLatePayment(true, note.id, null, () => found(!knew));
   }
 
   async restore(): Promise<boolean> {

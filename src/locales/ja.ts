@@ -1417,5 +1417,5 @@ export const JA: Record<string, string> = {
   'This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.': 'このアカウントには、すでに Pro がありました。誤って二重にお支払いの場合は、{email} までご連絡ください。余分なお支払いを返金します。',
   'Pro in this browser belongs to another Google account. It stays active here.': 'このブラウザの Pro は別の Google アカウントのものです。ここでは引き続き使えます。',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'このブラウザにすでに Pro があるかどうかを確認できませんでした。新たな請求は発生していません。接続を確認して、もう一度お試しください。',
-  'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'お支払いの手続きがエラーで終了しました。カードに請求されていた場合、Pro は 1 分以内にここで有効になります。有効にならない場合は、その後でもう一度お試しください。',
+  'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'お支払いの手続きがエラーで終了しました。カードに請求されていた場合、Pro は 1 分以内にここで有効になります。1 分たっても有効にならない場合は、もう一度お試しください。',
 };
