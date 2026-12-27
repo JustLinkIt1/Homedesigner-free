@@ -54,6 +54,18 @@ export function useSurelyNotPro(): boolean {
   return surelyNotPro();
 }
 
+/** Resolves once we know whether this person has Pro, after 10 s at the latest, and
+ *  at once while the switch is off. For what would otherwise write over a locked plan. */
+export function proKnown(): Promise<void> {
+  const known = () => { const { ready, busy, account, purchasesLinked } = useAuthStore.getState(); return ready && !busy && (account === null || purchasesLinked); };
+  if (!keepPlanOn() || useProStore.getState().isPro || known()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => { clearTimeout(timer); stop(); resolve(); };
+    const stop = useAuthStore.subscribe(() => { if (known()) done(); });
+    const timer = setTimeout(done, 10_000);
+  });
+}
+
 /** The held plans, for the screens. Empty while the switch is off. */
 export const useHeldPlans = create<{ held: Record<string, HeldPlan> }>(() => ({ held: keepPlanOn() ? readHeld() : {} }));
 
@@ -123,6 +135,12 @@ function noteAsItCame(id: string): void {
   try { localStorage.setItem(SAMPLE_PLANS_KEY, JSON.stringify({ ...samplePlans(), [id]: sampleContentKey(useDesign.getState()) })); } catch { /* then it counts as their own */ }
 }
 
+/** Is this project's content exactly what we had put in it? */
+function asItCame(id: string, design: unknown): boolean {
+  const key = samplePlans()[id];
+  return key !== undefined && key === sampleContentKey(design as Design);
+}
+
 /** "Start with a room" has just put its room in the active project. */
 export function noteStarterRoom(): void {
   const id = getActiveId();
@@ -132,7 +150,7 @@ export function noteStarterRoom(): void {
 /** Is there nothing of the person's own in this project: empty, our sample as it
  *  came (the sample PDF or a template), or the untouched "Start with a room"? Then an import into it is a new plan. */
 function nothingOwn(id: string, design: unknown): boolean {
-  return isEmptyDesign(design, { underlayOk: true }) || (isSample(id) && !isCompetitionHome(id)) || samplePlans()[id] === sampleContentKey(design as Design);
+  return isEmptyDesign(design, { underlayOk: true }) || (isSample(id) && !isCompetitionHome(id)) || asItCame(id, design);
 }
 
 /** Would a plan of their own, imported now, be held? `design` is the plan on the canvas. */
@@ -256,6 +274,8 @@ export function mayOpenProject(id: string): boolean {
     if (plan && isDue(plan)) askSoon(id);
     return true;
   }
+  // This screen says "locked, not lost" too: no second message after it.
+  if (plan && !plan.told) change((held) => (held[id] ? { ...held, [id]: { ...held[id], told: true } } : held));
   openKeepWall('keepPlan:locked');
   return false;
 }
@@ -295,8 +315,9 @@ const edited: Edited = (prev, next) => {
     const id = getActiveId();
     const plan = id ? useHeldPlans.getState().held[id] : undefined;
     if (!id || !plan || importEditsHeld()) return;
-    // The import was undone or cleared away and they draw it themselves: an own drawing.
-    if (isEmptyDesign(prev, { underlayOk: true })) { release(id); return; }
+    // The import was undone or cleared away (back to nothing, or to the room or sample
+    // we had put there) and they draw it themselves: an own drawing.
+    if (isEmptyDesign(prev, { underlayOk: true }) || asItCame(id, prev)) { release(id); return; }
     const step = stepOf(prev, next);
     if (!step) return;
     const now = Date.now();

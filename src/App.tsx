@@ -48,7 +48,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
-import { drawingNeedsPro, isLockedPlan, mayOpenProject, useSurelyNotPro } from './lib/keepPlan';
+import { drawingNeedsPro, isLockedPlan, mayOpenProject, proKnown, useSurelyNotPro } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -357,6 +357,8 @@ export default function App() {
         toast.error(translate('This plan link has expired or was removed.'));
         return;
       }
+      await proKnown(); // a locked plan is never written over
+      if (cancelled) return;
       const { blueprint, exterior, roof, units: planUnits } = result.plan;
       const pro = useProStore.getState().isPro;
       const design = useDesign.getState();

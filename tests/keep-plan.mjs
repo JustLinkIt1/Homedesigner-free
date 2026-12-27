@@ -161,8 +161,9 @@ try {
     now += 5 * MIN;
     check('and from then on it is this visit', m.keep.mayOpenProject(id) && m.keep.heldState(m.readHeld()[id]).state === 'free');
     m = await nextVisit('edits', 31 * MIN);
+    check('back on the home screen it is said once: locked, not lost', m.keep.takeLockedNotice() && !m.keep.takeLockedNotice());
     check('back after more than 30 minutes: needs Pro to open, and nothing is deleted', !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked' && m.projects.readProject(id).walls.length === 2 && m.projects.listProjects().length === 1);
-    check('said once: locked, not lost', m.keep.takeLockedNotice() && !m.keep.takeLockedNotice());
+    check('the Pro screen has said it: no second message', !m.keep.takeLockedNotice());
     now -= 2 * DAY; check('a clock set back does not open it', m.keep.heldState(m.readHeld()[id]).state === 'locked'); now += 2 * DAY;
     m.close(); heard.length = 0;
     check('an own drawing may be started beside a locked plan; another import asks for Pro as today', !m.keep.drawingNeedsPro() && m.projects.nextProjectNeedsPro());
@@ -368,6 +369,17 @@ try {
   const room = async () => { await wipe(); const x = await start('edits'); x.fresh('Untitled home'); x.st().addStarterRoom(); x.keep.noteStarterRoom(); return x; };
   m = await room(); await m.save(); m = await start('edits');
   check('"Start with a room", untouched: importing into it is a new plan', m.st().walls.length >= 4 && m.keep.wouldHoldImport(m.st()) && m.load() && !!m.held());
+  m = await room(); await m.save();
+  { const id = m.id(), walls = m.st().walls.length; m.load(); check('(held, and undone back to the room)', !!m.held());
+    while (m.st()._past.length && m.st().walls.length !== walls) m.st().undo();
+    now += 5000; m.st().addWall({ x: 0, y: 0 }, { x: 300, y: 0 }); m.edit(2);
+    check('the import undone and drawn on by hand: an own drawing', !m.held()); m = await nextVisit('edits');
+    check('it opens the next day', m.keep.mayOpenProject(id) && m.wall() === null); }
+  // A shared plan link waits until we know about Pro.
+  await wipe(); m = await start('edits', { account: { subject: '1' } }); m.useAuthStore.setState({ purchasesLinked: false });
+  { let known = false; const p = m.keep.proKnown().then(() => { known = true; }); await wait(20); const early = known; m.useAuthStore.setState({ purchasesLinked: true }); await p;
+    const off = await start('off'); off.useAuthStore.setState({ ready: false }); await off.keep.proKnown();
+    check('proKnown: waits for the account, not at all while off', !early && known); }
   m = await room(); m.edit(1); await m.save();
   check('after one change of theirs: it stays saved as today', !m.load() && !m.held());
   await wipe(); m = await start('off'); m.fresh(); m.st().addStarterRoom(); m.keep.noteStarterRoom();
