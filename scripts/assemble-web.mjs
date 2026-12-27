@@ -9,6 +9,31 @@ const output = resolve(root, 'site-dist');
 await rm(output, { recursive: true, force: true });
 await mkdir(resolve(output, 'app'), { recursive: true });
 await cp(landing, output, { recursive: true });
+
+// The site's own pages send their page views to the same events server as the
+// app (site/assets/site-menu.js). Its address is the app's VITE_CLOUD_SYNC_URL
+// (.env.production, or the build's own environment), written into the copied
+// script here so that it is kept in one place only. Without a usable address
+// the placeholder becomes empty and the pages send nothing.
+const SYNC_PLACEHOLDER = '__HD_SYNC_URL__';
+let syncUrl = process.env.VITE_CLOUD_SYNC_URL ?? '';
+if (!syncUrl) {
+  try {
+    const env = await readFile(resolve(root, '.env.production'), 'utf8');
+    syncUrl = (env.match(/^VITE_CLOUD_SYNC_URL=(.*)$/m)?.[1] ?? '').trim().replace(/^["']|["']$/g, '');
+  } catch {
+    // no file: the site's page views stay off
+  }
+}
+syncUrl = syncUrl.trim().replace(/\/$/, '');
+if (!/^https:\/\/[a-z0-9.-]+$/i.test(syncUrl)) syncUrl = '';
+const siteScript = resolve(output, 'assets', 'site-menu.js');
+const siteScriptText = await readFile(siteScript, 'utf8');
+if (!siteScriptText.includes(SYNC_PLACEHOLDER)) {
+  throw new Error(`site/assets/site-menu.js has no ${SYNC_PLACEHOLDER} to fill in`);
+}
+await writeFile(siteScript, siteScriptText.replaceAll(SYNC_PLACEHOLDER, syncUrl));
+if (!syncUrl) console.warn('No VITE_CLOUD_SYNC_URL: the site pages will not send page views');
 await cp(appDist, resolve(output, 'app'), { recursive: true });
 const studioDir = resolve(output, 'app', 'model-studio');
 await mkdir(studioDir, { recursive: true });

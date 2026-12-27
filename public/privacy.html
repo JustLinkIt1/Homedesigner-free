@@ -69,10 +69,11 @@
 
     <h2 id="events">Anonymous usage events</h2>
     <p>
-      The app creates a random install identifier on first launch. It is not your Android ID,
+      The app creates a random install identifier on first launch; on the website it is created
+      on your first visit to any homedesignerapp.com page. It is not your Android ID,
       advertising ID or account. The app sends that identifier, the app version, how the app was
       installed (from Google Play's install referrer: campaign source and name, or "organic"; on the web, the site that sent you, such as a search engine or campaign tag, and the path of the first homedesignerapp.com page you opened, such as /upload-floor-plan-free/, never the full address or anything typed into it),
-      and twenty fixed events:
+      and twenty-one fixed events:
     </p>
     <ul>
       <li>first open, template chosen, editor opened, 3D view opened, exploded 3D view switched on
@@ -85,6 +86,8 @@
       <li>on the web only, how many changes you have made to the first plan you imported, sent when
         it is imported and when you reach 1, 10 and 50 changes in that visit, and whether it was
         your own file or our sample (never what you changed, the file, its name or your plan);</li>
+      <li>on the web only, how long the app has been open on your screen in a visit, sent as it
+        passes 10 seconds and 1, 3, 10 and 30 minutes (only that step, never what you did);</li>
       <li>plan exported (only the file format, such as PNG, PDF, DXF or IFC; never the file, its
         name or your plan);</li>
       <li>Photo mode step (only whether the photorealistic or the standard photo started, fell back
@@ -112,10 +115,24 @@
         range of seconds).</li>
     </ul>
     <p>
-      We do not store your IP address or user
-      agent with them, and they are not linked to your Google account. These events cannot be
-      switched off. You can reset the identifier by clearing the app's data. Events are kept for
-      13 months and then deleted automatically.
+      The pages of homedesignerapp.com outside the app send three more events with the same
+      identifier: a page was opened (only its path, such as /upload-floor-plan-free/, and the site
+      that sent you or the tag on the link you followed), the page has stayed on your screen for
+      10 or 30 seconds, 1 or 3 minutes (only that step), and a button was tapped that opens the
+      app, a store page or the buy page (only which kind of button). Search engine crawlers and
+      automated browsers are not counted on these pages.
+    </p>
+    <p>
+      We do not store your IP address or your browser's user agent text with them, and they are not
+      linked to your Google account. On the website only (not in the Android or iPhone app), when
+      your browser first sends events we work out and keep a few general facts about it: the
+      country (from the IP address, which is then discarded), the kind of device (computer, phone
+      or tablet), the operating system family (such as Windows or Android), the browser family
+      (such as Chrome or Safari, or that the page was opened inside another app), the browser's
+      main language, and whether the browser reported that automation software was driving it.
+      These events cannot be switched off. You can reset the identifier by clearing the app's data
+      (on the web, the site data of homedesignerapp.com in your browser). Events and these facts
+      are kept for 13 months and then deleted automatically.
     </p>
 
     <h2>Data stored on your device</h2>
