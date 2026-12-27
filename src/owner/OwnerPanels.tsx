@@ -5,7 +5,8 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import {
-  BC_TEAM_LINE, GOOGLE_LIMITS, RATING_TEAM_LINE, VISITOR_PERIODS, latest, pct, playInstalls, playUninstalls, ratePct, regionCode, sourceData, vitalsNow,
+  BC_TEAM_LINE, GOOGLE_LIMITS, RATING_TEAM_LINE, VISITOR_PERIODS, latest, notesOf, pct, playInstalls, playUninstalls, ratePct, ratingShown, regionCode, sourceData,
+  vitalsNow,
 } from './ownerData';
 import type {
   AttentionLevel, BcGame, Cell, Dashboard, PlayData, PlayDay, PublisherTest, SearchTotals, Snapshot, Source, VisitorRow, VitalsApp, VitalsLimits,
@@ -126,7 +127,7 @@ export function VisitorsPanel({ dashboard, period, onPeriod, loading }: {
       </div>
       <SeriesChart
         title="Website page views per day" valueLabel="Page views" extraLabel="Of which"
-        points={visitors.days.map((d) => ({ date: d.date, value: d.page_views, extra: `${n(d.arrivals)} arrivals · ${n(d.to_app)} to the web app` }))}
+        points={(visitors.days ?? []).map((d) => ({ date: d.date, value: d.page_views, extra: `${n(d.arrivals)} arrivals · ${n(d.to_app)} to the web app` }))}
         note="Days are UTC. The website's script is cached for up to four hours, so the first hours after a change undercount."
       />
       <Card title="Where visits came from">
@@ -143,13 +144,19 @@ export function VisitorsPanel({ dashboard, period, onPeriod, loading }: {
       <Card title="Web app: first opens, by the site page they arrived on">
         <VisitorTable rows={table('landing')} />
         <p className="od-note">
-          Each browser is counted once per step. These are browsers, so one person on two devices counts twice. This table comes
-          from the app's own first-open events, which go back further than the visitor counting, so it adds up to more than the
-          tile above. Time on screen is counted from {shortDate(visitors.collectedSince)} on.
+          Each browser is counted once per step. These are browsers, so one person on two devices counts twice. This table counts
+          first opens ever, from the app's own events. The tile above counts browsers seen for the first time since counting
+          started on {shortDate(visitors.collectedSince)}, which in the first weeks includes people who had used the web app
+          before, so the two do not have to add up. Time on screen is counted from that day on.
         </p>
       </Card>
-      <Card title="Who opens the web app">
+      <Card title="Who uses the web app">
         {split([['app_countries', 'By country'], ['app_devices', 'By device'], ['app_browsers', 'By browser'], ['app_languages', 'By language']])}
+        <p className="od-note">
+          Every browser that did something in the web app in the period, new or returning, counted once, and what it did in
+          the period. A browser has a country, device and language here only once it has been seen
+          since {shortDate(visitors.collectedSince)}.
+        </p>
       </Card>
       <div className="od-cols">
         <Card title="Web app: time on screen in a visit">
@@ -175,7 +182,7 @@ function change(now: number, before: number): string {
 function SearchTable<T extends SearchTotals>({ rows, label, name }: { rows: T[]; label: string; name: (row: T) => string }) {
   return (
     <DataTable
-      rows={rows} rowKey={(row, i) => `${i}:${name(row)}`} empty="Nothing in these 28 days."
+      rows={rows} rowKey={(row, i) => `${i}:${name(row)}`} empty="Nothing in these 28 days." words
       columns={[
         { label, cell: (row) => name(row) },
         { label: 'Clicks', cell: (row) => n(row.clicks) },
@@ -226,7 +233,7 @@ export function SearchPanel({ snapshot }: { snapshot: Snapshot | null }) {
         <SearchTable rows={search.pages} label="Page" name={(row) => row.page} />
       </Card>
       <Card title="Countries">
-        <SearchTable rows={search.countries} label="Country" name={(row) => row.country} />
+        <SearchTable rows={search.countries} label="Country" name={(row) => countryName(row.country)} />
       </Card>
     </>
   );
@@ -329,7 +336,7 @@ export function PlayStoreCard({ title, play, teamRatingLine }: { title: string; 
   const days = [...play.days].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 14);
   const rated = latest(play.days, (d) => d.ratingAll);
   const active = latest(play.days, (d) => d.activeDevices);
-  const under = teamRatingLine != null && rated?.ratingAll != null && rated.ratingAll < teamRatingLine;
+  const under = teamRatingLine != null && rated?.ratingAll != null && ratingShown(rated.ratingAll) < teamRatingLine;
   const columns: Array<Column<PlayDay>> = [
     { label: 'Day', cell: (d) => shortDate(d.date) },
     { label: 'Installs', cell: (d) => n(playInstalls(d)) },
@@ -342,7 +349,7 @@ export function PlayStoreCard({ title, play, teamRatingLine }: { title: string; 
   return (
     <Card title={title}>
       <p className="od-note od-flush">
-        {rated?.ratingAll != null ? `Rating ${rated.ratingAll.toFixed(2)} of 5` : 'No rating figure'}
+        {rated?.ratingAll != null ? `Rating ${ratingShown(rated.ratingAll).toFixed(2)} of 5` : 'No rating figure'}
         {teamRatingLine != null && rated?.ratingAll != null ? ` (the team's line is ${teamRatingLine})` : ''}
         {active?.activeDevices != null ? ` · ${n(active.activeDevices)} phones have the app (${shortDate(active.date)})` : ''}
         {under ? ' ' : ''}{under && <Chip level="warn">Under the team's line</Chip>}
@@ -361,8 +368,8 @@ export function PlayStoreCard({ title, play, teamRatingLine }: { title: string; 
 const wholePct = (value: number) => `${(value * 100).toFixed(0)}%`;
 /** Small groups get counts only: a percentage of a dozen players says nothing. */
 const SMALL_GROUP = 30;
-function cameBack(returned: number, cohort: number): string {
-  if (cohort <= 0) return '–';
+function cameBack(returned: number | undefined, cohort: number | undefined): string {
+  if (returned == null || cohort == null || cohort <= 0) return '–';
   return cohort >= SMALL_GROUP ? `${n(returned)} of ${n(cohort)} (${pct(returned, cohort, 1)})` : `${n(returned)} of ${n(cohort)}`;
 }
 
@@ -386,7 +393,7 @@ export function BattleCrewPanel({ snapshot }: { snapshot: Snapshot | null }) {
   const bc = sourceData(snapshot?.battlecrew);
   const game = sourceData(bc?.game);
   const play = sourceData(bc?.play);
-  const notes = sourceData(snapshot?.notes);
+  const notes = notesOf(snapshot);
   const test = notes?.publisherTest;
   const targets = test?.targets;
   if (!bc) {
@@ -448,7 +455,7 @@ export function BattleCrewPanel({ snapshot }: { snapshot: Snapshot | null }) {
       </Card>
       <Card title="By country">
         <DataTable
-          rows={t.countries} rowKey={(row) => row.country}
+          words rows={t.countries} rowKey={(row) => row.country}
           columns={[
             { label: 'Country', cell: (row) => (row.country === 'other' ? 'Other countries' : countryName(row.country)) },
             { label: 'New players', cell: (row) => n(row.players) },
@@ -456,6 +463,11 @@ export function BattleCrewPanel({ snapshot }: { snapshot: Snapshot | null }) {
             { label: 'Minutes, first day (average)', cell: (row) => one(row.minutesAvg) },
           ]}
         />
+        <p className="od-note">
+          These rows count players whose first day was yesterday or earlier. Yesterday's players have not had their whole next
+          day yet, so the shares here run a little under the figure at the top, which leaves that day out. "Other countries" is
+          everybody the game's report does not name; how many of them came back is not in it.
+        </p>
       </Card>
       <SeriesChart
         title="Players per day" valueLabel="Players" extraLabel="Each" softLabel="day not over yet (UTC)"
@@ -487,7 +499,10 @@ export function BattleCrewPanel({ snapshot }: { snapshot: Snapshot | null }) {
               { label: 'Came back the next day', cell: (row) => cameBack(row.day1Returned, row.day1Cohort) },
             ]}
           />
-          <p className="od-note">Small groups: read the counts.</p>
+          <p className="od-note">
+            Small groups: read the counts. Yesterday's new players are in these rows although their next day is not over, so a
+            version that has just come out reads low at first.
+          </p>
         </Card>
       </div>
       {play ? <PlayStoreCard title="Battle Crew on Google Play" play={play} /> : <Card title="Battle Crew on Google Play"><SourceNote name="Google Play" source={bc.play} /></Card>}

@@ -86,8 +86,11 @@ export function visitorSections(period: VisitorPeriod): VisitorSection[] {
     COUNT(DISTINCT CASE WHEN a.event = 'pro_wall_shown' THEN a.install END) AS pro_screen,
     COUNT(DISTINCT CASE WHEN a.event = 'pro_buy_tap' THEN a.install END) AS buy_tap,
     COUNT(DISTINCT CASE WHEN a.event = 'pro_checkout' AND a.detail = 'paid' THEN a.install END) AS paid`;
-  const appBy = `FROM hd_visitors v LEFT JOIN ${appRows} a ON a.install = v.install
-    WHERE v.day BETWEEN ${since} AND ${today} AND v.kept = 1 AND ${person}${not('v')}`;
+  // Who: every browser that did something in the web app in the period, new or
+  // returning (its hd_visitors row says where and on what; the row is written
+  // once, when the browser is first seen, so its day is not the test here).
+  const appBy = `FROM hd_visitors v JOIN ${appRows} a ON a.install = v.install
+    WHERE v.kept = 1 AND ${person}${not('v')}`;
 
   const sections: Array<[string, string, string]> = [
     ['totals', 'In this period', `SELECT
@@ -118,7 +121,7 @@ export function visitorSections(period: VisitorPeriod): VisitorSection[] {
       FROM hd_events f LEFT JOIN ${appRows} a ON a.install = f.install
       WHERE f.source = 'web' AND f.event = 'app_first_open' AND f.day BETWEEN ${since} AND ${today} AND ${personOf('f')}${not('f')}
       GROUP BY 1 ORDER BY first_opens DESC, arrived_on LIMIT 20`],
-    ['app_countries', 'Web app: new browsers by country, and what they did', `SELECT COALESCE(v.country, 'unknown') AS country, COUNT(DISTINCT v.install) AS browsers,${funnel}
+    ['app_countries', 'Web app: browsers that used it in the period, by country, and what they did', `SELECT COALESCE(v.country, 'unknown') AS country, COUNT(DISTINCT v.install) AS browsers,${funnel}
       ${appBy} GROUP BY 1 ORDER BY browsers DESC, country LIMIT 20`],
     ['app_devices', 'Web app: by device and system', `SELECT v.device || ' / ' || v.os AS device, COUNT(DISTINCT v.install) AS browsers,${funnel}
       ${appBy} GROUP BY 1 ORDER BY browsers DESC, device`],

@@ -109,6 +109,9 @@
 .od-compact td { padding: 4px 6px; }
 .od-table th, .od-table td:first-child { white-space: nowrap; }
 .od-compact td:first-child { white-space: normal; }
+/* Tables whose first column is words (a step, a search, a page) and not a date: on a phone that column gives way, so
+   the figures stay on screen. */
+.od-words td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 7em; }
 .od-note { color: var(--text-2); font-size: 12.5px; margin: 8px 0 0; line-height: 1.45; }
 .od-warn { color: var(--text); font-size: 12.5px; margin: 8px 0 0; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--surface-2); border-radius: 4px; }
 .od-empty { max-width: 520px; margin: 80px auto; text-align: center; color: var(--text-2); display: grid; gap: 14px; justify-items: center; }
@@ -125,8 +128,12 @@
 .od-btn:disabled { opacity: 0.6; cursor: default; }
 .od-btn-quiet { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
 .od-link { background: none; border: 0; color: var(--brand); font: inherit; font-size: 12.5px; cursor: pointer; padding: 0; }
+.od-link:disabled { opacity: 0.6; cursor: default; }
+.od-banner .od-link { font-size: inherit; text-decoration: underline; white-space: nowrap; }
 @media (max-width: 560px) {
   .od-table th, .od-table td { padding: 5px 4px; font-size: 12.5px; }
+  /* Column headings may take two lines on a phone: the figures under them are short. */
+  .od-table th, .od-table th:not(:first-child) { white-space: normal; }
   .od-tile-value { font-size: 24px; }
 }
 .od-ask-intro { margin: 0 0 10px; }

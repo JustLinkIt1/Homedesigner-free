@@ -42,7 +42,12 @@ still go):
           Plus Battle Crew's Google Play numbers as for "play" above.
   notes   Optional owner-notes.json beside this script (or OWNER_NOTES_FILE):
           a few lines the team keeps for the owner, and the publisher test's
-          name, link and targets. See owner-notes.example.json.
+          name, link and targets. See owner-notes.example.json. Only the
+          fields of that example are used; anything else in the file is left
+          out, and a file with the wrong shape becomes an error line on the
+          dashboard without stopping the other sources. The real file names
+          the publisher: it stays out of this public repository
+          (tools/owner-notes.json is git-ignored).
   ads     Google Ads, read-only, through the google-ads-mcp tool environment the team's
           Ads tools already use (same service account login; GOOGLE_ADS_PY overrides the
           interpreter path): spend, clicks, impressions and conversions per UTC day for
@@ -450,7 +455,9 @@ def search_totals(_since):
                      'position': gsc_place(row.get('position')),
                      'aiClicks': ai.get('clicks', 0), 'aiImpressions': ai.get('impressions', 0)})
     pages = []
-    for r in gsc_rows(session, ['page'], start, last, limit=250):
+    # Google sorts by clicks, and the pages that are shown a lot but far down
+    # have next to none: ask for more rows than the site has pages.
+    for r in gsc_rows(session, ['page'], start, last, limit=5000):
         path = gsc_path(r.get('page'))
         if path:
             pages.append({'page': path, 'clicks': r['clicks'], 'impressions': r['impressions'], 'position': gsc_place(r['position'])})
@@ -607,16 +614,26 @@ def bc_reduce(report):
                      'day1Returned': count(d.get('d1_returned')), 'day1Final': done, 'minutesAvg': d.get('minutes_avg'),
                      'finished1': count(d.get('finished_1')), 'finished2': count(d.get('finished_2')), 'adsAvg': d.get('ads_avg'),
                      'br': count(where.get('BR')), 'us': count(where.get('US'))})
-    countries, other = [], {'players': 0, 'day1Cohort': 0, 'day1Returned': 0}
+    # The whole test's "back the next day". The per-day rows only reach back 14
+    # first days, so the headline is the server's own figure for all test
+    # players. That one counts first days up to yesterday: yesterday's players
+    # are taken out again, because their next day (today) is not over yet.
+    whole = next((r for r in pilot.get('retention') or [] if count(r.get('day')) == 1), None)
+    if whole is not None:
+        not_over = next((d for d in pilot.get('byDay') or [] if count(d.get('day')) == today - 1), {})
+        final = {'cohort': max(0, count(whole.get('cohort')) - count(not_over.get('d1_cohort'))),
+                 'returned': max(0, count(whole.get('returned')) - count(not_over.get('d1_returned')))}
+    countries = []
     for c in pilot.get('byCountry') or []:
         row = {'players': count(c.get('installs')), 'day1Cohort': count(c.get('d1_cohort')), 'day1Returned': count(c.get('d1_returned'))}
-        if row['players'] < 3:
-            for k in other:
-                other[k] += row[k]
-        else:
+        if row['players'] >= 3:
             countries.append(dict(country=str(c.get('country') or '?'), minutesAvg=c.get('minutes_avg'), **row))
-    if other['players']:
-        countries.append(dict(country='other', **other))
+    # Everybody else in one row, so that the table adds up to the test's players.
+    # The server names only its biggest countries, so how many of the others
+    # came back cannot be worked out here: that row has players only.
+    rest = count(pilot.get('installs')) - sum(c['players'] for c in countries)
+    if rest > 0:
+        countries.append({'country': 'other', 'players': rest})
     day0, ever, totals = pilot.get('day0') or {}, pilot.get('ever') or {}, report.get('totals') or {}
     bought = next((s for s in report.get('shop') or [] if s.get('step') == 'shop-bought'), {})
     last7 = lambda rows, field: sum(count(r.get(field)) for r in rows or [] if count(r.get('day')) > today - 7)
@@ -678,7 +695,58 @@ def read_notes():
     notes = json.loads(text)
     if not isinstance(notes, dict):
         raise RuntimeError('owner-notes.json must hold one JSON object')
-    return notes
+    return clean_notes(notes)
+
+
+def clean_notes(raw):
+    """The notes file is written by hand. Only the fields the dashboard shows are
+    passed on, in the shape it expects, so that a slip in the file can neither
+    stop the upload (the worker refuses some key names) nor break the page.
+    Raises for a file whose shape is wrong; says on stderr what it left out."""
+    left_out = sorted(set(raw) - {'updated', 'watch', 'publisherTest'})
+    text = lambda value, most: value.strip()[:most] if isinstance(value, str) and value.strip() else None
+    out = {}
+    if text(raw.get('updated'), 40):
+        out['updated'] = text(raw.get('updated'), 40)
+    watch = raw.get('watch')
+    if watch is not None:
+        if not isinstance(watch, list):
+            raise RuntimeError('owner-notes.json: "watch" must be a list of notes')
+        out['watch'] = []
+        for i, note in enumerate(watch[:20]):
+            words = text(note.get('text'), 400) if isinstance(note, dict) else None
+            if not words:
+                left_out.append('watch[%d] (no text)' % i)
+                continue
+            row = {'level': 'warn' if note.get('level') == 'warn' else 'info', 'text': words}
+            if text(note.get('date'), 20):
+                row['date'] = text(note.get('date'), 20)
+            left_out += ['watch[%d].%s' % (i, k) for k in sorted(set(note) - {'date', 'level', 'text'})]
+            out['watch'].append(row)
+        left_out += ['watch[%d] (only the first 20 are shown)' % i for i in range(20, len(watch))][:1]
+    test = raw.get('publisherTest')
+    if test is not None:
+        if not isinstance(test, dict):
+            raise RuntimeError('owner-notes.json: "publisherTest" must be an object')
+        row = {}
+        for k in ('name', 'portal', 'status', 'resultsExpected'):
+            if text(test.get(k), 300):
+                row[k] = text(test.get(k), 300)
+        if 'portal' in row and not row['portal'].startswith('https://'):
+            left_out.append('publisherTest.portal (not an https link)')
+            del row['portal']
+        targets = test.get('targets')
+        if isinstance(targets, dict):
+            numbers = {k: float(targets[k]) for k in ('day1', 'minutesMedian')
+                       if isinstance(targets.get(k), (int, float)) and not isinstance(targets.get(k), bool)}
+            if numbers:
+                row['targets'] = numbers
+            left_out += ['publisherTest.targets.%s' % k for k in sorted(set(targets) - set(numbers))]
+        left_out += ['publisherTest.%s' % k for k in sorted(set(test) - {'name', 'portal', 'status', 'resultsExpected', 'targets'})]
+        out['publisherTest'] = row
+    if left_out:
+        print('owner-notes.json: left out %s' % ', '.join(left_out), file=sys.stderr)
+    return out
 
 
 # ---- Snapshot --------------------------------------------------------------

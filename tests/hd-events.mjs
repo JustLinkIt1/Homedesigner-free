@@ -684,8 +684,8 @@ try {
         'INSERT INTO hd_visitors (install, day, created_at, country, device, os, browser, lang, auto, kept) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?)').run(install, day, country, device, os, browser, lang, auto, kept);
       const site = (install, event, detail, path, day = D) => rdb.prepare(
         'INSERT INTO hd_site_events (install, event, detail, path, day, created_at) VALUES (?, ?, ?, ?, ?, 0)').run(install, event, detail, path, day);
-      const app = (install, event, detail = null, landing = null) => rdb.prepare(
-        "INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, '1.23.12', 'web', ?, 0, ?)").run(install, event, detail, D, landing);
+      const app = (install, event, detail = null, landing = null, day = D) => rdb.prepare(
+        "INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, '1.23.12', 'web', ?, 0, ?)").run(install, event, detail, day, landing);
       // Three page views by people, one by a crawler, one before the period.
       who(id('a'), 0, 'BR', 'mobile', 'ios', 'safari', 'pt');
       for (const [event, detail] of [['site_view', 'ref:chatgpt.com'], ['site_stay', 's10'], ['site_stay', 's30'], ['site_cta', 'app:seo:upload-free']]) site(id('a'), event, detail, '/upload-floor-plan-free/');
@@ -707,6 +707,17 @@ try {
       for (const detail of ['s10', 'm1', 'm3']) site(id('1'), 'session_time', detail, null);
       who(id('2'), 1, 'US', 'desktop', 'linux', 'chrome', 'en', 1);
       app(id('2'), 'editor_opened');
+      // A browser first seen ten days ago that comes back in the period: it is
+      // not a new one, but it did use the web app, and only what it did in the
+      // period counts. And one that has not been back: it is nowhere.
+      who(id('3'), 1, 'FR', 'desktop', 'macos', 'safari', 'fr', 0, D - 10);
+      app(id('3'), 'app_first_open', 'direct', '/', D - 10);
+      app(id('3'), 'view_3d_opened', null, null, D - 10);
+      app(id('3'), 'editor_opened');
+      app(id('3'), 'pro_wall_shown');
+      who(id('4'), 1, 'IT', 'mobile', 'android', 'chrome', 'it', 0, D - 10);
+      app(id('4'), 'app_first_open', 'direct', '/', D - 10);
+      app(id('4'), 'editor_opened', null, null, D - 10);
       const ours = '038a0000-0000-4000-8000-000000000000';
       who(ours, 1, 'LU', 'desktop', 'windows', 'chrome', 'en');
       app(ours, 'app_first_open', 'direct', '/');
@@ -725,7 +736,10 @@ try {
       check(tables[3].length === 3 && br.page_views === 1 && br.arrivals === 1 && br.stayed_30s === 1 && br.to_app === 1 && de.arrivals === 0 && de.to_buy === 1 && de.to_app === 0, 'report: site page views by country');
       check(row(4, 'device', 'mobile / ios').page_views === 2 && row(5, 'browser', 'safari').page_views === 2 && row(6, 'language', 'pt').page_views === 1 && tables[6].length === 3, 'report: site page views by device, browser and language');
       check(JSON.stringify(tables[7]) === '[{"arrived_on":"/upload-floor-plan-free/","first_opens":1,"editor":1,"saw_3d":1,"stayed_3min":1,"pro_screen":1,"buy_tap":1,"paid":1}]', 'report: what web app browsers did, by the page they arrived on');
-      check(JSON.stringify(tables[8]) === '[{"country":"DE","browsers":1,"editor":1,"saw_3d":1,"stayed_3min":1,"pro_screen":1,"buy_tap":1,"paid":1}]', 'report: web app browsers by country, without automated ones and page views');
+      check(JSON.stringify(tables[8]) === '[{"country":"DE","browsers":1,"editor":1,"saw_3d":1,"stayed_3min":1,"pro_screen":1,"buy_tap":1,"paid":1},{"country":"FR","browsers":1,"editor":1,"saw_3d":0,"stayed_3min":0,"pro_screen":1,"buy_tap":0,"paid":0}]',
+        'report: the browsers that used the web app in the period by country: a returning one too, with what it did in the period only; no automated ones, no page views, nobody who stayed away');
+      check(JSON.stringify(tables[9].map((r) => [r.device, r.browsers])) === '[["desktop / macos",1],["desktop / windows",1]]' && JSON.stringify(tables[10].map((r) => [r.browser, r.browsers, r.editor])) === '[["chrome",1,1],["safari",1,1]]'
+        && JSON.stringify(tables[11].map((r) => [r.language, r.browsers, r.paid])) === '[["de",1,1],["fr",1,0]]', 'report: the same browsers by device, browser and language');
       check(JSON.stringify(tables[12]) === '[{"on_screen_for":"s10","browsers":1},{"on_screen_for":"m1","browsers":1},{"on_screen_for":"m3","browsers":1}]', 'report: time in the web app, in order');
       check(JSON.stringify(tables[13]) === '[{"kind":"automated browser","ids":1,"app_events":1},{"kind":"crawler or script","ids":1,"app_events":0}]', 'report: who was left out');
       const sum = (key) => tables[14].reduce((total, r) => total + r[key], 0);

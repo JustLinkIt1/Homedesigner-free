@@ -99,7 +99,8 @@ export interface BcTestDay {
   day1Final: boolean;
   minutesAvg?: number | null; finished1?: number; finished2?: number; adsAvg?: number | null; br?: number; us?: number;
 }
-export interface BcCountry { country: string; players: number; day1Cohort: number; day1Returned: number; minutesAvg?: number | null }
+/** The row "other" is everybody the game's report does not name: it has players only. */
+export interface BcCountry { country: string; players: number; day1Cohort?: number; day1Returned?: number; minutesAvg?: number | null }
 export interface BcTest {
   since: string; players: number; testPhonesLeftOut?: number; neverStartedABattle?: number;
   /** Players whose next day is over, and how many of them came back on it. */
@@ -301,6 +302,16 @@ export function sourceError(source: Source<unknown>): string | null {
 
 export function total(day: DayCounts): number {
   return day.android + day.web + day.ios;
+}
+
+/** The newest `n` rows of a per-day list, oldest first. */
+export function newestRows<T extends { date: string }>(rows: readonly T[], n: number): T[] {
+  return [...rows].sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0)).slice(-n);
+}
+
+/** A store rating as the page prints it (two decimals), so that a line is judged on the figure the owner reads. */
+export function ratingShown(rating: number): number {
+  return Math.round(rating * 100) / 100;
 }
 
 /** Sum of the last `n` entries (by date order) of a per-day list. */
@@ -517,8 +528,16 @@ export function attentionItems(dashboard: Dashboard, nowMs: number): AttentionIt
   if (web?.double_pro) {
     add('bad', 'Website sales', `${plural(web.double_pro, 'account that already had Pro', 'accounts that already had Pro')} paid again on the website in the last 7 days: a refund is probably due.`, 'usage');
   }
+  // link_fail is the check that ties a purchase made before sign-in to the account. It also fails when the network or
+  // the payment service does not answer, and for a browser that opened the card form without paying: by itself it
+  // does not say that somebody paid. With a payment logged in the same days it is worth a look, otherwise it is a note.
   if (web?.link_fail) {
-    add('warn', 'Website sales', `${plural(web.link_fail, 'browser', 'browsers')} paid on the website in the last 7 days and then could not have the purchase tied to an account. Worth a look in Stripe in case a buyer writes in.`, 'usage');
+    const who = plural(web.link_fail, 'browser', 'browsers');
+    if (web.paid > 0) {
+      add('warn', 'Website sales', `${who} on the website could not have a purchase tied to the signed-in account in the last 7 days, and ${plural(web.paid, 'browser', 'browsers')} paid in those days. The check is tried again at every start; if a buyer writes in, look in Stripe.`, 'usage');
+    } else {
+      add('info', 'Website sales', `${who} on the website failed the check that ties a purchase to the signed-in account in the last 7 days. No payment was logged in those days, so most likely the check itself did not get through. It is tried again at every start.`, 'usage');
+    }
   }
 
   // A sale lost to an error is the most direct loss there is. The level is this page's own rule (no one drew a line):
@@ -538,8 +557,8 @@ export function attentionItems(dashboard: Dashboard, nowMs: number): AttentionIt
 
   const play = sourceData(snap?.play);
   const rated = latest(play?.days, (d) => d.ratingAll);
-  if (rated?.ratingAll != null && rated.ratingAll < RATING_TEAM_LINE) {
-    add('warn', 'Google Play', `HomeDesigner's Google Play rating is ${rated.ratingAll.toFixed(2)}; the team's own line is ${RATING_TEAM_LINE}.`, 'sales');
+  if (rated?.ratingAll != null && ratingShown(rated.ratingAll) < RATING_TEAM_LINE) {
+    add('warn', 'Google Play', `HomeDesigner's Google Play rating is ${ratingShown(rated.ratingAll).toFixed(2)}; the team's own line is ${RATING_TEAM_LINE}.`, 'sales');
   }
   const week = playWeek(play?.days);
   if (week && week.uninstalls > week.installs) {
@@ -553,7 +572,7 @@ export function attentionItems(dashboard: Dashboard, nowMs: number): AttentionIt
     add('info', 'Tracking', `The server refused ${plural(unknown, 'batch', 'batches')} of app events in 7 days because it did not know an event name or detail. A few are normal (old app versions, odd clients); a jump means a new version is ahead of the server and its events are being lost.`, 'usage');
   }
 
-  const notes = sourceData(snap?.notes);
+  const notes = notesOf(snap);
   const game = sourceData(bc?.game);
   const targets = notes?.publisherTest?.targets;
   if (game) {
@@ -570,10 +589,51 @@ export function attentionItems(dashboard: Dashboard, nowMs: number): AttentionIt
   }
 
   for (const note of notes?.watch ?? []) {
-    if (note && typeof note.text === 'string' && note.level === 'warn') add('warn', 'Team note', note.text, 'today');
+    if (note.level === 'warn') add('warn', 'Team note', note.text, 'today');
   }
 
   return out.map((item, i) => ({ item, i })).sort((a, b) => LEVEL_ORDER[a.item.level] - LEVEL_ORDER[b.item.level] || a.i - b.i).map(({ item }) => item);
+}
+
+/**
+ * The team's notes, as far as they have the right shape. The file is written by hand on the PC, so nothing in it is
+ * taken on trust: a note that is not a list entry with text is left out, and so is anything that is not text or a
+ * number where one is expected. A slip in the file can then cost a line, never the page.
+ */
+export function notesOf(snapshot: Snapshot | null | undefined): OwnerNotes | null {
+  const raw: unknown = sourceData(snapshot?.notes);
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const file = raw as Record<string, unknown>;
+  const text = (value: unknown): string | undefined => (typeof value === 'string' && value.trim() ? value.trim() : undefined);
+  const figure = (value: unknown): number | undefined => (typeof value === 'number' && Number.isFinite(value) ? value : undefined);
+  const notes: OwnerNotes = { watch: [] };
+  const updated = text(file.updated);
+  if (updated) notes.updated = updated;
+  for (const entry of Array.isArray(file.watch) ? file.watch : []) {
+    const row = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : {};
+    const words = text(row.text);
+    if (!words) continue;
+    const note: OwnerNote = { level: row.level === 'warn' ? 'warn' : 'info', text: words };
+    const date = text(row.date);
+    if (date) note.date = date;
+    notes.watch?.push(note);
+  }
+  if (file.publisherTest && typeof file.publisherTest === 'object' && !Array.isArray(file.publisherTest)) {
+    const from = file.publisherTest as Record<string, unknown>;
+    const test: PublisherTest = {};
+    for (const key of ['name', 'portal', 'status', 'resultsExpected'] as const) {
+      const value = text(from[key]);
+      if (value) test[key] = value;
+    }
+    const targets = from.targets && typeof from.targets === 'object' ? (from.targets as Record<string, unknown>) : {};
+    const day1 = figure(targets.day1);
+    const minutesMedian = figure(targets.minutesMedian);
+    if (day1 !== undefined || minutesMedian !== undefined) {
+      test.targets = { ...(day1 !== undefined ? { day1 } : {}), ...(minutesMedian !== undefined ? { minutesMedian } : {}) };
+    }
+    notes.publisherTest = test;
+  }
+  return notes;
 }
 
 // ---- Ask (POST /v1/owner/ask) -----------------------------------------------
@@ -586,7 +646,8 @@ const ASK_TIMEOUT_MS = 150_000;
 const ASK_HISTORY = 10;
 
 /** Asks Claude a question with the whole dashboard as context. */
-export async function askOwner(question: string, history: readonly AskTurn[]): Promise<AskResult> {
+/** `days` is the visitor period on screen, so that the answer reads the same tables as the owner. */
+export async function askOwner(question: string, history: readonly AskTurn[], days?: number): Promise<AskResult> {
   let token: string;
   try {
     token = await getGoogleIdToken();
@@ -599,7 +660,7 @@ export async function askOwner(question: string, history: readonly AskTurn[]): P
     const res = await fetch(`${BASE}/v1/owner/ask`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, history: history.slice(-ASK_HISTORY) }),
+      body: JSON.stringify({ question, history: history.slice(-ASK_HISTORY), ...(days ? { days } : {}) }),
       signal: controller.signal,
     });
     const body = (await res.json().catch(() => ({}))) as { answer?: unknown; error?: unknown };

@@ -44,12 +44,14 @@ try {
 
   const sql = new DatabaseSync(':memory:');
   sql.exec(readFileSync('workers/design-sync/migrations/0010_hd_events.sql', 'utf8'));
+  /** Every statement the owner code runs, with its bound values (checked against the preview tool's guard at the end). */
+  const sent = [];
   const db = {
     prepare(query) {
       const stmt = sql.prepare(query);
       const bound = (args) => ({
-        first: async () => stmt.get(...args) ?? null,
-        all: async () => ({ results: stmt.all(...args) }),
+        first: async () => { sent.push({ query, args }); return stmt.get(...args) ?? null; },
+        all: async () => { sent.push({ query, args }); return { results: stmt.all(...args) }; },
       });
       return { bind: (...args) => bound(args), ...bound([]) };
     },
@@ -316,6 +318,17 @@ try {
   check(ar.status === 503, 'ask: no Claude key is a clear 503 for the owner');
   ar = await ask(ownerHeaders, { question: 'hi' }, { ask: async () => { throw new Error('Claude is busy right now.'); } });
   check(ar.status === 502 && ar.body.error === 'Claude is busy right now.', 'ask: Claude failure message reaches the owner');
+  // The visitor period on screen goes with the question, so the answer reads the tables the owner sees.
+  const askedWindow = async (days) => {
+    const answer = await ask(ownerHeaders, days === undefined ? { question: 'Who visited?' } : { question: 'Who visited?', days });
+    const found = /"visitors":\{"window":(\{[^}]*\})/.exec(askCalls[askCalls.length - 1].system);
+    return answer.status === 200 && found ? JSON.parse(found[1]) : null;
+  };
+  check(JSON.stringify(await askedWindow(3)) === '{"from":"2026-12-14","to":"2026-12-16","days":3}', 'ask: days 3 gives Claude the three-day visitor tables');
+  check(JSON.stringify(await askedWindow(28)) === '{"from":"2026-11-19","to":"2026-12-16","days":28}', 'ask: days 28 gives the 28-day tables');
+  check((await askedWindow(undefined)).days === 7 && (await askedWindow('28')).days === 7 && (await askedWindow(0)).days === 7 && (await askedWindow(null)).days === 7,
+    'ask: no period, or one that is not a number of days: the usual 7');
+  check((await askedWindow(500)).days === 90 && (await askedWindow(2.9)).days === 2, 'ask: the period is held to 1..90 whole days, as for the page');
   {
     const day = new Date(NOW).toISOString().slice(0, 10);
     const before = askCalls.length;
@@ -355,6 +368,25 @@ try {
     'WITH x AS (SELECT 1) UPDATE t SET a = 1', 'PRAGMA table_info(t)', 'DROP TABLE t', 'CREATE TABLE u (a)', '']) {
     check(preview.readOnly(sql) === false, `writes are refused: ${sql}`);
   }
+  // Ways to hide a write from a check that reads words: a comment in the middle of one, a name in quotes or
+  // brackets, and a quote mark inside a quoted name, which turns the rest of the statement into "text".
+  for (const sql of [
+    'WITH x AS (SELECT 1) DELETE/**/FROM t', 'WITH x AS (SELECT 1) INSERT/* */INTO t VALUES (1)', 'WITH x AS (SELECT 1) REPLACE/**/INTO t VALUES (1)',
+    'WITH x AS (SELECT 1) UPDATE "t" SET a = 1', 'WITH x AS (SELECT 1) UPDATE [t] SET a = 1', 'WITH x AS (SELECT 1) UPDATE `t` SET a = 1', 'WITH x AS (SELECT 1) UPDATE main.t SET a = 1',
+    'WITH x AS (SELECT 1) UPDATE OR IGNORE t SET a = 1', 'WITH x AS (SELECT 1) DELETE\nFROM t', 'WITH x AS (SELECT 1) REPLACE INTO t VALUES (1)', 'WITH x AS (SELECT 1) INSERT\tINTO t VALUES (1)',
+    `SELECT "a'" FROM t; DELETE FROM t -- '`, "SELECT [a'] FROM t; DELETE FROM t WHERE b = ''", "SELECT `a'` FROM t; DROP TABLE t -- '", "SELECT 1 -- '\n; DELETE FROM t -- '",
+    "SELECT 1 /* ' */; DELETE FROM t /* ' */", "SELECT 'never ends", "SELECT 'a' || 'b", 'SELECT 1 -- only a comment', 'select 1 /* only a comment */', 'SELECT "a" FROM t', undefined, null, 5,
+  ]) {
+    check(preview.readOnly(sql) === false, `refused: ${String(sql).replace(/\s+/g, ' ')}`);
+  }
+  for (const sql of ["SELECT replace(b, 'x', 'y') AS updated, a AS created_at FROM t WHERE b <> 'DELETE FROM t' AND b <> '--' AND b <> '/* */' AND b <> '\"[`'",
+    "SELECT 'it''s' AS a, '' AS b, '''' AS c", 'SELECT delete_choice, drop_off, insert_count FROM t']) {
+    check(preview.readOnly(sql) === true, `reads pass: ${sql}`);
+  }
+  // Every statement the worker's owner code sent in this whole run, as the preview tool would send it.
+  const statements = new Map(sent.map(({ query, args }) => [preview.inline(query, args), true]));
+  const refusedReal = [...statements.keys()].filter((text) => !preview.readOnly(text));
+  check(statements.size >= 22 && refusedReal.length === 0, `all ${statements.size} different statements of the owner code pass the guard (refused: ${refusedReal.map((text) => text.slice(0, 90)).join(' | ')})`);
 
   console.log(`owner dashboard: ${checks} checks passed`);
 } finally {

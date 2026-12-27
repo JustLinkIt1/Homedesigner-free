@@ -62,6 +62,10 @@ try {
   check(days[13].date === '2026-12-16' && od.shiftDate('2026-12-31', 1) === '2027-01-01', 'UTC date steps across a year');
   check(od.sumLast(days, 7, (d) => d.android) === 7 + 8 + 9 + 10 + 11 + 12 + 13, 'last 7 days sum');
   check(od.sumLast([], 7, () => 1) === 0, 'empty list sums to 0');
+  const adRows = [{ date: '2026-12-17', cost: 4 }, { date: '2026-12-10', cost: 1 }, { date: '2026-12-16', cost: 3 }, { date: '2026-12-09', cost: 9 }];
+  check(od.newestRows(adRows, 3).map((r) => r.cost).join() === '1,3,4' && od.sumLast(adRows, 3, (r) => r.cost) === 7, 'the newest rows whatever the gap between them (the last three calendar days hold only two)');
+  check(od.newestRows(adRows, 7).length === 4 && od.newestRows([], 7).length === 0 && adRows[0].cost === 4, 'fewer rows than asked for, none at all, and the list itself is left alone');
+  check(od.ratingShown(4.496) === 4.5 && od.ratingShown(4.4949) === 4.49 && od.ratingShown(4.383) === 4.38 && od.ratingShown(5) === 5, 'a rating as the page prints it');
   check(od.total(days[2]) === 3, 'total across platforms');
   check(od.isDashboardAvailable(), 'https server address counts as available');
 
@@ -186,7 +190,12 @@ try {
   item = only(buying({ web: { double_pro: 1 } }));
   check(item.level === 'bad' && item.area === 'Website sales' && item.text.startsWith('1 account that already had Pro paid again'), 'paid twice: a refund is probably due');
   item = only(buying({ web: { link_fail: 2 } }));
-  check(item.level === 'warn' && item.text.startsWith('2 browsers paid on the website'), 'payments that reached no account');
+  check(item.level === 'info' && item.area === 'Website sales' && item.tab === 'usage'
+    && item.text.startsWith('2 browsers on the website failed the check that ties a purchase to the signed-in account') && item.text.includes('No payment was logged'),
+  'the purchase check failed in days without a payment: a note, and it does not say that anybody paid');
+  item = only(buying({ web: { link_fail: 1, paid: 2 } }));
+  check(item.level === 'warn' && item.text.startsWith('1 browser on the website could not have a purchase tied to the signed-in account') && item.text.includes('2 browsers paid in those days'),
+    'the purchase check failed in days with a payment: worth a look');
   item = only(buying({ android: { buy_error: 11, buy_tap: 20 } }));
   check(item.level === 'warn' && item.area === 'Buying' && item.tab === 'usage' && item.text === 'Android: 11 devices hit an error while buying in the last 7 days; 20 devices tapped buy.', 'buying errors on Android');
   check(only(buying({ ios: { buy_error: 1, buy_tap: 8 } })).level === 'info', 'one device: a note');
@@ -202,6 +211,8 @@ try {
   item = only({ data: { play: { days: [{ date: '2026-12-20', ratingAll: 4.5 }, { date: '2026-12-23', ratingAll: 4.383 }, { date: '2026-12-24' }] } } });
   check(item.level === 'warn' && item.tab === 'sales' && item.text === "HomeDesigner's Google Play rating is 4.38; the team's own line is 4.5.", 'rating under the line (newest day that has one)');
   check(look({ data: { play: { days: [{ date: '2026-12-23', ratingAll: 4.5 }] } } }).length === 0, 'exactly 4.5 is fine');
+  check(look({ data: { play: { days: [{ date: '2026-12-23', ratingAll: 4.496 }] } } }).length === 0, 'a rating the page prints as 4.50 is not under the 4.5 line');
+  check(only({ data: { play: { days: [{ date: '2026-12-23', ratingAll: 4.4949 }] } } }).text.includes('rating is 4.49;'), 'one that prints as 4.49 is');
 
   const installs = [30, 31, 32, 33, 34, 30, 30];
   const uninstalls = [47, 48, 48, 48, 48, 48, 48];
@@ -230,14 +241,38 @@ try {
   item = only({ data: { notes: { watch: [{ level: 'warn', text: 'A' }, { level: 'info', text: 'B' }, { level: 'warn', text: 5 }, null] } } });
   check(item.level === 'warn' && item.area === 'Team note' && item.text === 'A' && item.tab === 'today', 'only the team notes marked as warnings, and only readable ones');
 
+  // The notes file is written by hand: a slip in it may cost the notes, never the page.
+  const noted = (notes) => od.notesOf({ notes });
+  check(noted(undefined) === null && noted({ error: 'bad json' }) === null && noted('text') === null && noted([1]) === null && noted(7) === null && od.notesOf(null) === null && od.notesOf(undefined) === null,
+    'no notes, notes that failed on the PC, or something that is not an object: none');
+  check(JSON.stringify(noted({ watch: { level: 'warn', text: 'one note, not in a list' }, publisherTest: 'A publisher', updated: 5 })) === '{"watch":[]}', 'a note outside a list, a test that is only a name, a date that is a number');
+  check(JSON.stringify(noted({
+    updated: ' 2026-11-27 ',
+    watch: [{ level: 'warn', text: ' A ', date: '2026-11-27' }, { level: 'loud', text: 'B', date: 7 }, { text: 5 }, { text: '  ' }, null, 'C', [1]],
+    publisherTest: { name: 'P', portal: 7, status: '', resultsExpected: '2 January', targets: { day1: '35%', minutesMedian: 12, extra: 1 } },
+  })) === '{"watch":[{"level":"warn","text":"A","date":"2026-11-27"},{"level":"info","text":"B"}],"updated":"2026-11-27","publisherTest":{"name":"P","resultsExpected":"2 January","targets":{"minutesMedian":12}}}',
+  'only text and numbers get through, each where it belongs; an unknown level is a plain note');
+  check(JSON.stringify(noted({ publisherTest: { targets: 'high' } })) === '{"watch":[],"publisherTest":{}}' && JSON.stringify(noted({ publisherTest: { targets: { day1: Number.NaN, minutesMedian: null } } }).publisherTest) === '{}',
+    'targets that are not numbers are no targets');
+  check(look({ data: { notes: { watch: { level: 'warn', text: 'one note, not in a list' } } } }).length === 0 && look({ data: { notes: { watch: 7, publisherTest: [1] } } }).length === 0
+    && look({ data: { notes: 'text' } }).length === 0, 'mis-shaped notes raise nothing and break nothing');
+  item = only({ data: { battlecrew: game(640, 48, 2.5), notes: { publisherTest: { targets: { day1: '40%', minutesMedian: 'twelve' } } } } });
+  check(item.level === 'info' && item.text === '7.5% of new players came back the next day (48 of 640).', 'targets that are not numbers: the figure without a verdict');
+
   // ---- Everything at once: worst first, the order inside a level kept, every item points at a real tab ----
   items = look({
-    last7: { refusedEvents: { name: 3 }, ...buying({ web: { double_pro: 1, link_fail: 1 }, android: { buy_error: 11, buy_tap: 20 } }).last7 },
+    last7: { refusedEvents: { name: 3 }, ...buying({ web: { double_pro: 1, link_fail: 1, paid: 1 }, android: { buy_error: 11, buy_tap: 20 } }).last7 },
     data: { ...vit({ anr28: 0.0071, crash28: 0.006 }, { anr28: 0, crash28: 0 }), ...searchDays([1, 2, 3]), battlecrew: game(640, 48, 2.5), notes: { ...targets, watch: [{ level: 'warn', text: 'A' }] } },
   });
   check(items.map((x) => x.level).join() === 'bad,bad,warn,warn,warn,warn,warn,warn,info,good', `worst first (${items.map((x) => x.level).join()})`);
   check(items.map((x) => x.area).join() === 'App health,Website sales,Website sales,Buying,Search,Battle Crew,Battle Crew,Team note,Tracking,App health', 'the order of the rules is kept inside a level');
   check(items.every((x) => tabs.has(x.tab) && x.text.length > 0 && x.area.length > 0), 'every item names its area and opens a real tab');
+
+  // The owner's own visit is not web-app use: the app's event tracking does not start on this page, so reading the
+  // numbers adds no first open, no time on screen and no visitor row to them.
+  const boot = readFileSync('src/main.tsx', 'utf8');
+  check(/\n\s*if \(!ownerRequested\) initEvents\(\);/.test(boot) && (boot.match(/initEvents\(\)/g) ?? []).length === 1 && boot.indexOf('const ownerRequested') < boot.indexOf('initEvents()'),
+    'the event tracking starts on every page but the owner page');
 
   console.log(`owner page: ${checks} checks passed`);
 } finally {

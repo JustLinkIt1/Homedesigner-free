@@ -95,6 +95,11 @@ if (results.length !== sections.length) {
   process.exit(1);
 }
 
+// The per-day rows carry a UTC day number (the dashboard needs it): show the date.
+results = results.map((rows, i) => (sections[i].key === 'site_days'
+  ? rows.map(({ day, ...rest }) => ({ date: new Date(Number(day) * 86_400_000).toISOString().slice(0, 10), ...rest }))
+  : rows));
+
 if (args.includes('--json')) {
   console.log(JSON.stringify({ days, since_day: since, excluded: exclude, sections: sections.map((section, i) => ({ key: section.key, title: section.title, rows: results[i] })) }, null, 2));
 } else {

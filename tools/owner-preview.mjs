@@ -59,12 +59,26 @@ export function inline(sql, args = []) {
   return out.trim().replace(/;+\s*$/, '');
 }
 
-/** True for one SELECT (or WITH ... SELECT) and nothing that writes. Quoted text is not looked at. */
+/**
+ * True for one SELECT (or WITH ... SELECT) and nothing that could write.
+ *
+ * Text in single quotes is not looked at. Anything else that could hide a word
+ * from this check is refused outright: a comment, a name in double quotes,
+ * backticks or square brackets (a quote mark inside one would also fool the
+ * line that takes the quoted text out), and quoted text that never ends. What
+ * is left is plain SQL in which every word can be read, and none of them may
+ * be a word that changes the database. The worker's own statements use none of
+ * these (tests/owner-dashboard.mjs runs every one of them through here).
+ */
 export function readOnly(sql) {
+  if (typeof sql !== 'string') return false;
   const bare = sql.replace(/'(?:[^']|'')*'/g, "''");
+  if (/["`[\]]|--|\/\*/.test(bare)) return false;
+  if (bare.replace(/''/g, '').includes("'")) return false;
   return /^\s*(SELECT|WITH)\b/i.test(bare)
     && !bare.includes(';')
-    && !/\b(INSERT\s+(OR\s+\w+\s+)?INTO|REPLACE\s+INTO|UPDATE\s+(OR\s+\w+\s+)?\w+\s+SET|DELETE\s+FROM|DROP\s|ALTER\s|CREATE\s|PRAGMA\s|ATTACH\s|DETACH\s|VACUUM\b|REINDEX\b)/i.test(bare);
+    && !/\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|VACUUM|REINDEX)\b/i.test(bare)
+    && !/\bREPLACE\s+INTO\b/i.test(bare);
 }
 
 function option(name) {

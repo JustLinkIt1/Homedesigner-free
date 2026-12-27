@@ -346,12 +346,14 @@ export function SourceNote({ name, source }: { name: string; source: unknown }) 
 export interface Column<T> { label: string; cell: (row: T) => ReactNode }
 
 /** A table whose first column is text and whose other columns are numbers. */
-export function DataTable<T>({ columns, rows, rowKey, empty = 'Nothing in this period.', compact }: {
+export function DataTable<T>({ columns, rows, rowKey, empty = 'Nothing in this period.', compact, words }: {
   columns: Array<Column<T>>; rows: readonly T[]; rowKey: (row: T, index: number) => string; empty?: string; compact?: boolean;
+  /** The first column is words, not a date: it may wrap on a narrow screen. */
+  words?: boolean;
 }) {
   if (rows.length === 0) return <p className="od-note">{empty}</p>;
   return (
-    <table className={compact ? 'od-table od-compact' : 'od-table'}>
+    <table className={`od-table${compact ? ' od-compact' : ''}${words ? ' od-words' : ''}`}>
       <thead><tr>{columns.map((c) => <th key={c.label}>{c.label}</th>)}</tr></thead>
       <tbody>
         {rows.map((row, i) => (

@@ -39,3 +39,7 @@ tests/.length-entry-vite.log
 tests/.shots-photo-scale-vite.log
 tests/.shots-import-check-vite.log
 tests/.shots-import-check/
+
+# The owner dashboard's notes file names the publisher and holds internal notes:
+# only tools/owner-notes.example.json belongs in this public repository.
+tools/owner-notes.json

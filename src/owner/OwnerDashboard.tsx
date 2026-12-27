@@ -14,8 +14,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuthStore } from '../store/authStore';
 import {
-  PLATFORMS, PLATFORM_LABEL, TABS, askOwner, attentionItems, billingErrorText, formatMoney, isDashboardAvailable, isDemo, loadDashboard, pct, salesByDay, salesTotals,
-  shiftDate, snapshotAge, sourceData, sumLast, total,
+  PLATFORMS, PLATFORM_LABEL, TABS, askOwner, attentionItems, billingErrorText, formatMoney, isDashboardAvailable, isDemo, loadDashboard, newestRows, notesOf, pct,
+  salesByDay, salesTotals, shiftDate, snapshotAge, sourceData, sumLast, total,
 } from './ownerData';
 import type { AskTurn, AttentionItem, BuyingCounts, Dashboard, FunnelCounts, LoadResult, Platform, Snapshot, TabId } from './ownerData';
 import { Chip, SourceNote, StackedBars, Tile, n, shortDate, when } from './OwnerCharts';
@@ -67,17 +67,17 @@ function Attention({ items, onTab }: { items: AttentionItem[]; onTab: (tab: TabI
       {(open.length > 0 || showRest) && <ul className="od-attn">{open.map(row)}{showRest && rest.map(row)}</ul>}
       <p className="od-note">
         Checked on every load: Google's lines for freezes and crashes, the team's own lines for the store rating and search clicks,
-        the publisher's targets for Battle Crew, errors while buying, website payments that did not reach an account, uninstalls
-        against installs, and whether the PC's upload is on time.
+        the publisher's targets for Battle Crew, errors while buying, website payments made twice or not tied to an account,
+        uninstalls against installs, and whether the PC's upload is on time.
       </p>
     </section>
   );
 }
 
 function TeamNotes({ snapshot }: { snapshot: Snapshot | null }) {
-  const notes = sourceData(snapshot?.notes);
+  const notes = notesOf(snapshot);
   // Notes marked "warn" are already in the list above.
-  const lines = (notes?.watch ?? []).filter((note) => note && typeof note.text === 'string' && note.level !== 'warn');
+  const lines = (notes?.watch ?? []).filter((note) => note.level !== 'warn');
   if (!notes || lines.length === 0) return null;
   return (
     <section className="od-card">
@@ -110,7 +110,7 @@ function UploadLine({ dashboard }: { dashboard: Dashboard }) {
   );
 }
 
-function Today({ dashboard, items, onTab }: { dashboard: Dashboard; items: AttentionItem[]; onTab: (tab: TabId) => void }) {
+function Today({ dashboard, items, onTab, talk }: { dashboard: Dashboard; items: AttentionItem[]; onTab: (tab: TabId) => void; talk: AskTalk }) {
   const t = dashboard.telemetry;
   const snap = dashboard.snapshot?.data ?? null;
   const today = t.dailyActive[t.dailyActive.length - 1];
@@ -119,7 +119,7 @@ function Today({ dashboard, items, onTab }: { dashboard: Dashboard; items: Atten
   const adsWeek = sumLast(t.dailyFirstOpens, 7, (d) => d.googleAds ?? 0);
   const salesWeek = salesTotals(salesByDay(snap), shiftDate(t.window.to, -6));
   const visitors = dashboard.visitors && !('error' in dashboard.visitors) ? dashboard.visitors : null;
-  const siteToday = visitors?.days[visitors.days.length - 1] ?? null;
+  const siteToday = visitors?.days?.[visitors.days.length - 1] ?? null;
   const search = sourceData(snap?.search);
   const game = sourceData(sourceData(snap?.battlecrew)?.game);
 
@@ -141,7 +141,7 @@ function Today({ dashboard, items, onTab }: { dashboard: Dashboard; items: Atten
       </div>
       <Attention items={items} onTab={onTab} />
       <TeamNotes snapshot={snap} />
-      <AskBox />
+      <AskBox talk={talk} />
       <UploadLine dashboard={dashboard} />
     </>
   );
@@ -156,7 +156,7 @@ const FUNNEL_STEPS: Array<[keyof FunnelCounts, string]> = [
 const BUYING_STEPS: Array<[keyof BuyingCounts, string]> = [
   ['pro_screen', 'Saw the Pro screen'], ['buy_tap', 'Tapped buy'], ['buy_error', 'Buying failed with an error'],
   ['checkout', 'Opened the checkout'], ['paid', 'Paid'], ['link_ok', 'Payment tied to an account'],
-  ['link_fail', 'Payment could not be tied to an account'], ['double_pro', 'Paid although the account had Pro'],
+  ['link_fail', 'The check that ties a payment to the account failed'], ['double_pro', 'Paid although the account had Pro'],
 ];
 /** Steps only the website's checkout reports; the store apps keep purchases out of their own events on purpose. */
 const WEB_ONLY = new Set<string>(['checkout', 'paid', 'link_ok', 'link_fail', 'double_pro']);
@@ -167,7 +167,7 @@ function NewUserFunnel({ t }: { t: Dashboard['telemetry'] }) {
   return (
     <section className="od-card">
       <header className="od-card-head"><h2>New users of the last 7 days: how far they got</h2></header>
-      <table className="od-table">
+      <table className="od-table od-words">
         <thead><tr><th>Step</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}</tr></thead>
         <tbody>
           {FUNNEL_STEPS.map(([key, label]) => (
@@ -202,7 +202,7 @@ function Buying({ t }: { t: Dashboard['telemetry'] }) {
     <>
       <section className="od-card">
         <header className="od-card-head"><h2>Buying, last 7 days, every device</h2></header>
-        <table className="od-table">
+        <table className="od-table od-words">
           <thead><tr><th>Step</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}</tr></thead>
           <tbody>
             {BUYING_STEPS.map(([key, label]) => (
@@ -215,7 +215,9 @@ function Buying({ t }: { t: Dashboard['telemetry'] }) {
         </table>
         <p className="od-note">
           Devices, new and old, that did each thing in the last 7 days. On the website people pay first and sign in after: the last
-          three rows show whether the payment then reached an account.
+          three rows show whether the payment then reached an account. The check in the middle one is tried at every start, and
+          it also fails when the network or the payment service does not answer, or for a browser that opened the card form
+          without paying: by itself it does not say that somebody paid.
         </p>
       </section>
       <div className="od-cols">
@@ -376,15 +378,17 @@ function SalesAndAds({ dashboard }: { dashboard: Dashboard }) {
   const salesWeek = salesTotals(salesByDay(snap), shiftDate(t.window.to, -6));
   const ads = sourceData(snap?.ads);
   const adsDays = ads?.days ?? [];
-  const spendWeek = sumLast(adsDays, 7, (d) => d.cost);
-  const installsWeek = sumLast(adsDays, 7, (d) => d.conversions);
+  // The upload only has days on which the ads ran: the newest seven of them, also across a pause.
+  const adsWeek = newestRows(adsDays, 7);
+  const spendWeek = adsWeek.reduce((sum, d) => sum + d.cost, 0);
+  const installsWeek = adsWeek.reduce((sum, d) => sum + d.conversions, 0);
   return (
     <>
       <div className="od-tiles">
         <Tile label="Sales, last 7 days" value={snap ? n(salesWeek.count) : '–'}
           sub={snap ? formatMoney(salesWeek.money) : 'Waiting for the first upload from the PC'} />
         <Tile label="Google Ads, newest 7 days with spend" value={ads ? formatMoney({ [ads.currency]: spendWeek }) : '–'}
-          sub={ads ? `${Math.round(installsWeek)} installs${installsWeek >= 1 ? ` · ${formatMoney({ [ads.currency]: spendWeek / installsWeek })} each` : ''}${adsDays.length ? ` · newest day ${shortDate(adsDays[adsDays.length - 1].date)}` : ''}` : 'Not in the upload yet'} />
+          sub={ads ? `${Math.round(installsWeek)} installs${installsWeek >= 1 ? ` · ${formatMoney({ [ads.currency]: spendWeek / installsWeek })} each` : ''}${adsWeek.length ? ` · ${shortDate(adsWeek[0].date)} to ${shortDate(adsWeek[adsWeek.length - 1].date)}` : ''}` : 'Not in the upload yet'} />
       </div>
       <Sales snapshot={snap} />
       <HomeDesignerPlay snapshot={snap} />
@@ -402,8 +406,21 @@ const SUGGESTIONS = [
   'How is Battle Crew doing against the publisher\'s targets?',
 ];
 
-/** Questions go to Claude on the server with every number on this page as context. */
-export function AskBox({ ask = askOwner }: { ask?: typeof askOwner }) {
+/** The conversation with Claude: what was asked and answered so far, and the question being typed. */
+export interface AskTalk {
+  turns: AskTurn[]; draft: string; busy: boolean; error: string | null;
+  setDraft: (text: string) => void;
+  send: (text: string) => Promise<void>;
+  restart: () => void;
+}
+
+/**
+ * The Ask box's conversation, kept by the page and not by the box. The box is
+ * only drawn while the Today tab is open, and a look at another tab must cost
+ * neither the conversation nor an answer that is still on its way (it takes up
+ * to a minute and is paid for). `days` is the visitor period on screen.
+ */
+export function useAskTalk(days?: number, ask: typeof askOwner = askOwner): AskTalk {
   const [turns, setTurns] = useState<AskTurn[]>([]);
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState(false);
@@ -417,7 +434,7 @@ export function AskBox({ ask = askOwner }: { ask?: typeof askOwner }) {
     setDraft('');
     const history = turns;
     setTurns([...history, { role: 'user', text: question }]);
-    const result = await ask(question, history);
+    const result = await ask(question, history, days);
     if (result.kind === 'ok') {
       setTurns([...history, { role: 'user', text: question }, { role: 'assistant', text: result.answer }]);
     } else {
@@ -427,13 +444,19 @@ export function AskBox({ ask = askOwner }: { ask?: typeof askOwner }) {
     }
     setBusy(false);
   };
+  const restart = () => { setTurns([]); setError(null); };
+  return { turns, draft, busy, error, setDraft, send, restart };
+}
 
+/** Questions go to Claude on the server with every number on this page as context. */
+export function AskBox({ talk }: { talk: AskTalk }) {
+  const { turns, draft, busy, error, setDraft, send, restart } = talk;
   return (
     <section className="od-card od-ask">
       <header className="od-card-head">
         <h2>Ask Claude about these numbers</h2>
         {turns.length > 0 && !busy && (
-          <button type="button" className="od-link" onClick={() => { setTurns([]); setError(null); }}>New conversation</button>
+          <button type="button" className="od-link" onClick={restart}>New conversation</button>
         )}
       </header>
       <p className="od-note od-ask-intro">
@@ -487,9 +510,15 @@ export default function OwnerDashboard() {
   const signOut = useAuthStore((s) => s.signOut);
   const [result, setResult] = useState<LoadResult | null>(null);
   const [loading, setLoading] = useState(false);
-  /** Days of website visitors to show; the worker takes it as ?days=N. */
+  /** Days of website visitors on screen; the worker takes it as ?days=N. It changes once that period has loaded. */
   const [period, setPeriod] = useState(7);
+  /** Why the last refresh changed nothing, while the numbers from before stay on screen. */
+  const [stale, setStale] = useState<string | null>(null);
   const newest = useRef(0);
+  /** What is on screen: whether it is a set of numbers, for which period, and for which account it was loaded. */
+  const shown = useRef<{ ok: boolean; period: number; who: string | null }>({ ok: false, period: 7, who: null });
+  /** The period asked for last, also when it did not load: "Try again" asks for that one. */
+  const asked = useRef(7);
 
   useEffect(() => {
     document.title = 'Owner dashboard · HomeDesigner';
@@ -498,26 +527,53 @@ export default function OwnerDashboard() {
 
   const refresh = useCallback(async (days: number) => {
     const mine = ++newest.current;
+    asked.current = days;
     setLoading(true);
     try {
       const next = await loadDashboard(days);
-      if (mine === newest.current) setResult(next); // a slower, older answer never replaces a newer one
+      if (mine !== newest.current) return; // a slower, older answer never replaces a newer one
+      if (next.kind === 'ok') {
+        shown.current = { ...shown.current, ok: true, period: days };
+        setResult(next);
+        setPeriod(days);
+        setStale(null);
+      } else if (next.kind === 'signed-out' || !shown.current.ok) {
+        shown.current = { ...shown.current, ok: false };
+        setResult(next);
+        setStale(null);
+      } else {
+        // Numbers are on screen already. One failed refresh (the server answers "not found" for any fault on its
+        // side) must not replace seven tabs with an empty page: they stay, with a line that says so.
+        setStale(next.kind === 'error' ? next.message : 'The server did not send the numbers.');
+      }
     } finally {
       if (mine === newest.current) setLoading(false);
     }
   }, []);
 
+  const who = account?.email ?? null;
   useEffect(() => {
-    if (demo || (ready && account)) void refresh(period);
-    else if (ready && !account) setResult({ kind: 'signed-out' });
-  }, [demo, ready, account, refresh, period]);
+    if (demo || (ready && who)) {
+      if (shown.current.who !== who) {
+        // Another account than the one the numbers on screen were loaded for: they go before anything is asked.
+        shown.current = { ok: false, period: shown.current.period, who };
+        setResult(null);
+        setStale(null);
+      }
+      void refresh(shown.current.period);
+    } else if (ready && !who) {
+      shown.current = { ok: false, period: shown.current.period, who: null };
+      setResult({ kind: 'signed-out' });
+      setStale(null);
+    }
+  }, [demo, ready, who, refresh]);
 
   let body: JSX.Element;
   if (!demo && !isDashboardAvailable()) {
     body = <p className="od-empty">This build has no server address.</p>;
   } else if ((!demo && !ready) || (loading && !result)) {
     body = <p className="od-empty">Loading…</p>;
-  } else if (!demo && (!account || result?.kind === 'signed-out')) {
+  } else if (!demo && (!who || result?.kind === 'signed-out')) {
     body = (
       <div className="od-empty">
         <p>Sign in with the owner's Google account.</p>
@@ -529,6 +585,8 @@ export default function OwnerDashboard() {
       <div className="od-empty">
         <p>Nothing to show for {account?.email ?? 'this account'}.</p>
         <button type="button" className="od-btn od-btn-quiet" onClick={() => void signOut()}>Use another account</button>
+        {/* The server gives this same answer when something failed on its side, so the owner needs a way to ask again. */}
+        <button type="button" className="od-link" onClick={() => void refresh(asked.current)} disabled={loading}>Try again</button>
       </div>
     );
   } else if (result?.kind === 'error') {
@@ -539,7 +597,17 @@ export default function OwnerDashboard() {
       </div>
     );
   } else if (result?.kind === 'ok') {
-    body = <OwnerDashboardContent dashboard={result.dashboard} period={period} onPeriod={setPeriod} loading={loading} />;
+    body = (
+      <>
+        {stale && (
+          <p className="od-warn od-banner" role="status">
+            Could not refresh just now. {stale} The numbers below are from {when(result.dashboard.generatedAt)}.{' '}
+            <button type="button" className="od-link" onClick={() => void refresh(asked.current)} disabled={loading}>Try again</button>
+          </p>
+        )}
+        <OwnerDashboardContent dashboard={result.dashboard} period={period} onPeriod={(days) => void refresh(days)} loading={loading} />
+      </>
+    );
   } else {
     body = <p className="od-empty">Loading…</p>;
   }
@@ -575,6 +643,7 @@ export function OwnerDashboardContent({ dashboard, period = 7, onPeriod, loading
   const main = useRef<HTMLElement>(null);
   const strip = useRef<HTMLDivElement>(null);
   const items = useMemo(() => attentionItems(dashboard, Date.now()), [dashboard]);
+  const talk = useAskTalk(period);
   const snap = dashboard.snapshot?.data ?? null;
   const toLookAt = (id: TabId) => (id === 'today' ? 0 : items.filter((item) => item.tab === id && (item.level === 'bad' || item.level === 'warn')).length);
 
@@ -611,7 +680,7 @@ export function OwnerDashboardContent({ dashboard, period = 7, onPeriod, loading
         </div>
       </nav>
       <main className="od-main" id="od-panel" role="tabpanel" aria-labelledby={`od-tab-${tab}`} ref={main}>
-        {tab === 'today' && <Today dashboard={dashboard} items={items} onTab={select} />}
+        {tab === 'today' && <Today dashboard={dashboard} items={items} onTab={select} talk={talk} />}
         {tab === 'visitors' && <VisitorsPanel dashboard={dashboard} period={period} onPeriod={onPeriod ?? (() => undefined)} loading={loading} />}
         {tab === 'usage' && <Usage dashboard={dashboard} />}
         {tab === 'sales' && <SalesAndAds dashboard={dashboard} />}
