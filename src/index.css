@@ -3409,7 +3409,7 @@ button.brand:hover .brand-name {
   gap: 8px;
   margin: 0 0 10px;
   padding: 12px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--accent);
   border-radius: 12px;
   text-align: left;
   font-size: 14px;
@@ -3426,8 +3426,9 @@ button.brand:hover .brand-name {
   min-height: 44px;
   cursor: pointer;
 }
-.pro-wait input {
+.pro-wait input[type='checkbox'] {
   flex: none;
+  border-color: var(--accent);
   width: 22px;
   height: 22px;
   margin: 0;

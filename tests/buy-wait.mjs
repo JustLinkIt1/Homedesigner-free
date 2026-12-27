@@ -20,11 +20,15 @@ writeFileSync(entry, `
 export { useProStore } from '${root}/src/store/proStore.ts';
 export { useToasts, useConfirm } from '${root}/src/lib/ui.ts';
 export { flush } from '${root}/src/lib/events.ts';
+export { useAuthStore } from '${root}/src/store/authStore.ts';
 export { readWish, WISH_MAX_AGE_MS } from '${root}/src/lib/buyWait.ts';
 `);
 writeFileSync(fakePlay, `
 export * from '${root}/src/lib/playBilling.ts';
+import { isCompletedProPurchase } from '${root}/src/lib/playBilling.ts';
 export const PlayBilling = (globalThis as any).__fakePlayBilling;
+// The real one calls the real plugin of its own module.
+export const ownedProPurchases = async () => (await PlayBilling.getPurchases()).purchases.filter(isCompletedProPurchase);
 `);
 writeFileSync(fakeCore, `
 import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';
@@ -47,12 +51,12 @@ const until = async (test, ms = 9_000) => { for (let i = 0; i < ms / 25 && !test
 const playError = (operation, code) => Object.assign(new Error(`${operation} failed (Play ${code} text)`), { code: String(code) });
 const cancel = () => Object.assign(new Error('Purchase cancelled.'), { code: 'USER_CANCELED' });
 const bought = { products: ['pro_lifetime'], purchaseToken: 'token-1', purchaseState: 1, acknowledged: false, purchaseTime: 1 };
-const play = { up: true, sheets: [], answer: async () => ({ purchase: bought }) };
+const play = { up: true, sheets: [], owned: [], only: null, answer: async () => ({ purchase: bought }) };
 globalThis.__fakePlayBilling = {
   connect: async () => ({ ready: true }),
   reconnect: async () => ({ ready: true }),
   getProduct: async ({ productId }) => {
-    if (!play.up) throw playError('Product query', 12);
+    if (!play.up || (play.only && !productId.includes(play.only))) throw playError('Product query', 12);
     return { product: { identifier: productId, title: 'Pro', description: 'Pro', priceString: '$9.99', priceAmountMicros: 9_990_000, currencyCode: 'USD', offerToken: 'tok' } };
   },
   purchase: async ({ productId }) => {
@@ -60,7 +64,7 @@ globalThis.__fakePlayBilling = {
     play.sheets.push(productId);
     return play.answer();
   },
-  getPurchases: async () => ({ purchases: [] }),
+  getPurchases: async () => { if (!play.up) throw playError('Owned purchase query', 12); return { purchases: play.owned }; },
   resetPurchaseFlow: async () => {},
 };
 
@@ -93,7 +97,7 @@ await build({
   } }],
   define: { 'import.meta.env': '{"BASE_URL":"/","DEV":false,"PROD":true,"VITE_CLOUD_SYNC_URL":"https://sync.example.test"}', __APP_VERSION__: '"0.0.0-test"' },
 });
-const { useProStore, useToasts, useConfirm, flush, readWish, WISH_MAX_AGE_MS } = await import(pathToFileURL(out));
+const { useProStore, useAuthStore, useToasts, useConfirm, flush, readWish, WISH_MAX_AGE_MS } = await import(pathToFileURL(out));
 console.warn = () => {};
 const S = () => useProStore.getState();
 const net = (on) => Object.defineProperty(globalThis, 'navigator', { value: { onLine: on, language: 'en' }, configurable: true });
@@ -109,7 +113,7 @@ async function failedTap({ offline = true } = {}) {
   S().closeUpsell();
   useProStore.setState({ isPro: true }); useProStore.setState({ isPro: false, busy: false }); // ends any wait
   turned += 3_600_000;
-  saved.clear(); play.sheets = []; play.answer = async () => ({ purchase: bought });
+  saved.clear(); play.sheets = []; play.owned = []; play.only = null; play.answer = async () => ({ purchase: bought });
   useToasts.setState({ toasts: [] }); useConfirm.setState({ req: null });
   play.up = false; net(!offline);
   S().openUpsell('projects', 'projects:new');
@@ -199,6 +203,56 @@ back(); play.up = false; await wait(2_200);
 check('online but Play still down: it goes on waiting', S().buyWait !== null && play.sheets.length === 0);
 useProStore.setState({ isPro: true });
 check('Pro from anywhere else ends the wait', S().buyWait === null && readWish() === null);
+
+// ---- What the review found: a second window, a second payment, the wrong plan ----
+await failedTap({ offline: false });
+S().setBuyWaitAuto(true);
+play.answer = async () => { net(false); throw playError('Purchase', 12); };
+back();
+await until(() => play.sheets.length === 1 && !S().busy); back(); await wait(2_500);
+check('the line drops while Google\'s window is open: it is not opened a second time', play.sheets.length === 1 && S().buyWait === null && readWish() === null, JSON.stringify(play.sheets));
+
+await failedTap();
+play.owned = [bought]; back();
+check('Pro already owned (the start was offline): Pro is unlocked, no window', await until(() => S().isPro) && play.sheets.length === 0 && S().buyWait === null);
+
+await failedTap();
+play.owned = [{ ...bought, purchaseState: 2 }]; back();
+check('a payment still waits for approval: no second one, the wait is over', await until(() => S().buyWait === null) && play.sheets.length === 0 && readWish() === null && !S().isPro);
+
+await failedTap();
+useAuthStore.setState({ busy: true }); back(); await wait(2_300);
+check('a sign-in is running: no window', play.sheets.length === 0 && S().buyWait !== null);
+useAuthStore.setState({ busy: false }); online();
+check('and it opens after the sign-in', await until(() => play.sheets.length === 1));
+
+await failedTap();
+S().setBuyWaitPlan('monthly'); back();
+check('another plan chosen while waiting: that one is opened', await until(() => play.sheets.length === 1) && play.sheets[0].includes('monthly'), play.sheets.join());
+
+await failedTap();
+let launches = 0;
+play.answer = async () => { launches++; throw playError('Purchase launch', 2); };
+back();
+check('lookups work but the window will not open: the app gives up after two goes', await until(() => S().buyWait?.back === true, 40_000) && S().buyWait.auto === false && launches === 6, `${launches} launches`);
+await wait(6_000);
+check('and stays quiet then', launches === 6);
+
+await nextStart(true);
+S().offerWaitingBuy(); S().openUpsell('projects', 'projects:new'); online();
+check('next start, Pro screen opened by the buyer first: no window by itself', await until(() => S().buyWait?.back === true) && play.sheets.length === 0 && !useConfirm.getState().req);
+S().closeUpsell();
+check('and closing it ends the wait', S().buyWait === null);
+
+await failedTap({ offline: false });
+S().setBuyWaitAuto(true);
+await S().purchase('lifetime');
+check('the buyer taps again with Play still down: the tick stays', S().buyWait?.auto === true && readWish() === 'lifetime');
+
+await failedTap({ offline: false });
+await wait(10); play.up = true; play.only = 'lifetime'; online();
+await until(() => S().buyWait?.back === true); play.only = null;
+check('asking for one plan does not stop the others from loading', await until(() => S().plans.length === 3), String(S().plans.length));
 
 rmSync(dir, { recursive: true, force: true });
 console.log(failures ? `\nBUY WAIT: ${failures} failing, ${passes} passing` : `\nBUY WAIT: all ${passes} green`);

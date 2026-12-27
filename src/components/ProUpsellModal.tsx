@@ -142,6 +142,9 @@ const TIME_UP_COPY = {
 /** A project name short enough for a button label (the confirm shows it whole). */
 const shortName = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
 
+/** The note sits above the plans: on a short phone the buyer, at the button, would miss it. */
+const scrollToNote = (note: HTMLElement | null): void => note?.scrollIntoView?.({ block: 'nearest' });
+
 export default function ProUpsellModal() {
   const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
   const account = useAuthStore((s) => s.account);
@@ -153,6 +156,8 @@ export default function ProUpsellModal() {
   const upsellReplace = useProStore((s) => s.upsellReplace);
   const buyWait = useProStore((s) => s.buyWait);
   const setBuyWaitAuto = useProStore((s) => s.setBuyWaitAuto);
+  const setBuyWaitPlan = useProStore((s) => s.setBuyWaitPlan);
+  const setPendingPlan = useProStore((s) => s.setPendingPlan);
   // True while the replace confirm is up. The confirm sits on top of this sheet,
   // and Escape reaches both dialogs: it must answer the confirm only, so that
   // "Cancel" always lands back on the wall.
@@ -277,6 +282,16 @@ export default function ProUpsellModal() {
       ? current
       : defaultPlanID(shownPlans, pendingPlanID));
   }, [shownPlans, showContinue, pendingPlanID]);
+  // Android: a finished-later offer names its plan, so the screen shows that one.
+  useEffect(() => {
+    if (native && pendingPlanID && shownPlans.some((plan) => plan.id === pendingPlanID)) setSelectedPlanID(pendingPlanID);
+  }, [native, shownPlans, pendingPlanID]);
+  const choosePlan = (planID: 'monthly' | 'yearly' | 'lifetime'): void => {
+    setSelectedPlanID(planID);
+    if (!native) return;
+    setPendingPlan(null);
+    setBuyWaitPlan(planID);
+  };
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
   // "Best value" has to be true at the prices the store actually returns.
   // Lifetime wins once it costs no more than two years of Yearly — at the
@@ -424,8 +439,8 @@ export default function ProUpsellModal() {
           </p>
         )}
         <div className="pro-actions">
-          {buyWait && !actionBusy && (
-            <div className="pro-wait" role="status">
+          {buyWait && (!buyWait.earlier || buyWait.back) && !actionBusy && (
+            <div className="pro-wait" role="status" ref={scrollToNote}>
               <p>{buyWait.back
                 ? t('Google Play is back. You can finish your purchase now.')
                 : t('Google Play can’t be reached right now. You were not charged.')}</p>
@@ -446,7 +461,7 @@ export default function ProUpsellModal() {
                 <button
                   key={plan.id}
                   className={`pro-plan${plan.id === bestValueID ? ' recommended' : ''}${selectedPlanID === plan.id ? ' selected' : ''}`}
-                  onClick={() => setSelectedPlanID(plan.id)}
+                  onClick={() => choosePlan(plan.id)}
                   disabled={actionBusy}
                   aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
                   aria-pressed={selectedPlanID === plan.id}

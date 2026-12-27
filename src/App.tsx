@@ -536,8 +536,8 @@ export default function App() {
     noteAppOpened();
     // Resolve the Pro entitlement (billing on Android, mock on web).
     void useProStore.getState().refresh().finally(() => {
-      useProStore.getState().offerWaitingBuy();
-      void useAuthStore.getState().restoreSession();
+      // After the sign-in is back: it may bring Pro bought on the web.
+      void useAuthStore.getState().restoreSession().finally(() => useProStore.getState().offerWaitingBuy());
     });
     // Mount-once by design: the handler reads live state via refs/getState.
     // eslint-disable-next-line react-hooks/exhaustive-deps

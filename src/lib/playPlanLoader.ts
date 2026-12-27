@@ -143,7 +143,7 @@ export class PlayPlanLoader<Id extends string> {
   /** Is Play there again? Asks it about this plan even when its details are still
    * fresh (or waits for the lookup that is running). Never rejects. */
   async ask(id: Id): Promise<StoreAnswer> {
-    if (this.running.has(id)) await Promise.all(this.work); else await this.start([id]);
+    if (this.running.has(id)) await Promise.all(this.work); else await this.start([...new Set([...this.wanted(), id])]);
     const { product, failed } = this.slot(id);
     if (failed !== null) return this.deps.retryable(failed) ? 'no' : 'stop';
     return product ? 'yes' : 'stop';
