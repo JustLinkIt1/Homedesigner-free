@@ -20,9 +20,10 @@ import { useProStore } from '../store/proStore';
 import { trackProCheckout } from './events';
 import { takeNoAccountReason } from './googleAuth';
 import { t } from './i18n';
+import { browserClearsSiteData } from './platform';
 import type { ProFeature, ProPlan, ProPlanID, ProTrigger } from './pro';
 import { proSeen } from './proSeen';
-import { confirmDialog, toast } from './ui';
+import { confirmDialog, toast, useConfirm } from './ui';
 import { canKeepWebPurchase, noteWebPurchase, readWebPurchase } from './webPurchase';
 
 /**
@@ -120,9 +121,11 @@ export function isSignedOutPlanWall(i: Pick<WallPlanInput, 'native' | 'webBillin
  * ("pay first"). Not when the browser cannot keep its purchase id: Pro would be
  * gone with the tab. Not when Pro was on here before: that visitor most likely
  * owns Pro on their account, so they sign in first, as before, and are never
- * sold it a second time. */
-export function canPayFirst(): boolean {
+ * sold it a second time. And for the one-time plan only: a subscription bought
+ * with no account would go on renewing after the browser lost its purchase id. */
+export function canPayFirst(planID?: ProPlanID): boolean {
   if (Capacitor.isNativePlatform()) return false;
+  if (planID !== undefined && planID !== 'lifetime') return false;
   if (proSeen()) return false;
   return canKeepWebPurchase();
 }
@@ -149,10 +152,26 @@ async function offerToKeepPro(): Promise<void> {
   noteWebPurchase({ remindedAt: Date.now() });
   const signIn = await confirmDialog(
     t('Save Pro to your Google account'),
-    t('Pro is active in this browser. Sign in with Google to keep it if the browser data is cleared, and to use it on Android and other browsers.'),
+    t('Pro is active in this browser only. If the browser data is cleared (private windows and Safari do this by themselves), Pro goes with it. Sign in with Google to keep it, and to use it on Android and other browsers.'),
     { confirmLabel: t('Sign in with Google'), cancelLabel: t('Maybe later') },
   );
   if (signIn) await signInToKeepPro();
+}
+
+/** The same, in a line that interrupts nothing. */
+function remindLine(): void {
+  noteWebPurchase({ remindedAt: Date.now() });
+  toast.action(
+    t('Pro is saved in this browser only. Sign in with Google to keep it.'),
+    { label: t('Sign in'), onClick: () => { void signInToKeepPro(); } },
+  );
+}
+
+/** The question when nothing else is being asked; otherwise the line. A dialog
+ * opened over another one would leave the first without an answer. */
+function askOrRemind(): void {
+  if (useConfirm.getState().req) remindLine();
+  else void offerToKeepPro();
 }
 
 const KEEP_REMINDER_MS = 24 * 60 * 60_000;
@@ -160,17 +179,17 @@ const KEEP_REMINDER_MS = 24 * 60 * 60_000;
 /** App start, once the session is known: a browser that has Pro only through
  * its own purchase is told so, with a way to sign in. At once when the buyer
  * was never asked (the payment was found on this visit: the tab was closed on
- * the last step of checkout), otherwise at most once a day. */
+ * the last step of checkout), otherwise at most once a day. Where the browser
+ * deletes a site's data by itself (Safari, iPhone, iPad) a line that fades is
+ * not enough for something the buyer paid for: there the question is asked
+ * again, as after the payment. */
 export function remindToKeepPro(): void {
   if (!proInThisBrowserOnly()) return;
   const note = readWebPurchase();
   if (!note) return;
   if (note.remindedAt !== undefined && Date.now() - note.remindedAt < KEEP_REMINDER_MS) return;
-  noteWebPurchase({ remindedAt: Date.now() });
-  toast.action(
-    t('Pro is saved in this browser only. Sign in with Google to keep it.'),
-    { label: t('Sign in'), onClick: () => { void signInToKeepPro(); } },
-  );
+  if (browserClearsSiteData()) askOrRemind();
+  else remindLine();
 }
 
 /** The signed-out Continue tap. Resolves when checkout (or, on the sign-in
@@ -181,10 +200,15 @@ export async function continueWithPlan(planID: ProPlanID): Promise<void> {
   pro.setPendingPlan(planID);
   pro.setCheckoutHandoff(true);
   try {
-    if (!useAuthStore.getState().account && canPayFirst()) {
+    if (!useAuthStore.getState().account && canPayFirst(planID)) {
       // Pay first: the card form opens now. The store says "thank you" and
-      // closes the sheet; then the one question about keeping Pro.
-      await useProStore.getState().purchase(planID);
+      // closes the sheet; then the one question about keeping Pro. A payment
+      // that is booked only after the checkout has ended gets the same, a
+      // little later.
+      await useProStore.getState().purchase(planID, {
+        payFirst: true,
+        onLatePayment: () => { if (proInThisBrowserOnly()) askOrRemind(); },
+      });
       if (proInThisBrowserOnly()) void offerToKeepPro();
       return;
     }

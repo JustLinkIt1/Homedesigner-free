@@ -33,17 +33,20 @@ try {
   for (const file of ['0003_play_purchases.sql', '0017_apple_purchases.sql', '0019_web_purchase_links.sql']) {
     sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
   }
-  const db = {
+  // Like D1: a statement for a table that is not there fails when it runs.
+  const dbOver = (database) => ({
     prepare(query) {
-      const stmt = sql.prepare(query);
+      let stmt = null;
+      const get = () => (stmt ??= database.prepare(query));
       const bound = (args) => ({
-        first: async () => stmt.get(...args) ?? null,
-        all: async () => ({ results: stmt.all(...args) }),
-        run: async () => ({ meta: { changes: stmt.run(...args).changes } }),
+        first: async () => get().get(...args) ?? null,
+        all: async () => ({ results: get().all(...args) }),
+        run: async () => ({ meta: { changes: get().run(...args).changes } }),
       });
       return { ...bound([]), bind: (...args) => bound(args) };
     },
-  };
+  });
+  const db = dbOver(sql);
   const env = { COMMUNITY: db, REVENUECAT_PROJECT_ID: 'test', REVENUECAT_SECRET_KEY: 'test-only' };
 
   // RevenueCat, faked: which customers own Pro, which have been refunded, and
@@ -51,6 +54,7 @@ try {
   const PRO = 'entlf6de9c6c3d';
   const owns = new Set();
   let down = false;
+  const downFor = new Set();
   const asked = [];
   globalThis.fetch = async (url, init) => {
     const address = String(url);
@@ -59,7 +63,7 @@ try {
     assert.equal(init?.headers?.Authorization, 'Bearer test-only', 'the secret key authorises the read');
     const customer = decodeURIComponent(match[1]);
     asked.push(customer);
-    if (down) return new Response('unavailable', { status: 503 });
+    if (down || downFor.has(customer)) return new Response('unavailable', { status: 503 });
     if (customer.endsWith(':unknown')) return new Response(null, { status: 404 });
     return Response.json({ object: 'list', items: owns.has(customer) ? [{ object: 'customer.active_entitlement', entitlement_id: PRO, expires_at: null }] : [] });
   };
@@ -83,6 +87,13 @@ try {
   check((await link('alice', 'not json')).status === 400, 'a body that is not JSON is refused');
   check((await link('alice', '[]')).status === 400 && (await link('alice', 'null')).status === 400, 'a body without the id is refused');
   check((await link('alice', { customerId: id(1) }, { 'Content-Length': '5000' })).status === 413, 'an oversized body is refused');
+  const huge = JSON.stringify({ customerId: id(1), pad: 'x'.repeat(5000) });
+  const noHeader = new Request('https://test.local/v1/web/link', { method: 'POST', body: huge });
+  check(noHeader.headers.get('Content-Length') === null && (await linkWebPurchaseRequest(noHeader, env, 'alice')).status === 413,
+    'an oversized body with no length header is refused as well: the body itself is measured');
+  check((await link('alice', JSON.stringify({ customerId: id(1), pad: 'x'.repeat(5000) }), { 'Content-Length': '20' })).status === 413,
+    'and one whose header lies about its length');
+  check((await linkWebPurchaseRequest(new Request('https://test.local/v1/web/link', { method: 'POST' }), env, 'alice')).status === 400, 'no body at all is refused');
   check(asked.length === 0 && rows().length === 0, 'none of these reached RevenueCat or the table');
 
   // ---- An id that never paid gives nothing and is not stored -------------------
@@ -158,6 +169,17 @@ try {
   r = await pro('dave');
   check(r.isPro === true && r.source === 'google_play', 'and Google Play stays the first source named');
 
+  // ---- "Already had Pro" cannot be read: nothing is stored as a guess --------------
+  owns.add(id(5)); owns.add('google:gina');
+  downFor.add('google:gina');
+  r = await answer(await link('gina', { customerId: id(5) }));
+  check(r.status === 502 && !rows().some((row) => row.web_customer_id === id(5)),
+    'the purchase is paid but the account cannot be asked about: 502, and no row with a guessed flag');
+  downFor.clear();
+  r = await answer(await link('gina', { customerId: id(5) }));
+  check(r.linked === true && r.hadPro === true && rows().find((row) => row.web_customer_id === id(5)).had_pro === 1,
+    'the next start stores it with the true answer: this account had Pro');
+
   // ---- An account with many claimed ids: bounded reads -----------------------------
   for (let n = 10; n < 17; n++) {
     sql.prepare('INSERT INTO web_purchase_links (web_customer_id, account_subject, linked_at, last_verified_at) VALUES (?, ?, ?, ?)').run(id(n), 'erin', n, n);
@@ -171,6 +193,33 @@ try {
   // ---- Customers RevenueCat never saw -----------------------------------------------
   asked.length = 0;
   check((await pro('frank:unknown')).isPro === false && asked.join() === 'google:frank:unknown', 'a new account: one read, not Pro, no error');
+
+  // ---- A database without the table (worker deployed before the migration, or a
+  //      restore to an earlier time): every Pro check must still answer -------------
+  const older = new DatabaseSync(':memory:');
+  for (const file of ['0003_play_purchases.sql', '0017_apple_purchases.sql']) {
+    older.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+  }
+  const oldEnv = { ...env, COMMUNITY: dbOver(older) };
+  const proOld = async (subject) => {
+    const response = await entitlement(new Request('https://test.local/v1/entitlement'), oldEnv, subject);
+    return { status: response.status, ...(await response.json()) };
+  };
+  r = await proOld('henry');
+  check(r.status === 200 && r.isPro === false, 'no table yet: an account without Pro gets a plain "no", not an error');
+  check(await isProSubject(oldEnv, 'henry') === false, 'and so do the AI features');
+  owns.add('google:henry');
+  r = await proOld('henry');
+  check(r.status === 200 && r.isPro === true && r.source === 'web_billing', 'and an account with Pro still gets its yes');
+  down = true;
+  check((await proOld('ida')).status === 502, 'a RevenueCat outage is still an outage there');
+  down = false;
+  let brokenAsked = false;
+  const broken = { ...env, COMMUNITY: { prepare: (query) => (/web_purchase_links/.test(query)
+    ? { bind: () => ({ all: async () => { brokenAsked = true; throw new Error('D1_ERROR: database is locked'); } }) }
+    : db.prepare(query)) } };
+  check((await (await entitlement(new Request('https://test.local/v1/entitlement'), broken, 'ida')).status) === 502 && brokenAsked,
+    'and any other database error is not read as "no purchases"');
 
   // ---- Deleting the account keeps the claim, as the delete-account page promises ----
   const deleteAt = indexSource.indexOf("request.method === 'DELETE' && url.pathname === '/v1/account'");
@@ -191,7 +240,9 @@ try {
   check(!/console\.(log|warn|error)/.test(handler), 'the purchase id is never logged');
   check(!/actions\/transfer|method: 'POST'/.test(indexSource.slice(indexSource.indexOf('async function revenueCatFetch'), indexSource.indexOf('async function proEntitlementIds'))),
     'the worker still only reads RevenueCat: nothing is moved or written there');
-  check(/CREATE TABLE IF NOT EXISTS web_purchase_links/.test(readFileSync('workers/design-sync/migrations/0019_web_purchase_links.sql', 'utf8')), 'migration 0019 creates the table');
+  const migration = readFileSync('workers/design-sync/migrations/0019_web_purchase_links.sql', 'utf8');
+  check(/CREATE TABLE IF NOT EXISTS web_purchase_links/.test(migration), 'migration 0019 creates the table');
+  check(/LEAVE this table/.test(migration) && !/drop the table/i.test(migration) && !/DROP TABLE/i.test(migration), 'and its way back keeps the table');
 
   console.log(`web-link: ${checks} checks passed`);
 } finally {

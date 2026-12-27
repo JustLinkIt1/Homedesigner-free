@@ -6,8 +6,10 @@
 //     `google:<sub>` id, or the browser's own `web:<32 hex>` purchase id, can buy;
 //   * pay first (27 Dec 2026): Continue opens checkout at once with no account,
 //     Pro is on in that browser, and signing in afterwards ties the purchase to
-//     the account. A payment is never lost to a closed tab or an SDK error, and
-//     never taken twice for the same browser;
+//     the account. A payment is never lost to a closed tab, an SDK error or a
+//     late booking, and never taken twice for the same browser. Only the
+//     signed-out wall's Continue sells without an account, and only the
+//     one-time plan;
 //   * sign-in first, as before, where Pro was on in the browser already:
 //     Continue -> Google sign-in -> checkout for the chosen plan, with the plan
 //     kept when sign-in fails, and no checkout for an account that owns Pro;
@@ -18,7 +20,7 @@
 //
 //   node tests/web-wall.mjs
 import assert from 'node:assert/strict';
-import { writeFileSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { writeFileSync, mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -31,7 +33,8 @@ const entry = join(root, '.web-wall-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
-export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans, subscriberHasPro, loadWebPurchasePro } from '${rootImport}/src/lib/pro.ts';
+export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans, subscriberHasPro, loadWebPurchasePro, LATE_PAYMENT_CHECKS_MS } from '${rootImport}/src/lib/pro.ts';
+export { browserClearsSiteData } from '${rootImport}/src/lib/platform.ts';
 export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, canPayFirst, proInThisBrowserOnly, remindToKeepPro } from '${rootImport}/src/lib/webCheckout.ts';
 export { WEB_PURCHASE_KEY, readWebPurchase, ensureWebPurchaseId, isWebPurchaseId, canKeepWebPurchase } from '${rootImport}/src/lib/webPurchase.ts';
 export { PRO_SEEN_KEY } from '${rootImport}/src/lib/proSeen.ts';
@@ -54,6 +57,8 @@ export class Purchases {
   async setAttributes() {}
   async getCustomerInfo() { return { entitlements: { active: rc.owned ? { Pro: {} } : {} } }; }
   async getOfferings() {
+    // Something else happens while the offer loads (a sign-in lands, say).
+    if (rc.onOfferings) { const run = rc.onOfferings; rc.onOfferings = null; await run(this); }
     return { current: { monthly: pkg('m', '€4.99'), annual: pkg('a', '€29.99'), lifetime: pkg('l', '€69.99') }, all: {} };
   }
   async purchase({ rcPackage, skipSuccessPage, customerEmail }) {
@@ -192,10 +197,37 @@ try {
 const {
   useProStore, useAuthStore, setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue,
   loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, finishStrandedGooglePopup, flush, trackEvent, PRO_CHECKOUT_STAGES,
-  subscriberHasPro, loadWebPurchasePro, canPayFirst, proInThisBrowserOnly, remindToKeepPro,
+  subscriberHasPro, loadWebPurchasePro, canPayFirst, proInThisBrowserOnly, remindToKeepPro, LATE_PAYMENT_CHECKS_MS, browserClearsSiteData,
   WEB_PURCHASE_KEY, readWebPurchase, ensureWebPurchaseId, isWebPurchaseId, canKeepWebPurchase, PRO_SEEN_KEY, useConfirm, useToasts, SUPPORT_EMAIL,
 } = mod;
 const WEB_ID = /^web:[0-9a-f]{32}$/;
+// No look-out for a late payment unless a case below sets its own short times:
+// the real ones (5 to 90 seconds) would fire into later cases.
+LATE_PAYMENT_CHECKS_MS.length = 0;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Pretend to be another browser (platform.ts reads navigator). */
+const realNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
+const browser = (userAgent, maxTouchPoints = 0) => Object.defineProperty(globalThis, 'navigator', { value: { userAgent, maxTouchPoints }, configurable: true, writable: true });
+const ownBrowser = () => { if (realNavigator) Object.defineProperty(globalThis, 'navigator', realNavigator); else delete globalThis.navigator; };
+const UA = {
+  safariMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15',
+  chromeMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  chromeWin: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36',
+  edgeWin: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36 Edg/131.0.0.0',
+  firefoxWin: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0',
+  firefoxMac: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10.15; rv:133.0) Gecko/20100101 Firefox/133.0',
+  operaWin: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36 OPR/115.0.0.0',
+  safariPhone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1',
+  chromePhone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1',
+  firefoxPad: 'Mozilla/5.0 (iPad; CPU OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) FxiOS/133.0 Mobile/15E148 Safari/605.1.15',
+  // A page opened inside another iPhone app: no "Safari" in its name at all.
+  inAppPhone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [FBAN/FBIOS;FBAV/450.0.0.38.108]',
+  inAppPad: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+  chromeAndroid: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36',
+  samsung: 'Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/25.0 Chrome/121.0.0.0 Mobile Safari/537.36',
+  firefoxAndroid: 'Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0',
+  oldAndroid: 'Mozilla/5.0 (Linux; U; Android 4.0.3; en-us) AppleWebKit/534.30 (KHTML, like Gecko) Version/4.0 Mobile Safari/534.30',
+};
 /** A browser that has never bought here and never had Pro: no purchase id, no "Pro was here" note. */
 const freshBrowser = () => {
   const rc = globalThis.__rc;
@@ -309,9 +341,17 @@ const until = async (fn) => {
   const realSet = globalThis.localStorage.setItem;
   globalThis.localStorage.setItem = () => { throw new Error('storage blocked'); };
   check('no storage: this browser cannot keep a purchase', canKeepWebPurchase() === false && canPayFirst() === false && ensureWebPurchaseId() === null);
-  const e1 = await rejects(() => provider.purchase('yearly'));
+  const e1 = await rejects(() => provider.purchase('yearly', { payFirst: true }));
   check('purchase signed out without storage is refused', /Sign in with Google/.test(e1 ?? ''), String(e1));
   globalThis.localStorage.setItem = realSet;
+  // With storage, but not from the signed-out wall's pay-first tap: refused
+  // before anything is made, asked or opened. Every other buy button is a
+  // signed-in one, and may be on screen for an account whose session is not
+  // confirmed yet.
+  const e0 = await rejects(() => provider.purchase('lifetime'));
+  const e0b = await rejects(() => provider.purchase('lifetime', { payFirst: false }));
+  check('a buy tap with no account and no pay-first flag is refused, and makes no purchase id',
+    /Sign in with Google/.test(e0 ?? '') && /Sign in with Google/.test(e0b ?? '') && readWebPurchase() === null, String(e0));
   const e2 = await rejects(() => provider.identify('homedesignerapp-web-pricing', null, null));
   check('identify refuses the anonymous catalogue id', /Sign in with Google/.test(e2 ?? ''), String(e2));
   check('the SDK was never configured nor asked to buy so far', rc.configs.length === 0 && rc.purchases.length === 0 && rc.asked.length === 0);
@@ -319,7 +359,7 @@ const until = async (fn) => {
   // Signed out with storage: the browser buys with its own id, made and saved first.
   check('a fresh browser has no purchase id until a checkout starts', readWebPurchase() === null && canPayFirst() === true);
   check('signed out, it has no Pro and nothing is asked', await provider.isEntitled() === false && rc.asked.length === 0);
-  check('signed-out purchase: paid', await provider.purchase('yearly') === true);
+  check('signed-out purchase: paid', await provider.purchase('yearly', { payFirst: true }) === true);
   const own = readWebPurchase()?.id;
   check('the id is web:<32 hex>, random, and saved in the browser', WEB_ID.test(own ?? '') && isWebPurchaseId(own) && ensureWebPurchaseId() === own, String(own).slice(0, 4));
   check('the checkout was opened for that id and for nothing else',
@@ -343,7 +383,7 @@ const until = async (fn) => {
   store.set(WEB_PURCHASE_KEY, JSON.stringify({ id: 'google:sub-1', at: 1, paidAt: 1 }));
   const forged = new WebRevenueCatProvider();
   check('it gives no Pro and RevenueCat is never asked about it', await forged.isEntitled() === false && rc.asked.length === 0);
-  await forged.purchase('yearly');
+  await forged.purchase('yearly', { payFirst: true });
   check('a purchase then uses a fresh id, never the forged one', rc.purchases.length === 1 && WEB_ID.test(rc.purchases[0].user) && rc.configs.every((c) => WEB_ID.test(c))
     && readWebPurchase().id === rc.purchases[0].user);
   store.set(WEB_PURCHASE_KEY, JSON.stringify({ id: rc.purchases[0].user, at: 'x', paidAt: 'soon', linked: 'yes', remindedAt: null }));
@@ -362,6 +402,49 @@ const until = async (fn) => {
     JSON.stringify(rc.purchases));
   rc.owned = false;
   check('after sign-out the account\'s Pro is gone from this browser', await signedIn.disconnect() === false && await signedIn.isEntitled() === false);
+
+  // Signed in, and the browser holds a purchase id that owns Pro already (a
+  // payment this page never saw finish): no second checkout.
+  freshBrowser();
+  rc.configs.length = 0; rc.purchases.length = 0; rc.owned = false;
+  const earlier = ensureWebPurchaseId();
+  rc.webOwned.add(earlier);
+  const both = new WebRevenueCatProvider();
+  check('signed in with a paid purchase id in the browser: Pro is on', await both.identify('google:sub-2', null, null) === true);
+  check('and a buy tap finds that purchase instead of opening a checkout', await both.purchase('lifetime') === true && rc.purchases.length === 0);
+  // The same while RevenueCat cannot be asked about that id: never a blind sale.
+  const blind = new WebRevenueCatProvider();
+  rc.down = true;
+  await rejects(() => blind.identify('google:sub-2', null, null));
+  const e4 = await rejects(() => blind.purchase('lifetime'));
+  check('signed in, the id cannot be asked about: no checkout, and the buyer is told nothing was charged',
+    /Could not check whether this browser already has Pro/.test(e4 ?? '') && /Nothing new was charged/.test(e4 ?? '') && rc.purchases.length === 0, String(e4));
+  rc.down = false;
+
+  // Sign-in, sign-out and checkout share one SDK customer. If it is switched
+  // while the offer loads, the card form would charge the wrong one.
+  freshBrowser();
+  rc.configs.length = 0; rc.purchases.length = 0; rc.owned = false;
+  const racing = new WebRevenueCatProvider();
+  rc.onOfferings = () => racing.identify('google:sub-3', null, null);
+  const e5 = await rejects(() => racing.purchase('lifetime', { payFirst: true }));
+  check('a sign-in that lands while the guest checkout is opening stops it: nobody is charged', /sign-in changed/.test(e5 ?? '') && rc.purchases.length === 0, String(e5));
+  freshBrowser();
+  const switched = new WebRevenueCatProvider();
+  rc.onOfferings = (sdk) => sdk.changeUser('google:someone-else');
+  const e6 = await rejects(() => switched.purchase('lifetime', { payFirst: true }));
+  check('so does any switch of the SDK\'s customer', /sign-in changed/.test(e6 ?? '') && rc.purchases.length === 0, String(e6));
+  freshBrowser();
+  const leaving = new WebRevenueCatProvider();
+  await leaving.identify('google:sub-4', null, null);
+  rc.onOfferings = () => leaving.disconnect();
+  const e7 = await rejects(() => leaving.purchase('lifetime'));
+  check('and a sign-out while the account\'s checkout is opening', /sign-in changed/.test(e7 ?? '') && rc.purchases.length === 0, String(e7));
+  const again = new WebRevenueCatProvider();
+  await again.identify('google:sub-4', null, null);
+  check('with nothing switching, the same account buys as usual', await again.purchase('lifetime') === true && rc.purchases.length === 1 && rc.purchases[0].user === 'google:sub-4');
+  rc.owned = false;
+
   rc.configs.length = 0; rc.purchases.length = 0;
   freshBrowser();
   await drain();
@@ -731,7 +814,8 @@ const until = async (fn) => {
   let q = dialog();
   check('one question follows: save Pro to the Google account, or maybe later',
     !!q && q.title === 'Save Pro to your Google account' && q.confirmLabel === 'Sign in with Google' && q.cancelLabel === 'Maybe later' && !q.danger && !q.altLabel && !q.notice);
-  check('it says what signing in is for, and promises nothing else', /this browser/.test(q.message) && /Android/.test(q.message) && !/free|trial|iPhone|all your devices/i.test(q.message));
+  check('it says what signing in is for, and promises nothing else', /this browser only/.test(q.message) && /Android/.test(q.message) && !/free|trial|iPhone|all your devices/i.test(q.message));
+  check('and it says plainly how this Pro can be lost', /browser data is cleared/.test(q.message) && /Safari/.test(q.message) && /Pro goes with it/.test(q.message));
   useConfirm.getState().answer(false);
   await tick();
   check('"Maybe later": no sign-in, Pro stays, nothing more is sent', signIns === 0 && pro().isPro && stagesOf(await drain()) === '' && rc.links.length === 0);
@@ -770,7 +854,7 @@ const until = async (fn) => {
   // -- Checkout closed without paying.
   visitor();
   rc.next = 'cancel';
-  await continueWithPlan('yearly');
+  await continueWithPlan('lifetime');
   const kept = readWebPurchase()?.id;
   check('checkout closed without paying: not Pro, the sheet stays, no question, the button is free',
     !pro().isPro && pro().upsellOpen && dialog() === null && !pro().busy && !pro().checkoutHandoff && toasts().length === 0);
@@ -778,10 +862,12 @@ const until = async (fn) => {
   check('funnel: checkout_open, cancel', stagesOf(await drain()) === 'checkout_open,cancel');
   check('the id is kept, unpaid', WEB_ID.test(kept ?? '') && !readWebPurchase().paidAt && !proInThisBrowserOnly());
   rc.next = 'fail';
-  await continueWithPlan('yearly');
+  await continueWithPlan('lifetime');
   check('checkout failed to open: an error is shown, nothing is noted as paid', !pro().isPro && toasts().length === 1 && !readWebPurchase().paidAt && readWebPurchase().id === kept);
+  check('the error says what happens if the card was charged, not the SDK\'s own words',
+    /If your card was charged, Pro switches on here within a minute/.test(toasts()[0]) && !/Checkout could not be opened/.test(toasts()[0]), toasts()[0]);
   rc.next = 'pay';
-  await continueWithPlan('yearly');
+  await continueWithPlan('lifetime');
   check('the next tap buys with the SAME id', rc.purchases.length === 3 && rc.purchases.every((x) => x.user === kept) && readWebPurchase().id === kept && pro().isPro);
   await later();
 
@@ -802,6 +888,108 @@ const until = async (fn) => {
   await pro().purchase('lifetime');
   check('signed in, card charged, SDK error: the payment is found on the account', pro().isPro && rc.purchases.length === 1 && rc.purchases[0].user === 'google:sub-p'
     && readWebPurchase() === null && stagesOf(await drain()) === 'checkout_open,paid');
+
+  // -- The payment is booked only after the checkout has ended. RevenueCat's
+  //    checkout stops waiting after about ten seconds; the buyer is then on
+  //    its error page, and leaves it with Back (a cancel) or "Try again".
+  for (const [how, label] of [['cancel', 'Back was pressed'], ['fail', 'the SDK reported an error']]) {
+    visitor();
+    LATE_PAYMENT_CHECKS_MS.splice(0, Infinity, 40, 220);
+    rc.next = how;
+    await continueWithPlan('lifetime');
+    const late = readWebPurchase().id;
+    check(`payment booked late (${label}): nothing is claimed at first`, !pro().isPro && pro().upsellOpen && dialog() === null && !readWebPurchase().paidAt && !pro().busy);
+    if (how === 'fail') check('  the buyer reads that Pro switches on if the card was charged', toasts().length === 1 && /within a minute/.test(toasts()[0]), JSON.stringify(toasts()));
+    else check('  a closed sheet says nothing', toasts().length === 0);
+    useToasts.setState({ toasts: [] });
+    await sleep(110);
+    check('  it is looked for again, and not found yet', rc.asked.length === 2 && !pro().isPro, String(rc.asked.length));
+    rc.webOwned.add(late);
+    await until(() => pro().isPro);
+    await tick();
+    check('  then it is found: Pro is on without a reload, thanked once, the sheet is closed',
+      readWebPurchase().paidAt > 0 && toasts().join() === 'Pro unlocked — thank you!' && rc.purchases.length === 1 && pro().upsellFeature === null, JSON.stringify(toasts()));
+    check('  and the question about keeping Pro follows', dialog()?.title === 'Save Pro to your Google account');
+    check(`  funnel: checkout_open, ${how === 'cancel' ? 'cancel, ' : ''}paid`, stagesOf(await drain()) === (how === 'cancel' ? 'checkout_open,cancel,paid' : 'checkout_open,paid'));
+    await later();
+    const askedThen = rc.asked.length;
+    await sleep(260);
+    check('  nothing is asked after that', rc.asked.length === askedThen && toasts().length === 0 && dialog() === null);
+  }
+  // Another question is open when the payment is found: it is not replaced.
+  visitor();
+  LATE_PAYMENT_CHECKS_MS.splice(0, Infinity, 40);
+  rc.next = 'cancel';
+  await continueWithPlan('lifetime');
+  rc.webOwned.add(readWebPurchase().id);
+  useConfirm.setState({ req: { title: 'Delete this floor?', message: '', confirmLabel: 'Delete', danger: true, resolve: () => {} } });
+  await until(() => pro().isPro);
+  await tick();
+  check('a late payment found while another question is open: that question stays, and a line with Sign in says the rest',
+    dialog()?.title === 'Delete this floor?' && toasts().some((m) => /saved in this browser only/.test(m)) && toasts().includes('Pro unlocked — thank you!'), JSON.stringify(toasts()));
+  useConfirm.setState({ req: null });
+  await drain();
+  // The buyer signed in before the payment was booked.
+  visitor();
+  LATE_PAYMENT_CHECKS_MS.splice(0, Infinity, 90, 300);
+  rc.next = 'cancel';
+  await continueWithPlan('lifetime');
+  const lateId = readWebPurchase().id;
+  await goodSignIn();
+  check('guest pays, signs in before the payment is booked: nothing yet', !pro().isPro && rc.links.length === 1 && !readWebPurchase().linked);
+  rc.webOwned.add(lateId);
+  await until(() => pro().isPro && readWebPurchase().linked === true);
+  check('  then Pro comes on and the account gets the purchase at once', rc.links.length === 2 && rc.links[1].id === lateId && dialog() === null && toasts().includes('Pro unlocked — thank you!'));
+  check('  funnel: checkout_open, cancel, paid, link_ok', stagesOf(await drain()) === 'checkout_open,cancel,paid,link_ok');
+  await pro().unlinkAccount(); useAuthStore.setState({ account: null });
+  // A signed-in buyer.
+  visitor();
+  await goodSignIn(); await drain(); useToasts.setState({ toasts: [] });
+  LATE_PAYMENT_CHECKS_MS.splice(0, Infinity, 40, 220);
+  rc.next = 'fail';
+  await pro().purchase('lifetime');
+  check('signed in, payment booked late: the error first', !pro().isPro && toasts().length === 1 && /within a minute/.test(toasts()[0]) && rc.purchases[0].user === 'google:sub-p');
+  useToasts.setState({ toasts: [] });
+  rc.owned = true;
+  await until(() => pro().isPro);
+  await tick();
+  check('  then it is found on the account: Pro on, thanked, and no question about the browser', toasts().join() === 'Pro unlocked — thank you!' && dialog() === null && readWebPurchase() === null);
+  check('  funnel: checkout_open, paid', stagesOf(await drain()) === 'checkout_open,paid');
+  // They signed out before it was booked: the account's Pro is not shown here.
+  visitor();
+  await goodSignIn(); await drain(); useToasts.setState({ toasts: [] });
+  LATE_PAYMENT_CHECKS_MS.splice(0, Infinity, 40);
+  rc.next = 'fail';
+  await pro().purchase('lifetime');
+  await pro().unlinkAccount(); useAuthStore.setState({ account: null });
+  rc.owned = true;
+  await sleep(150);
+  check('signed out before the late payment was booked: the signed-out browser is not given the account\'s Pro',
+    !pro().isPro && stagesOf(await drain()) === 'checkout_open');
+  rc.owned = false;
+  LATE_PAYMENT_CHECKS_MS.length = 0;
+  useToasts.setState({ toasts: [] });
+
+  // -- The signed-in buy button with no confirmed session behind it: an account
+  //    is on screen from the last visit, the provider has not been told who it
+  //    is (the first moments of a page load, or a session check that failed).
+  visitor();
+  useAuthStore.setState({ account: acct, purchasesLinked: false });
+  await pro().purchase('lifetime');
+  check('remembered account, session not confirmed: the buy button sells nothing and makes no purchase id',
+    rc.purchases.length === 0 && rc.configs.length === 0 && rc.asked.length === 0 && readWebPurchase() === null && !pro().isPro && !pro().busy
+    && toasts().length === 1 && /Sign in with Google/.test(toasts()[0]), JSON.stringify(toasts()));
+  check('  and no checkout is counted', stagesOf(await drain()) === '');
+  useAuthStore.setState({ account: null });
+
+  // -- Only the one-time plan is sold without an account.
+  visitor();
+  check('pay first is for the one-time plan only', canPayFirst() && canPayFirst('lifetime') && !canPayFirst('yearly') && !canPayFirst('monthly'));
+  await continueWithPlan('yearly');
+  check('a subscription signs in first, as before, and is bought by the account',
+    signIns === 1 && rc.purchases.length === 1 && rc.purchases[0].user === 'google:sub-p' && rc.purchases[0].pkg === 'a' && readWebPurchase() === null && pro().isPro);
+  check('  funnel: signin_click, signin_ok, checkout_open, paid', stagesOf(await drain()) === 'signin_click,signin_ok,checkout_open,paid');
+  await pro().unlinkAccount(); useAuthStore.setState({ account: null });
 
   // -- The tab was closed on the last step: this page never saw the payment.
   visitor();
@@ -828,7 +1016,7 @@ const until = async (fn) => {
   check('RevenueCat unreachable: Pro is not known, so it is not shown', pro().isPro === false);
   await continueWithPlan('lifetime');
   check('a tap on Continue then opens NO checkout: this browser is never charged twice',
-    rc.purchases.length === 0 && !pro().isPro && toasts().some((m) => /Could not check your earlier payment/.test(m)) && dialog() === null, JSON.stringify(toasts()));
+    rc.purchases.length === 0 && !pro().isPro && toasts().some((m) => /Could not check whether this browser already has Pro/.test(m) && /Nothing new was charged/.test(m)) && dialog() === null, JSON.stringify(toasts()));
   rc.down = false;
   await continueWithPlan('lifetime');
   check('once RevenueCat answers, the tap finds the purchase instead of selling again', rc.purchases.length === 0 && pro().isPro);
@@ -848,7 +1036,7 @@ const until = async (fn) => {
   await goodSignIn();
   q = dialog();
   check('the account already had Pro: the buyer is told at once, with where to write for the refund',
-    !!q && q.title === 'This Google account already had Pro' && q.notice === true && q.message.includes(SUPPORT_EMAIL) && /48 hours/.test(q.message) && /refund/.test(q.message) && !q.message.includes('{email}'));
+    !!q && q.title === 'This Google account already had Pro' && q.notice === true && q.message.includes(SUPPORT_EMAIL) && /refund the extra payment/.test(q.message) && !/48 hours/.test(q.message) && !q.message.includes('{email}'));
   check('funnel: link_ok, double_pro', stagesOf(await drain()) === 'link_ok,double_pro');
   useConfirm.getState().answer(true);
   page(acct); rc.link = 'hadPro'; rc.owned = true;
@@ -929,6 +1117,71 @@ const until = async (fn) => {
   remindToKeepPro();
   check('a visitor who never bought gets none', toasts().length === 0);
 
+  // -- Safari, and every browser on iPhone and iPad, delete a site's data by
+  //    themselves. There the reminder is the question itself, not a line.
+  const clears = (ua, touch) => { browser(ua, touch); const yes = browserClearsSiteData(); ownBrowser(); return yes; };
+  check('Safari on the Mac, and any browser on iPhone or iPad, count as clearing site data',
+    clears(UA.safariMac) && clears(UA.safariPhone) && clears(UA.chromePhone) && clears(UA.firefoxPad) && clears(UA.safariMac, 5)
+    && clears(UA.inAppPhone) && clears(UA.inAppPad, 5) && !clears(UA.inAppPad, 0));
+  check('Chrome, Edge, Firefox, Opera and the Android browsers do not',
+    !clears(UA.chromeMac) && !clears(UA.chromeWin) && !clears(UA.edgeWin) && !clears(UA.firefoxWin) && !clears(UA.firefoxMac) && !clears(UA.operaWin)
+    && !clears(UA.chromeAndroid) && !clears(UA.samsung) && !clears(UA.firefoxAndroid) && !clears(UA.oldAndroid) && !clears(UA.chromeWin, 10) && !browserClearsSiteData());
+  visitor();
+  await continueWithPlan('lifetime');
+  await later();
+  browser(UA.safariPhone);
+  remindToKeepPro();
+  check('Safari, right after the question: nothing more', dialog() === null && toasts().length === 0);
+  age(day + 60_000);
+  remindToKeepPro();
+  q = dialog();
+  check('Safari, a day later: the question is asked again, not a line that fades',
+    q?.title === 'Save Pro to your Google account' && q.confirmLabel === 'Sign in with Google' && q.cancelLabel === 'Maybe later' && toasts().length === 0
+    && Date.now() - readWebPurchase().remindedAt < 60_000);
+  useConfirm.getState().answer(false);
+  await tick();
+  remindToKeepPro();
+  check('  once a day at most, and "Maybe later" is still a full answer', dialog() === null && toasts().length === 0 && pro().isPro && signIns === 0);
+  age(day + 60_000);
+  useConfirm.setState({ req: { title: 'Another question', message: '', confirmLabel: 'OK', danger: false, resolve: () => {} } });
+  remindToKeepPro();
+  check('  never over another open question: then it is the line', dialog()?.title === 'Another question' && toasts().length === 1 && /saved in this browser only/.test(toasts()[0]));
+  useConfirm.setState({ req: null }); useToasts.setState({ toasts: [] });
+  age(day + 60_000);
+  remindToKeepPro();
+  await drain();
+  useConfirm.getState().answer(true);
+  await until(() => useAuthStore.getState().purchasesLinked);
+  check('  its sign-in button signs in and saves the purchase', signIns === 1 && readWebPurchase().linked === true && stagesOf(await drain()) === 'keep_click,link_ok');
+  ownBrowser();
+  await pro().unlinkAccount(); useAuthStore.setState({ account: null });
+  useToasts.setState({ toasts: [] });
+
+  // -- Signing out while RevenueCat cannot be reached: "could not ask" is not "no".
+  visitor();
+  const held = new WebRevenueCatProvider();
+  setProProvider(held);
+  await continueWithPlan('lifetime');
+  await later();
+  await goodSignIn(); await drain(); useToasts.setState({ toasts: [] });
+  // The last yes is older than the provider trusts without asking again.
+  held.ownSeen = { id: readWebPurchase().id, at: Date.now() - 10 * 60_000 };
+  rc.down = true;
+  await pro().unlinkAccount(); useAuthStore.setState({ account: null });
+  check('signing out with RevenueCat unreachable: the browser keeps the Pro it was last seen to own', pro().isPro === true && rc.asked.length > 0);
+  rc.down = false;
+  visitor();
+  const never = new WebRevenueCatProvider();
+  setProProvider(never);
+  rc.next = 'cancel';
+  await continueWithPlan('lifetime');
+  await goodSignIn(); await drain();
+  rc.down = true;
+  await pro().unlinkAccount(); useAuthStore.setState({ account: null });
+  check('  an id that was last seen unpaid gives nothing then', pro().isPro === false);
+  rc.down = false;
+  useToasts.setState({ toasts: [] });
+
   // -- The purchase id is a claim ticket.
   const withId = everyUrl.filter((u) => /web(:|%3A)[0-9a-f]{6}/i.test(u));
   check('the id is in no address but RevenueCat\'s customer read', withId.length > 0 && withId.every((u) => WEB_CUSTOMER.test(u)), withId.find((u) => !WEB_CUSTOMER.test(u))?.slice(0, 60));
@@ -938,6 +1191,10 @@ const until = async (fn) => {
   const provider = src('src/lib/pro.ts').slice(src('src/lib/pro.ts').indexOf('export class WebRevenueCatProvider'));
   check('the provider never logs', !/console\./.test(provider.slice(0, provider.indexOf('\nexport ', 10) > 0 ? provider.indexOf('\nexport ', 10) : provider.length)));
   check('RevenueCat\'s closing page is skipped for a signed-out buyer only', provider.includes('...(guest ? { skipSuccessPage: true } : {})'));
+  check('the provider sells without an account only when it is told to', provider.includes("if (guest && !opts.payFirst) throw new Error('Sign in with Google before buying Pro.');"));
+  const askers = readdirSync(join(root, 'src'), { recursive: true }).map((f) => String(f).replaceAll('\\', '/'))
+    .filter((f) => /\.tsx?$/.test(f) && /payFirst:\s*true/.test(src(`src/${f}`)));
+  check('and one place tells it to: the signed-out wall\'s Continue', askers.join() === 'lib/webCheckout.ts', askers.join());
   freshBrowser();
   useAuthStore.setState({ account: null, purchasesLinked: false });
 }
@@ -960,6 +1217,7 @@ const until = async (fn) => {
   check('zero plans keeps the plain sign-in button', wallPlans({ ...input, signedOutPlans: [] }).length === 0);
   check('under the button the sheet says which way this browser buys',
     modal.includes('const payFirst = useMemo(() => signedOutWall && canPayFirst(), [signedOutWall, open]);')
+    && modal.includes("{payFirst && selectedPlan.id === 'lifetime'")
     && modal.includes("? t('Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.')")
     && modal.includes(": t('Sign in with Google to pay by card. Pro then works on web and Android.')"));
   check('and someone who owns Pro already can sign in instead of paying',

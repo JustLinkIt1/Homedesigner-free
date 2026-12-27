@@ -640,7 +640,15 @@ async function webLinkEntitled(env: Env, subject: string): Promise<boolean> {
   const rows = await env.COMMUNITY.prepare(
     `SELECT web_customer_id FROM web_purchase_links
      WHERE account_subject = ? ORDER BY linked_at DESC LIMIT ?`,
-  ).bind(subject, WEB_LINKS_CHECKED).all<{ web_customer_id: string }>();
+  ).bind(subject, WEB_LINKS_CHECKED).all<{ web_customer_id: string }>().catch((error: unknown) => {
+    // The table arrives with migration 0019. Where it is missing (this worker
+    // deployed before the migration ran, or the database restored to a time
+    // before it) no purchase was ever claimed: that is "none", not an outage,
+    // and must not turn every Pro check into an error. Anything else throws.
+    if (/no such table/i.test(String((error as { message?: unknown } | null)?.message ?? error))) return null;
+    throw error;
+  });
+  if (!rows) return false;
   for (const row of rows.results) {
     if (await revenueCatCustomerEntitled(env, row.web_customer_id)) return true;
   }
@@ -659,7 +667,15 @@ async function linkWebPurchaseRequest(
 ): Promise<Response> {
   const length = Number(request.headers.get('Content-Length') ?? 0);
   if (length > 1_000) return json(request, { error: 'Payload too large' }, 413);
-  const body = await request.json().catch(() => ({})) as { customerId?: unknown } | null;
+  // The header can be missing or wrong, so the body itself is read under the
+  // same cap before anything is parsed.
+  let body: { customerId?: unknown } | null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(await boundedBody(request, 1_000))) as { customerId?: unknown } | null;
+  } catch (error) {
+    if (error instanceof RenderError && error.status === 413) return json(request, { error: 'Payload too large' }, 413);
+    body = null;
+  }
   const customerId = body?.customerId;
   if (typeof customerId !== 'string' || !WEB_CUSTOMER_ID.test(customerId)) {
     return json(request, { error: 'Invalid purchase id' }, 400);
@@ -687,8 +703,17 @@ async function linkWebPurchaseRequest(
     return json(request, { linked: true, hadPro: existing.had_pro === 1 });
   }
   // Read before the row exists, so this purchase cannot count as its own
-  // "already had Pro". An outage reads as "no": a missed flag, never a wrong one.
-  const hadPro = await isProSubject(env, subject);
+  // "already had Pro". The flag is written once and never corrected, so an
+  // outage must not be stored as "no" (isProSubject would do that): it answers
+  // 502 and stores nothing, and the browser asks again on its next start.
+  let hadPro: boolean;
+  try {
+    hadPro = await playEntitled(env, subject)
+      || await appleEntitled(env, subject).catch(() => false)
+      || await revenueCatEntitled(env, subject);
+  } catch {
+    return json(request, { error: 'Entitlement lookup failed' }, 502);
+  }
   await env.COMMUNITY.prepare(
     `INSERT INTO web_purchase_links (web_customer_id, account_subject, linked_at, last_verified_at, had_pro)
      VALUES (?, ?, ?, ?, ?) ON CONFLICT(web_customer_id) DO NOTHING`,

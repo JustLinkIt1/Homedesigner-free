@@ -7,10 +7,12 @@
 // RevenueCat says the id owns Pro. This note never decides Pro by itself: it
 // holds the id, RevenueCat holds the purchase.
 //
-// Until the buyer signs in, the id is their only proof of the purchase, so it
-// must never go into an event, a log, an address or an error text. When they
-// sign in, pro.ts sends it to our server once, which remembers the account it
-// belongs to (see linkWebPurchase in cloudSync.ts).
+// Until the buyer signs in, the id is their only proof of the purchase, so our
+// own code never puts it into an event, a log or an error text. It goes to two
+// places only: RevenueCat (pro.ts asks it about the id, and the purchase SDK
+// sends it with its own calls and checkout analytics once a card form opens),
+// and, when the buyer signs in, our server, once, in a request body, which
+// remembers the account it belongs to (see linkWebPurchase in cloudSync.ts).
 import { Capacitor } from '@capacitor/core';
 import { randomUuid } from './randomUuid';
 

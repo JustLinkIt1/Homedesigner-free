@@ -496,7 +496,7 @@ export default function ProUpsellModal() {
               </button>
               {signedOutWall && (
                 <p className="pro-signin-note">
-                  {payFirst
+                  {payFirst && selectedPlan.id === 'lifetime'
                     ? t('Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.')
                     : t('Sign in with Google to pay by card. Pro then works on web and Android.')}
                 </p>

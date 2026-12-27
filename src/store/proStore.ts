@@ -98,7 +98,11 @@ interface ProState {
   /** `resumed` is set only by the app itself, when it reopens a checkout that
    *  failed for lack of a connection: it is the same buy tap, so it is not
    *  counted as a second one. */
-  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean }) => Promise<void>;
+  /** `payFirst` (web only): the signed-out wall sells Pro to this browser with
+   *  no account; no other caller sets it. `onLatePayment` (web only): runs
+   *  after Pro was switched on by a payment that was booked only after the
+   *  checkout had ended. */
+  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean; payFirst?: boolean; onLatePayment?: () => void }) => Promise<void>;
   restore: () => Promise<void>;
   linkAccount: (account: { appUserID: string; email: string | null; displayName: string | null }) => Promise<void>;
   unlinkAccount: () => Promise<void>;
@@ -171,7 +175,7 @@ function tellAccountNews(news: ProAccountNews): void {
   if (news.paidTwice) {
     void useConfirm.getState().ask({
       title: t('This Google account already had Pro'),
-      message: t('It had Pro before this payment. If you paid twice by mistake, write to {email} within 48 hours and we will refund the second payment.').replace('{email}', SUPPORT_EMAIL),
+      message: t('This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.').replace('{email}', SUPPORT_EMAIL),
       confirmLabel: t('OK'),
       danger: false,
       notice: true,
@@ -399,6 +403,17 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
+        payFirst: opts.payFirst,
+        // Web only: the payment was booked after the checkout had already
+        // ended, and the provider found it a little later. The same as a
+        // purchase that came back paid.
+        onLatePayment: () => {
+          if (get().isPro) return;
+          set({ isPro: true, upsellFeature: null, upsellTrigger: null });
+          writeCache(true);
+          toast.success(t('Pro unlocked — thank you!'));
+          opts.onLatePayment?.();
+        },
       });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and

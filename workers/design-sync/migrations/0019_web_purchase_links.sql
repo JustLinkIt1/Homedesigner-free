@@ -5,7 +5,9 @@
 -- stays in RevenueCat and is asked for live on every Pro check.
 -- had_pro = 1: the account already owned Pro when it claimed the purchase
 -- (a likely second payment, for the refund list).
--- Way back: drop the table and deploy the previous worker version.
+-- Way back: deploy the previous worker version and LEAVE this table (the old
+-- worker ignores it, and the new one works with or without it). Dropping it
+-- forgets which account owns which purchase.
 CREATE TABLE IF NOT EXISTS web_purchase_links (
   web_customer_id TEXT PRIMARY KEY,
   account_subject TEXT NOT NULL,

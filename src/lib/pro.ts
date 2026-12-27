@@ -13,6 +13,7 @@ import {
 } from './appStoreBilling';
 import { isIosApp } from './platform';
 import { trackProCheckout } from './events';
+import { t } from './i18n';
 import { ensureWebPurchaseId, isWebPurchaseId, noteWebPurchase, readWebPurchase, webPurchaseId } from './webPurchase';
 import {
   PlayBilling,
@@ -245,6 +246,16 @@ export interface ProPurchaseOpts {
    * outcome is handled; the same for a purchase, a cancel, a pending payment
    * or an error. Carries nothing. The web provider never calls it. */
   onSheet?: () => void;
+  /** Web only: the buyer has no account and buys in this browser, with the
+   * browser's own purchase id ("pay first", webCheckout.ts). Only the
+   * signed-out wall sets it. Without it the web provider sells to a signed-in
+   * account and to nobody else: a page can show a remembered account before
+   * its session is confirmed, and that visitor may own Pro already. */
+  payFirst?: boolean;
+  /** Web only: called at most once, when the payment of this attempt turns up
+   * after the attempt had already ended without one (the checkout stopped
+   * waiting, or was closed, while the payment was still being booked). */
+  onLatePayment?: () => void;
 }
 
 export interface ProProvider {
@@ -1127,8 +1138,9 @@ export function subscriberHasPro(body: any, nowMs?: number): boolean {
 
 /** Ask RevenueCat whether a browser's own purchase id owns Pro, with one plain
  * public GET (the read the purchase SDK makes for its customer). Rejects when
- * the answer could not be read: "unknown" is never "no". The id travels in
- * the address of this one request to RevenueCat and nowhere else. */
+ * the answer could not be read: "unknown" is never "no". The id goes to
+ * RevenueCat only: here in the address of this read, and from the purchase SDK
+ * (its own API calls and checkout analytics) once a card form is opened. */
 export async function loadWebPurchasePro(
   id: string,
   fetchImpl: typeof fetch = (...args) => fetch(...args),
@@ -1154,6 +1166,13 @@ export async function loadWebPurchasePro(
  * payment shows on the very next look. */
 const OWN_PRO_FRESH_MS = 5 * 60_000;
 
+/** When a checkout ends without a payment being seen, the card may still have
+ * been charged: RevenueCat's checkout stops waiting about ten seconds after
+ * the card step, and a payment can be booked later than that. So the payment
+ * is looked for again this long (ms) after the checkout ended. Exported so a
+ * test can shorten it. */
+export const LATE_PAYMENT_CHECKS_MS: number[] = [5_000, 15_000, 40_000, 90_000];
+
 /** Desktop RevenueCat Web Billing provider.
  *
  * Signed in, it uses the same stable `google:<subject>` customer ID as Android
@@ -1174,6 +1193,8 @@ export class WebRevenueCatProvider implements ProProvider {
   private ownSeen: { id: string; at: number } | null = null;
   private news: ProAccountNews | null = null;
   private linkFailTold = false;
+  /** Stops the look-out for a payment that was booked late (see purchase). */
+  private lateWatch: (() => void) | null = null;
 
   private async sdk(appUserID: string | null = this.appUserID) {
     if (!isWebBillingConfigured()) {
@@ -1265,7 +1286,7 @@ export class WebRevenueCatProvider implements ProProvider {
     return loadSignedOutWebPlans();
   }
 
-  async purchase(planID?: ProPlanID): Promise<boolean> {
+  async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
     // Keep older/unconfigured deployments useful until the Web Billing
     // provider and public key are enabled in RevenueCat.
     if (!isWebBillingConfigured()) {
@@ -1273,21 +1294,26 @@ export class WebRevenueCatProvider implements ProProvider {
       return false;
     }
     // Signed in, the account buys. Signed out, this browser buys with its own
-    // purchase id, which is saved BEFORE the card form opens: whatever happens
-    // to this page afterwards, the id that was charged is here on the next visit.
+    // purchase id, and only when the caller says so (the signed-out wall's
+    // "pay first" tap). Any other buy button that gets here with no account is
+    // refused, as it always was: the page may be showing a remembered account
+    // whose session is not confirmed yet, and that visitor may own Pro.
     const guest = !this.appUserID;
-    const kept = guest ? webPurchaseId() : null;
+    if (guest && !opts.payFirst) throw new Error('Sign in with Google before buying Pro.');
+    // The id is saved BEFORE the card form opens: whatever happens to this
+    // page afterwards, the id that was charged is here on the next visit.
+    const kept = webPurchaseId();
     const buyer = this.appUserID ?? kept ?? ensureWebPurchaseId();
     if (!buyer) throw new Error('Sign in with Google before buying Pro.');
     // An id from an earlier visit may own Pro already (a payment this browser
-    // never saw finish). Never open a second checkout for it, and never sell
-    // while that cannot be asked.
+    // never saw finish). Never open a second checkout while it does, signed in
+    // or not, and never sell while that cannot be asked.
     if (kept) {
       let owned: boolean;
       try {
         owned = await this.ownPro();
       } catch {
-        throw new Error('Could not check your earlier payment. Check your connection and try again.');
+        throw new Error(t('Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.'));
       }
       if (owned) return true;
     }
@@ -1301,6 +1327,13 @@ export class WebRevenueCatProvider implements ProProvider {
       ? webPackageForPlan(offerings, planID)
       : webPackageForPlan(offerings, 'lifetime') ?? firstAvailablePackage(offerings);
     if (!pkg) throw new Error('Pro upgrade is not available right now. Please try again later.');
+    // One SDK instance serves sign-in, sign-out and checkout, and each of them
+    // switches its customer. If that happened while the offer was loading, the
+    // card form would charge someone other than the buyer checked above.
+    const sameBuyer = guest ? !this.appUserID : this.appUserID === buyer;
+    if (!sameBuyer || purchases.getAppUserId() !== buyer) {
+      throw new Error('Your sign-in changed while the checkout was opening. Please try again.');
+    }
     // The checkout sheet mounts inside purchases.purchase(). Funnel events
     // carry the stage only: no plan, price, id or account (see events.ts).
     trackProCheckout('checkout_open');
@@ -1328,10 +1361,21 @@ export class WebRevenueCatProvider implements ProProvider {
       // and Back on its last pages counts as a cancel. Ask RevenueCat before
       // believing it.
       if (await this.paidAnyway(guest, purchases)) return true;
+      // "Not there yet" is not "not paid": the payment can be booked after the
+      // checkout gave up waiting for it. Keep looking for a while.
+      this.watchForLatePayment(guest, buyer, purchases, opts.onLatePayment);
       // purchases-js reports a closed sheet as ErrorCode.UserCancelledError (1).
       const e = err as { errorCode?: unknown; message?: unknown } | null;
-      if (e?.errorCode === 1 || /cancel/i.test(String(e?.message ?? ''))) trackProCheckout('cancel');
-      throw err;
+      if (e?.errorCode === 1 || /cancel/i.test(String(e?.message ?? ''))) {
+        trackProCheckout('cancel');
+        throw err;
+      }
+      // Any other ending. The SDK's own text is written for developers, and
+      // the one thing this buyer has to know is not in it.
+      throw Object.assign(
+        new Error(t('The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.')),
+        { cause: err },
+      );
     }
     const paid = hasProEntitlement(result.customerInfo);
     if (paid) {
@@ -1339,6 +1383,45 @@ export class WebRevenueCatProvider implements ProProvider {
       else trackProCheckout('paid');
     }
     return paid;
+  }
+
+  /** A checkout ended with no payment to be seen, and the card may have been
+   * charged all the same. Ask again a few times; when the payment turns up,
+   * `found` runs once (the store switches Pro on, as after any purchase).
+   * A browser's own purchase stays the browser's, so it is looked for whether
+   * or not the buyer has signed in since. An account's purchase is looked for
+   * only while that account is still the one signed in. One look-out at a
+   * time: a later attempt that also ends unpaid replaces it. */
+  private watchForLatePayment(
+    guest: boolean,
+    buyer: string,
+    purchases: import('@revenuecat/purchases-js').Purchases,
+    found?: () => void,
+  ): void {
+    this.lateWatch?.();
+    let over = false;
+    const same = (): boolean => (guest
+      ? webPurchaseId() === buyer
+      : this.appUserID === buyer && purchases.getAppUserId() === buyer);
+    const look = async (): Promise<void> => {
+      if (over) return;
+      if (!same()) { stop(); return; }
+      const paid = await this.paidAnyway(guest, purchases);
+      if (over || !paid) return;
+      if (!same()) { stop(); return; }
+      stop();
+      // The buyer signed in while the payment was still being booked: the
+      // account is told about the purchase now, not on the next start.
+      if (guest && this.appUserID) void this.linkOwnPurchase();
+      found?.();
+    };
+    const timers = LATE_PAYMENT_CHECKS_MS.map((delay) => setTimeout(() => { void look(); }, delay));
+    const stop = (): void => {
+      over = true;
+      for (const timer of timers) clearTimeout(timer);
+      if (this.lateWatch === stop) this.lateWatch = null;
+    };
+    this.lateWatch = stop;
   }
 
   /** After a checkout that ended in an error or a cancel: did the payment go
@@ -1431,8 +1514,12 @@ export class WebRevenueCatProvider implements ProProvider {
     // Retain the SDK instance so a later account can switch with changeUser(),
     // but signed-out code can no longer query or buy as the previous customer.
     // The purchase this browser made itself stays with the browser, as a Play
-    // purchase stays with the phone.
-    return this.ownPro().catch(() => false);
+    // purchase stays with the phone. If RevenueCat cannot be asked right now,
+    // what this page last knew about it stands: "could not ask" is never "no".
+    return this.ownPro().catch(() => {
+      const id = webPurchaseId();
+      return !!id && this.ownSeen?.id === id;
+    });
   }
 }
 
