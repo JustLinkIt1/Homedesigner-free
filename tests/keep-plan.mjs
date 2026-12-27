@@ -24,7 +24,10 @@ globalThis.location = { search: '', pathname: '/app/', hostname: 'homedesignerap
 globalThis.CustomEvent = class { constructor(t) { this.type = t; } };
 /** What the account server answers: true or false for Pro, or 'down'. */
 let server = false;
+/** What RevenueCat answers about this browser's own purchase: true or false for Pro, or 'down'. */
+let paidHere = false;
 globalThis.fetch = async (url) => {
+  if (String(url).includes('/v1/subscribers/')) return paidHere === 'down' ? { ok: false, status: 503, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ subscriber: { entitlements: paidHere ? { Pro: { expires_date: null } } : {} } }) };
   if (String(url).endsWith('/v1/entitlement')) return server === 'down' ? { ok: false, status: 502, json: async () => ({}) } : { ok: true, status: 200, json: async () => ({ isPro: server }) };
   if (String(url).endsWith('/v1/sync')) return { ok: true, status: 200, json: async () => ({ projects: [], tombstones: [] }) };
   return { ok: true, status: 202, json: async () => ({}), text: async () => '' };
@@ -377,6 +380,20 @@ try {
     m.fresh('Second'); check('and the next import is never held', !m.keep.wouldHoldImport(m.st()) && !m.load() && !m.held()); await m.save();
     m = await nextVisit('edits', 60 * DAY);
     check('nor is anything locked later, before Pro is read again', !m.keep.surelyNotPro() && m.keep.mayOpenProject(id) && !m.keep.takeLockedNotice()); }
+
+  // The same, but the payment service is down, or the payment was booked after the page had gone.
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();
+  { const id = m.id(), begin = async () => { const x = await start('edits', { reload: true }); await x.useProStore.getState().refresh(); await x.useAuthStore.getState().restoreSession(); return x; };
+    localStorage.setItem('homedesigner.web-purchase.v1', JSON.stringify({ id: `web:${'a'.repeat(32)}`, at: now, openedAt: now }));
+    globalThis.__session = false; sessionStorage.clear(); now += DAY;
+    paidHere = 'down'; m = await begin();
+    check('a checkout was started here and RevenueCat does not answer: counts as Pro, not locked', !m.keep.surelyNotPro() && m.keep.mayOpenProject(id) && !m.keep.takeLockedNotice() && !!m.readHeld()[id]);
+    paidHere = false; m = await begin();
+    check('it answers that nothing was paid: locked as for anyone', m.keep.surelyNotPro() && !m.keep.mayOpenProject(id) && m.wall() === 'keepPlan:locked'); m.close();
+    paidHere = true; m = await begin();
+    check('it finds the payment later: Pro, and the locked plan is kept and opens', m.useProStore.getState().isPro && m.useAuthStore.getState().account === null && !m.readHeld()[id] && m.keep.mayOpenProject(id));
+    paidHere = 'down'; now += 60 * DAY; m = await begin();
+    check('and stays open when RevenueCat is down another day', m.keep.mayOpenProject(id) && !m.keep.wouldHoldImport({ walls: [] })); paidHere = false; }
 
   // The Google session ran out; and a sign-in whose purchases take longer than 20 s to read.
   await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();

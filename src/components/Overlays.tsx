@@ -106,7 +106,7 @@ export function ConfirmHost() {
           <div className="confirm-foot">
             {!body?.notice && (
               <button className="btn" onClick={dismiss}>
-                {t('Cancel')}
+                {body?.cancelLabel ?? t('Cancel')}
               </button>
             )}
             <button

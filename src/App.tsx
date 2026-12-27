@@ -34,7 +34,7 @@ import { useProEntryPrice } from './components/useProEntryPrice';
 import { usePointsStore } from './store/pointsStore';
 import { useAuthStore } from './store/authStore';
 import { requirePro } from './lib/pro';
-import { reloadIfReturnedFromSignIn, resumeCheckout } from './lib/webCheckout';
+import { ownPurchaseFound, reloadIfReturnedFromSignIn, remindToKeepPro, resumeCheckout } from './lib/webCheckout';
 import { Toaster, ConfirmHost } from './components/Overlays';
 import UpdateBanner from './components/UpdateBanner';
 import EmailOptinCard from './components/EmailOptinCard';
@@ -536,6 +536,13 @@ export default function App() {
       .finally(() => useAuthStore.getState().restoreSession());
     // Web: a purchase that left for Google's sign-in page carries on here.
     void resumeCheckout(sessionRestored);
+    // Web: Pro bought here without an account lives in this browser only.
+    void sessionRestored.then(remindToKeepPro, remindToKeepPro);
+    // Web: a payment made here that the look above could not see yet (booked a
+    // little late, or no answer from the payment service): it is looked for
+    // again, and Pro comes on without a reload.
+    const lookAgain = () => useProStore.getState().watchOwnPurchase(ownPurchaseFound);
+    void sessionRestored.then(lookAgain, lookAgain);
     window.addEventListener('pageshow', reloadIfReturnedFromSignIn);
     // Mount-once by design: the handler reads live state via refs/getState.
     // eslint-disable-next-line react-hooks/exhaustive-deps

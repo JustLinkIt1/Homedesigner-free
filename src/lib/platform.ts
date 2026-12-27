@@ -16,3 +16,17 @@ export const isIosApp = (): boolean => Capacitor.getPlatform() === 'ios';
  * first. Until then the iOS app hides sign-in and the AI entry points.
  */
 export const accountsAvailable = (): boolean => !isIosApp();
+
+/**
+ * Safari on the Mac, and every browser on iPhone and iPad (they all run on
+ * Apple's WebKit), delete a website's saved data by themselves after seven days
+ * of use without a visit to the site. What a web page keeps there, such as a
+ * purchase made without signing in, does not last in these browsers.
+ */
+export function browserClearsSiteData(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent || '';
+  const appleMobile = /iPad|iPhone|iPod/.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+  const safari = /Safari\//.test(ua) && !/Chrome\/|Chromium\/|Edg\/|OPR\/|Android/.test(ua);
+  return appleMobile || safari;
+}

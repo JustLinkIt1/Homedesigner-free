@@ -18,7 +18,7 @@ import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
 import { HELD_KEY, KEEP_PLAN_MODE, SAME_VISIT_MS, isCompetitionHome, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { keepPlanOn } from './keepPlanOn';
-import type { ProTrigger } from './pro';
+import { getProProvider, type ProTrigger } from './pro';
 import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
 import { drawBridge, toast, useDraw } from './ui';
 import { t } from './i18n';
@@ -38,9 +38,11 @@ export { keepPlanOn };
 
 /** True only when we are sure: signed out where Pro was never on, or the account's
  *  purchases were read and there is no Pro. Not known yet, or not reachable,
- *  counts as Pro. */
+ *  counts as Pro. So does a payment made here without an account ("pay first",
+ *  webPurchase.ts) that RevenueCat could not be asked about. */
 export function surelyNotPro(): boolean {
   if (useProStore.getState().isPro) return false;
+  if (keepPlanOn() && getProProvider().ownPurchaseUnknown?.()) return false;
   const { account, ready, busy, purchasesLinked } = useAuthStore.getState();
   return ready && !busy && (account === null ? !proSeen() : purchasesLinked);
 }
@@ -88,8 +90,6 @@ function markVisit(at: number): void {
 export interface HeldState {
   /** 'free': open in this visit. 'locked': that visit is over, it needs Pro. */
   state: 'free' | 'locked';
-  /** Always 0: there is no date any more. Goes with ProUpsellModal's use of it. */
-  until: number;
 }
 
 /** How a project stands, or null when it is not held (kept, or never was). */
@@ -97,7 +97,7 @@ export function heldState(plan: HeldPlan | undefined, now = Date.now()): HeldSta
   if (!plan) return null;
   // A clock set back is no reason to keep it open.
   const recent = now >= plan.last && now - plan.last < SAME_VISIT_MS;
-  return { state: recent || inThisVisit(plan.at) ? 'free' : 'locked', until: 0 };
+  return { state: recent || inThisVisit(plan.at) ? 'free' : 'locked' };
 }
 
 /** The same, for a screen: null for Pro, until we know, and for everyone while the switch is off. */
@@ -244,15 +244,6 @@ export function takeLockedNotice(): boolean {
   const known = new Set(listProjects().map((p) => p.id));
   const next = Object.entries(readHeld()).find(([id, p]) => known.has(id) && !p.told && heldState(p)?.state === 'locked');
   return !!next && change((held) => (held[next[0]] ? { ...held, [next[0]]: { ...held[next[0]], told: true } } : held));
-}
-
-/** "2 January", in the person's language. Only ProUpsellModal still asks, and has no date to show. */
-export function keepDate(until: number): string {
-  try {
-    return new Intl.DateTimeFormat(document.documentElement.lang || undefined, { day: 'numeric', month: 'long' }).format(until);
-  } catch {
-    return new Date(until).toLocaleDateString();
-  }
 }
 
 /** May this project be opened? If its visit is over, opens the Pro screen instead. */

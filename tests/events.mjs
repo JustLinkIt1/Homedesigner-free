@@ -172,7 +172,7 @@ trackEvent('pro_checkout', 'google:12345');
 trackEvent('pro_checkout');
 await flush();
 const funnel = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_checkout');
-check(funnel.map((e) => e.detail).join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid', 'pro_checkout sends the eight stages and drops anything else');
+check(funnel.map((e) => e.detail).join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid,keep_click,link_ok,link_other,link_fail,double_pro', 'pro_checkout sends the thirteen stages and drops anything else');
 check(funnel.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_checkout event is only { event, detail }');
 // Photo mode: one event name, the stage as the detail, nothing else.
 sent.length = 0;
@@ -466,7 +466,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   // A checkout the app reopens by itself after an offline failure (1.22.83) is the same tap, so it is not sent again.
   check(/const \{ upsellTrigger, upsellFeature \} = get\(\);\s*if \(!opts\.resumed\) trackProWallBuyTap/.test(body), 'buy_tap carries the wall pro_wall_shown and later: name (trigger ?? feature ?? direct), and is not repeated for a resumed checkout');
   // 1.22.85: the provider's onSheet sends sheet:<same wall as buy_tap>, also for a resumed checkout (a real sheet).
-  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s*\}\)/.test(body)
+  // (The web-only options, payFirst and onLatePayment, follow onSheet in the same object.)
+  check(/getProProvider\(\)\.purchase\(planID, \{\s*onSheet: \(\) => trackProWallSheet\(upsellTrigger \?\? upsellFeature \?\? 'direct'\),\s/.test(body)
     && body.split('trackProWallSheet(').length === 2 && !/opts\.resumed[^\n]*trackProWallSheet/.test(body), 'sheet:<wall> uses the buy_tap wall, once per attempt, resumed or not');
   check(/catch \(err\) \{[\s\S]*?const detail = billingErrorDetail\(err\);\s*if \(detail\) trackProWallAction\(detail\);/.test(body), 'a failed purchase sends billingErrorDetail(err) when it is not null');
 }

@@ -621,6 +621,109 @@ async function linkPlayPurchaseRequest(
   return json(request, { isPro });
 }
 
+// --- Web purchases made before sign-in ("pay first"). ---------------------------
+// The website lets a visitor pay without an account. The paying browser makes
+// its own RevenueCat customer id, `web:<32 hex>`, before the card form opens,
+// and keeps Pro by that id for as long as RevenueCat says the id owns it.
+// Nothing is moved inside RevenueCat. When the buyer signs in, the browser
+// sends its id here and this table remembers which account it belongs to, so
+// Pro follows the account to Android and to other browsers. RevenueCat is
+// asked about the id on every Pro check (revenueCatEntitled), so a refund
+// ends Pro here as well. The id is the buyer's only proof of the purchase
+// until then: it is never logged.
+const WEB_CUSTOMER_ID = /^web:[0-9a-f]{32}$/;
+/** Claimed ids asked per Pro check. One buyer has one; this bounds the
+ *  RevenueCat reads for an account that claimed several. */
+const WEB_LINKS_CHECKED = 5;
+
+async function webLinkEntitled(env: Env, subject: string): Promise<boolean> {
+  const rows = await env.COMMUNITY.prepare(
+    `SELECT web_customer_id FROM web_purchase_links
+     WHERE account_subject = ? ORDER BY linked_at DESC LIMIT ?`,
+  ).bind(subject, WEB_LINKS_CHECKED).all<{ web_customer_id: string }>().catch((error: unknown) => {
+    // The table arrives with migration 0019. Where it is missing (this worker
+    // deployed before the migration ran, or the database restored to a time
+    // before it) no purchase was ever claimed: that is "none", not an outage,
+    // and must not turn every Pro check into an error. Anything else throws.
+    if (/no such table/i.test(String((error as { message?: unknown } | null)?.message ?? error))) return null;
+    throw error;
+  });
+  if (!rows) return false;
+  for (const row of rows.results) {
+    if (await revenueCatCustomerEntitled(env, row.web_customer_id)) return true;
+  }
+  return false;
+}
+
+/** POST /v1/web/link { customerId }: the signed-in account claims the purchase
+ *  its browser made before sign-in. The first account to claim an id keeps it;
+ *  an id that never paid (or was refunded) is not stored and gives nothing.
+ *  `hadPro` says the account already owned Pro before this purchase was
+ *  claimed, which is how a buyer who paid twice is found and told. */
+async function linkWebPurchaseRequest(
+  request: Request,
+  env: Env,
+  subject: string,
+): Promise<Response> {
+  const length = Number(request.headers.get('Content-Length') ?? 0);
+  if (length > 1_000) return json(request, { error: 'Payload too large' }, 413);
+  // The header can be missing or wrong, so the body itself is read under the
+  // same cap before anything is parsed.
+  let body: { customerId?: unknown } | null;
+  try {
+    body = JSON.parse(new TextDecoder().decode(await boundedBody(request, 1_000))) as { customerId?: unknown } | null;
+  } catch (error) {
+    if (error instanceof RenderError && error.status === 413) return json(request, { error: 'Payload too large' }, 413);
+    body = null;
+  }
+  const customerId = body?.customerId;
+  if (typeof customerId !== 'string' || !WEB_CUSTOMER_ID.test(customerId)) {
+    return json(request, { error: 'Invalid purchase id' }, 400);
+  }
+  const owner = () => env.COMMUNITY.prepare(
+    'SELECT account_subject, had_pro FROM web_purchase_links WHERE web_customer_id = ?',
+  ).bind(customerId).first<{ account_subject: string; had_pro: number }>();
+  const taken = () => json(request, { error: 'This purchase is linked to another account.' }, 409);
+
+  const existing = await owner();
+  if (existing && existing.account_subject !== subject) return taken();
+  let paid: boolean;
+  try {
+    paid = await revenueCatCustomerEntitled(env, customerId);
+  } catch {
+    return json(request, { error: 'Entitlement lookup failed' }, 502);
+  }
+  if (!paid) return json(request, { linked: false, hadPro: false });
+
+  const now = Date.now();
+  if (existing) {
+    await env.COMMUNITY.prepare(
+      'UPDATE web_purchase_links SET last_verified_at = ? WHERE web_customer_id = ? AND account_subject = ?',
+    ).bind(now, customerId, subject).run();
+    return json(request, { linked: true, hadPro: existing.had_pro === 1 });
+  }
+  // Read before the row exists, so this purchase cannot count as its own
+  // "already had Pro". The flag is written once and never corrected, so an
+  // outage must not be stored as "no" (isProSubject would do that): it answers
+  // 502 and stores nothing, and the browser asks again on its next start.
+  let hadPro: boolean;
+  try {
+    hadPro = await playEntitled(env, subject)
+      || await appleEntitled(env, subject).catch(() => false)
+      || await revenueCatEntitled(env, subject);
+  } catch {
+    return json(request, { error: 'Entitlement lookup failed' }, 502);
+  }
+  await env.COMMUNITY.prepare(
+    `INSERT INTO web_purchase_links (web_customer_id, account_subject, linked_at, last_verified_at, had_pro)
+     VALUES (?, ?, ?, ?, ?) ON CONFLICT(web_customer_id) DO NOTHING`,
+  ).bind(customerId, subject, now, now, hadPro ? 1 : 0).run();
+  // Two accounts asking at the same moment: the row that got in decides.
+  const row = await owner();
+  if (!row || row.account_subject !== subject) return taken();
+  return json(request, { linked: true, hadPro: row.had_pro === 1 });
+}
+
 // --- App Store (iOS) purchases: the twin of the Play routes above. -------------
 
 async function persistAppleVerification(env: Env, result: AppleVerification): Promise<void> {
@@ -2121,13 +2224,22 @@ async function proEntitlementIds(env: Env): Promise<Set<string>> {
   return ids;
 }
 
+/** Pro on the web rail for a signed-in account: the account's own RevenueCat
+ *  customer (`google:<sub>`), or a purchase made in a browser before sign-in
+ *  that this account has since claimed (web_purchase_links). */
 async function revenueCatEntitled(env: Env, subject: string): Promise<boolean> {
-  const appUserId = `google:${subject}`;
+  if (await revenueCatCustomerEntitled(env, `google:${subject}`)) return true;
+  return webLinkEntitled(env, subject);
+}
+
+/** Whether this RevenueCat customer holds Pro right now. Asked live every
+ *  time, so a refund ends Pro on the next check. */
+async function revenueCatCustomerEntitled(env: Env, appUserId: string): Promise<boolean> {
   const response = await revenueCatFetch(
     env,
     `/customers/${encodeURIComponent(appUserId)}/active_entitlements`,
   );
-  // A Google account that has never been linked is a normal free customer.
+  // A customer RevenueCat has never seen is a normal free customer.
   if (response.status === 404) return false;
   if (!response.ok) throw new Error('RevenueCat entitlement lookup failed');
   const result = await response.json() as RevenueCatActiveEntitlements;
@@ -2392,6 +2504,9 @@ export default {
       if (request.method === 'POST' && url.pathname === '/v1/play/link') {
         return await linkPlayPurchaseRequest(request, env, identity.subject);
       }
+      if (request.method === 'POST' && url.pathname === '/v1/web/link') {
+        return await linkWebPurchaseRequest(request, env, identity.subject);
+      }
       if (request.method === 'POST' && url.pathname === '/v1/apple/link') {
         try {
           return await linkApplePurchaseRequest(request, env, identity.subject);
@@ -2528,6 +2643,10 @@ export default {
         await env.COMMUNITY.prepare(
           `UPDATE play_purchases SET account_subject = NULL, linked_at = NULL WHERE account_subject = ?`,
         ).bind(identity.subject).run();
+        // web_purchase_links is left alone on purpose. Pro bought on the web
+        // "stays linked to your Google account ... signing in again with the
+        // same Google account brings it back" (site/delete-account), which is
+        // how the purchases RevenueCat holds under `google:<sub>` behave too.
         // Points die with the account: the balance stops counting towards the
         // outstanding liability, because we no longer owe this person compute.
         // The ledger rows are detached rather than dropped (the financial

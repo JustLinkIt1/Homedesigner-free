@@ -23,8 +23,6 @@ const LOCKED: KeepPlanWall = {
   close: 'Close',
 };
 
-const TIME_UP = 'Your 3 free minutes in 3D are up. You can keep editing in 2D. Without Pro, your plan locks when you close this page.';
-
 export const KEEP_PLAN_WORDS = {
   // Import window, before a file is chosen and again right above the button that imports.
   importTitle: 'Try your plan now. Saving it needs Pro.',
@@ -46,8 +44,6 @@ export const KEEP_PLAN_WORDS = {
   // On the home screen in the next visit, once. Also the Pro screen for that plan.
   lockedTitle: LOCKED.title,
   lockedText: LOCKED.blurb,
-  /** ProUpsellModal asks for both; there is no date any more. */
-  lockedNoDate: LOCKED.blurb,
   lockedOpen: 'Open it with Pro',
   close: LOCKED.close,
   signIn: 'Already have Pro? Sign in',
@@ -68,9 +64,7 @@ export const KEEP_PLAN_WORDS = {
   freeLine: 'Designs you draw yourself stay free. Pro adds:',
 
   // Other Pro screens while the open or only project is a plan that is not kept yet.
-  timeUp: TIME_UP,
-  /** An open plan never locks, so this cannot show. Goes with ProUpsellModal's use of it. */
-  timeUpEnded: TIME_UP,
+  timeUp: 'Your 3 free minutes in 3D are up. You can keep editing in 2D. Without Pro, your plan locks when you close this page.',
   importAnotherTitle: 'Save this plan, import another',
   importAnother: 'Without Pro, your imported plan locks when you close this page. Pro saves it, and the new plan gets its own project.',
   /** A new import while the only project is a locked plan. */

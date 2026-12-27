@@ -2,17 +2,24 @@
 // snapshots feed undo/persist, and entitlement must never ride along.
 import { create } from 'zustand';
 import { Capacitor } from '@capacitor/core';
-import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
+import { getProProvider, hasPendingPlayProPurchase, isPendingPurchaseError, playFailureKind, STORE_TIMEOUT_MS, type ProAccountNews, type ProFeature, type ProTrigger, type ProPlan, type ProPlanID, type ReplaceExit } from '../lib/pro';
 import {
   isValidReferralCode,
   markReferralRedeemed,
   isReferralRedeemed,
 } from '../lib/referral';
-import { toast, useConfirm } from '../lib/ui';
+import { toast, useConfirm, useToasts } from '../lib/ui';
 import { t } from '../lib/i18n';
+import { SUPPORT_EMAIL } from '../lib/appInfo';
 import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
+
+/** How long a web checkout's own error message stays (ms). It says what became
+ *  of the buyer's money in up to three sentences, and one of them asks the
+ *  buyer to wait before trying again: an ordinary toast is gone before that
+ *  can be read. As long as a notice (ui.ts). */
+const WEB_CHECKOUT_ERROR_MS = 12_000;
 
 /** Resume fires on every screen unlock, so the promo-code re-check is rate
  *  limited. Redemption takes a trip to the Play Store, so a minute is nowhere
@@ -97,10 +104,20 @@ interface ProState {
   /** `resumed` is set only by the app itself, when it reopens a checkout that
    *  failed for lack of a connection: it is the same buy tap, so it is not
    *  counted as a second one. */
-  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean }) => Promise<void>;
+  /** `payFirst` (web only): the signed-out wall sells Pro to this browser with
+   *  no account; no other caller sets it. `onLatePayment` (web only): runs
+   *  after Pro was switched on by a payment that was booked only after the
+   *  checkout had ended. */
+  purchase: (planID?: ProPlanID, opts?: { resumed?: boolean; payFirst?: boolean; onLatePayment?: () => void }) => Promise<void>;
   restore: () => Promise<void>;
   linkAccount: (account: { appUserID: string; email: string | null; displayName: string | null }) => Promise<void>;
   unlinkAccount: () => Promise<void>;
+  /** Web only, at app start once the session is known: a payment made in this
+   *  browser that the first look could not see (it was booked a little late,
+   *  or RevenueCat gave no answer) is looked for again, and Pro switches on
+   *  without a reload when it turns up. `then` runs after that, with whether
+   *  this browser learns of the payment only now. */
+  watchOwnPurchase: (then?: (firstSeen: boolean) => void) => void;
   redeemCode: (code: string) => boolean;
   /** Omit the feature for a direct "buy Pro" entry with no feature framing. */
   openUpsell: (f?: ProFeature | null, trigger?: ProTrigger | null, onReplace?: ReplaceExit | null) => void;
@@ -161,6 +178,25 @@ function showPendingPaymentNotice(): void {
   void useConfirm.getState()
     .ask({ title, message, confirmLabel: t('OK'), danger: false, notice: true })
     .finally(() => { pendingNoticeOpen = false; });
+}
+
+/** Web "pay first": said once, right after sign-in, about the purchase this
+ * browser made before anyone signed in. A second payment is money, so it gets
+ * a dialog that has to be read; the rest is a line. */
+function tellAccountNews(news: ProAccountNews): void {
+  if (news.paidTwice) {
+    void useConfirm.getState().ask({
+      title: t('This Google account already had Pro'),
+      message: t('This account already had Pro. If you paid twice by mistake, write to {email} and we will refund the extra payment.').replace('{email}', SUPPORT_EMAIL),
+      confirmLabel: t('OK'),
+      danger: false,
+      notice: true,
+    });
+  } else if (news.saved) {
+    toast.success(t('Pro is saved to your Google account. Sign in on Android or another browser to use it there.'));
+  } else if (news.otherAccount) {
+    toast.notice(t('Pro in this browser belongs to another Google account. It stays active here.'));
+  }
 }
 
 /** On app start or resume, while Play still holds an unapproved Pro payment:
@@ -367,8 +403,10 @@ export const useProStore = create<ProState>((set, get) => ({
     // sessions) that Play was holding a sheet open when Play had never been
     // asked for one. This toast may only appear once a sheet is genuinely the
     // thing being waited on; anything earlier reports its own failure.
+    // Android and iPhone only: on the web `busy` covers the whole time a buyer
+    // types their card into the checkout, where this line would be wrong.
     const slow = setTimeout(() => {
-      if (get().busy) toast.info(t('Still waiting for the Play Store…'));
+      if (get().busy && Capacitor.isNativePlatform()) toast.info(t('Still waiting for the Play Store…'));
     }, STORE_TIMEOUT_MS + 8_000);
     try {
       // Android only: this attempt reached the Play sheet, on the same wall as
@@ -377,6 +415,17 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
+        payFirst: opts.payFirst,
+        // Web only: the payment was booked after the checkout had already
+        // ended, and the provider found it a little later. The same as a
+        // purchase that came back paid.
+        onLatePayment: () => {
+          if (get().isPro) return;
+          set({ isPro: true, upsellFeature: null, upsellTrigger: null });
+          writeCache(true);
+          toast.success(t('Pro unlocked — thank you!'));
+          opts.onLatePayment?.();
+        },
       });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and
@@ -414,7 +463,9 @@ export const useProStore = create<ProState>((set, get) => ({
         // Play's codes only mean something on Android; the web checkout keeps
         // its own error text.
         const friendly = Capacitor.isNativePlatform() ? purchaseFailureMessage(err, willResume) : null;
-        toast.error(friendly ?? (msg || 'Purchase did not complete. You were not charged.'));
+        const text = friendly ?? (msg || 'Purchase did not complete. You were not charged.');
+        if (Capacitor.isNativePlatform()) toast.error(text);
+        else useToasts.getState().push(text, 'error', undefined, WEB_CHECKOUT_ERROR_MS);
         if (willResume) resumeWhenOnline(planID);
       }
     } finally {
@@ -446,10 +497,13 @@ export const useProStore = create<ProState>((set, get) => ({
     const provider = getProProvider();
     await provider.init();
     const entitled = (await provider.identify(appUserID, email, displayName)) || isReferralRedeemed();
+    // Web: what signing in did to a purchase this browser made before sign-in.
+    const news = provider.takeAccountNews?.() ?? null;
     const priceLabel = await provider.getPrice().catch(() => null);
     const plans = await provider.getPlans().catch(() => []);
     set({ isPro: entitled, plans, ...(priceLabel ? { priceLabel } : {}) });
     writeCache(entitled);
+    if (news) tellAccountNews(news);
   },
 
   unlinkAccount: async () => {
@@ -467,6 +521,19 @@ export const useProStore = create<ProState>((set, get) => ({
       set({ isPro: entitled, plans: [], priceLabel: null, upsellFeature: null, upsellTrigger: null, upsellOpen: false, upsellReplace: null });
       writeCache(entitled);
     }
+  },
+
+  watchOwnPurchase: (then) => {
+    if (Capacitor.isNativePlatform() || get().isPro) return;
+    getProProvider().watchOwnPurchase?.((firstSeen) => {
+      if (get().isPro) return;
+      set({ isPro: true, upsellFeature: null, upsellTrigger: null });
+      writeCache(true);
+      // Thanked when the payment is news to this browser. A purchase it knew
+      // of already simply comes back.
+      if (firstSeen) toast.success(t('Pro unlocked — thank you!'));
+      then?.(firstSeen);
+    });
   },
 
   redeemCode: (code: string) => {

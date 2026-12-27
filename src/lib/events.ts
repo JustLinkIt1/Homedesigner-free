@@ -77,6 +77,10 @@ export const PRO_CHECKOUT_STAGES = [
   'signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel',
   // Back from Google without an account, and which of three fixed reasons.
   'signin_turned_back', 'signin_google_error', 'signin_not_valid',
+  // Pay first, sign in after (web): the buyer chose to sign in after paying;
+  // our server tied the browser's purchase to their account, found it tied to
+  // another account, or could not be asked; the account already had Pro.
+  'keep_click', 'link_ok', 'link_other', 'link_fail', 'double_pro',
 ] as const;
 export type ProCheckoutStage = typeof PRO_CHECKOUT_STAGES[number];
 
