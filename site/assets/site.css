@@ -205,6 +205,24 @@ footer .langs a[aria-current] { color: var(--text); font-weight: 700; }
    goes first (its badge is in the hero just below), then the links. */
 @media (min-width: 1011px) and (max-width: 1199px) { .nav .btn:not(.primary) { display: none; } }
 @media (max-width: 1010px) { .nav .links { display: none; } }
+/* Translated links can be longer than the row. When room runs out, in this order: the space after the logo
+   closes up, the row runs into the side margin at the right (::after, never past the window), and then links
+   drop out whole, from the end: they wrap inside a box one line high. All of them are in the menu at the left.
+   The huge flex-shrink values set that order. The box's padding leaves room for the focus ring. */
+@media (min-width: 1011px) {
+  .nav { --side: max(23px, 50vw - 590px); }
+  .nav > * { flex-shrink: 0; }
+  .nav .logo { flex-shrink: 100000000; }
+  .nav::after { content: ''; flex: 0 100000 var(--side); min-width: 0; margin: 0 calc(-1 * var(--side)) 0 -14px; }
+  .nav .links { flex: 0 1 auto; min-width: 0; flex-wrap: wrap; align-content: flex-start; row-gap: 20px; overflow: hidden; padding: 4px 5px 4px 4px; margin: 0 -5px 0 22px; max-height: calc(1.6em + 8px); }
+  /* A dropped link is also hidden, so the Tab key skips it: a link below the box has not entered the view
+     timeline yet and holds the first keyframe. When every link fits, the timeline is inactive. Browsers
+     without view timelines scroll the box to the focused link instead. */
+  @supports (animation-timeline: view()) {
+    .nav .links a { animation: nav-link-in linear both; animation-timeline: view(block); }
+  }
+}
+@keyframes nav-link-in { 0% { visibility: hidden; } 0.01%, 100% { visibility: visible; } }
 @media (max-width: 760px) {
   .nav .btn:not(.primary) { display: none; }
   .hero { padding-top: 112px; }
