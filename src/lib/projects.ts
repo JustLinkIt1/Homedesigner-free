@@ -399,7 +399,7 @@ function movedProjects(): Record<string, { to: string; at: number }> {
 
 // Another tab gave a project a new id: a project list on this screen still has the old one.
 if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => { if (e.key === MOVED_KEY) window.dispatchEvent(new CustomEvent('projects-updated')); });
+  window.addEventListener?.('storage', (e) => { if (e.key === MOVED_KEY) window.dispatchEvent(new CustomEvent('projects-updated')); });
 }
 
 /** Where an autosave that was queued for `id` at `since` belongs now: another tab may
