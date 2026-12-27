@@ -17,6 +17,8 @@ import { trackEvent, trackProBuyTap, trackProWallDelete, trackProWallLater, trac
 import { canPayFirst, continueWithPlan, isSignedOutPlanWall, signInFromWall, wallPlans } from '../lib/webCheckout';
 import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
+import { keepPlanOn, useHeldState, type HeldState } from '../lib/keepPlan';
+import { KEEP_PLAN_WORDS, keepPlanWall } from '../lib/keepPlanWords';
 import Modal from './Modal';
 import { free3DLimited } from './Free3DClock';
 
@@ -103,6 +105,9 @@ export function resolveUpsellCopy(feature: ProFeature | null, trigger: ProTrigge
   const candidate = trigger ? TRIGGER_COPY[trigger] : undefined;
   const triggerCopy = candidate && shown(candidate.title) && shown(candidate.blurb) ? candidate : undefined;
   if (!featureCopy) return null;
+  // About one imported plan (lib/keepPlan.ts): the feature's own copy would say something else, so in English at worst.
+  const keepCopy = keepPlanWall(trigger);
+  if (keepCopy) return { icon: featureCopy.icon, title: keepCopy.title, blurb: keepCopy.blurb };
   return { icon: featureCopy.icon, title: triggerCopy?.title ?? featureCopy.title, blurb: triggerCopy?.blurb ?? featureCopy.blurb };
 }
 
@@ -129,7 +134,8 @@ const NO_FEATURE_SUBLINE = 'Everything free stays free. Pro adds the rest.';
 const FREE_LINE = 'Import, 2D and 3D walk-through stay free. Pro adds:';
 /** The same line on the web, where 3D is free for three minutes (lib/free3d.ts). */
 const FREE_LINE_WEB = 'Import and 2D planning stay free. Pro adds:';
-/** On the import wall, which has just stopped an import: no word about import being free. */
+/** On the import wall, which has just stopped an import, and on the website while keeping
+ * an imported plan needs Pro (lib/keepPlan.ts): no word about import being free. */
 const FREE_LINE_IMPORT = '2D planning stays free. Pro adds:';
 const UNLIMITED_3D = { icon: Box, label: 'Unlimited 3D view and walk-through' };
 /** Headline and blurb when that time is up. */
@@ -138,6 +144,20 @@ const TIME_UP_COPY = {
   title: 'Keep going in 3D',
   blurb: 'Your 3 free minutes in 3D are up. Your plan is saved, and 2D stays free.',
 };
+
+/** The wall's words while saving an imported plan needs Pro (lib/keepPlan.ts, website, off by
+ * default), or null: the usual ones. `held`: the open project, on the import wall the only one.
+ * The walls that are about such a plan itself have theirs from resolveUpsellCopy. */
+function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldState | null): { title?: string; blurb: string } | null {
+  if (!keepPlanOn()) return null;
+  if (trigger === 'projects:new') return { blurb: KEEP_PLAN_WORDS.newProject };
+  if (!held) return null;
+  if (timeUp) return { blurb: KEEP_PLAN_WORDS.timeUp };
+  if (trigger !== 'projects:import') return null;
+  return held.state === 'locked'
+    ? { title: KEEP_PLAN_WORDS.importLockedTitle, blurb: KEEP_PLAN_WORDS.importLocked }
+    : { title: KEEP_PLAN_WORDS.importAnotherTitle, blurb: KEEP_PLAN_WORDS.importAnother };
+}
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
@@ -186,7 +206,7 @@ export default function ProUpsellModal() {
       choice = await choiceDialog(
         name ? t('Delete "{name}"?').replace('{name}', name) : t('Delete my project?'),
         name ? t('This deletes "{name}". It can\'t be undone.').replace('{name}', name) : t('This deletes your project. It can\'t be undone.'),
-        { confirmLabel: t('Delete and start new'), altLabel: t('Open it to save a picture first'), danger: true },
+        { confirmLabel: t('Delete and start new'), altLabel: replace.openFirst ? t('Open it to save a picture first') : undefined, danger: true },
       );
     } finally {
       confirmingReplace.current = false;
@@ -316,8 +336,20 @@ export default function ProUpsellModal() {
   const shown = (en: string) => lang === 'en' || t(en) !== en;
   const limited3D = free3DLimited();
   const timeUp = limited3D && trigger === '3d_exit';
-  const copy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
-  const freeLine = trigger === 'projects:import' ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
+  // An imported plan that is not saved without Pro (lib/keepPlan.ts): other words.
+  const held = useHeldState(trigger === 'projects:import' ? projects.soleOwnProjectId() : projects.getActiveId());
+  const keepNow = keepCopyFor(trigger, timeUp, held);
+  // As Pro arrives the plan is kept at once: the sheet keeps its words while it closes.
+  const keepLast = useRef(keepNow);
+  if (open) keepLast.current = keepNow;
+  const keepCopy = open ? keepNow : keepLast.current;
+  const baseCopy = timeUp ? TIME_UP_COPY : resolveUpsellCopy(feature, trigger, shown);
+  const copy = baseCopy && keepCopy
+    ? { ...baseCopy, title: keepCopy.title ?? baseCopy.title, blurb: keepCopy.blurb }
+    : baseCopy;
+  const keepWall = keepPlanWall(trigger);
+  const freeLine = keepWall || (keepCopy && trigger !== 'projects:new') ? KEEP_PLAN_WORDS.freeLine
+    : trigger === 'projects:import' || keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
   const Icon = copy?.icon;
   const buyLabel = needsAccount
     ? t('Sign in with Google')
@@ -377,7 +409,7 @@ export default function ProUpsellModal() {
   };
 
   return (
-    <Modal open={open} onClose={closeWall} className="pro-upsell" labelledBy="pro-title">
+    <Modal open={open} onClose={closeWall} className={keepPlanOn() ? 'pro-upsell keep-on' : 'pro-upsell'} labelledBy="pro-title">
       <>
         <div className="pro-hero">
           <span className="pro-badge" id="pro-title">
@@ -405,7 +437,7 @@ export default function ProUpsellModal() {
             </>
           )}
         </div>
-        <p className="pro-benefits-title pro-free-line">{shown(freeLine) ? t(freeLine) : t('Everything in Pro')}</p>
+        <p className="pro-benefits-title pro-free-line">{shown(freeLine) || freeLine === KEEP_PLAN_WORDS.freeLine ? t(freeLine) : t('Everything in Pro')}</p>
         <ul className="pro-benefits">
           {benefits.map((b) => {
             const BenefitIcon = b.icon;
@@ -555,7 +587,7 @@ export default function ProUpsellModal() {
               closeUpsell();
             }}
           >
-            {t('Maybe later')}
+            {keepWall ? t(keepWall.close) : t('Maybe later')}
           </button>
 
         </div>

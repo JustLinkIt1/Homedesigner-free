@@ -68,8 +68,8 @@ assert.ok(modal.includes('limited3D ? FREE_LINE_WEB : FREE_LINE'), 'the web wall
 {
   const line = modal.match(/const FREE_LINE_IMPORT = '([^']+)';/)[1];
   assert.ok(!/import/i.test(line), 'the import wall does not say import stays free');
-  assert.ok(modal.includes("trigger === 'projects:import' ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE"),
-    'only the import wall has that line');
+  assert.ok(modal.includes("trigger === 'projects:import' || keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE"),
+    'only the import wall has that line, unless keeping an imported plan needs Pro (lib/keepPlan.ts, off)');
   assert.equal(modal.split('FREE_LINE_IMPORT').length, 3, 'defined once, used once');
   const [, title, blurb] = modal.match(/'projects:import': \{ title: '([^']+)', blurb: '([^']+)' \}/);
   assert.ok(modal.includes("'projects:new': { title: 'Start a second design'"), 'the New wall keeps its words');

@@ -40,6 +40,7 @@ import { recordRecent } from '../lib/recent';
 import { useProStore } from './proStore';
 import { sampleContentKey } from '../lib/sampleContent';
 import * as projects from '../lib/projects';
+import { heldFromSync } from '../lib/heldPlans';
 import { notePathStep } from '../lib/path';
 import { backgroundOriginals, originalKeyFor, type StoredOriginal } from '../lib/backgroundOriginals';
 import { warpImageDataUrl } from '../lib/homography';
@@ -491,7 +492,8 @@ const writeSnap = (snap: DesignSnapshot, id?: string) => {
     const pid = id ?? projects.getActiveId();
     if (pid && projects.isSample(pid) && projects.noteSampleSave(pid, sampleContentKey(snap))) {
       const pro = useProStore.getState();
-      if (!pro.isPro) {
+      // An import into a template says what it needs itself (lib/keepPlan.ts, off by default).
+      if (!pro.isPro && !heldFromSync(pid)) {
         const own = projects.countOwnProjects();
         if (own > 1) pro.openUpsell('projects', 'projects:sample');
         // 1.23.10 (the Boss, 15 Dec: "be honest"): the sample just became the one
@@ -518,7 +520,7 @@ const writeSnap = (snap: DesignSnapshot, id?: string) => {
 // during furniture drags / rapid edits. Debounce to the trailing edge, bind each
 // queued write to the project it was captured for, and flush on background/close
 // so nothing is ever lost.
-let pendingPersist: { snap: DesignSnapshot; id: string } | null = null;
+let pendingPersist: { snap: DesignSnapshot; id: string; at: number } | null = null;
 let persistTimer: ReturnType<typeof setTimeout> | null = null;
 const flushPersist = () => {
   if (persistTimer) {
@@ -526,10 +528,11 @@ const flushPersist = () => {
     persistTimer = null;
   }
   if (!pendingPersist) return;
-  const { snap, id } = pendingPersist;
+  const { snap, id, at } = pendingPersist;
   pendingPersist = null;
-  writeSnap(snap, id);
+  writeSnap(snap, projects.movedTo(id, at));
 };
+projects.projectHooks.beforeMove = flushPersist;
 const persist = (snap: DesignSnapshot) => {
   const id = projects.getActiveId();
   if (!id) {
@@ -540,7 +543,7 @@ const persist = (snap: DesignSnapshot) => {
   // Queuing a different project than the one already pending? Write that one out
   // first so its edits can't be lost or land under the new id.
   if (pendingPersist && pendingPersist.id !== id) flushPersist();
-  pendingPersist = { snap, id };
+  pendingPersist = { snap, id, at: Date.now() };
   if (!persistTimer) persistTimer = setTimeout(flushPersist, 600);
 };
 if (typeof window !== 'undefined') {
