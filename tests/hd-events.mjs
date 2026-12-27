@@ -95,7 +95,7 @@ try {
   }
   await bad({ ...good, events: [{ event: 'import_edits' }] }, 'import_edits without a detail is refused');
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 19 && HD_EVENT_NAMES.has('import_edits') && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'nineteen event names (import_edits since 26 Dec 2026, pro_buy_tap and pro_shown_after_purchase since 12314, view_exploded since the exploded view), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 20 && HD_EVENT_NAMES.has('session_time') && HD_EVENT_NAMES.has('import_edits') && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'twenty event names (session_time since 27 Dec 2026, import_edits since 26 Dec 2026, pro_buy_tap and pro_shown_after_purchase since 12314, view_exploded since the exploded view), pro_checkout among them');
   check(HD_EVENT_DETAILS.view_exploded.size === 5 && ['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus'].every((d) => HD_EVENT_DETAILS.view_exploded.has(d)), 'view_exploded allows exactly floors:1..4 and floors:5plus');
   // HD 12314: pro_buy_tap, the web Buy / Continue tap, carries only the wall (lowercase) or other.
   {
@@ -381,6 +381,354 @@ try {
     let threw = false;
     try { sql.prepare("INSERT INTO hd_events (install, event, day, created_at, landing_path) VALUES (?, 'app_first_open', 0, 0, ?)").run(lp.install, '/' + 'a'.repeat(80)); } catch { threw = true; }
     check(threw, 'the column refuses more than 80 characters');
+  }
+  {
+    // Who visits the website and what they do there (27 Dec 2026, migration
+    // 0020): the site's own events, the visitor row and session_time.
+    const w = await import(pathToFileURL(join(dir, 'hd-events.mjs')).href);
+    const { visitorClass, visitorCountry, visitorLang, HD_SITE_EVENT_NAMES, HD_SITE_EVENT_DETAILS } = w;
+    const VT = Date.UTC(2026, 11, 27, 12);
+    const vday = Math.floor(VT / 86400000);
+    const CHROME_WIN = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+    const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1';
+    const HEADLESS = 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/131.0.0.0 Safari/537.36';
+    const WEBVIEW = 'Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36';
+    // A request as the worker gets it: its headers, and Cloudflare's country on `cf`.
+    const from = (body, { ua = CHROME_WIN, lang = 'de-DE,de;q=0.9,en;q=0.8', country = 'DE', now = VT } = {}) => {
+      const headers = { 'CF-Connecting-IP': '203.0.113.77', 'X-Forwarded-For': '203.0.113.77' };
+      if (ua !== null) headers['User-Agent'] = ua;
+      if (lang !== null) headers['Accept-Language'] = lang;
+      const request = new Request('https://x/v1/events', { method: 'POST', body: JSON.stringify(body), headers });
+      return recordHdEvents(country === null ? request : Object.assign(request, { cf: { country } }), db, now);
+    };
+    const siteInstall = 'a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d';
+    const siteBatch = { install: siteInstall, source: 'site', events: [{ event: 'site_view', detail: 'ref:chatgpt.com', landing_path: '/upload-floor-plan-free/' }] };
+    const webInstall = 'b2c3d4e5-f6a7-4b8c-9d0e-1f2a3b4c5d6e';
+    const webBatch = { install: webInstall, app_version: '1.23.12', source: 'web', events: [{ event: 'editor_opened' }] };
+
+    // Before migration 0020: the app's events are stored as ever, the purge
+    // runs, and a site batch fails as a whole.
+    check((await purgeOldHdEvents(db, VT)) >= 0, 'the purge runs without the website tables');
+    let n0 = count();
+    check((await from(webBatch)).status === 202 && count() === n0 + 1, 'without the visitors table a web batch is still stored');
+    const early = await from({ ...webBatch, install: '7c8d9e0f-1a2b-4c3d-8e4f-5a6b7c8d9e0f', events: [{ event: 'session_time', detail: 's10' }, { event: 'editor_opened' }] });
+    check(early.status === 202 && early.body.stored === 1 && count() === n0 + 2, 'and a session_time step is dropped then, without costing the event beside it');
+    let failed = false;
+    try { await from(siteBatch); } catch { failed = true; }
+    check(failed && count() === n0 + 2, 'without migration 0020 a site batch fails as a whole (the route answers 503)');
+    sql.exec(readFileSync('workers/design-sync/migrations/0020_site_visitors.sql', 'utf8'));
+    const siteRows = () => sql.prepare('SELECT * FROM hd_site_events ORDER BY id').all();
+    const visitor = (id) => sql.prepare('SELECT * FROM hd_visitors WHERE install = ?').get(id);
+    const visitors = (id) => sql.prepare('SELECT COUNT(*) AS n FROM hd_visitors WHERE install = ?').get(id).n;
+
+    // A page view from a phone in Brazil.
+    n0 = count();
+    let res = await from(siteBatch, { ua: IPHONE, lang: 'pt-BR,pt;q=0.9', country: 'BR' });
+    check(res.status === 202 && res.body.stored === 1 && count() === n0, 'a site batch is accepted and adds nothing to hd_events');
+    let rows = siteRows();
+    check(rows.length === 1 && rows[0].install === siteInstall && rows[0].event === 'site_view' && rows[0].detail === 'ref:chatgpt.com'
+      && rows[0].path === '/upload-floor-plan-free/' && rows[0].day === vday && rows[0].created_at === VT, 'the page view is stored with where it came from and its path');
+    check(Object.keys(rows[0]).join() === 'id,install,event,detail,path,day,created_at', 'hd_site_events has no other columns');
+    let v = visitor(siteInstall);
+    check(v && v.country === 'BR' && v.device === 'mobile' && v.os === 'ios' && v.browser === 'safari' && v.lang === 'pt' && v.auto === 0
+      && v.day === vday && v.created_at === VT, 'the visitor row holds country, device, system, browser and language');
+    check(Object.keys(v).join() === 'install,day,created_at,country,device,os,browser,lang,auto,kept' && v.kept === 0, 'hd_visitors has no other columns, and a site page view is not a kept id');
+
+    // One row per browser: what the first batch said stays.
+    res = await from({ ...siteBatch, events: [{ event: 'site_cta', detail: 'app:seo:upload-free', landing_path: '/upload-floor-plan-free/' }] },
+      { ua: CHROME_WIN, lang: 'en-US', country: 'US', now: VT + 60000 });
+    v = visitor(siteInstall);
+    check(res.status === 202 && visitors(siteInstall) === 1 && v.country === 'BR' && v.os === 'ios' && v.created_at === VT, 'one row per browser: the first batch decides it');
+    rows = siteRows();
+    check(rows.length === 2 && rows[1].event === 'site_cta' && rows[1].detail === 'app:seo:upload-free' && rows[1].path === '/upload-floor-plan-free/', 'a button tap is stored with the page it was on');
+
+    // The same id carries on into the web app.
+    n0 = count();
+    res = await from({ install: siteInstall, app_version: '1.23.12', source: 'web', events: [
+      { event: 'app_first_open', detail: 'ref:chatgpt.com', landing_path: '/upload-floor-plan-free/' }, { event: 'session_time', detail: 's10' },
+    ] }, { ua: IPHONE, country: 'BR' });
+    check(res.status === 202 && res.body.stored === 2 && count() === n0 + 1 && siteRows().length === 3 && visitors(siteInstall) === 1, 'the same id carries on in the app: its events go to hd_events, and no second visitor row');
+    rows = siteRows();
+    check(rows[2].event === 'session_time' && rows[2].detail === 's10' && rows[2].path === null && rows[2].install === siteInstall
+      && sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE event = 'session_time'").get().n === 0, 'session_time is kept beside the site events, never in hd_events');
+
+    // A web app batch writes the row too; an automated browser is marked.
+    res = await from({ ...webBatch, auto: true }, { ua: HEADLESS, lang: 'en-US,en', country: 'US' });
+    v = visitor(webInstall);
+    check(res.status === 202 && v.auto === 1 && v.device === 'bot' && v.country === 'US' && v.lang === 'en', 'a web batch writes the visitor row; an automated browser is marked, not dropped');
+    check(sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND event = 'editor_opened'").get(webInstall).n === 2, 'and its events are stored like any other');
+    const autoInstall = 'c3d4e5f6-a7b8-4c9d-8e0f-2a3b4c5d6e7f';
+    res = await from({ ...webBatch, install: autoInstall, auto: 'yes' });
+    check(res.status === 202 && visitor(autoInstall).auto === 0 && visitor(autoInstall).device === 'desktop', 'only a true `auto` marks a browser as automated');
+
+    // Website only: the Android and iPhone apps, and our own dev builds, never get a row.
+    for (const [source, id] of [['google-play:organic', 'd4e5f6a7-b8c9-4d0e-9f1a-3b4c5d6e7f80'], ['ios', 'e5f6a7b8-c9d0-4e1f-a02b-4c5d6e7f8091'],
+      ['web-dev', 'f6a7b8c9-d0e1-4f2a-b13c-5d6e7f8091a2'], ['website:home-hero', '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d'], [null, '1a2b3c4d-5e6f-4a7b-9c8d-0e1f2a3b4c5e']]) {
+      const body = { install: id, app_version: '1.23.12', events: [{ event: 'editor_opened' }], auto: true };
+      if (source) body.source = source;
+      res = await from(body, { ua: WEBVIEW });
+      check(res.status === 202 && visitor(id) === undefined, `no visitor row for source ${source ?? '(none)'}`);
+    }
+
+    // Nothing of the request itself is kept.
+    const dump = JSON.stringify([sql.prepare('SELECT * FROM hd_visitors').all(), siteRows(), sql.prepare('SELECT * FROM hd_events WHERE day = ?').all(vday)]);
+    check(!dump.includes('203.0.113') && !/mozilla|applewebkit|headlesschrome|pixel 8/i.test(dump) && !dump.includes('q=0.9'), 'no IP address, user agent text or language header is stored anywhere');
+    const bareInstall = '3d4e5f6a-7b8c-4d9e-8f0a-2b3c4d5e6f7a';
+    res = await from({ ...siteBatch, install: bareInstall }, { ua: null, lang: null, country: null });
+    v = visitor(bareInstall);
+    check(res.status === 202 && v.country === null && v.lang === null && v.device === 'bot' && v.os === 'other' && v.browser === 'other', 'a request that says nothing about itself is stored as unknown and counted as a bot');
+
+    // Names: the site has its own, and a batch is the site's or the app's.
+    check(HD_EVENT_NAMES.has('session_time') && [...HD_EVENT_DETAILS.session_time].join() === 's10,m1,m3,m10,m30', 'session_time carries one of five steps');
+    check([...HD_SITE_EVENT_NAMES].sort().join() === 'site_cta,site_stay,site_view' && [...HD_SITE_EVENT_NAMES].every((name) => !HD_EVENT_NAMES.has(name))
+      && Object.keys(HD_SITE_EVENT_DETAILS).sort().join() === 'site_cta,site_stay,site_view' && w.HD_SITE_SOURCE === 'site' && w.HD_WEB_SOURCE === 'web', 'the site has its own three names and its own source');
+    const refuse = async (body, label) => {
+      const a = count(); const s = siteRows().length;
+      const r400 = await from(body);
+      check(r400.status === 400 && count() === a && siteRows().length === s, label);
+    };
+    await refuse({ ...webBatch, events: [{ event: 'site_view', detail: 'direct' }] }, 'a site event in an app batch is refused');
+    await refuse({ ...webBatch, source: 'Site', events: [{ event: 'site_view', detail: 'direct' }] }, 'only the exact source "site" may carry site events');
+    await refuse({ ...siteBatch, events: [{ event: 'editor_opened' }] }, 'an app event in a site batch is refused');
+    await refuse({ ...siteBatch, events: [{ event: 'site_view', detail: 'direct' }, { event: 'session_time', detail: 's10' }] }, 'a mixed batch is refused as a whole');
+    for (const detail of ['s10', 'm1', 'm3', 'm10', 'm30']) {
+      n0 = count();
+      const s0 = siteRows().length;
+      check((await from({ ...webBatch, events: [{ event: 'session_time', detail }] })).status === 202 && count() === n0 && siteRows().length === s0 + 1, `session_time ${detail} is stored`);
+    }
+    for (const detail of ['m2', 's30', 'S10', '10', undefined]) await refuse({ ...webBatch, events: [{ event: 'session_time', detail }] }, `session_time ${detail} is refused`);
+
+    // Site details.
+    const accept = async (event, detail) => {
+      const s = siteRows().length;
+      const ok = await from({ ...siteBatch, events: [{ event, detail, landing_path: '/' }] });
+      check(ok.status === 202 && siteRows().length === s + 1, `${event} ${String(detail).slice(0, 24)} is stored`);
+    };
+    for (const detail of ['direct', 'in', 'ref:google.com', 'chatgpt.com', 'google-ads:brand', 'reddit:j6', 'a'.repeat(64)]) await accept('site_view', detail);
+    for (const detail of [undefined, 'Ref:Google.com', '-x', 'a'.repeat(65), 'a b', '']) await refuse({ ...siteBatch, events: [{ event: 'site_view', detail }] }, `site_view ${String(detail).slice(0, 24)} is refused`);
+    for (const detail of ['app', 'app:seo:upload-free', 'app:website:home-hero', `app:${'a'.repeat(60)}`, 'play', 'appstore', 'buy', 'pay']) await accept('site_cta', detail);
+    for (const detail of [undefined, 'app:', 'app:-x', 'buy:now', 'pay:now', 'paid', 'play:de', 'other', 'APP', `app:${'a'.repeat(61)}`, 'https://x.example/']) {
+      await refuse({ ...siteBatch, events: [{ event: 'site_cta', detail }] }, `site_cta ${String(detail).slice(0, 24)} is refused`);
+    }
+    for (const detail of ['s10', 's30', 'm1', 'm3']) await accept('site_stay', detail);
+    for (const detail of [undefined, 'm10', 's5', 'S10']) await refuse({ ...siteBatch, events: [{ event: 'site_stay', detail }] }, `site_stay ${detail} is refused`);
+
+    // A malformed page path keeps the page view, without the path.
+    const pathInstall = '2c3d4e5f-6a7b-4c8d-ae9f-1a2b3c4d5e6f';
+    for (const landing_path of ['/a?b=1', 'https://x.example/', '/A/', '/x.html', 42, undefined]) {
+      res = await from({ install: pathInstall, source: 'site', events: [{ event: 'site_view', detail: 'direct', landing_path }] });
+      check(res.status === 202, `a malformed page path (${JSON.stringify(landing_path)}) keeps the page view`);
+    }
+    check(sql.prepare('SELECT COUNT(*) AS n FROM hd_site_events WHERE install = ? AND path IS NULL').get(pathInstall).n === 6, 'and it is stored without a path');
+
+    // The site has its own daily cap, apart from the app's.
+    const capId = '1b2c3d4e-5f6a-4b7c-9d8e-0f1a2b3c4d5e';
+    const views = (n) => ({ install: capId, source: 'site', events: Array.from({ length: n }, () => ({ event: 'site_view', detail: 'in', landing_path: '/' })) });
+    check(w.HD_SITE_EVENTS_PER_INSTALL_PER_DAY === 300 && w.HD_EVENTS_PER_INSTALL_PER_DAY === 60 && w.HD_SESSION_TIME_PER_INSTALL_PER_DAY === 30, 'a day has room for 300 site events, 60 app events and 30 session_time steps per browser');
+    for (let i = 0; i < 14; i++) check((await from(views(20))).status === 202, 'site events fill toward their own cap');
+    check((await from({ install: capId, app_version: '1.23.12', source: 'web', events: [{ event: 'editor_opened' }, ...['s10', 'm1', 'm3', 'm10', 'm30'].map((detail) => ({ event: 'session_time', detail }))] })).body.stored === 6, 'the app cap and the room for session_time are apart from the site cap');
+    check((await from(views(20))).status === 202, 'session_time rows in the same table do not count against the site cap');
+    res = await from(views(1));
+    check(res.status === 429 && res.headers['Retry-After'] === '3600' && sql.prepare("SELECT COUNT(*) AS n FROM hd_site_events WHERE install = ? AND event <> 'session_time'").get(capId).n === 300, 'the 301st site event of a day is refused');
+    check((await from(views(1), { now: VT + 86400000 })).status === 202, 'and it starts again the next day');
+
+    // The classes a user agent is turned into. The text itself is never kept.
+    const UA = [
+      [CHROME_WIN, 'desktop', 'windows', 'chrome'],
+      [`${CHROME_WIN} Edg/131.0.0.0`, 'desktop', 'windows', 'edge'],
+      [`${CHROME_WIN} OPR/115.0.0.0`, 'desktop', 'windows', 'opera'],
+      ['Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.6 Safari/605.1.15', 'desktop', 'macos', 'safari'],
+      ['Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0', 'desktop', 'linux', 'firefox'],
+      ['Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'desktop', 'chromeos', 'chrome'],
+      ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36', 'mobile', 'android', 'chrome'],
+      ['Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36', 'tablet', 'android', 'chrome'],
+      ['Mozilla/5.0 (Linux; Android 14; SM-S918B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/27.0 Chrome/125.0.0.0 Mobile Safari/537.36', 'mobile', 'android', 'samsung'],
+      ['Mozilla/5.0 (Android 14; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0', 'mobile', 'android', 'firefox'],
+      ['Mozilla/5.0 (Android 14; Tablet; rv:133.0) Gecko/133.0 Firefox/133.0', 'tablet', 'android', 'firefox'],
+      ['Mozilla/5.0 (Linux; Android 13; CUBOT NOTE 21) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36', 'mobile', 'android', 'chrome'],
+      [IPHONE, 'mobile', 'ios', 'safari'],
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0.6778.73 Mobile/15E148 Safari/604.1', 'mobile', 'ios', 'chrome'],
+      ['Mozilla/5.0 (iPad; CPU OS 17_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.7 Mobile/15E148 Safari/604.1', 'tablet', 'ios', 'safari'],
+      // Opened inside another app.
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 360.0.0.30.80 (iPhone15,2; iOS 18_1; en_US; en; scale=3.00; 1179x2556; 671739187)', 'mobile', 'ios', 'inapp-meta'],
+      ['Mozilla/5.0 (Linux; Android 14; SM-A546B Build/UP1A.231005.007; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/131.0.6778.81 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/489.0.0.66.81;]', 'mobile', 'android', 'inapp-meta'],
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_37.5.0 JsSdk/2.0 NetType/WIFI Channel/App Store ByteLocale/en Region/US BytedanceWebview/d8a21c6', 'mobile', 'ios', 'inapp-tiktok'],
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) GSA/345.0.698221653 Mobile/15E148 Safari/604.1', 'mobile', 'ios', 'inapp-google'],
+      [WEBVIEW, 'mobile', 'android', 'inapp-other'],
+      ['Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', 'mobile', 'ios', 'inapp-other'],
+      // Crawlers, fetchers and test runners.
+      ['Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.69 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', 'bot', 'other', 'other'],
+      ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/116.0.1938.76 Safari/537.36', 'bot', 'other', 'other'],
+      ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)', 'bot', 'other', 'other'],
+      ['Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.69 Mobile Safari/537.36 (compatible; GoogleOther)', 'bot', 'other', 'other'],
+      ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot', 'bot', 'other', 'other'],
+      ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; PerplexityBot/1.0; +https://perplexity.ai/perplexitybot)', 'bot', 'other', 'other'],
+      [HEADLESS, 'bot', 'other', 'other'],
+      ['curl/8.9.1', 'bot', 'other', 'other'],
+      ['python-requests/2.32.3', 'bot', 'other', 'other'],
+      ['', 'bot', 'other', 'other'],
+      ['   ', 'bot', 'other', 'other'],
+      [null, 'bot', 'other', 'other'],
+      ['x'.repeat(5000), 'other', 'other', 'other'],
+    ];
+    for (const [ua, device, os, browser] of UA) {
+      const c = visitorClass(ua);
+      check(c.device === device && c.os === os && c.browser === browser && Object.keys(c).join() === 'device,os,browser',
+        `${device}/${os}/${browser} expected, got ${c.device}/${c.os}/${c.browser} for ${String(ua).slice(0, 70)}`);
+    }
+    check(visitorLang('pt-BR,pt;q=0.9,en;q=0.8') === 'pt' && visitorLang('en-US') === 'en' && visitorLang('zh-Hans-CN, en') === 'zh' && visitorLang('FIL-ph') === 'fil', 'the main language is the first one, without its region');
+    check([null, '', '*', '*;q=0.5', 'x'.repeat(300), 'e', 'engl', '12', ';q=1'].every((h) => visitorLang(h) === null), 'a missing or odd language header gives none');
+    const cfRequest = (cf) => Object.assign(new Request('https://x/'), cf === undefined ? {} : { cf });
+    check(visitorCountry(cfRequest({ country: 'LU' })) === 'LU' && visitorCountry(cfRequest({ country: 'lu' })) === 'LU', 'the country is the two letters Cloudflare gives');
+    check([undefined, {}, { country: 'XX' }, { country: 'T1' }, { country: 'DEU' }, { country: 49 }, { country: '' }].every((cf) => visitorCountry(cfRequest(cf)) === null), 'an unknown, Tor or odd country gives none');
+
+    // 13 months, like the app's events.
+    const insV = sql.prepare("INSERT INTO hd_visitors (install, day, created_at, device, os, browser) VALUES (?, ?, 0, 'desktop', 'windows', 'chrome')");
+    const insS = sql.prepare("INSERT INTO hd_site_events (install, event, detail, path, day, created_at) VALUES (?, 'site_view', 'direct', '/', ?, 0)");
+    const old = ['4e5f6a7b-8c9d-4e0f-9a1b-3c4d5e6f7a8b', '5f6a7b8c-9d0e-4f1a-ab2c-4d5e6f7a8b9c', '6a7b8c9d-0e1f-4a2b-bc3d-5e6f7a8b9c0d'];
+    [vday - 397, vday - 396, vday - 395].forEach((d, i) => { insV.run(old[i], d); insS.run(old[i], d); });
+    await purgeOldHdEvents(db, VT);
+    check(visitor(old[0]) === undefined && visitor(old[1]) !== undefined && visitor(old[2]) !== undefined, 'visitor rows older than 396 days are deleted, the boundary day stays');
+    check(sql.prepare('SELECT COUNT(*) AS n FROM hd_site_events WHERE day < ?').get(vday - 396).n === 0
+      && sql.prepare('SELECT COUNT(*) AS n FROM hd_site_events WHERE day = ?').get(vday - 396).n === 1 && siteRows().length > 60, 'site events follow the same 13 months');
+
+    // The tables refuse what the code never sends.
+    const tableRefuses = (query, ...args) => { try { sql.prepare(query).run(...args); return false; } catch { return true; } };
+    check(tableRefuses("INSERT INTO hd_visitors (install, day, created_at, country, device, os, browser) VALUES (?, 0, 0, 'DEU', 'desktop', 'windows', 'chrome')", '7b8c9d0e-1f2a-4b3c-8d4e-6f7a8b9c0d1e'), 'the country column takes two letters only');
+    check(tableRefuses("INSERT INTO hd_visitors (install, day, created_at, device, os, browser, kept) VALUES (?, 0, 0, 'desktop', 'windows', 'chrome', 2)", '389dbecf-d0e1-42f3-a405-7a8b9cadbecf'), 'kept is 0 or 1');
+    check(tableRefuses("INSERT INTO hd_site_events (install, event, path, day, created_at) VALUES (?, 'site_view', ?, 0, 0)", siteInstall, `/${'a'.repeat(80)}`), 'the path column refuses more than 80 characters');
+    check(tableRefuses("INSERT INTO hd_visitors (install, day, created_at, device, os, browser) VALUES (?, 0, 0, 'desktop', 'windows', 'chrome')", siteInstall), 'a browser cannot have two visitor rows');
+
+    // session_time has its own room: thirty steps a day per browser. Past it a
+    // step is dropped, never refused, and the events beside it are stored.
+    const clockId = '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f';
+    const CT = VT + 5 * 86400000;
+    const web = (events, options = {}) => from({ install: clockId, app_version: '1.23.12', source: 'web', events }, { now: CT, ...options });
+    const step = (n) => Array.from({ length: n }, () => ({ event: 'session_time', detail: 's10' }));
+    const other = (n) => Array.from({ length: n }, () => ({ event: 'editor_opened' }));
+    const steps = () => sql.prepare("SELECT COUNT(*) AS n FROM hd_site_events WHERE install = ? AND event = 'session_time'").get(clockId).n;
+    const others = () => sql.prepare('SELECT COUNT(*) AS n FROM hd_events WHERE install = ?').get(clockId).n;
+    check((await web(step(20))).body.stored === 20 && (await web(step(10))).body.stored === 10 && steps() === 30 && others() === 0, 'thirty steps in a day are stored, none of them in hd_events');
+    let late = await web([...step(1), ...other(1)]);
+    check(late.status === 202 && late.body.stored === 1 && steps() === 30 && others() === 1, 'past thirty the step is dropped and the event that came with it is stored');
+    late = await web(step(1));
+    check(late.status === 202 && late.body.stored === 0 && steps() === 30, 'a step alone past thirty is dropped without a refusal');
+    for (let i = 0; i < 3; i++) check((await web(other(19))).status === 202, 'the app events fill toward their own sixty');
+    check((await web(other(2))).status === 202 && others() === 60, 'sixty app events are stored beside the thirty steps');
+    const caps = () => sql.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM hd_event_refusals WHERE reason = 'cap'").get().n;
+    const capsBefore = caps();
+    late = await web([...other(1), ...step(1)]);
+    check(late.status === 429 && others() === 60 && steps() === 30 && caps() === capsBefore + 1, 'the 61st app event is refused and counted as before');
+    late = await web([...step(1), ...other(1)], { now: CT + 86400000 });
+    check(late.status === 202 && late.body.stored === 2, 'both counts start again the next day');
+
+    // A request from inside the Android or iPhone app is never the website,
+    // whatever its source says (a Play link can say utm_source=web or =site).
+    const appOrigin = (origin, body) => {
+      const request = new Request('https://x/v1/events', { method: 'POST', body: JSON.stringify(body), headers: { Origin: origin, 'User-Agent': WEBVIEW } });
+      return recordHdEvents(Object.assign(request, { cf: { country: 'DE' } }), db, VT);
+    };
+    for (const [origin, id] of [['https://localhost', '8d9e0f1a-2b3c-4d4e-9f5a-6b7c8d9e0f1a'], ['capacitor://localhost', '9e0f1a2b-3c4d-4e5f-a06b-7c8d9e0f1a2b']]) {
+      n0 = count();
+      const s0 = siteRows().length;
+      res = await appOrigin(origin, { install: id, app_version: '1.23.12', source: 'web', events: [{ event: 'editor_opened' }, { event: 'session_time', detail: 's10' }] });
+      check(res.status === 202 && res.body.stored === 1 && count() === n0 + 1 && siteRows().length === s0 && visitor(id) === undefined, `from ${origin} a "web" source gets no visitor row and stores no session_time`);
+    }
+    const webOrigin = 'a0b1c2d3-e4f5-4a6b-8c7d-8e9f0a1b2c3d';
+    res = await recordHdEvents(new Request('https://x/v1/events', { method: 'POST', body: JSON.stringify({ ...webBatch, install: webOrigin }), headers: { Origin: 'https://homedesignerapp.com', 'User-Agent': CHROME_WIN } }), db, VT);
+    check(res.status === 202 && visitor(webOrigin)?.device === 'desktop', 'from the website itself the visitor row is written');
+    const playSite = 'af1a2b3c-4d5e-4f6a-b17c-8d9e0f1a2b3c';
+    n0 = count();
+    res = await appOrigin('https://localhost', { install: playSite, app_version: '1.23.12', source: 'site', events: [{ event: 'app_first_open' }, { event: 'editor_opened' }] });
+    check(res.status === 202 && count() === n0 + 2 && visitor(playSite) === undefined
+      && sql.prepare("SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND source = 'site'").get(playSite).n === 2, 'an Android install whose Play link said utm_source=site is still an app: its events go to hd_events');
+    await refuse({ install: playSite, app_version: '1.23.12', source: 'site', events: [{ event: 'site_view', detail: 'direct' }] }, 'and a batch with an app version never carries site events');
+
+    // An iPad presents itself as a Mac; the page says it is a tablet.
+    const MAC_SAFARI = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15';
+    const padId = 'b02b3c4d-5e6f-4a7b-8c8d-9e0f1a2b3c4d';
+    const macId = 'c13c4d5e-6f7a-4b8c-9d9e-0f1a2b3c4d5e';
+    const winId = 'd24d5e6f-7a8b-4c9d-8eaf-1a2b3c4d5e6f';
+    const strId = 'e35e6f7a-8b9c-4dae-9fb0-2b3c4d5e6f7a';
+    await from({ ...siteBatch, install: padId, pad: true }, { ua: MAC_SAFARI });
+    await from({ ...siteBatch, install: macId }, { ua: MAC_SAFARI });
+    await from({ ...webBatch, install: winId, pad: true }, { ua: CHROME_WIN });
+    await from({ ...siteBatch, install: strId, pad: 'yes' }, { ua: MAC_SAFARI });
+    check(visitor(padId).device === 'tablet' && visitor(padId).os === 'ios' && visitor(padId).browser === 'safari', 'an iPad that says so is counted as a tablet on iOS');
+    check(visitor(macId).device === 'desktop' && visitor(macId).os === 'macos', 'a Mac stays a Mac');
+    check(visitor(winId).device === 'desktop' && visitor(winId).os === 'windows', 'the hint changes nothing on any other system');
+    check(visitor(strId).device === 'desktop' && visitor(strId).os === 'macos', 'only a true `pad` counts');
+
+    // A site page keeps no id in the browser: its row stands for one page view
+    // (kept = 0), unless the page says it used the browser's stored id.
+    const keptId = 'f46f7a8b-9cad-4ebf-a0c1-3c4d5e6f7a8b';
+    const viewId = '057a8b9c-adbe-4fc0-b1d2-4d5e6f7a8b9c';
+    const wordId = '168b9cad-becf-40d1-82e3-5e6f7a8b9cad';
+    const appId = '279cadbe-cfd0-41e2-93f4-6f7a8b9cadbe';
+    await from({ ...siteBatch, install: keptId, kept: true });
+    await from({ ...siteBatch, install: viewId });
+    await from({ ...siteBatch, install: wordId, kept: 'yes' });
+    await from({ ...webBatch, install: appId, kept: false });
+    check(visitor(keptId).kept === 1 && visitor(viewId).kept === 0 && visitor(wordId).kept === 0, 'a site id counts as a kept one only when the page says so');
+    check(visitor(appId).kept === 1 && visitor(webInstall).kept === 1, "the web app's id is always a kept one");
+
+    // The report tool (tools/visitors-report.mjs): its queries, run on a small
+    // known set of rows, count what their titles say. (D1 is SQLite too.)
+    {
+      const { execFileSync } = await import('node:child_process');
+      const rdb = new DatabaseSync(':memory:');
+      for (const file of ['0010_hd_events.sql', '0018_hd_events_landing_path.sql', '0020_site_visitors.sql']) rdb.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+      const D = vday;
+      const id = (c) => `${c}0000000-0000-4000-8000-000000000000`;
+      const who = (install, kept, country, device, os, browser, lang, auto = 0, day = D) => rdb.prepare(
+        'INSERT INTO hd_visitors (install, day, created_at, country, device, os, browser, lang, auto, kept) VALUES (?, ?, 0, ?, ?, ?, ?, ?, ?, ?)').run(install, day, country, device, os, browser, lang, auto, kept);
+      const site = (install, event, detail, path, day = D) => rdb.prepare(
+        'INSERT INTO hd_site_events (install, event, detail, path, day, created_at) VALUES (?, ?, ?, ?, ?, 0)').run(install, event, detail, path, day);
+      const app = (install, event, detail = null, landing = null) => rdb.prepare(
+        "INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, '1.23.12', 'web', ?, 0, ?)").run(install, event, detail, D, landing);
+      // Three page views by people, one by a crawler, one before the period.
+      who(id('a'), 0, 'BR', 'mobile', 'ios', 'safari', 'pt');
+      for (const [event, detail] of [['site_view', 'ref:chatgpt.com'], ['site_stay', 's10'], ['site_stay', 's30'], ['site_cta', 'app:seo:upload-free']]) site(id('a'), event, detail, '/upload-floor-plan-free/');
+      who(id('b'), 0, 'DE', 'desktop', 'windows', 'chrome', 'de');
+      site(id('b'), 'site_view', 'in', '/buy/');
+      site(id('b'), 'site_cta', 'pay', '/buy/');
+      who(id('c'), 0, 'US', 'mobile', 'ios', 'safari', 'en');
+      site(id('c'), 'site_view', 'ref:google.com', '/floor-plan-maker/');
+      site(id('c'), 'site_cta', 'appstore', '/floor-plan-maker/');
+      who(id('d'), 0, 'US', 'bot', 'other', 'other', null);
+      site(id('d'), 'site_view', 'direct', '/');
+      who(id('e'), 0, 'FR', 'desktop', 'macos', 'safari', 'fr', 0, D - 10);
+      site(id('e'), 'site_view', 'direct', '/', D - 10);
+      // Two web app browsers, one of them automated, and our own test browser.
+      who(id('1'), 1, 'DE', 'desktop', 'windows', 'chrome', 'de');
+      app(id('1'), 'app_first_open', 'ref:chatgpt.com', '/upload-floor-plan-free/');
+      for (const event of ['editor_opened', 'view_3d_opened', 'pro_wall_shown', 'pro_buy_tap']) app(id('1'), event);
+      app(id('1'), 'pro_checkout', 'paid');
+      for (const detail of ['s10', 'm1', 'm3']) site(id('1'), 'session_time', detail, null);
+      who(id('2'), 1, 'US', 'desktop', 'linux', 'chrome', 'en', 1);
+      app(id('2'), 'editor_opened');
+      const ours = '038a0000-0000-4000-8000-000000000000';
+      who(ours, 1, 'LU', 'desktop', 'windows', 'chrome', 'en');
+      app(ours, 'app_first_open', 'direct', '/');
+      app(ours, 'editor_opened');
+      const out = execFileSync(process.execPath, ['tools/visitors-report.mjs', '--sql', '--days', '3', '--until', new Date(D * 86400000).toISOString().slice(0, 10), '--exclude', '038a'], { encoding: 'utf8' });
+      const tables = out.trim().split('\n').map((statement) => rdb.prepare(statement).all());
+      const row = (t, key, value) => tables[t].find((r) => r[key] === value) ?? {};
+      check(tables.length === 14, 'the report asks fourteen questions, and each runs on these tables');
+      check(JSON.stringify(tables[0]) === '[{"site_page_views":3,"arrivals_on_the_site":2,"new_web_app_browsers":1,"crawlers_and_automated":2}]', 'report: people only, the period only, our own test browser left out');
+      check(JSON.stringify(tables[1]) === '[{"came_from":"ref:chatgpt.com","arrivals":1},{"came_from":"ref:google.com","arrivals":1}]', 'report: where arrivals came from, without moves between our own pages');
+      const [buy, maker, upload] = ['/buy/', '/floor-plan-maker/', '/upload-floor-plan-free/'].map((page) => row(2, 'page', page));
+      check(tables[2].length === 3 && buy.page_views === 1 && buy.pay_tap === 1 && buy.to_app === 0 && buy.to_buy_page === 0, 'report: a tap that starts the checkout has its own column');
+      check(maker.to_store === 1 && maker.to_app === 0, 'report: an App Store tap is not a tap to the app');
+      check(upload.to_app === 1 && upload.stayed_10s === 1 && upload.stayed_1min === 0 && upload.page_views === 1, 'report: time on a page and taps to the app, per page');
+      const [br, de] = ['BR', 'DE'].map((country) => row(3, 'country', country));
+      check(tables[3].length === 3 && br.page_views === 1 && br.arrivals === 1 && br.stayed_30s === 1 && br.to_app === 1 && de.arrivals === 0 && de.to_buy === 1 && de.to_app === 0, 'report: site page views by country');
+      check(row(4, 'device', 'mobile / ios').page_views === 2 && row(5, 'browser', 'safari').page_views === 2 && row(6, 'language', 'pt').page_views === 1 && tables[6].length === 3, 'report: site page views by device, browser and language');
+      check(JSON.stringify(tables[7]) === '[{"arrived_on":"/upload-floor-plan-free/","first_opens":1,"editor":1,"saw_3d":1,"stayed_3min":1,"pro_screen":1,"buy_tap":1,"paid":1}]', 'report: what web app browsers did, by the page they arrived on');
+      check(JSON.stringify(tables[8]) === '[{"country":"DE","browsers":1,"editor":1,"saw_3d":1,"stayed_3min":1,"pro_screen":1,"buy_tap":1,"paid":1}]', 'report: web app browsers by country, without automated ones and page views');
+      check(JSON.stringify(tables[12]) === '[{"on_screen_for":"s10","browsers":1},{"on_screen_for":"m1","browsers":1},{"on_screen_for":"m3","browsers":1}]', 'report: time in the web app, in order');
+      check(JSON.stringify(tables[13]) === '[{"kind":"automated browser","ids":1,"app_events":1},{"kind":"crawler or script","ids":1,"app_events":0}]', 'report: who was left out');
+    }
   }
   console.log(`hd-events: ${checks} checks passed`);
 } finally {
