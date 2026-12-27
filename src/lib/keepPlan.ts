@@ -16,14 +16,14 @@
 import { useState } from 'react';
 import { create } from 'zustand';
 import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importEdits';
-import { HELD_KEY, KEEP_PLAN_MODE, SAME_VISIT_MS, isCompetitionHome, readHeld, writeHeld, type HeldPlan } from './heldPlans';
+import { HELD_KEY, KEEP_PLAN_MODE, KEPT_KEY, SAME_VISIT_MS, isCompetitionHome, readHeld, readKept, writeHeld, writeKept, type HeldPlan } from './heldPlans';
 import { keepPlanOn } from './keepPlanOn';
 import { getProProvider, type ProTrigger } from './pro';
-import { countOwnProjects, detachProject, getActiveId, isEmptyDesign, isSample, listProjects, stampProjects } from './projects';
+import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects } from './projects';
 import { drawBridge, toast, useDraw } from './ui';
 import { t } from './i18n';
 import { KEEP_PLAN_WORDS } from './keepPlanWords';
-import { flushAutosave, planHooks, useDesign } from '../store/designStore';
+import { planHooks, useDesign } from '../store/designStore';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
 import { proSeen } from './proSeen';
@@ -247,11 +247,8 @@ function keepAll(): void {
   const held = readHeld();
   const ids = Object.keys(held);
   if (!ids.length) return;
-  // Drawn in on another device since the import: that drawing stays, this plan goes beside it.
-  const beside = ids.filter((id) => held[id].cloud !== undefined);
-  if (beside.length) flushAutosave();
-  for (const id of beside) detachProject(id);
-  stampProjects(ids);
+  // First the note for the account; without it they stay as they are until the next start.
+  if (!writeKept({ ...readKept(), ...Object.fromEntries(ids.map((id) => [id, held[id].at])) })) return;
   change(() => ({}));
   toast.success(t(KEEP_PLAN_WORDS.kept));
   try { window.dispatchEvent(new CustomEvent('project-local-change')); } catch { /* tests */ }
@@ -355,7 +352,7 @@ const edited: Edited = (prev, next) => {
 export function initKeepPlan(): void {
   if (!keepPlanOn()) {
     // Switched off after a test: every plan is as free as it was before it.
-    try { for (const key of [HELD_KEY, SAMPLE_PLANS_KEY]) if (localStorage.getItem(key) !== null) localStorage.removeItem(key); } catch { /* no storage */ }
+    try { for (const key of [HELD_KEY, KEPT_KEY, SAMPLE_PLANS_KEY]) if (localStorage.getItem(key) !== null) localStorage.removeItem(key); } catch { /* no storage */ }
     return;
   }
   const before = { ...planHooks };

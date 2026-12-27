@@ -532,8 +532,7 @@ const flushPersist = () => {
   pendingPersist = null;
   writeSnap(snap, id);
 };
-/** Write a queued autosave now, to the project it belongs to. */
-export const flushAutosave = (): void => flushPersist();
+projects.projectHooks.beforeMove = flushPersist;
 const persist = (snap: DesignSnapshot) => {
   const id = projects.getActiveId();
   if (!id) {

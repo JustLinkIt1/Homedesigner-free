@@ -21,9 +21,6 @@ export interface HeldPlan {
   told: boolean;
   /** Their last change to it, or the import (ms, to within half a minute). */
   last: number;
-  /** When another device last drew in the account's copy of this project, if that was
-   *  after the import (ms). Then the two are different plans: getting Pro keeps both. */
-  cloud?: number;
 }
 
 export const HELD_KEY = 'homedesigner.heldPlans.v1';
@@ -48,7 +45,7 @@ export function readHeld(): Record<string, HeldPlan> {
     const held: Record<string, HeldPlan> = {};
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return held;
     for (const [id, p] of Object.entries(stored)) {
-      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0, ...(typeof p.cloud === 'number' ? { cloud: p.cloud } : {}) };
+      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0 };
     }
     return held;
   } catch {
@@ -67,10 +64,26 @@ export function writeHeld(held: Record<string, HeldPlan>): boolean {
   }
 }
 
-/** The account holds a copy of this project with a drawing in it, from `updatedAt`. */
-export function noteCloudCopy(id: string, updatedAt: number): void {
-  const held = readHeld();
-  if (held[id] && updatedAt > held[id].at && held[id].cloud !== updatedAt) writeHeld({ ...held, [id]: { ...held[id], cloud: updatedAt } });
+export const KEPT_KEY = 'homedesigner.keptPlans.v1';
+/** Plans that Pro has kept, with their import time, until the account has told us what
+ *  it has under the same id: another device may have drawn there since. Until then they
+ *  stay out of the sync (projects.ts, applyCloudState). Not signed in: they just wait. */
+export function readKept(): Record<string, number> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(KEPT_KEY) ?? '{}') as unknown;
+    return stored && typeof stored === 'object' && !Array.isArray(stored) ? (stored as Record<string, number>) : {};
+  } catch {
+    return {};
+  }
+}
+export function writeKept(kept: Record<string, number>): boolean {
+  try {
+    if (Object.keys(kept).length) localStorage.setItem(KEPT_KEY, JSON.stringify(kept));
+    else localStorage.removeItem(KEPT_KEY);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const importing = new Set<string>();
@@ -84,5 +97,5 @@ export function keepOffSync(id: string): () => void {
 /** Neither uploaded to the account nor changed by it: a plan that is not kept yet
  *  lives on this device only. */
 export function heldFromSync(id: string): boolean {
-  return KEEP_PLAN_MODE !== 'off' && (importing.has(id) || id in readHeld());
+  return KEEP_PLAN_MODE !== 'off' && (importing.has(id) || id in readHeld() || id in readKept());
 }

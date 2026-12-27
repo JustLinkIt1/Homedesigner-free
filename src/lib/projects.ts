@@ -9,7 +9,7 @@
 // loadInitial had, so the commit() hot path is untouched.
 
 import { uid } from './geometry';
-import { heldFromSync, noteCloudCopy } from './heldPlans';
+import { heldFromSync, KEEP_PLAN_MODE, readKept, writeKept } from './heldPlans';
 
 export interface ProjectMeta {
   id: string;
@@ -359,15 +359,19 @@ export function createProject(name = 'Untitled home', opts?: { sample?: boolean 
 }
 
 /** Makes these the newest copies there are, so the account takes them over. */
-export function stampProjects(ids: readonly string[]): void {
+function stampProjects(ids: readonly string[]): void {
   const now = Date.now();
   writeIndex(listProjects().map((p) => (ids.includes(p.id) ? { ...p, updatedAt: now } : p)));
 }
 
+/** The store writes its queued autosave here, before a project gets another id. */
+export const projectHooks = { beforeMove: (): void => {} };
+
 /** Gives a project on this device an id of its own, so that the account's copy under
  *  the old id stays what it is and comes back with the next sync. No tombstone: nothing
  *  is deleted. False when there was no room to do it: then nothing has changed. */
-export function detachProject(id: string): boolean {
+function detachProject(id: string): boolean {
+  projectHooks.beforeMove();
   const snapshot = readJSON(projectKey(id));
   const index = listProjects();
   if (!snapshot || !index.some((p) => p.id === id)) return false;
@@ -461,20 +465,40 @@ export function getCloudState(): { projects: CloudProjectRecord[]; tombstones: P
   return { projects, tombstones: readJSON<ProjectTombstone[]>(TOMBSTONES_KEY) ?? [] };
 }
 
+/** Plans that Pro has kept (heldPlans.ts, readKept) and the account's answer: if another
+ *  device has drawn in the same project since the import, both stay, ours under an id of
+ *  its own. Otherwise ours is the newest copy. No room to move it: it waits. */
+function settleKept(remotes: CloudProjectRecord[]): { ours: Set<string>; moved: number } {
+  const ours = new Set<string>();
+  let moved = 0;
+  const kept = KEEP_PLAN_MODE === 'off' ? {} : readKept();
+  if (!Object.keys(kept).length) return { ours, moved };
+  const waiting: Record<string, number> = {};
+  for (const [id, at] of Object.entries(kept)) {
+    if (!listProjects().some((p) => p.id === id)) continue; // deleted meanwhile
+    const remote = remotes.find((r) => r.id === id);
+    if (remote && remote.updatedAt > at && !isEmptyDesign(remote.snapshot, { underlayOk: true })) {
+      if (detachProject(id)) moved++;
+      else waiting[id] = at;
+    } else ours.add(id);
+  }
+  stampProjects([...ours]);
+  writeKept(waiting);
+  return { ours, moved };
+}
+
 /** Apply the server's merged state without generating another upload loop. */
 export function applyCloudState(state: {
   projects: CloudProjectRecord[];
   tombstones: ProjectTombstone[];
 }): number {
+  const settled = settleKept(state.projects);
   const localById = new Map(listProjects().map((meta) => [meta.id, meta]));
   const tombstoneById = new Map(state.tombstones.map((item) => [item.id, item]));
-  let changed = 0;
+  let changed = settled.moved;
 
   for (const remote of state.projects) {
-    if (heldFromSync(remote.id)) { // the account may hold an older, empty copy of it
-      if (!isEmptyDesign(remote.snapshot, { underlayOk: true })) noteCloudCopy(remote.id, remote.updatedAt);
-      continue;
-    }
+    if (heldFromSync(remote.id)) continue; // the account may hold an older, empty copy of it
     const deleted = tombstoneById.get(remote.id);
     if (deleted && deleted.updatedAt >= remote.updatedAt) continue;
     const local = localById.get(remote.id);
@@ -492,7 +516,7 @@ export function applyCloudState(state: {
   }
 
   for (const deleted of state.tombstones) {
-    if (heldFromSync(deleted.id)) continue;
+    if (heldFromSync(deleted.id) || settled.ours.has(deleted.id)) continue;
     const local = localById.get(deleted.id);
     if (local && deleted.updatedAt >= local.updatedAt) {
       localById.delete(deleted.id);
@@ -506,9 +530,11 @@ export function applyCloudState(state: {
 
   writeIndex([...localById.values()].sort((a, b) => b.updatedAt - a.updatedAt));
   // Not for a held plan: a deleted project can no longer be saved.
-  writeJSON(TOMBSTONES_KEY, state.tombstones.filter((item) => !(localById.has(item.id) && heldFromSync(item.id))).slice(0, 250));
+  writeJSON(TOMBSTONES_KEY, state.tombstones.filter((item) => !(localById.has(item.id) && (heldFromSync(item.id) || settled.ours.has(item.id)))).slice(0, 250));
   if (changed) {
     try { window.dispatchEvent(new CustomEvent('projects-updated')); } catch { /* non-browser context */ }
   }
+  // They go up with the next sync.
+  if (settled.moved || settled.ours.size) notifyLocalChange();
   return changed;
 }

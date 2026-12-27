@@ -11,7 +11,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd().replaceAll('\\', '/');
 const storage = () => {
   const mem = new Map();
-  return { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { if (globalThis.__full === k) throw new Error('full'); mem.set(k, String(v)); }, removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; }, clear: () => mem.clear() };
+  return { getItem: (k) => (mem.has(k) ? mem.get(k) : null), setItem: (k, v) => { if (globalThis.__full === k || (globalThis.__full === 'any' && k.startsWith('homedesigner.project.'))) throw new Error('full'); mem.set(k, String(v)); }, removeItem: (k) => mem.delete(k), key: (i) => [...mem.keys()][i] ?? null, get length() { return mem.size; }, clear: () => mem.clear() };
 };
 globalThis.localStorage = storage();
 globalThis.sessionStorage = storage();
@@ -171,7 +171,9 @@ try {
       check('one drawing, not two; the locked plan is as it was', m.keep.drawingNeedsPro() && m.projects.readProject(locked).walls.length === 2 && !m.held());
       m.projects.deleteProject(m.id()); m.projects.setActiveId(locked); m.st().loadSnapshot(m.projects.readProject(locked)); }
     m.useProStore.setState({ isPro: true });
-    check('Pro, even then: kept for good, opens, and may sync', m.keep.mayOpenProject(id) && localStorage.getItem(m.HELD_KEY) === null && heard.includes('project-local-change') && m.projects.getCloudState().projects.length === 1);
+    check('Pro, even then: kept for good, opens, and may sync', m.keep.mayOpenProject(id) && localStorage.getItem(m.HELD_KEY) === null && heard.includes('project-local-change'));
+    m.projects.applyCloudState({ projects: [], tombstones: [] });
+    check('and goes up once the account has answered', m.projects.getCloudState().projects.length === 1);
     m.useProStore.setState({ isPro: false }); now += 60 * DAY;
     check('Pro ends later: a kept plan stays kept', m.keep.mayOpenProject(id) && m.wall() === null); }
 
@@ -189,6 +191,8 @@ try {
     now += 5000; m.edit(1); await m.save();
     check('and it can still be saved', m.projects.readProject(id).furniture.length === 1);
     now += 2 * DAY; m.useProStore.setState({ isPro: true });
+    check('Pro: it waits until the account has said what it has', m.projects.getCloudState().projects.length === 0);
+    m.projects.applyCloudState({ projects: [{ ...empty, updatedAt: now - DAY }], tombstones: [{ id, updatedAt: now - DAY }] });
     check('Pro: it becomes the newest copy', m.projects.getCloudState().projects[0]?.updatedAt === now && m.projects.getCloudState().projects[0].snapshot.walls.length === 2);
     m.useAuthStore.setState({ account: null }); m.useProStore.setState({ isPro: false }); m.fresh();
     check('Pro was on here and the session has ended: counts as Pro', !m.load() && !m.held());
@@ -350,18 +354,20 @@ try {
     await wipe(); m = await start('off'); m.fresh(); m.load(); snap = await read(m, file); m.st().loadSnapshot(snap); m.keep.noteOpenedFile(snap.heldSince);
     check('switch off: files are as they always were', !('heldSince' in (await save(m))) && !m.held() && !m.keep.isLockedFile(at)); }
 
-  // Drawn in on another device since the import: Pro keeps both plans.
+  // Drawn in on another device since the import: Pro keeps both plans, also when it
+  // comes before this browser has heard of that drawing (paid first, signed in after).
   await wipe(); m = await start('edits', { account: { subject: '1' } }); m.fresh(); await m.save();
   { const id = m.id(), first = m.projects.getCloudState().projects[0]; m.load(); await m.save();
     const theirs = { ...first, updatedAt: now + DAY, snapshot: { ...m.projects.readProject(id), walls: [wall(0), wall(400), wall(800)] } };
-    m.projects.applyCloudState({ projects: [theirs], tombstones: [] });
-    check('their drawing on another device does not replace the held plan', m.projects.readProject(id).walls.length === 2 && !!m.held());
-    now += 2 * DAY; m.edit(1); m.useProStore.setState({ isPro: true });
+    now += 2 * DAY; m.useProStore.setState({ isPro: true }); m.edit(1); await m.save(); m.edit(1);
+    globalThis.__full = 'any'; m.projects.applyCloudState({ projects: [theirs], tombstones: [] }); globalThis.__full = undefined;
+    check('no room to move it: nothing is changed or sent, it waits', m.id() === id && m.projects.readProject(id).walls.length === 2 && m.projects.getCloudState().projects.length === 0);
+    m.edit(1); heard.length = 0; m.projects.applyCloudState({ projects: [theirs], tombstones: [] });
     const up = m.projects.getCloudState().projects, own = m.id();
-    check('Pro: the plan gets its own place, with its last change, and is the open one', own !== id && up.length === 1 && up[0].id === own && up[0].snapshot.walls.length === 2 && up[0].snapshot.furniture.length === 1);
+    check('Pro: the plan gets its own place, with its last change, and is the open one', own !== id && heard.includes('projects-updated') && up.length === 2 && up.some((p) => p.id === own && p.snapshot.walls.length === 2 && p.snapshot.furniture.length === 3) && up.some((p) => p.id === id && p.updatedAt === theirs.updatedAt && p.snapshot.walls.length === 3));
     m.edit(1); await m.save();
     m.projects.applyCloudState({ projects: [theirs, ...m.projects.getCloudState().projects], tombstones: [] });
-    check('and the other drawing is still there beside it', m.projects.listProjects().length === 2 && m.projects.readProject(id).walls.length === 3 && m.projects.readProject(own).furniture.length === 2 && m.projects.getCloudState().tombstones.length === 0); }
+    check('and the other drawing is still there beside it', m.projects.listProjects().length === 2 && m.projects.readProject(id).walls.length === 3 && m.projects.readProject(own).furniture.length === 4 && m.projects.getCloudState().tombstones.length === 0); }
 
   // 7. Import into our sample.
   await wipe(); m = await start('edits'); m.fresh(); m.load(true); await m.save(); m = await start('edits');
