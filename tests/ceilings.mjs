@@ -12,12 +12,14 @@
 //
 //   node tests/ceilings.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdceil-'));
+removeAtExit(dir);
 let ceil, stairs, geo;
 try {
   const bundle = async (entry, name) => {

@@ -2,12 +2,14 @@
 // what side they are called, and that a chip always matches a drawn stretch of parapet.
 //   node tests/parapet-walls.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdparapetwalls-'));
+removeAtExit(dir);
 let mod;
 try {
   const entry = join(dir, 'entry.ts');

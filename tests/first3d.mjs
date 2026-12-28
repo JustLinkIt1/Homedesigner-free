@@ -3,6 +3,7 @@
 //
 //   node tests/first3d.mjs
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +19,7 @@ const nav = { webdriver: false };
 Object.defineProperty(globalThis, 'navigator', { value: nav, configurable: true });
 
 const dir = mkdtempSync(join(tmpdir(), 'hdfirst3d-'));
+removeAtExit(dir);
 let load;
 try {
   const out = join(dir, 'first3d.mjs');

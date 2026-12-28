@@ -11,12 +11,14 @@
 //
 //   node tests/roof-street.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdroof-'));
+removeAtExit(dir);
 let rects, street, roofs, views;
 try {
   const bundle = async (entry, name) => {

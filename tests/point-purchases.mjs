@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -6,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(tmpdir(), 'hd-point-purchases-'));
+removeAtExit(dir);
 try {
   const out = join(dir, 'pointPurchases.mjs');
   writeFileSync(out, ts.transpileModule(readFileSync('src/lib/pointPurchases.ts', 'utf8'), {

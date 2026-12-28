@@ -11,6 +11,7 @@
 //
 //   node tests/stair-cut.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +21,7 @@ import { build } from 'esbuild';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdstaircut-'));
+removeAtExit(dir);
 const entry = join(root, '.staircut-entry.tmp.ts');
 writeFileSync(entry, `
 export { SAMPLES } from '${rootImport}/src/data/samples.ts';

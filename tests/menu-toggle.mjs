@@ -4,6 +4,7 @@
 // 13 Dec when the duplicate came later than 1.23.0's 400 ms window).
 //
 //   node tests/menu-toggle.mjs
+import { removeAtExit } from './temp-dir.mjs';
 import assert from 'node:assert/strict';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -12,7 +13,9 @@ import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const root = process.cwd();
-const out = join(mkdtempSync(join(tmpdir(), 'hdmenutoggle-')), 'b.mjs');
+const dir = mkdtempSync(join(tmpdir(), 'hdmenutoggle-'));
+removeAtExit(dir);
+const out = join(dir, 'b.mjs');
 await build({ entryPoints: [join(root, 'src/lib/outsidePress.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error' });
 const { guardedToggle, newToggleGuard, notePress, isActivationKey, isCloseKey } = await import(pathToFileURL(out).href);
 

@@ -7,6 +7,7 @@
 //
 //   node tests/owner-page.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -14,6 +15,7 @@ import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(tmpdir(), 'owner-page-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 try {

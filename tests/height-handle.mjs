@@ -6,6 +6,7 @@
 //
 //   node tests/height-handle.mjs
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -14,6 +15,7 @@ import { build } from 'esbuild';
 const root = process.cwd();
 const sourceRoot = root.replaceAll(String.fromCharCode(92), '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdheight-'));
+removeAtExit(dir);
 const entry = join(root, '.height-handle-entry.tmp.ts');
 writeFileSync(entry, [
   `export * from '${sourceRoot}/src/lib/heightHandle.ts';`,

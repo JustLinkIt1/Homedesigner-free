@@ -13,12 +13,14 @@
 //
 //   node tests/exterior.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdext-'));
+removeAtExit(dir);
 let ext, bay;
 try {
   const bundle = async (entry, name) => {

@@ -1,5 +1,6 @@
 // AI design tools: bounded inputs and closed, validated outputs.
 import { writeFileSync, readFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import ts from 'typescript';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -7,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hd-ai-features-'));
+removeAtExit(dir);
 const out = join(dir, 'ai-features.mjs');
 const source = readFileSync(join(root, 'workers', 'design-sync', 'src', 'ai-features.ts'), 'utf8');
 writeFileSync(out, ts.transpileModule(source, {

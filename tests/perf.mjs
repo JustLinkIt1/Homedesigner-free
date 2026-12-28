@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,6 +7,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hd-perf-'));
+removeAtExit(dir);
 try {
   const out = join(dir, 'perf.mjs');
   await build({ entryPoints: ['src/lib/perfTier.ts'], bundle: true, format: 'esm', platform: 'node', outfile: out });

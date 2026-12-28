@@ -10,6 +10,7 @@
 //
 //   node tests/photo-budget-browser.mjs   (set CHROMIUM_PATH if playwright has no browser)
 import { writeFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -17,6 +18,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd().replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdphotobrowser-'));
+removeAtExit(dir);
 writeFileSync(join(dir, 'entry.ts'), `
 export { renderPlanFile } from '${root}/src/lib/pdfImport.ts';
 export { MAX_BACKGROUND_CHARS, MAX_PHOTO_SIDE } from '${root}/src/lib/backgroundBudget.ts';

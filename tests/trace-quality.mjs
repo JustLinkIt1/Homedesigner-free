@@ -15,6 +15,7 @@
 // stay open while its room closes.
 
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -22,6 +23,7 @@ import { build } from 'esbuild';
 
 const sourceRoot = process.cwd().replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdtraceq-'));
+removeAtExit(dir);
 const entry = join(dir, 'entry.ts');
 writeFileSync(entry, `
 export { traceWallsAuto, traceWallsV2 } from '${sourceRoot}/src/lib/wallTrace.ts';

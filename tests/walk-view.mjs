@@ -1,5 +1,6 @@
 // Camera placement on the shipped homes and motion at different refresh rates.
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -7,6 +8,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hd-walk-'));
+removeAtExit(dir);
 try {
   const outfile = join(dir, 'walk.mjs');
   await build({

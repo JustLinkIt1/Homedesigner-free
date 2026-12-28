@@ -4,12 +4,14 @@
 //
 //   node tests/shapes.mjs
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdshape-'));
+removeAtExit(dir);
 const root = process.cwd().replaceAll('\\', '/');
 const entry = join(process.cwd(), '.shapes-entry.tmp.ts');
 writeFileSync(entry, `

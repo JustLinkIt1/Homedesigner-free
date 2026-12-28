@@ -2,6 +2,7 @@
 //
 //   node tests/furniture-snap.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ const check = (name, ok, detail) => {
   if (!ok) fails++;
 };
 const dir = mkdtempSync(join(tmpdir(), 'hd-snap-'));
+removeAtExit(dir);
 try {
   const outfile = join(dir, 'snap.mjs');
   await build({

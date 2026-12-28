@@ -4,6 +4,7 @@
 //
 //   node tests/email-optin-client.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
@@ -15,6 +16,7 @@ import ts from 'typescript';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hd-optin-client-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (v, label) => { assert.ok(v, label); checks++; };
 const tick = () => new Promise((r) => setTimeout(r, 0));

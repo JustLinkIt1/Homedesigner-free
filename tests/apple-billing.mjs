@@ -1,6 +1,7 @@
 // App Store purchase checks (workers/design-sync/src/apple.ts) against a fake
 // App Store Server API: the Worker must believe Apple, never the device.
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +11,7 @@ import { generateKeyPairSync } from 'node:crypto';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdapple-'));
+removeAtExit(dir);
 const entry = join(root, '.apple-entry.tmp.ts');
 writeFileSync(entry, `export * from '${rootImport}/workers/design-sync/src/apple.ts';\n`);
 const out = join(dir, 'bundle.mjs');

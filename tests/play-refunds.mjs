@@ -9,6 +9,7 @@
 //
 //   node tests/play-refunds.mjs
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,6 +18,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hdrefund-'));
+removeAtExit(dir);
 const out = join(dir, 'bundle.mjs');
 // esbuild JS API rather than the bin shim, as in tests/entitlement.mjs.
 await build({
