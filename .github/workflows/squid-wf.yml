@@ -1,0 +1,43 @@
+name: Squid white form gate
+on: { push: { branches: ['ci/hd-wf-*'] } }
+permissions: { contents: read }
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm ci --prefix workers/design-sync
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:ci
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { SMOKE_ANGLE: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npm run build:web
+      - run: node tests/smoke.mjs
+  form:
+    strategy: { fail-fast: false, matrix: { size: ['360 740', '1366 768'] } }
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install webkit
+      - run: npm run build:web
+      - env: { SITE: site-dist, OUT: shots }
+        run: PW_ROOT="$PWD/package.json" bash -c 'for m in normal api script late retry retry-script; do node tests/white.mjs webkit ${{ matrix.size }} $m; done'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "form-${{ strategy.job-index }}", path: shots }
