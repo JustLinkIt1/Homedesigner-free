@@ -156,7 +156,8 @@ export default function ProjectsTab({
             <h2>{t('Start a new project')}</h2>
             {gated && <span className="hs-chip is-pro"><Crown className="icon" />Pro</span>}
           </div>
-          {gated && <p className="hs-small hs-newnote">{t('Without Pro you keep one home of your own. Templates are always open.')}</p>}
+          {/* An imported plan isn't kept without Pro on the web, so beside one the line says so. */}
+          {gated && <p className="hs-small hs-newnote">{anyHeld ? t(KEEP_PLAN_WORDS.newProject) : t('Without Pro you keep one home of your own. Templates are always open.')}</p>}
           {wayButtons}
         </>
       )}
