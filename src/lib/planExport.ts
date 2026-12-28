@@ -14,7 +14,7 @@ import { formatArea, formatLength, type Units } from './units';
 import { buildFloorSchedules, buildOpeningSchedule } from './planSchedule';
 import { buildBom } from './bom';
 import { buildDxf } from './dxfExport';
-import { buildIfc } from './ifcExport';
+import type { buildIfc as BuildIfc } from './ifcExport';
 import { t, useLang } from './i18n';
 
 /** Capture the current design as a framed PNG data URL (null if empty). */
@@ -335,7 +335,7 @@ export async function exportPlanDXF(projectName: string): Promise<boolean> {
  */
 export async function exportPlanIFC(projectName: string): Promise<boolean> {
   const s = useDesign.getState();
-  const geom: Parameters<typeof buildIfc>[0]['geom'] = {};
+  const geom: Parameters<typeof BuildIfc>[0]['geom'] = {};
   let anything = false;
   for (const f of s.floors) {
     const g = s.floorGeom[f.id];
@@ -344,6 +344,8 @@ export async function exportPlanIFC(projectName: string): Promise<boolean> {
     geom[f.id] = { walls: g.walls, rooms: g.rooms, openings: g.openings, furniture: g.furniture };
   }
   if (!anything) return false;
+  // Loaded on the first export: it brings the 3D engine with it (stair holes, roofs).
+  const { buildIfc } = await import('./ifcExport');
   const ifc = buildIfc({ projectName, floors: s.floors, geom });
   if (await saveText(ifc, `${slug(projectName)}.ifc`, 'application/x-step')) notePositiveMoment();
   return true;

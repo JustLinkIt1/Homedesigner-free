@@ -1,4 +1,4 @@
-import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
@@ -34,6 +34,23 @@ if (!siteScriptText.includes(SYNC_PLACEHOLDER)) {
 }
 await writeFile(siteScript, siteScriptText.replaceAll(SYNC_PLACEHOLDER, syncUrl));
 if (!syncUrl) console.warn('No VITE_CLOUD_SYNC_URL: the site pages will not send page views');
+
+// Ask for the site's font with the page itself. Left to the stylesheet it came a
+// second later on a phone, and the text jumped when it did. Done here, once, for
+// every page that uses it (site/ holds about 500).
+const FONT = '<link rel="preload" href="/assets/pjs.woff2" as="font" type="font/woff2" crossorigin />';
+await readFile(resolve(output, 'assets', 'pjs.woff2'));
+let fontPages = 0;
+for (const entry of await readdir(output, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
+  const file = resolve(entry.parentPath, entry.name);
+  const html = await readFile(file, 'utf8');
+  if (html.includes(FONT) || !/assets\/(?:pjs\.woff2|site\.css)/.test(html)) continue;
+  const at = html.search(/[ \t]*<link rel="stylesheet"|[ \t]*<style/);
+  if (at < 0) continue;
+  await writeFile(file, `${html.slice(0, at)}  ${FONT}\n${html.slice(at)}`);
+  fontPages++;
+}
 await cp(appDist, resolve(output, 'app'), { recursive: true });
 const studioDir = resolve(output, 'app', 'model-studio');
 await mkdir(studioDir, { recursive: true });
@@ -108,7 +125,10 @@ if (assetReferences.length === 0 || assetNamespaces.size !== 1) {
   throw new Error('Expected every app entry asset to share one deployment namespace');
 }
 await readFile(resolve(output, '404.html'), 'utf8');
+// The 3D engine is most of the app's weight and nothing needs it to start
+// (tests/first-load.mjs guards the imports, this guards the bundling).
+if (/three-vendor/.test(appHtml)) throw new Error('The app would download the 3D engine before it can start: see manualChunks in vite.config.ts');
 
 console.log(
-  `Assembled web deployment at ${output} (asset namespace: ${[...assetNamespaces][0]})`,
+  `Assembled web deployment at ${output} (asset namespace: ${[...assetNamespaces][0]}, font asked for early on ${fontPages} pages)`,
 );

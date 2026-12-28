@@ -14,6 +14,8 @@ import { initImportEdits } from './lib/importEdits';
 import { initProSeen } from './lib/proSeen';
 import { initKeepPlan } from './lib/keepPlan';
 import { primeGpuName } from './lib/perfTier';
+import { languageReady } from './lib/i18n';
+import { prepareIntro } from './lib/introStart';
 import './index.css';
 
 const ModelStudio = React.lazy(() => import('./model-studio/ModelStudio'));
@@ -139,8 +141,11 @@ if (import.meta.env.DEV) {
   (window as unknown as { useProStore: typeof useProStore }).useProStore = useProStore;
 }
 
+// The loading screen in index.html stays up until the words (and the intro, when
+// there is one to play) are here.
+const opensApp = !ownerRequested && !communityRequested && !modelStudioRequested;
 if (!completedGooglePopup) {
-  ReactDOM.createRoot(document.getElementById('root')!).render(
+  void Promise.all([languageReady, opensApp ? prepareIntro() : null]).then(() => ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
       <ErrorBoundary>
         {/*
@@ -167,5 +172,5 @@ if (!completedGooglePopup) {
         </LazyMotion>
       </ErrorBoundary>
     </React.StrictMode>,
-  );
+  ));
 }

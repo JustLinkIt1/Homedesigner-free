@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { markIntroPlayed, shouldPlayIntro } from '../lib/introPref';
+import { markIntroPlayed } from '../lib/introPref';
+import { INTRO_SESSION_KEY, introClip } from '../lib/introStart';
 import { useI18n } from '../lib/i18n';
 
 /**
@@ -7,7 +8,6 @@ import { useI18n } from '../lib/i18n';
  * After that first play it defaults off; users can opt into replaying it on cold
  * launches from Settings.
  */
-const SESSION_KEY = 'hd-intro-seen';
 // Module-scoped so it survives React StrictMode's dev remount (which would
 // otherwise re-mount a fresh component). Set only once the intro is dismissed,
 // keeping the useState initializer pure (StrictMode double-invokes it).
@@ -15,19 +15,10 @@ let played = false;
 
 export default function IntroVideo() {
   const t = useI18n();
-  const prefersReduced =
-    typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  // Pure read: show unless the user prefers reduced motion or it has already
-  // played this session (module flag, or persisted across a reload).
-  const [show, setShow] = useState(() => {
-    if (prefersReduced || played || !shouldPlayIntro()) return false;
-    try {
-      if (sessionStorage.getItem(SESSION_KEY)) return false;
-    } catch {
-      /* private mode — just show it this once */
-    }
-    return true;
-  });
+  // Pure read: the clip in hand, or null when there is nothing to play (it has
+  // played, reduced motion, or it did not arrive in time — see introStart.ts).
+  const [src] = useState(() => (played ? null : introClip()));
+  const [show, setShow] = useState(src !== null);
   const [closing, setClosing] = useState(false);
   const [bg, setBg] = useState('#0a0d14');
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -36,7 +27,7 @@ export default function IntroVideo() {
     played = true;
     markIntroPlayed();
     try {
-      sessionStorage.setItem(SESSION_KEY, '1');
+      sessionStorage.setItem(INTRO_SESSION_KEY, '1');
     } catch {
       /* ignore */
     }
@@ -48,10 +39,17 @@ export default function IntroVideo() {
     if (!show) return;
     // Safety net: never let a stalled/broken video trap the user on the splash.
     const hardStop = setTimeout(dismiss, 7000);
-    return () => clearTimeout(hardStop);
+    // A browser that refuses autoplay (battery saver) leaves a still picture.
+    const notPlaying = setTimeout(() => {
+      if (!videoRef.current?.currentTime) dismiss();
+    }, 2000);
+    return () => {
+      clearTimeout(hardStop);
+      clearTimeout(notPlaying);
+    };
   }, [show]);
 
-  if (!show) return null;
+  if (!show || !src) return null;
 
   // Sample the top-left pixel once there's a frame, and match the backdrop to it
   // so a square clip on a tall screen has no jarring letterbox bars.
@@ -86,7 +84,7 @@ export default function IntroVideo() {
     >
       <video
         ref={videoRef}
-        src={`${import.meta.env.BASE_URL}intro.mp4`}
+        src={src}
         autoPlay
         muted
         playsInline

@@ -30,6 +30,30 @@ function versionManifest(assetBuildId: string): Plugin {
   };
 }
 
+/**
+ * Put the app's stylesheet after the loading screen.
+ *
+ * In <head> it held back the first paint until all of it had arrived. The loading
+ * screen in index.html carries its own styles, so it can show at once; the app
+ * still never appears unstyled, because a stylesheet also holds back the module
+ * scripts that come after it.
+ */
+function styleAfterLoadingScreen(): Plugin {
+  return {
+    name: 'homedesigner-style-after-loading-screen',
+    apply: 'build',
+    enforce: 'post',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const links = html.match(/[ \t]*<link rel="stylesheet"[^>]*>\r?\n?/g) ?? [];
+        if (links.length !== 1 || !html.includes('</body>')) throw new Error(`index.html: expected one stylesheet, found ${links.length}`);
+        return html.replace(links[0], '').replace('</body>', `${links[0].trim()}\n  </body>`);
+      },
+    },
+  };
+}
+
 // Content hashes alone are not enough to recover a browser after a hosting
 // fallback has accidentally cached HTML at an asset URL: unchanged vendor
 // chunks would keep the poisoned URL forever. Give every deployment a unique
@@ -47,7 +71,7 @@ export default defineConfig({
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
   },
-  plugins: [react(), versionManifest(assetBuildId)],
+  plugins: [react(), versionManifest(assetBuildId), styleAfterLoadingScreen()],
   resolve: {
     // A single three instance is essential — three-mesh-bvh / the path tracer
     // do instanceof + BVH checks that break if three is duplicated.
@@ -64,6 +88,7 @@ export default defineConfig({
       '@react-three/drei',
       '@react-three/postprocessing',
       'postprocessing',
+      'three', // found late too, since nothing needs it at the start any more (28 Dec 2026)
       'three/examples/jsm/objects/Reflector.js',
       'three/examples/jsm/utils/BufferGeometryUtils.js',
     ],
@@ -82,16 +107,21 @@ export default defineConfig({
         chunkFileNames: `assets/${assetBuildId}/[name]-[hash].js`,
         assetFileNames: `assets/${assetBuildId}/[name]-[hash][extname]`,
         // Split stable vendor groups into their own long-cached chunks.
-        // `zustand` is intentionally left unsplit: it's shared by the app and
-        // @react-three/fiber, and pinning it to react-vendor creates a circular
-        // chunk dependency with three-vendor. Letting Rollup place it avoids that.
-        manualChunks: {
-          'react-vendor': ['react', 'react-dom'],
-          'konva-vendor': ['konva', 'react-konva'],
-          // Motion is used by overlays only — keep it out of the main chunk so
-          // the editor's first paint doesn't pay for it.
-          'motion-vendor': ['framer-motion'],
-          'three-vendor': ['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing', 'postprocessing'],
+        // The first group holds the small things both the app and the 3D engine
+        // use (React, zustand, the loaders' helpers). They are named here on
+        // purpose: left to Rollup they were packed into three-vendor, and every
+        // visitor downloaded the whole 3D engine before the app could start.
+        // tests/first-load.mjs fails when that comes back.
+        manualChunks(id) {
+          if (id.startsWith('\0')) return id.includes('preload-helper') || id.includes('commonjsHelpers') ? 'react-vendor' : undefined;
+          const pkg = /node_modules\/((?:@[^/]+\/)?[^/]+)\/(?!.*node_modules\/)/.exec(id.replace(/\\/g, '/'))?.[1];
+          if (!pkg) return undefined;
+          if (['react', 'react-dom', 'scheduler', 'zustand', 'use-sync-external-store', 'its-fine', 'react-reconciler'].includes(pkg)) return 'react-vendor';
+          if (pkg === 'konva' || pkg === 'react-konva') return 'konva-vendor';
+          // Motion is used by overlays only: its own chunk, cached apart from the app.
+          if (['framer-motion', 'motion-dom', 'motion-utils'].includes(pkg)) return 'motion-vendor';
+          if (['three', '@react-three/fiber', '@react-three/drei', '@react-three/postprocessing', 'postprocessing'].includes(pkg)) return 'three-vendor';
+          return undefined;
         },
       },
     },

@@ -5,7 +5,7 @@ import { FLOOR_MATERIALS, OUTDOOR_MATERIALS } from '../data/furnitureCatalog';
 import { MATERIAL_GROUPS, WALL_PAINTS, floorMaterials, materialUrl, wallMaterials } from '../data/materials';
 import { tapLight } from '../lib/haptics';
 import { useI18n } from '../lib/i18n';
-import { floorThumbnail } from '../lib/textures';
+import { floorThumbnail } from '../lib/texturePaint';
 import { finishForFace, withFaceFinish } from '../lib/wallFaces';
 import { useDesign } from '../store/designStore';
 
