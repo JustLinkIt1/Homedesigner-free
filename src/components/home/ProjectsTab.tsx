@@ -3,7 +3,7 @@ import { ChevronRight, Copy, Crown, FolderOpen, LayoutGrid, Lightbulb, Pencil, P
 import { useI18n } from '../../lib/i18n';
 import type { ProjectMeta } from '../../lib/projects';
 import { pathOf } from '../../lib/path';
-import { keepPlanOn, useHeldPlans } from '../../lib/keepPlan';
+import { useHeldPlans } from '../../lib/keepPlan';
 import { KEEP_PLAN_WORDS } from '../../lib/keepPlanWords';
 import ProTag from '../ProTag';
 import { HeldProTag, KeepPlanNote } from '../KeepPlanBar';
@@ -156,7 +156,7 @@ export default function ProjectsTab({
             <h2>{t('Start a new project')}</h2>
             {gated && <span className="hs-chip is-pro"><Crown className="icon" />Pro</span>}
           </div>
-          {gated && <p className="hs-small hs-newnote">{keepPlanOn() ? t(KEEP_PLAN_WORDS.oneProject) : t('Free keeps one project. Delete it to start a new one, or get Pro for more.')}</p>}
+          {gated && <p className="hs-small hs-newnote">{t('Without Pro you keep one home of your own. Templates are always open.')}</p>}
           {wayButtons}
         </>
       )}

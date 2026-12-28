@@ -498,7 +498,7 @@ const writeSnap = (snap: DesignSnapshot, id?: string) => {
         if (own > 1) pro.openUpsell('projects', 'projects:sample');
         // 1.23.10 (the Boss, 15 Dec: "be honest"): the sample just became the one
         // free project. Say so once, plainly, when it happens.
-        else if (own === 1) toast.notice(t('This is now your free project. To start your own plan later, delete this one or get Pro.'));
+        else if (own === 1) toast.notice(t('This is now your free project.'));
       }
     }
   }
