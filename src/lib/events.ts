@@ -20,7 +20,7 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap' | 'view_exploded' | 'import_edits' | 'session_time';
+  | 'pro_buy_tap' | 'view_exploded' | 'import_edits' | 'session_time' | 'import_step';
 
 // `import_edits` (web only, EXEC 26 Dec 2026): how many changes a visitor made to
 // the first plan they imported, as they reach 0 (it is on the canvas), 1, 10 and
@@ -34,6 +34,21 @@ export const IMPORT_EDITS_DETAILS: readonly string[] = ['own', 'sample'].flatMap
 // that step; never what was done in that time. The worker keeps the same list.
 export const SESSION_TIME_STEPS_S = [10, 60, 180, 600, 1800] as const;
 export const SESSION_TIME_DETAILS: readonly string[] = ['s10', 'm1', 'm3', 'm10', 'm30'];
+
+// `import_step` (the Android app since 1.23.18, the website since 28 Dec 2026): how far an import
+// got, and for a failure one fixed reason (src/lib/importSteps.ts). `left:` is the
+// window closed without a plan, at that screen; `back:` is the app started again
+// after Android had closed it behind the file window. Never the file, its name,
+// its size, an error's own text or the plan.
+export const IMPORT_STEP_DETAILS: readonly string[] = [
+  'open', 'file_window', 'no_file', 'sample',
+  'file:pdf', 'file:image', 'file:heic', 'file:dxf', 'file:dwg', 'file:other',
+  'preview:plan', 'preview:cad', 'walls_found', 'trace', 'background', 'result',
+  'fail:password', 'fail:no_access', 'fail:empty_file', 'fail:dwg_convert', 'fail:no_walls', 'fail:sample',
+  'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
+  'left:pick', 'left:busy', 'left:raster', 'left:dxf',
+  'back:file', 'back:no_file', 'back:lost',
+];
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
 // once per toggle-on, with how many storeys the project has: `floors:1` to
@@ -546,6 +561,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'sun' && detail !== 'moved') return;
     // And for view_exploded: only floors:<1-4>, the project's storey count.
     if (event === 'view_exploded' && !VIEW_EXPLODED_DETAILS.includes(detail ?? '')) return;
+    // And for import_step: only one of its fixed steps or reasons, never on the iPhone.
+    if (event === 'import_step' && (Capacitor.getPlatform() === 'ios' || !IMPORT_STEP_DETAILS.includes(detail ?? ''))) return;
     // And for import_edits: only <own|sample>:<0|1|10|50>.
     if (event === 'import_edits' && !IMPORT_EDITS_DETAILS.includes(detail ?? '')) return;
     // And for session_time: web only, and only one of its five steps.
