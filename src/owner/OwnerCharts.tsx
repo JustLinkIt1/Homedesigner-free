@@ -3,24 +3,24 @@
 //
 // Charts are hand-drawn SVG at the container's real width (labels stay 10-11px
 // on a phone too), each with a hover readout and a table view. Colour: the
-// three platform colours for the platform charts (owner.css), one neutral ink
+// three platform colours for the platform charts (owner.css), one violet
 // for every single-series chart, and the app's status tokens (ok / warn /
 // danger) only for state, always next to an icon and a word.
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { PLATFORMS, PLATFORM_LABEL, sourceError, total } from './ownerData';
-import type { AttentionLevel, DayCounts, Platform } from './ownerData';
+import type { AttentionLevel, DayCounts, PerPlatform, Period, PeriodBucket, Platform } from './ownerData';
 
 // Days in the data are UTC days, so they are written as UTC days wherever the page is opened.
 const DATE_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' });
-const TIME_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+const TIME_FMT = new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
 
 export const shortDate = (iso: string) => DATE_FMT.format(new Date(`${iso}T00:00:00Z`));
 export const when = (iso: string) => TIME_FMT.format(new Date(iso));
 export const n = (value: number | null | undefined) => (value == null ? '–' : value.toLocaleString());
 
 /** The drawing width of a chart follows its box. `redraw` re-attaches after the box was swapped for the table. */
-function useBoxWidth(redraw: unknown) {
+export function useBoxWidth(redraw: unknown) {
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(640);
   useEffect(() => {
@@ -45,21 +45,40 @@ export function niceTicks(max: number, whole = true): number[] {
   return Array.from({ length: count + 1 }, (_, i) => i * step);
 }
 
-/** A bar with rounded top corners only, anchored flat on its base. */
-function roundTop(x: number, y: number, w: number, h: number, r: number): string {
+/** A bar with its far end rounded and flat on its base; `down` hangs from the line instead of standing on it. */
+export function roundBar(x: number, y: number, w: number, h: number, r: number, down = false): string {
   const rr = Math.min(r, w / 2, h);
+  if (down) return `M${x},${y} V${y + h - rr} Q${x},${y + h} ${x + rr},${y + h} H${x + w - rr} Q${x + w},${y + h} ${x + w},${y + h - rr} V${y} Z`;
   return `M${x},${y + h} V${y + rr} Q${x},${y} ${x + rr},${y} H${x + w - rr} Q${x + w},${y} ${x + w},${y + rr} V${y + h} Z`;
 }
 
 /** Keeps a hover readout inside its card near the left and right edges. */
-const tipLeft = (x: number, width: number) => ({ left: `clamp(76px, ${((x / width) * 100).toFixed(2)}%, calc(100% - 76px))` });
+export const tipLeft = (x: number, width: number) => ({ left: `clamp(76px, ${((x / width) * 100).toFixed(2)}%, calc(100% - 76px))` });
 
-// ---- Stacked bars (14 days, three platforms) --------------------------------
+// ---- Stacked bars (hours or days, three platforms) --------------------------------
 
-export function StackedBars({ title, days, note }: { title: string; days: DayCounts[]; note?: string }) {
+const CLOCK_FMT = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+export const clock = (iso: string | number) => CLOCK_FMT.format(new Date(iso));
+
+/** One bar: `date` names it, `short` goes under it and `long` into its readout (a UTC day writes itself). */
+export interface StackPoint extends DayCounts { short?: string; long?: string; extra?: string }
+
+/** The period's buckets as bars. An hour runs from its start for 60 minutes, so the last one ends now. */
+export function bucketPoints(period: Period, pick: (bucket: PeriodBucket) => PerPlatform<number>, extra?: (bucket: PeriodBucket) => string): StackPoint[] {
+  return period.buckets.map((b, i) => ({ date: b.at, ...pick(b), ...bucketWords(period, i), ...(extra ? { extra: extra(b) } : {}) }));
+}
+export function bucketWords(period: Period, i: number): { short: string; long: string } {
+  const at = period.buckets[i].at;
+  const last = i === period.buckets.length - 1;
+  if (period.window.unit === 'hour') return { short: last ? 'now' : clock(at), long: `${clock(at)} to ${last ? 'now' : clock(Date.parse(at) + 3_600_000)}` };
+  const day = shortDate(at.slice(0, 10));
+  return { short: day, long: last ? `${day}, so far` : day };
+}
+
+/** The bars alone, for a card that brings its own heading and table. */
+export function StackPlot({ title, days }: { title: string; days: StackPoint[] }) {
   const [hover, setHover] = useState<number | null>(null);
-  const [table, setTable] = useState(false);
-  const { box, width } = useBoxWidth(table);
+  const { box, width } = useBoxWidth(null);
   const ticks = niceTicks(Math.max(1, ...days.map(total)));
   const top = ticks[ticks.length - 1];
   const W = width;
@@ -69,32 +88,95 @@ export function StackedBars({ title, days, note }: { title: string; days: DayCou
   const plotW = W - PAD_L - 6;
   const plotH = H - PAD_B - 8;
   const slot = plotW / Math.max(1, days.length);
-  const barW = Math.max(6, Math.min(28, slot - 8));
-  const labelEvery = slot >= 44 ? 1 : slot >= 24 ? 2 : 3;
+  const barW = Math.max(3, Math.min(24, slot - Math.max(2, slot * 0.3)));
+  const labelEvery = Math.max(1, Math.ceil(46 / slot));
+  const name = (d: StackPoint) => d.short ?? shortDate(d.date);
+  const fullName = (d: StackPoint) => d.long ?? shortDate(d.date);
+  const empty = days.every((d) => total(d) === 0);
   const yy = (v: number) => 8 + plotH - (v / top) * plotH;
   const last = days[days.length - 1];
   const shown = hover == null ? null : days[hover];
 
   return (
-    <section className="od-card">
-      <header className="od-card-head">
-        <h2>{title}</h2>
-        <button type="button" className="od-link" onClick={() => setTable((v) => !v)}>
-          {table ? 'Show chart' : 'Show table'}
-        </button>
-      </header>
+    <>
       <ul className="od-legend" aria-label="Platforms">
         {PLATFORMS.map((p) => (
           <li key={p}><span className={`od-swatch od-s-${p}`} aria-hidden />{PLATFORM_LABEL[p]}</li>
         ))}
       </ul>
+      <div className="od-chart" ref={box}>
+        <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}, ${days.length} bars.${last ? ` Newest: ${total(last)}.` : ''}`}>
+          {ticks.map((v) => (
+            <g key={v}>
+              <line className="od-grid" x1={PAD_L} x2={W - 6} y1={yy(v)} y2={yy(v)} />
+              <text className="od-axis" x={PAD_L - 6} y={yy(v) + 4} textAnchor="end">{v}</text>
+            </g>
+          ))}
+          {days.map((d, i) => {
+            const x = PAD_L + i * slot + (slot - barW) / 2;
+            let base = 0;
+            const segments = PLATFORMS.filter((p) => d[p] > 0);
+            return (
+              <g key={d.date} opacity={hover == null || hover === i ? 1 : 0.45}>
+                {segments.map((p: Platform, k) => {
+                  const y0 = yy(base);
+                  const y1 = yy(base + d[p]);
+                  base += d[p];
+                  const isTop = k === segments.length - 1;
+                  const h = Math.max(0, y0 - y1 - (isTop ? 0 : 2)); // 2px surface gap between segments
+                  return isTop
+                    ? <path key={p} className={`od-f-${p}`} d={roundBar(x, y1, barW, h, 4)} />
+                    : <rect key={p} className={`od-f-${p}`} x={x} y={y1 + 2} width={barW} height={h} />;
+                })}
+                {(days.length - 1 - i) % labelEvery === 0 && (
+                  <text className="od-axis" x={x + barW / 2} y={H - 6} textAnchor="middle">{name(d)}</text>
+                )}
+                <rect
+                  className="od-hit" x={PAD_L + i * slot} y={0} width={slot} height={H - PAD_B}
+                  onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)}
+                  onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}
+                  aria-label={`${fullName(d)}: ${PLATFORMS.map((p) => `${PLATFORM_LABEL[p]} ${d[p]}`).join(', ')}`}
+                />
+              </g>
+            );
+          })}
+          {empty && <text className="od-empty-chart" x={PAD_L + plotW / 2} y={8 + plotH / 2} textAnchor="middle">None in this period</text>}
+        </svg>
+        {shown && (
+          <div className="od-tip" style={tipLeft(PAD_L + (hover ?? 0) * slot + slot / 2, W)}>
+            <strong>{fullName(shown)}</strong>
+            {PLATFORMS.map((p) => (
+              <span key={p}><i className={`od-swatch od-s-${p}`} aria-hidden />{PLATFORM_LABEL[p]} <b>{shown[p]}</b></span>
+            ))}
+            <span>All <b>{total(shown)}</b>{shown.googleAds ? ` · from Google Ads ${shown.googleAds}` : ''}</span>
+            {shown.extra && <span>{shown.extra}</span>}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+
+export function StackedBars({ title, days, note, fresh, firstColumn = 'Day' }: { title: string; days: StackPoint[]; note?: string; fresh?: ReactNode; firstColumn?: string }) {
+  const [table, setTable] = useState(false);
+  return (
+    <section className="od-card">
+      <header className="od-card-head">
+        <h2>{title}</h2>
+        <span className="od-head-side">
+          {fresh}
+          <button type="button" className="od-link" onClick={() => setTable((v) => !v)}>
+            {table ? 'Show chart' : 'Show table'}
+          </button>
+        </span>
+      </header>
       {table ? (
         <table className="od-table">
-          <thead><tr><th>Day</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}<th>All</th></tr></thead>
+          <thead><tr><th>{firstColumn}</th>{PLATFORMS.map((p) => <th key={p}>{PLATFORM_LABEL[p]}</th>)}<th>All</th></tr></thead>
           <tbody>
             {[...days].reverse().map((d) => (
               <tr key={d.date}>
-                <td>{shortDate(d.date)}</td>
+                <td>{d.long ?? shortDate(d.date)}</td>
                 {PLATFORMS.map((p) => <td key={p}>{n(d[p])}</td>)}
                 <td><strong>{n(total(d))}</strong></td>
               </tr>
@@ -102,53 +184,7 @@ export function StackedBars({ title, days, note }: { title: string; days: DayCou
           </tbody>
         </table>
       ) : (
-        <div className="od-chart" ref={box}>
-          <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title}, last ${days.length} days.${last ? ` Today ${total(last)}.` : ''}`}>
-            {ticks.map((v) => (
-              <g key={v}>
-                <line className="od-grid" x1={PAD_L} x2={W - 6} y1={yy(v)} y2={yy(v)} />
-                <text className="od-axis" x={PAD_L - 6} y={yy(v) + 4} textAnchor="end">{v}</text>
-              </g>
-            ))}
-            {days.map((d, i) => {
-              const x = PAD_L + i * slot + (slot - barW) / 2;
-              let base = 0;
-              const segments = PLATFORMS.filter((p) => d[p] > 0);
-              return (
-                <g key={d.date} opacity={hover == null || hover === i ? 1 : 0.45}>
-                  {segments.map((p: Platform, k) => {
-                    const y0 = yy(base);
-                    const y1 = yy(base + d[p]);
-                    base += d[p];
-                    const isTop = k === segments.length - 1;
-                    const h = Math.max(0, y0 - y1 - (isTop ? 0 : 2)); // 2px surface gap between segments
-                    return isTop
-                      ? <path key={p} className={`od-f-${p}`} d={roundTop(x, y1, barW, h, 4)} />
-                      : <rect key={p} className={`od-f-${p}`} x={x} y={y1 + 2} width={barW} height={h} />;
-                  })}
-                  {(days.length - 1 - i) % labelEvery === 0 && (
-                    <text className="od-axis" x={x + barW / 2} y={H - 6} textAnchor="middle">{shortDate(d.date)}</text>
-                  )}
-                  <rect
-                    className="od-hit" x={PAD_L + i * slot} y={0} width={slot} height={H - PAD_B}
-                    onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)}
-                    onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}
-                    aria-label={`${shortDate(d.date)}: ${PLATFORMS.map((p) => `${PLATFORM_LABEL[p]} ${d[p]}`).join(', ')}`}
-                  />
-                </g>
-              );
-            })}
-          </svg>
-          {shown && (
-            <div className="od-tip" style={tipLeft(PAD_L + (hover ?? 0) * slot + slot / 2, W)}>
-              <strong>{shortDate(shown.date)}</strong>
-              {PLATFORMS.map((p) => (
-                <span key={p}><i className={`od-swatch od-s-${p}`} aria-hidden />{PLATFORM_LABEL[p]} <b>{shown[p]}</b></span>
-              ))}
-              <span>All <b>{total(shown)}</b>{shown.googleAds ? ` · from Google Ads ${shown.googleAds}` : ''}</span>
-            </div>
-          )}
-        </div>
+        <StackPlot title={title} days={days} />
       )}
       {note && <p className="od-note">{note}</p>}
     </section>
@@ -159,6 +195,9 @@ export function StackedBars({ title, days, note }: { title: string; days: DayCou
 
 export interface SeriesPoint {
   date: string;
+  /** Under the bar and in the readout, where the point is not a UTC day. */
+  short?: string;
+  long?: string;
   /** null = no figure for that day. */
   value: number | null;
   /** Not final yet: drawn lighter and said so in the readout and the table. */
@@ -181,10 +220,11 @@ interface SeriesChartProps {
   extraLabel?: string;
   softLabel?: string;
   note?: ReactNode;
+  fresh?: ReactNode;
 }
 
 export function SeriesChart({
-  title, points, kind = 'bars', format = n, whole = true, limit, valueLabel = 'Value', extraLabel = 'Also', softLabel = 'not final yet', note,
+  title, points, kind = 'bars', format = n, whole = true, limit, valueLabel = 'Value', extraLabel = 'Also', softLabel = 'not final yet', note, fresh,
 }: SeriesChartProps) {
   const [hover, setHover] = useState<number | null>(null);
   const [table, setTable] = useState(false);
@@ -204,6 +244,8 @@ export function SeriesChart({
   const labelEvery = Math.max(1, Math.ceil(46 / slot));
   const xMid = (i: number) => PAD_L + i * slot + slot / 2;
   const yy = (v: number) => PAD_T + plotH - (v / top) * plotH;
+  const name = (p: SeriesPoint) => p.short ?? shortDate(p.date);
+  const fullName = (p: SeriesPoint) => p.long ?? shortDate(p.date);
   const shown = hover == null ? null : points[hover];
   const known = points.filter((p) => p.value != null);
   const newest = known[known.length - 1];
@@ -223,19 +265,22 @@ export function SeriesChart({
     <section className="od-card">
       <header className="od-card-head">
         <h2>{title}</h2>
-        {points.length > 0 && (
-          <button type="button" className="od-link" onClick={() => setTable((v) => !v)}>
-            {table ? 'Show chart' : 'Show table'}
-          </button>
-        )}
+        <span className="od-head-side">
+          {fresh}
+          {points.length > 0 && (
+            <button type="button" className="od-link" onClick={() => setTable((v) => !v)}>
+              {table ? 'Show chart' : 'Show table'}
+            </button>
+          )}
+        </span>
       </header>
       {points.length === 0 ? <p className="od-note">Nothing to draw yet.</p> : table ? (
         <table className="od-table">
-          <thead><tr><th>Day</th><th>{valueLabel}</th>{hasExtra && <th>{extraLabel}</th>}</tr></thead>
+          <thead><tr><th>When</th><th>{valueLabel}</th>{hasExtra && <th>{extraLabel}</th>}</tr></thead>
           <tbody>
             {[...points].reverse().map((p) => (
               <tr key={p.date}>
-                <td>{shortDate(p.date)}</td>
+                <td>{fullName(p)}</td>
                 <td>{p.value == null ? '–' : format(p.value)}{p.soft ? ` (${softLabel})` : ''}</td>
                 {hasExtra && <td>{p.extra ?? ''}</td>}
               </tr>
@@ -245,7 +290,7 @@ export function SeriesChart({
       ) : (
         <div className="od-chart" ref={box}>
           <svg viewBox={`0 0 ${W} ${H}`} role="img"
-            aria-label={`${title}.${newest?.value != null ? ` Newest: ${format(newest.value)} on ${shortDate(newest.date)}.` : ''}${limit ? ` ${limit.label}.` : ''}`}>
+            aria-label={`${title}.${newest?.value != null ? ` Newest: ${format(newest.value)} on ${fullName(newest)}.` : ''}${limit ? ` ${limit.label}.` : ''}`}>
             {ticks.map((v) => (
               <g key={v}>
                 <line className="od-grid" x1={PAD_L} x2={W - PAD_R} y1={yy(v)} y2={yy(v)} />
@@ -254,7 +299,7 @@ export function SeriesChart({
             ))}
             {kind === 'bars' && points.map((p, i) => p.value != null && p.value > 0 && (
               <path key={p.date} className={p.soft ? 'od-f-one od-f-soft' : 'od-f-one'} opacity={hover == null || hover === i ? 1 : 0.45}
-                d={roundTop(xMid(i) - barW / 2, yy(p.value), barW, yy(0) - yy(p.value), 4)} />
+                d={roundBar(xMid(i) - barW / 2, yy(p.value), barW, yy(0) - yy(p.value), 4)} />
             ))}
             {kind === 'line' && path && <path className="od-line" d={path.trim()} />}
             {kind === 'line' && newest?.value != null && newestIndex >= 0 && (
@@ -275,20 +320,20 @@ export function SeriesChart({
             {points.map((p, i) => (
               <g key={p.date}>
                 {(points.length - 1 - i) % labelEvery === 0 && (
-                  <text className="od-axis" x={xMid(i)} y={H - 6} textAnchor="middle">{shortDate(p.date)}</text>
+                  <text className="od-axis" x={xMid(i)} y={H - 6} textAnchor="middle">{name(p)}</text>
                 )}
                 <rect
                   className="od-hit" x={PAD_L + i * slot} y={0} width={slot} height={H - PAD_B}
                   onMouseEnter={() => setHover(i)} onMouseLeave={() => setHover(null)} onClick={() => setHover(i)}
                   onFocus={() => setHover(i)} onBlur={() => setHover(null)} tabIndex={0}
-                  aria-label={`${shortDate(p.date)}: ${p.value == null ? 'no figure' : format(p.value)}${p.soft ? `, ${softLabel}` : ''}${p.extra ? `, ${p.extra}` : ''}`}
+                  aria-label={`${fullName(p)}: ${p.value == null ? 'no figure' : format(p.value)}${p.soft ? `, ${softLabel}` : ''}${p.extra ? `, ${p.extra}` : ''}`}
                 />
               </g>
             ))}
           </svg>
           {shown && hover != null && (
             <div className="od-tip" style={tipLeft(xMid(hover), W)}>
-              <strong>{shortDate(shown.date)}</strong>
+              <strong>{fullName(shown)}</strong>
               <span>{valueLabel} <b>{shown.value == null ? '–' : format(shown.value)}</b></span>
               {shown.soft && <span>{softLabel}</span>}
               {shown.extra && <span>{shown.extra}</span>}

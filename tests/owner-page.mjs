@@ -74,20 +74,49 @@ try {
   const asked = [];
   const realFetch = globalThis.fetch;
   globalThis.fetch = async (url, init) => {
-    asked.push({ url: String(url), auth: init?.headers?.Authorization });
+    asked.push({ url: String(url), cache: init?.cache, auth: init?.headers?.Authorization });
     return { ok: true, status: asked.length === 3 ? 404 : 200, json: async () => ({ generatedAt: 'x' }) };
   };
   try {
     const first = await od.loadDashboard();
-    const second = await od.loadDashboard(28);
-    const third = await od.loadDashboard(7.6);
-    check(asked[0].url === 'https://sync.example/v1/owner/dashboard' && asked[0].auth === 'Bearer t', 'no period: the plain address, with the sign-in token');
+    const second = await od.loadDashboard(od.rangeOf('28d'));
+    const third = await od.loadDashboard(od.rangeOf('90d'));
+    check(asked[0].url === 'https://sync.example/v1/owner/dashboard?hours=24' && asked[0].auth === 'Bearer t', 'nothing chosen: the last 24 hours, with the sign-in token');
     check(asked[1].url === 'https://sync.example/v1/owner/dashboard?days=28', 'the period travels as ?days=28');
-    check(asked[2].url === 'https://sync.example/v1/owner/dashboard?days=8', 'a period is sent as a whole number');
+    check(asked[2].url === 'https://sync.example/v1/owner/dashboard?days=90', '90 days too');
+    check(asked.every((a) => a.cache === 'no-store'), 'never an answer the browser kept from last time');
     check(first.kind === 'ok' && second.kind === 'ok' && third.kind === 'not-owner', 'a 404 is "not the owner"');
   } finally {
     globalThis.fetch = realFetch;
   }
+
+  // ---- The period, comparisons and ages ----
+  check(od.RANGES.map((r) => r.id).join() === '24h,7d,28d,90d' && od.rangeOf(null).id === '24h' && od.rangeOf('nonsense').id === '24h' && od.rangeOf('7d').days === 7, 'four periods, 24 hours unless one is asked for');
+  check(od.compare(120, 100).text === '20% over' && od.compare(80, 100).direction === 'down' && od.compare(80, 100).text === '20% under', 'a change in percent');
+  check(od.compare(5, 12).text === 'down from 12 in' && od.compare(30, 0).text === 'up from 0 in' && od.compare(0, 0).direction === 'same', 'small numbers: the number before, never a percentage');
+  check(od.compare(1001, 1000).text === 'under 1% from', 'a change that rounds to nothing is not called 0%');
+  const T = Date.UTC(2026, 11, 28, 12);
+  const agoOf = (minutes) => od.agoText(new Date(T - minutes * 60_000).toISOString(), T);
+  check(agoOf(0) === 'just now' && agoOf(5) === '5 min ago' && agoOf(130) === '2 h ago' && agoOf(47 * 60) === '47 h ago' && agoOf(49 * 60) === '2 days ago', 'how long ago');
+  check(agoOf(-3) === 'just now' && od.agoText('', T) === '', 'a clock that runs behind, and no time at all');
+  const utcWeek = Array.from({ length: 168 }, (_, i) => (i === 0 ? 7 : i === 95 ? 3 : 0)); // Thursday 00:00 and Sunday 23:00, UTC
+  check(od.localWeek(utcWeek, 0)[3][0] === 7 && od.localWeek(utcWeek, 0)[6][23] === 3, 'the week starts on Monday');
+  check(od.localWeek(utcWeek, 60)[3][1] === 7 && od.localWeek(utcWeek, 60)[0][0] === 3 && od.localWeek(utcWeek, -300)[2][19] === 7, 'moved to the reader\'s clock, over the end of the week as well');
+  const four = ['2026-12-03', '2026-12-01', '2026-12-04', '2026-12-02'].map((date) => ({ date }));
+  check(od.newestAndBefore(four, 1).now[0].date === '2026-12-04' && od.newestAndBefore(four, 1).before[0].date === '2026-12-03', 'the newest day and the one before');
+  check(od.newestAndBefore(four, 3).now.length === 3 && od.newestAndBefore(four, 3).before === null && od.newestAndBefore(null, 3).now.length === 0, 'nothing to compare where the days before are not all there');
+  check(od.proPlaceText('projects:new') === 'Start another project' && od.proPlaceText('a:new_place') === 'a:new_place', 'codes in plain words, an unknown one as it is');
+
+  // ---- How old each number is ----
+  const uploaded = { generatedAt: '2026-12-28T12:00:00Z', period: {}, snapshot: { asOf: '2026-12-28T04:30:00Z', data: {
+    expectedEveryHours: 24, stripe: { days: [] }, play: { days: [{ date: '2026-12-25', newUsers: 3 }, { date: '2026-12-26', activeDevices: 5 }] }, ads: { error: 'no answer' }, search: { days: [], finalDay: '2026-12-26' },
+  } } };
+  const fresh = (what, nowMs = T, body = uploaded) => od.freshness(body, nowMs).find((f) => f.what.startsWith(what));
+  check(fresh('People').live && fresh('Number of sales').live && !fresh('Number of sales', T, { ...uploaded, period: undefined }), 'live numbers are called live, sales only where the server sends them');
+  check(fresh('Google Play').day === '2026-12-25' && fresh('Google Play').at === '2026-12-28T04:30:00Z' && !fresh('Google Play').late, 'store figures: the newest day that has installs, and when they were fetched');
+  check(fresh('Google Ads').failed === true && fresh('Google search').day === '2026-12-26' && fresh('Freezes').late === true && fresh('Freezes').at === null, 'a source that failed, and one that never came, say so');
+  check(fresh('Google Play', T + 48 * 3_600_000).late === true, 'an upload that is overdue is called late');
+  check(od.freshness({ ...uploaded, snapshot: null }, T).filter((f) => !f.live).every((f) => f.at === null && f.day === null && f.late), 'no upload at all: no made-up time');
 
   // ---- Small helpers ----
   check(od.pct(48, 640, 1) === '7.5%' && od.pct(1, 300) === '0%' && od.pct(1, 300, 1) === '0.3%' && od.pct(3, 0) === '–', 'a part of a whole, a dash without a whole');
