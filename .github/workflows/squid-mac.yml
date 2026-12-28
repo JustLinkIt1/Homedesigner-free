@@ -1,0 +1,14 @@
+name: Squid live form on a Mac
+on: { push: { branches: ['ci/hd-mac-*'] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install webkit
+      - env: { LIVE: 1, OUT: shots }
+        run: PW_ROOT="$PWD/package.json" bash -c 'for s in "360 740" "1366 768"; do for m in normal api retry; do node tests/white.mjs webkit $s $m; done; done'
