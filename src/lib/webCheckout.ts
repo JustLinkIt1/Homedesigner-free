@@ -222,7 +222,9 @@ async function payInThisBrowser(planID: ProPlanID, resumed: boolean): Promise<vo
     resumed,
     onLatePayment: () => { if (proInThisBrowserOnly()) askOrRemind(); },
   });
-  if (proInThisBrowserOnly()) void offerToKeepPro();
+  // After a reload the start-up look (watchOwnPurchase) can find the same payment
+  // and have asked already: never over a question that is still open.
+  if (proInThisBrowserOnly() && !(resumed && useConfirm.getState().req)) void offerToKeepPro();
 }
 
 /** The signed-out Continue tap. Resolves when checkout (or, on the sign-in
