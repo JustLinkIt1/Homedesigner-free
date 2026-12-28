@@ -1,0 +1,17 @@
+name: Squid US price look
+on: { push: { branches: ['ci/hd-usprice-*'] } }
+permissions: { contents: read }
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: curl -s https://ipinfo.io/country
+      - env: { OUT: shots, TAG: US- }
+        run: PW_ROOT="$PWD/package.json" node tests/buy.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: us, path: shots }
