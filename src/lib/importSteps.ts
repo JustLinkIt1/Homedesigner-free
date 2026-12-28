@@ -3,7 +3,7 @@
 //
 // `import_step` says which fixed step of the import window was reached, and for a
 // failure one fixed reason. Never the file, its name, its size, an error's own
-// text or the plan. Each detail goes at most once per app session, so a second try
+// text or the plan. Each detail goes at most once per app session (on the web: per tab), so a second try
 // is not counted and the steps stay far below the server's daily cap per install.
 // `import_result` keeps its meaning; this only explains what lies before it.
 import { Capacitor } from '@capacitor/core';
@@ -14,9 +14,23 @@ import { isPdfSource } from './backgroundBudget';
 /** Our own DWG message: the file was read, but could not be converted. */
 export const DWG_CONVERT_ERROR = 'DwgConvertError';
 
+/** On the web a visit is this tab, also after a reload: the server takes 60 events a
+ * day from one visitor, and steps sent again must not crowd out the others. */
+const SENT_KEY = 'hd.importSteps.sent';
+function sentBefore(detail: string): boolean {
+  try {
+    const sent = (sessionStorage.getItem(SENT_KEY) ?? '').split(',').filter(Boolean);
+    if (sent.includes(detail)) return true;
+    sessionStorage.setItem(SENT_KEY, [...sent, detail].join());
+  } catch { /* storage blocked: once per page load, as in the app */ }
+  return false;
+}
+
 /** Android and the website. The iPhone app does not send it. */
 export function importStep(detail: string): void {
-  if (Capacitor.getPlatform() !== 'ios') trackEvent('import_step', detail, { once: 'detail' });
+  const on = Capacitor.getPlatform();
+  if (on === 'ios' || (on === 'web' && sentBefore(detail))) return;
+  trackEvent('import_step', detail, { once: 'detail' });
 }
 
 type Named = { name: string; type: string };

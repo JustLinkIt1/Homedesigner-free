@@ -80,6 +80,10 @@ try {
     await v.open(); await v.page.locator('.import-cancel').click();
     got = await v.steps();
     check('  a second try in the same visit adds nothing', got === '', got);
+    await v.page.reload(); await v.page.locator('.import-btn').first().waitFor({ timeout: 8000 }).catch(() => v.page.locator('.ps-hero-new').click());
+    await v.open(); await v.page.locator('.import-cancel').click();
+    got = await v.steps();
+    check('  nor after a reload', got === '', got);
     await v.ctx.close();
 
     v = await visit('web', size);

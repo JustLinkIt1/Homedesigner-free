@@ -179,6 +179,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   /** isSample, for what is on screen: our sample is never held, so the line is not about it. */
   const [sampleShown, setSampleShown] = useState(false);
 
+  /** The window is gone while a file is still being read: what follows was not seen. */
+  const closed = useRef(false);
   const handleFile = async (file: File, sample?: AbortSignal) => {
     isSample.current = sample !== undefined;
     setSampleShown(isSample.current);
@@ -216,8 +218,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           demolished: res.demolishedCount,
         });
         setStage('dxf');
-        importStep('preview:cad');
-        importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
+        if (!closed.current) importStep('preview:cad');
+        if (!closed.current) importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
       } else {
         // HEIC is not refused up front: Safari can decode it. Where decoding fails,
         // the catch below names the format (EXEC cycle 77).
@@ -241,11 +243,11 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           opacity: 0.5,
         });
         setStage('raster');
-        importStep('preview:plan');
+        if (!closed.current) importStep('preview:plan');
       }
     } catch (err) {
       console.error(err);
-      importStep(sample ? 'fail:sample' : importFailure(file, err));
+      if (!closed.current) importStep(sample ? 'fail:sample' : importFailure(file, err));
       // HEIC failures are counted on their own: HEIC conversion is built in only if
       // they reach 10% of import attempts over 28 days (EXEC cycle 77).
       trackEvent('import_result', isHeic(file) ? 'fail_heic' : 'fail');
@@ -287,7 +289,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     const input = fileRef.current;
     if (!input) return;
     importStep('file_window');
-    input.oncancel = () => importStep('no_file');
+    input.oncancel = () => { if (!input.files?.length) importStep('no_file'); };
     input.click();
   };
 
@@ -297,8 +299,9 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const stageNow = useRef(stage);
   stageNow.current = stage;
   useEffect(() => {
+    closed.current = false;
     importStep('open');
-    return () => { if (!finished.current) importStep(`left:${stageNow.current}`); };
+    return () => { closed.current = true; if (!finished.current) importStep(`left:${stageNow.current}`); };
   }, []);
 
   const recalibrate = () => {
