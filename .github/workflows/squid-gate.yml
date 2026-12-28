@@ -1,0 +1,29 @@
+name: Squid web gate
+on: { push: { branches: ['ci/hd-gate-12318-imp2'] } }
+permissions: { contents: read }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build:web && test -f dist/index.html
+      - run: npx playwright install chromium
+      - run: node tests/smoke.mjs
+        env: { SMOKE_ANGLE: swiftshader }
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm ci --prefix workers/design-sync
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:ci
