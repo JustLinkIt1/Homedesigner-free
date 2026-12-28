@@ -984,6 +984,7 @@ export const RU: Record<string, string> = {
   'Pro item': 'Объект Pro',
   'cloud objects (Pro)': 'облачных объектов (Pro)',
   'Rotate — drag to set any angle': 'Поворот — потяните для любого угла',
+  'The payment form isn’t loading. Try again, or use another browser.': 'Форма оплаты не загружается. Попробуйте ещё раз или откройте сайт в другом браузере.',
   'Try again': 'Повторить',
   '3D view isn\'t available right now — the graphics driver didn\'t hand out a 3D canvas. This is often temporary. The 2D editor still works fully.': '3D-вид сейчас недоступен — графический драйвер не выдал 3D-холст. Обычно это временно. 2D-редактор работает полностью.',
   'Couldn\'t delete cloud backups — try again when you\'re online.': 'Не удалось удалить облачные копии — повторите, когда будете в сети.',

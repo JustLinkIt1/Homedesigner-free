@@ -990,6 +990,7 @@ export const NL: Record<string, string> = {
   'Pro item': 'Pro-object',
   'cloud objects (Pro)': 'cloudobjecten (Pro)',
   'Rotate — drag to set any angle': 'Draaien — sleep voor elke hoek',
+  'The payment form isn’t loading. Try again, or use another browser.': 'Het betaalformulier laadt niet. Probeer het opnieuw of gebruik een andere browser.',
   'Try again': 'Opnieuw proberen',
   '3D view isn\'t available right now — the graphics driver didn\'t hand out a 3D canvas. This is often temporary. The 2D editor still works fully.': '3D-weergave is nu niet beschikbaar — het grafische stuurprogramma leverde geen 3D-canvas. Dit is meestal tijdelijk. De 2D-editor werkt nog volledig.',
   'Couldn\'t delete cloud backups — try again when you\'re online.': 'Kon cloudback-ups niet verwijderen — probeer het opnieuw als je online bent.',

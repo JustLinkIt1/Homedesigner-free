@@ -990,6 +990,7 @@ export const ZH: Record<string, string> = {
   'Pro item': 'Pro 物件',
   'cloud objects (Pro)': '云端物件 (Pro)',
   'Rotate — drag to set any angle': '旋转 — 拖动可设任意角度',
+  'The payment form isn’t loading. Try again, or use another browser.': '付款表单无法加载。请重试，或换用其他浏览器。',
   'Try again': '重试',
   '3D view isn\'t available right now — the graphics driver didn\'t hand out a 3D canvas. This is often temporary. The 2D editor still works fully.': '3D 视图暂时不可用 — 图形驱动没有提供 3D 画布。这通常是暂时的。2D 编辑器仍可完整使用。',
   'Couldn\'t delete cloud backups — try again when you\'re online.': '无法删除云备份 — 联网后重试。',
