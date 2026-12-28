@@ -5,6 +5,7 @@
 // which must come out identical before and after. Prints a median frame time
 // for an orbit drag on the stairs fixture.
 import { chromium } from 'playwright';
+import { removeAtExit } from './temp-dir.mjs';
 import { join } from 'node:path';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -19,6 +20,7 @@ const BASE = `http://localhost:${port}/`;
 // The bundled samples as project snapshots.
 const root = join(import.meta.dirname, '..').replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdshots-'));
+removeAtExit(dir);
 const entry = join(root, '.shots-entry.tmp.ts');
 writeFileSync(entry, `export { SAMPLES } from '${root}/src/data/samples.ts';`);
 let SAMPLES;

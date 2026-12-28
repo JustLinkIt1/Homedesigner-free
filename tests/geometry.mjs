@@ -2,6 +2,7 @@
 // building geometry and are exactly the kind of thing that must not be validated
 // by eyeball, so they get deterministic assertions instead.
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +11,7 @@ import { build } from 'esbuild';
 // Compile the two TS modules under test to a temp ESM bundle via esbuild (already
 // a Vite dependency), so this runs with plain `node` and no browser.
 const dir = mkdtempSync(join(tmpdir(), 'hdgeo-'));
+removeAtExit(dir);
 const sourceRoot = process.cwd().replaceAll('\\', '/');
 // The entry has to live inside the project: esbuild resolves bare imports
 // (dxf-parser, three) relative to the entry file, not the working directory.

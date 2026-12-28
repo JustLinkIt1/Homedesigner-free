@@ -15,6 +15,7 @@ import { toast } from '../lib/ui';
 import { scanToPlan } from '../lib/roomScan';
 import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
 import { trackEvent } from '../lib/events';
+import { DWG_CONVERT_ERROR, importFailure, importFileKind, importStep } from '../lib/importSteps';
 import { noteImportDone } from '../lib/appReview';
 import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { noteImportToHold, useWouldHoldImport } from '../lib/keepPlan';
@@ -115,10 +116,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       const segs = autoMode
         ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
         : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
-      setPreview(planLines(segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
+      const lines = planLines(segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
         height: s.defaultWallHeight,
         thickness: s.defaultWallThickness,
-      }), cmPerPx));
+      }), cmPerPx);
+      setPreview(lines);
+      // With no wall the Trace button stays off, so this is where such an import ends.
+      importStep(lines.some((l) => l.kind === 'wall') ? 'walls_found' : 'fail:no_walls');
       setTraceInfo(null);
       setTracing(false);
     }, 260);
@@ -179,6 +183,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     isSample.current = sample !== undefined;
     setSampleShown(isSample.current);
     setError(null);
+    importStep(sample ? 'sample' : `file:${importFileKind(file)}`);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
     try {
@@ -192,7 +197,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           const { LibreDwg } = await import('@mlightcad/libredwg-web');
           const lib = await LibreDwg.create();
           const dxfBytes = lib.dwg_write_dxf(await file.arrayBuffer());
-          if (!dxfBytes) throw new Error(t('Could not convert this DWG file. Try exporting it as DXF from your CAD app.'));
+          if (!dxfBytes) throw Object.assign(new Error(t('Could not convert this DWG file. Try exporting it as DXF from your CAD app.')), { name: DWG_CONVERT_ERROR });
           text = new TextDecoder('utf-8').decode(dxfBytes);
         } else {
           text = await file.text();
@@ -211,6 +216,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           demolished: res.demolishedCount,
         });
         setStage('dxf');
+        importStep('preview:cad');
+        importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
       } else {
         // HEIC is not refused up front: Safari can decode it. Where decoding fails,
         // the catch below names the format (EXEC cycle 77).
@@ -234,9 +241,11 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           opacity: 0.5,
         });
         setStage('raster');
+        importStep('preview:plan');
       }
     } catch (err) {
       console.error(err);
+      importStep(sample ? 'fail:sample' : importFailure(file, err));
       // HEIC failures are counted on their own: HEIC conversion is built in only if
       // they reach 10% of import attempts over 28 days (EXEC cycle 77).
       trackEvent('import_result', isHeic(file) ? 'fail_heic' : 'fail');
@@ -262,6 +271,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       if (!request.signal.aborted) await handleFile(file, request.signal);
     } catch {
       if (request.signal.aborted) return;
+      importStep('fail:sample');
       setError(t('Could not open that home. Check your connection and try again.'));
       setStage('pick');
     }
@@ -271,6 +281,25 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     const f = e.target.files?.[0];
     if (f) handleFile(f);
   };
+
+  /** The browser's own file window. It says `cancel` when it is closed without a file. */
+  const chooseFile = () => {
+    const input = fileRef.current;
+    if (!input) return;
+    importStep('file_window');
+    input.oncancel = () => importStep('no_file');
+    input.click();
+  };
+
+  // The import window's own steps: opened, and closed without a plan by whatever way
+  // (Cancel, the backdrop, Back). A closed tab sends nothing.
+  const finished = useRef(false);
+  const stageNow = useRef(stage);
+  stageNow.current = stage;
+  useEffect(() => {
+    importStep('open');
+    return () => { if (!finished.current) importStep(`left:${stageNow.current}`); };
+  }, []);
 
   const recalibrate = () => {
     if (rendered) s.updateBackground({ scale: cmPerPx });
@@ -285,6 +314,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const runTrace = (replace: boolean) => {
     if (!rendered) return;
+    importStep('trace');
     recalibrate();
     const segs = autoMode
       ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
@@ -306,6 +336,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
+    importStep('result'); finished.current = true;
     noteFirstImport(isSample.current);
     noteImportToHold(keepNeedsPro, isSample.current);
     noteImportDone();
@@ -335,6 +366,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
       s.requestFit();
       s.setView(viewAfterImport());
       trackEvent('import_result', 'ok');
+      importStep('result'); finished.current = true;
       noteFirstImport(isSample.current);
       noteImportToHold(keepNeedsPro, isSample.current);
       noteImportDone();
@@ -350,6 +382,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const importDxfWalls = () => {
     if (!dxfText) return;
+    importStep('trace');
     const res = importDxf(dxfText, {
       wallHeight: s.defaultWallHeight,
       wallThickness: s.defaultWallThickness,
@@ -383,6 +416,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
+    importStep('result'); finished.current = true;
     noteFirstImport(isSample.current);
     noteImportToHold(keepNeedsPro, isSample.current);
     noteImportDone();
@@ -404,7 +438,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
             <>
               <div
                 className={`dropzone ${drag ? 'drag' : ''}`}
-                onClick={() => fileRef.current?.click()}
+                onClick={chooseFile}
                 onDragOver={(e) => {
                   e.preventDefault();
                   setDrag(true);
@@ -645,7 +679,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           </button>
           {stage === 'raster' && (
             <>
-              <button className="btn" onClick={() => { recalibrate(); offerScaleCheck(); onClose(); }}>
+              <button className="btn" onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}>
                 {t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>

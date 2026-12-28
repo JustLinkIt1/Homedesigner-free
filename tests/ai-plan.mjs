@@ -4,6 +4,7 @@
 // room is reachable, every opening sits on a real wall, and furniture is
 // inside its room, clear of doors and of other furniture.
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -12,6 +13,7 @@ import ts from 'typescript';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hd-ai-plan-'));
+removeAtExit(dir);
 for (const name of ['ai-features', 'ai-plan']) {
   writeFileSync(join(dir, `${name}.mjs`), ts.transpileModule(
     readFileSync(join(root, 'workers', 'design-sync', 'src', `${name}.ts`), 'utf8'),

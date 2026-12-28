@@ -4,6 +4,7 @@
 //
 //   node tests/email-sender.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { existsSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,7 +13,9 @@ import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 
 const workerTmp = mkdtempSync(join(process.cwd(), 'workers/design-sync/.email-sender-'));
+removeAtExit(workerTmp);
 const tmp = mkdtempSync(join(tmpdir(), 'hd-email-sender-'));
+removeAtExit(tmp);
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 try {

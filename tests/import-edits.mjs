@@ -3,6 +3,7 @@
 //
 //   node tests/import-edits.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -29,6 +30,7 @@ let now = Date.now();
 Date.now = () => now;
 
 const dir = mkdtempSync(join(tmpdir(), 'hdimportedits-'));
+removeAtExit(dir);
 const core = join(dir, 'core.ts');
 writeFileSync(core, `
 import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';

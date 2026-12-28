@@ -4,6 +4,7 @@
 //
 //   node tests/competition.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 
 const root = process.cwd().replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdcompetition-'));
+removeAtExit(dir);
 const entry = join(process.cwd(), '.competition-entry.tmp.ts');
 let failures = 0;
 let checks = 0;

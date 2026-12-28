@@ -8,6 +8,7 @@
 //
 //   node tests/typed-length.mjs
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,6 +17,7 @@ import { build } from 'esbuild';
 const root = process.cwd();
 const sourceRoot = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdtyped-'));
+removeAtExit(dir);
 const entry = join(root, '.typed-length-entry.tmp.ts');
 writeFileSync(entry, `export * from '${sourceRoot}/src/lib/typedLength.ts';\n`);
 const out = join(dir, 'bundle.mjs');

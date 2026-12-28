@@ -13,6 +13,7 @@
 // turned a clean 6-wall plan into 44 fragments on a high-resolution scan.
 
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -21,6 +22,7 @@ import { build } from 'esbuild';
 const root = process.cwd();
 const sourceRoot = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdtrace-'));
+removeAtExit(dir);
 const entry = join(dir, 'entry.ts');
 writeFileSync(entry, `
 export { traceWallsAuto, traceWallsStages } from '${sourceRoot}/src/lib/wallTrace.ts';

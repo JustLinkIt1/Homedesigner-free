@@ -10,6 +10,7 @@
 //
 //   node tests/card-form.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +20,7 @@ import { build } from 'esbuild';
 const root = process.cwd();
 const src = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdcardform-'));
+removeAtExit(dir);
 const entry = join(root, '.card-form-entry.tmp.ts');
 writeFileSync(entry, `
 export { WebRevenueCatProvider } from '${src}/src/lib/pro.ts';

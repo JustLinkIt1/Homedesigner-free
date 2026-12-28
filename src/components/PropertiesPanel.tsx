@@ -12,7 +12,7 @@ import { FLOOR_MATERIALS, FLOOR_BY_ID, OUTDOOR_MATERIALS, OUTDOOR_BY_ID, CATALOG
 import { requirePro } from '../lib/pro';
 import { useProStore } from '../store/proStore';
 import { ROOM_STYLES } from '../data/roomStyles';
-import { floorThumbnail, prepareTextureImage, ROOF_COVERINGS } from '../lib/textures';
+import { floorThumbnail, prepareTextureImage, ROOF_COVERINGS } from '../lib/texturePaint';
 import { toast, useStraightenUi } from '../lib/ui';
 import { dist, polygonArea } from '../lib/geometry';
 import { formatLength, formatArea } from '../lib/units';
@@ -21,7 +21,7 @@ import { useI18n } from '../lib/i18n';
 import { facadeOf, roofFloorId, roofOf } from '../lib/roof';
 import { parapetWalls, toggleParapetWall } from '../lib/parapetWalls';
 import { looseWallEnds } from '../lib/roomDetection';
-import { effectiveRoofType, roofFootprint } from '../lib/roofGeometry';
+import { effectiveRoofType, roofFootprint } from '../lib/roofOutline';
 import {
   structuralWalls, isFence, isHalfWall, FENCE_HEIGHTS, DEFAULT_FENCE_STYLE, HALF_WALL_HEIGHT,
   METAL_FENCES, METAL_RAILING_COLOR,

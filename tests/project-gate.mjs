@@ -3,6 +3,7 @@
 //
 //   node tests/project-gate.mjs
 import { writeFileSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdgate-'));
+removeAtExit(dir);
 const entry = join(root, '.gate-entry.tmp.ts');
 writeFileSync(entry, `export * from '${rootImport}/src/lib/projects.ts';
 export * from '${rootImport}/src/lib/sampleContent.ts';`);

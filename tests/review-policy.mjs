@@ -15,12 +15,14 @@
 //
 //   node tests/review-policy.mjs
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdreview-'));
+removeAtExit(dir);
 let mod;
 try {
   const out = join(dir, 'reviewPolicy.mjs');
