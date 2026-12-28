@@ -1,0 +1,45 @@
+name: Squid PDF on older iPhones
+on: { push: { branches: ['ci/hd-iospdf-*'] } }
+permissions: { contents: read }
+jobs:
+  pdf:
+    strategy: { fail-fast: false, matrix: { ios: ['17.2', '16.4'] } }
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1); sudo xcode-select -s "$XC"; xcodebuild -version
+          ls -d /Applications/Xcode_*.app
+          brew install xcodesorg/made/xcodes > /tmp/brew.log 2>&1 || tail -5 /tmp/brew.log; xcodes runtimes 2>&1 | grep -E "iOS 1[67]" | head -20 || true
+          (xcodes runtimes install "iOS ${{ matrix.ios }}" > /tmp/dl.log 2>&1; echo "exit $?" >> /tmp/dl.log) &
+          npm ci
+          build() {
+            npx vite build | tail -1; cp .github/ios-shots/shots.js dist/hd-shots.js
+            perl -0pi -e 's#<head>#<head><script src="/hd-shots.js"></script>#' dist/index.html; grep -c hd-shots.js dist/index.html
+            npx cap sync ios | tail -2
+            (cd ios/App && set -o pipefail && xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd CODE_SIGNING_ALLOWED=NO build | tail -3)
+            rm -rf "/tmp/$1.app"; cp -R ios/App/build/dd/Build/Products/Debug-iphonesimulator/App.app "/tmp/$1.app"
+          }
+          build new
+          git show 731a7969:src/lib/pdfImport.ts > src/lib/pdfImport.ts; git show 731a7969:vite.config.ts > vite.config.ts
+          build old
+          wait; tail -3 /tmp/dl.log; xcrun simctl list runtimes | grep iOS
+      - name: Open a PDF in both
+        run: |
+          RT=com.apple.CoreSimulator.SimRuntime.iOS-$(echo ${{ matrix.ios }} | tr . -)
+          for T in "iPhone 15" "iPhone 14" "iPhone 13"; do U=$(xcrun simctl create pdf "$T" $RT 2>/dev/null) && echo "device $T" && break; done
+          xcrun simctl boot $U; xcrun simctl bootstatus $U -b | tail -1
+          for v in new old; do
+            OUT="$PWD/shots/$v"; mkdir -p "$OUT"; python3 .github/ios-shots/server.py "$OUT" > "$OUT/log.txt" 2>&1 & S=$!
+            sleep 2; xcrun simctl uninstall $U com.homedesignerapp.app || true; xcrun simctl install $U /tmp/$v.app; xcrun simctl launch $U com.homedesignerapp.app
+            for i in $(seq 1 70); do [ -f "$OUT/.done" ] && break; sleep 5; done
+            xcrun simctl io $U screenshot "$OUT/last.png" || true; kill $S; xcrun simctl terminate $U com.homedesignerapp.app || true
+            echo "=== $v on iOS ${{ matrix.ios }}"; grep -E "^(APP|SHOT|DONE)" "$OUT/log.txt"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "pdf-${{ matrix.ios }}", path: shots }
