@@ -730,7 +730,7 @@ export default function ImportDialog({ onClose, returned }: {
                   took "Use as tracing background" for it (28 Dec 2026). It does the same thing. */}
               <button
                 className={phone ? 'import-draw-self' : 'btn'}
-                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}
+                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone) s.requestFit(); onClose(); }}
               >
                 {phone ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>

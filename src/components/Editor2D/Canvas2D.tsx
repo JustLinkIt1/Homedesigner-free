@@ -58,6 +58,8 @@ const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import { startMultiPick } from '../../lib/multiPick';
 import { hangOnWall, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { backgroundCorners } from '../../lib/backgroundCorners';
+import { isAndroidApp } from '../../lib/platform';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -426,6 +428,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       ...rooms.flatMap((r) => r.points),
       ...furniture.map((f) => f.position),
     ];
+    // Only a plan picture so far (Android's "Draw the walls myself"): frame that, or a phone
+    // shows an empty grid, because a new project's view starts right of a phone's edge.
+    if (pts.length === 0 && background && isAndroidApp()) pts.push(...backgroundCorners(background));
     if (pts.length === 0) return;
     const { min, max } = boundsOf(pts);
     const bw = Math.max(1, max.x - min.x);
