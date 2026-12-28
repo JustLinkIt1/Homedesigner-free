@@ -90,6 +90,8 @@ export const PRO_CHECKOUT_STAGES = [
   // our server tied the browser's purchase to their account, found it tied to
   // another account, or could not be asked; the account already had Pro.
   'keep_click', 'link_ok', 'link_other', 'link_fail', 'double_pro',
+  // The card fields appeared, or the form had not loaded and a message said so.
+  'form_ready', 'form_not_loaded',
 ] as const;
 export type ProCheckoutStage = typeof PRO_CHECKOUT_STAGES[number];
 

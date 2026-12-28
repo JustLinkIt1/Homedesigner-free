@@ -8012,3 +8012,11 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 .keep-note { display: block; margin: -4px 0 10px; }
 .hs-cont-head .keep-note { margin: 2px 0 0; }
 .keep-note.is-locked { color: var(--pro-text); }
+
+/* The card form has not loaded after 20 s (cardFormWatch.ts). It lies over RevenueCat's form, which is
+   white in every theme and at z-index 1000001, so it has its own fixed colours. */
+.card-form-slow { position: fixed; z-index: 1000003; left: 16px; right: 16px; top: 50%; max-width: 380px; margin: 0 auto; padding: 18px; border: 1px solid #d5dbe6; border-radius: 14px; background: #fff; color: #131a26; box-shadow: 0 10px 30px rgba(19, 26, 38, 0.16); text-align: center; }
+.card-form-slow p { margin: 0 0 14px; font-size: 15px; line-height: 1.45; }
+.card-form-slow button { width: 100%; min-height: 46px; border: 0; border-radius: 10px; background: #0b63f6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.card-form-slow button:focus-visible { outline: 3px solid #131a26; outline-offset: 2px; }
+@media (min-width: 768px) { .card-form-slow { left: 50%; } }

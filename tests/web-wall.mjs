@@ -13,7 +13,7 @@
 //   * sign-in first, as before, where Pro was on in the browser already:
 //     Continue -> Google sign-in -> checkout for the chosen plan, with the plan
 //     kept when sign-in fails, and no checkout for an account that owns Pro;
-//   * pro_checkout carries one of thirteen stage strings and nothing else.
+//   * pro_checkout carries one of fifteen stage strings and nothing else.
 //
 // No real checkout is ever opened: the purchase SDK is replaced by a stub, and
 // RevenueCat's customer read and our own link route are faked.
@@ -35,7 +35,7 @@ export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
 export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans, subscriberHasPro, loadWebPurchasePro, LATE_PAYMENT_CHECKS_MS } from '${rootImport}/src/lib/pro.ts';
 export { browserClearsSiteData } from '${rootImport}/src/lib/platform.ts';
-export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, canPayFirst, proInThisBrowserOnly, remindToKeepPro, ownPurchaseFound } from '${rootImport}/src/lib/webCheckout.ts';
+export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, tryCheckoutAgain, resumeCheckout, reloadIfReturnedFromSignIn, canPayFirst, proInThisBrowserOnly, remindToKeepPro, ownPurchaseFound } from '${rootImport}/src/lib/webCheckout.ts';
 export { WEB_PURCHASE_KEY, readWebPurchase, ensureWebPurchaseId, isWebPurchaseId, canKeepWebPurchase } from '${rootImport}/src/lib/webPurchase.ts';
 export { PRO_SEEN_KEY } from '${rootImport}/src/lib/proSeen.ts';
 export { useConfirm, useToasts } from '${rootImport}/src/lib/ui.ts';
@@ -202,7 +202,7 @@ try {
 }
 const {
   useProStore, useAuthStore, setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue,
-  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, finishStrandedGooglePopup, flush, trackEvent, PRO_CHECKOUT_STAGES,
+  loadSignedOutWebPlans, wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, tryCheckoutAgain, resumeCheckout, reloadIfReturnedFromSignIn, finishStrandedGooglePopup, flush, trackEvent, PRO_CHECKOUT_STAGES,
   subscriberHasPro, loadWebPurchasePro, canPayFirst, proInThisBrowserOnly, remindToKeepPro, ownPurchaseFound, LATE_PAYMENT_CHECKS_MS, browserClearsSiteData,
   WEB_PURCHASE_KEY, readWebPurchase, ensureWebPurchaseId, isWebPurchaseId, canKeepWebPurchase, PRO_SEEN_KEY, useConfirm, useToasts, SUPPORT_EMAIL,
 } = mod;
@@ -877,6 +877,29 @@ const until = async (fn) => {
   check('the next tap buys with the SAME id', rc.purchases.length === 3 && rc.purchases.every((x) => x.user === kept) && readWebPurchase().id === kept && pro().isPro);
   await later();
 
+  // -- "Try again" on a card form that did not load: the page is loaded afresh,
+  //    and exactly one new form opens, for the same browser id.
+  {
+    visitor();
+    rc.next = 'cancel';
+    await continueWithPlan('lifetime');
+    const id = readWebPurchase().id; await drain();
+    let reloads = 0; const was = globalThis.location;
+    globalThis.location = { search: '', reload: () => { reloads++; } };
+    tryCheckoutAgain('lifetime');
+    globalThis.location = was;
+    pro().closeUpsell(); rc.purchases.length = 0; rc.next = 'pay';
+    check('"Try again": one reload, no form opened in the old page', reloads === 1 && rc.purchases.length === 0);
+    await resumeCheckout(Promise.resolve());
+    const steps = stagesOf(await drain());
+    check('  after the reload: one form, same id, paid, Pro on', rc.purchases.length === 1 && rc.purchases[0].user === id && pro().isPro && !pro().checkoutHandoff, JSON.stringify(rc.purchases));
+    check('  not counted as someone back from Google', steps === 'checkout_open,paid', steps);
+    await later();
+    rc.purchases.length = 0;
+    await resumeCheckout(Promise.resolve());
+    check('  the note is used once: the next load opens nothing', rc.purchases.length === 0);
+  }
+
   // -- The card was charged and the SDK said otherwise.
   for (const [how, label] of [['paid-then-fail', 'the SDK stopped waiting'], ['paid-then-cancel', 'Back was pressed on its last page']]) {
     visitor();
@@ -1428,7 +1451,7 @@ const until = async (fn) => {
 // ---- pro_checkout carries a stage and nothing else ---------------------------
 {
   console.log('pro_checkout payload');
-  check('thirteen stages, exactly', PRO_CHECKOUT_STAGES.join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid,keep_click,link_ok,link_other,link_fail,double_pro');
+  check('fifteen stages, exactly', PRO_CHECKOUT_STAGES.join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid,keep_click,link_ok,link_other,link_fail,double_pro,form_ready,form_not_loaded');
   await drain();
   trackEvent('pro_checkout', 'yearly');
   trackEvent('pro_checkout', 'price:29.99');
