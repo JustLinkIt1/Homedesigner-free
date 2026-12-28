@@ -1055,6 +1055,7 @@ export const PL: Record<string, string> = {
   'Pro item': 'Element Pro',
   'cloud objects (Pro)': 'obiekty w chmurze (Pro)',
   'Rotate — drag to set any angle': 'Obróć — przeciągnij, aby ustawić dowolny kąt',
+  'The payment form isn’t loading. Try again, or use another browser.': 'Formularz płatności się nie ładuje. Spróbuj ponownie lub użyj innej przeglądarki.',
   'Try again': 'Spróbuj ponownie',
   '3D view isn\'t available right now — the graphics driver didn\'t hand out a 3D canvas. This is often temporary. The 2D editor still works fully.': 'Widok 3D jest teraz niedostępny — sterownik graficzny nie udostępnił obszaru 3D. Zwykle jest to chwilowe. Edytor 2D nadal działa w pełni.',
   'Couldn\'t delete cloud backups — try again when you\'re online.': 'Nie udało się usunąć kopii w chmurze — spróbuj ponownie, gdy będziesz online.',

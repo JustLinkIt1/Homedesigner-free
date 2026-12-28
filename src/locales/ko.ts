@@ -990,6 +990,7 @@ export const KO: Record<string, string> = {
   'Pro item': 'Pro 항목',
   'cloud objects (Pro)': '클라우드 오브젝트 (Pro)',
   'Rotate — drag to set any angle': '회전 — 끌어서 원하는 각도로',
+  'The payment form isn’t loading. Try again, or use another browser.': '결제 양식을 불러오지 못했습니다. 다시 시도하거나 다른 브라우저를 사용하세요.',
   'Try again': '다시 시도',
   '3D view isn\'t available right now — the graphics driver didn\'t hand out a 3D canvas. This is often temporary. The 2D editor still works fully.': '지금은 3D 보기를 사용할 수 없습니다. 그래픽 드라이버가 3D 캔버스를 제공하지 않았습니다. 대개 일시적입니다. 2D 편집기는 계속 완전히 작동합니다.',
   'Couldn\'t delete cloud backups — try again when you\'re online.': '클라우드 백업을 삭제하지 못했습니다. 온라인 상태에서 다시 시도하세요.',

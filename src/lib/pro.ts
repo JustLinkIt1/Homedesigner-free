@@ -12,6 +12,7 @@ import {
   type AppStoreProduct, type AppStoreTransaction,
 } from './appStoreBilling';
 import { isIosApp } from './platform';
+import { watchCardForm } from './cardFormWatch';
 import { trackProCheckout } from './events';
 import { t } from './i18n';
 import { ensureWebPurchaseId, isWebPurchaseId, noteWebPurchase, readWebPurchase, webPurchaseId } from './webPurchase';
@@ -259,6 +260,9 @@ export interface ProPurchaseOpts {
    * after the attempt had already ended without one (the checkout stopped
    * waiting, or was closed, while the payment was still being booked). */
   onLatePayment?: () => void;
+  /** Web only: the card form had not loaded and the visitor pressed "Try again"
+   * in our message over it (cardFormWatch.ts). */
+  onTryAgain?: () => void;
 }
 
 export interface ProProvider {
@@ -1379,6 +1383,7 @@ export class WebRevenueCatProvider implements ProProvider {
     // The checkout sheet mounts inside purchases.purchase(). Funnel events
     // carry the stage only: no plan, price, id or account (see events.ts).
     trackProCheckout('checkout_open');
+    const form = watchCardForm(() => opts.onTryAgain?.());
     let result;
     try {
       result = await purchases.purchase({
@@ -1397,7 +1402,9 @@ export class WebRevenueCatProvider implements ProProvider {
         showDiscountCodeField: true,
         discountCode: initialWebDiscountCode(),
       });
+      form.stop();
     } catch (err) {
+      form.stop();
       // The SDK can report a failure or a closed sheet although the card was
       // charged: it stops waiting about ten seconds after the payment step,
       // and Back on its last pages counts as a cancel. Ask RevenueCat before
