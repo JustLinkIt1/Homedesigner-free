@@ -17,68 +17,22 @@
 import { Capacitor } from '@capacitor/core';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
+import { clearCheckoutNote, leaveCheckoutNote, takeCheckoutNote } from './checkoutNote';
 import { trackProCheckout } from './events';
 import { takeNoAccountReason } from './googleAuth';
 import { t } from './i18n';
 import { browserClearsSiteData } from './platform';
-import type { ProFeature, ProPlan, ProPlanID, ProTrigger } from './pro';
+import type { ProPlan, ProPlanID } from './pro';
 import { proSeen } from './proSeen';
 import { confirmDialog, toast, useConfirm } from './ui';
 import { canKeepWebPurchase, noteWebPurchase, readWebPurchase } from './webPurchase';
 
-/**
- * The hosted web sign-in is a same-tab redirect to Google (googleAuth.ts), so
- * the code after `await signIn()` below never runs there: the page is gone. The
- * buyer came back to the editor with no sheet and had to find Pro again; 5 of
- * the first 11 never did. This note survives the trip, and `resumeCheckout`
- * picks the purchase up where it stopped. localStorage, not sessionStorage:
- * some mobile browsers return in another tab. Used once, for 10 minutes.
- */
-const RESUME_KEY = 'homedesigner.checkout-resume.v1';
-const RESUME_MAX_AGE_MS = 10 * 60_000;
 /** Longest wait for the account before the buy button is given back. */
 const RESUME_WAIT_MS = 30_000;
-const PLAN_IDS: readonly ProPlanID[] = ['monthly', 'yearly', 'lifetime'];
 
-interface CheckoutNote {
-  /** Null: the plain sign-in button, where no plan had been chosen. */
-  planID: ProPlanID | null;
-  feature: ProFeature | null;
-  trigger: ProTrigger | null;
-  at: number;
-  /** Left by "Try again" on a card form that did not load, not by sign-in. */
-  again?: boolean;
-}
-
-function leaveCheckoutNote(planID: ProPlanID | null, again = false): void {
-  if (Capacitor.isNativePlatform()) return;
+function noteForGoogle(planID: ProPlanID | null): void {
   const { upsellFeature, upsellTrigger } = useProStore.getState();
-  const note: CheckoutNote = { planID, feature: upsellFeature, trigger: upsellTrigger, at: Date.now(), again };
-  try { localStorage.setItem(RESUME_KEY, JSON.stringify(note)); } catch { /* storage blocked: as before */ }
-}
-
-function clearCheckoutNote(): void {
-  try { localStorage.removeItem(RESUME_KEY); } catch { /* storage blocked */ }
-}
-
-function takeCheckoutNote(): CheckoutNote | null {
-  try {
-    const raw = localStorage.getItem(RESUME_KEY);
-    if (!raw) return null;
-    localStorage.removeItem(RESUME_KEY);
-    const note = JSON.parse(raw) as Partial<CheckoutNote>;
-    const age = Date.now() - Number(note.at);
-    if (!(age >= 0 && age <= RESUME_MAX_AGE_MS)) return null;
-    return {
-      planID: PLAN_IDS.find((id) => id === note.planID) ?? null,
-      feature: note.feature ?? null,
-      trigger: note.trigger ?? null,
-      at: Number(note.at),
-      again: note.again === true,
-    };
-  } catch {
-    return null;
-  }
+  leaveCheckoutNote({ planID, feature: upsellFeature, trigger: upsellTrigger });
 }
 
 interface WallPlanInput {
@@ -205,14 +159,6 @@ export function ownPurchaseFound(firstSeen: boolean): void {
   else remindToKeepPro();
 }
 
-/** "Try again" on a card form that did not load (cardFormWatch.ts). The page is
- * loaded afresh, which ends the old form for good, and `resumeCheckout` opens
- * the same sheet and one new form. */
-export function tryCheckoutAgain(planID: ProPlanID): void {
-  leaveCheckoutNote(planID, true);
-  window.location.reload();
-}
-
 /** Pay first: the card form opens now. The store says "thank you" and closes
  * the sheet; then the one question about keeping Pro. A payment that is booked
  * only after the checkout has ended gets the same, a little later. */
@@ -241,7 +187,7 @@ export async function continueWithPlan(planID: ProPlanID): Promise<void> {
     }
     if (!useAuthStore.getState().account) {
       trackProCheckout('signin_click');
-      leaveCheckoutNote(planID);
+      noteForGoogle(planID);
       await useAuthStore.getState().signIn();
       // Still on this page, so nothing to pick up later.
       clearCheckoutNote();
@@ -268,7 +214,7 @@ export async function continueWithPlan(planID: ProPlanID): Promise<void> {
  * the "Already have Pro? Sign in" line under the plans. */
 export async function signInFromWall(): Promise<void> {
   trackProCheckout('signin_click');
-  leaveCheckoutNote(null);
+  noteForGoogle(null);
   await useAuthStore.getState().signIn();
   clearCheckoutNote();
   if (useAuthStore.getState().account) trackProCheckout('signin_ok');

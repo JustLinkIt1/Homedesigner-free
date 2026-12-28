@@ -11,7 +11,7 @@ import {
 import { toast, useConfirm, useToasts } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { SUPPORT_EMAIL } from '../lib/appInfo';
-import { tryCheckoutAgain } from '../lib/webCheckout';
+import { tryCheckoutAgain } from '../lib/checkoutNote';
 import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
@@ -427,7 +427,7 @@ export const useProStore = create<ProState>((set, get) => ({
           toast.success(t('Pro unlocked — thank you!'));
           opts.onLatePayment?.();
         },
-        onTryAgain: () => tryCheckoutAgain(planID ?? 'lifetime'),
+        onTryAgain: () => tryCheckoutAgain({ planID: planID ?? 'lifetime', feature: upsellFeature, trigger: upsellTrigger }),
       });
       if (ok) {
         // `settleStranded` may already have found this purchase on resume and

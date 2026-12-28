@@ -10,7 +10,7 @@
 // seconds it logs `form_not_loaded` and shows a message with "Try again". The
 // message goes away when the fields arrive after all. Nothing here closes or
 // reloads anything unless the visitor presses "Try again". That loads the page
-// again (webCheckout.ts): Stripe remembers a failed start for as long as the
+// again (checkoutNote.ts): Stripe remembers a failed start for as long as the
 // page lives, so a second form in the same page stays white as well.
 import { trackProCheckout } from './events';
 import { t } from './i18n';

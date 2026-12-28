@@ -35,7 +35,8 @@ export { useProStore } from '${rootImport}/src/store/proStore.ts';
 export { useAuthStore } from '${rootImport}/src/store/authStore.ts';
 export { setProProvider, WebRevenueCatProvider, isGoogleCustomerId, webPlansFromCatalogue, loadSignedOutWebPlans, subscriberHasPro, loadWebPurchasePro, LATE_PAYMENT_CHECKS_MS } from '${rootImport}/src/lib/pro.ts';
 export { browserClearsSiteData } from '${rootImport}/src/lib/platform.ts';
-export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, tryCheckoutAgain, resumeCheckout, reloadIfReturnedFromSignIn, canPayFirst, proInThisBrowserOnly, remindToKeepPro, ownPurchaseFound } from '${rootImport}/src/lib/webCheckout.ts';
+export { wallPlans, entryPriceLabel, isSignedOutPlanWall, continueWithPlan, signInFromWall, resumeCheckout, reloadIfReturnedFromSignIn, canPayFirst, proInThisBrowserOnly, remindToKeepPro, ownPurchaseFound } from '${rootImport}/src/lib/webCheckout.ts';
+export { tryCheckoutAgain } from '${rootImport}/src/lib/checkoutNote.ts';
 export { WEB_PURCHASE_KEY, readWebPurchase, ensureWebPurchaseId, isWebPurchaseId, canKeepWebPurchase } from '${rootImport}/src/lib/webPurchase.ts';
 export { PRO_SEEN_KEY } from '${rootImport}/src/lib/proSeen.ts';
 export { useConfirm, useToasts } from '${rootImport}/src/lib/ui.ts';
@@ -886,7 +887,7 @@ const until = async (fn) => {
     const id = readWebPurchase().id; await drain();
     let reloads = 0; const was = globalThis.location;
     globalThis.location = { search: '', reload: () => { reloads++; } };
-    tryCheckoutAgain('lifetime');
+    tryCheckoutAgain({ planID: 'lifetime', feature: null, trigger: 'direct' });
     globalThis.location = was;
     pro().closeUpsell(); rc.purchases.length = 0; rc.next = 'pay';
     check('"Try again": one reload, no form opened in the old page', reloads === 1 && rc.purchases.length === 0);
