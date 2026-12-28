@@ -43,6 +43,9 @@ function viewAfterImport(): '2d' | '3d' {
 /** How long after the file window closed a chosen file may still take to arrive. */
 const NO_FILE_WAIT_MS = 2000;
 
+/** Nothing drawn on this floor yet: only then does the canvas frame the picture itself. */
+const isBare = (d: { walls: unknown[]; rooms: unknown[]; furniture: unknown[] }) => d.walls.length + d.rooms.length + d.furniture.length === 0;
+
 export default function ImportDialog({ onClose, returned }: {
   onClose: () => void;
   /** Android closed the app behind the file window: what was chosen there. */
@@ -730,7 +733,7 @@ export default function ImportDialog({ onClose, returned }: {
                   took "Use as tracing background" for it (28 Dec 2026). It does the same thing. */}
               <button
                 className={phone ? 'import-draw-self' : 'btn'}
-                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone) s.requestFit(); onClose(); }}
+                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
               >
                 {phone ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>

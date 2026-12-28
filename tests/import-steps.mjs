@@ -140,12 +140,13 @@ try {
       start > 0 && choice.includes("{phone ? t('Draw the walls myself') : t('Use as tracing background')}")
       && dialog.split("t('Draw the walls myself')").length === 2 && dialog.split("t('Use as tracing background')").length === 2);
     check("that choice still sends 'background' and does what it did",
-      choice.includes("onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone) s.requestFit(); onClose(); }}"));
+      choice.includes("onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone && isBare(useDesign.getState())) s.requestFit(); onClose(); }}"));
     const { backgroundCorners } = m;
     const c = (rotation) => backgroundCorners({ x: 10, y: 20, imgWidth: 200, imgHeight: 100, scale: 2, rotation }).map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ');
     check('the picture alone is framed: its four corners, also turned', c(0) === '10,20 410,20 410,220 10,220' && c(90) === '10,20 10,420 -190,420 -190,20', `${c(0)} | ${c(90)}`);
     const canvas = readFileSync('src/components/Editor2D/Canvas2D.tsx', 'utf8');
-    check('only on Android, and only when nothing is drawn yet', canvas.includes('if (pts.length === 0 && background && isAndroidApp()) pts.push(...backgroundCorners(background));'));
+    check('only on Android, and only when nothing is drawn yet', /if \(pts\.length === 0 && background && isAndroidApp\(\)\) \{\s*pts\.push\(\.\.\.backgroundCorners\(background\)\);\s*lastFit\.current\.picture = true;/.test(canvas));
+    check('the keyboard over a length field does not move the view once a wall is drawn or being drawn', canvas.includes('if (f.picture && (draft.length > 0 || walls.length + rooms.length + furniture.length > 0)) return;'));
     check('the link has no button look and is 44 px high', /\.import-draw-self \{[^}]*height: 44px;[^}]*background: none;/.test(readFileSync('src/index.css', 'utf8')));
     const langs = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'tr', 'zh'];
     const words = langs.map((l) => readFileSync(`src/locales/${l}.ts`, 'utf8').match(/'Draw the walls myself': '([^']+)'/)?.[1]);
