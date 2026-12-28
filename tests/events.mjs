@@ -617,7 +617,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(got.map((e) => e.detail).join() === 'ios:s3-5', 'pro_shown_after_purchase: only allowlisted slugs, never a raw time; once per app session');
   check(got.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_shown_after_purchase event is only { event, detail }');
   const ev = readFileSync('src/lib/events.ts', 'utf8');
-  check(/'pro_buy_tap' \| 'view_exploded' \| 'pro_shown_after_purchase';/.test(ev) && /one of eighteen fixed event names/.test(ev), 'eighteen client event names');
+  check(/'pro_buy_tap' \| 'view_exploded' \| 'pro_shown_after_purchase' \| 'import_step';/.test(ev) && /one of nineteen fixed event names/.test(ev), 'nineteen client event names');
   check(/trackEvent\('pro_shown_after_purchase', `\$\{platform\}:\$\{ms === null \? 'never' : proShownBucket\(ms\)\}`, \{ once: true \}\);/.test(ev), 'one pro_shown_after_purchase per app session');
   // The worker copy in this worktree accepts exactly these details.
   const ts = (await import('typescript')).default;
