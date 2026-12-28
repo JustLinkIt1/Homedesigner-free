@@ -1,7 +1,7 @@
 import type { Roof, Wall } from '../types';
 import { roofEaveHeight } from './ceilings';
 import { structuralWalls } from './fence';
-import { parapetEdgeWalls, parapetSegments, roofOutlines, roofParapetContext } from './roofGeometry';
+import { parapetEdgeWalls, parapetSegments, roofOutlines, roofParapetContext } from './roofOutline';
 
 /** Which way a wall faces on the plan. North is the top of the 2D plan, as in planChat. */
 export type ParapetSide = 'North' | 'East' | 'South' | 'West';

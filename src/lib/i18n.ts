@@ -19,9 +19,20 @@ export type LangPref = 'system' | Lang;
 const KEY = 'homedesigner.lang.v1';
 
 const CODES = LOCALES.map((l) => l.code);
-const DICT: Record<string, Record<string, string>> = Object.fromEntries(
-  LOCALES.map((l) => [l.code, l.dict]),
-);
+/** The dictionaries loaded so far. Usually one: the language in use. */
+const DICT: Record<string, Record<string, string>> = {};
+
+/** Load a language's dictionary once. False when it could not be fetched (offline). */
+async function loadDict(lang: Lang): Promise<boolean> {
+  const load = LOCALES.find((l) => l.code === lang)?.load;
+  if (!load || DICT[lang]) return true;
+  try {
+    DICT[lang] = await load();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 const isCode = (v: string | null): v is Lang => !!v && CODES.includes(v);
 
@@ -57,7 +68,7 @@ interface LangState {
   setPref: (p: LangPref) => void;
 }
 
-export const useLang = create<LangState>((set) => ({
+export const useLang = create<LangState>((set, get) => ({
   pref: readPref(),
   lang: resolveLang(readPref()),
   setPref: (pref) => {
@@ -66,9 +77,21 @@ export const useLang = create<LangState>((set) => ({
     } catch {
       /* best-effort */
     }
-    set({ pref, lang: resolveLang(pref) });
+    set({ pref });
+    const lang = resolveLang(pref);
+    // Switch once the words are here, so the screen never passes through English.
+    // A second choice made meanwhile wins.
+    void loadDict(lang).then((ok) => {
+      if (ok && get().pref === pref) set({ lang });
+    });
   },
 }));
+
+/**
+ * Settles when the first language's words are here; main.tsx renders after it.
+ * It never rejects: without the words the app starts in English.
+ */
+export const languageReady: Promise<unknown> = loadDict(useLang.getState().lang);
 
 /** Keep <html lang> on the language the UI is in (screen readers, browser
  *  translate prompts, hyphenation); it stayed "en" in every language before. */
