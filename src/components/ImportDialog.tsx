@@ -720,14 +720,19 @@ export default function ImportDialog({ onClose, returned }: {
         </div>
 
         {/* import-foot: below 600 px the actions go full width and Cancel becomes a text link (index.css). */}
-        <div className="modal-foot import-foot">
+        <div className={`modal-foot import-foot${phone && stage === 'raster' ? ' phone-walls' : ''}`}>
           <button className="btn import-cancel" onClick={onClose}>
             {t('Cancel')}
           </button>
           {stage === 'raster' && (
             <>
-              <button className="btn" onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}>
-                {t('Use as tracing background')}
+              {/* Android app: a text link that cannot be taken for the tracing itself; 8 of 29 people
+                  took "Use as tracing background" for it (28 Dec 2026). It does the same thing. */}
+              <button
+                className={phone ? 'import-draw-self' : 'btn'}
+                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}
+              >
+                {phone ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>
                 {count('wall') > 0 ? t('Trace {n} walls').replace('{n}', String(count('wall'))) : t('Auto-trace walls')}

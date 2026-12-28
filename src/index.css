@@ -3038,6 +3038,45 @@ button.brand:hover .brand-name {
     font-weight: 600;
   }
 }
+/* Android app, walls step: "Trace n walls" is the only button. "Draw the walls myself" is an
+   underlined link under it; Cancel is plain text, kept apart from that link by a line
+   (narrow) or at the other end of the row (wide). */
+.modal-foot.import-foot.phone-walls .import-cancel,
+.import-draw-self {
+  height: 44px;
+  padding: 0 12px;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.import-draw-self {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.modal-foot.import-foot.phone-walls .btn.primary {
+  height: 44px;
+}
+.modal-foot.import-foot.phone-walls .import-cancel {
+  margin-right: auto;
+}
+@media (max-width: 599px) {
+  .modal-foot.import-foot.phone-walls {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .import-draw-self {
+    align-self: center;
+  }
+  .modal-foot.import-foot.phone-walls .btn.import-cancel:not(:only-child) {
+    height: 49px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
+  }
+}
 
 .webgl-missing {
   max-width: 380px;

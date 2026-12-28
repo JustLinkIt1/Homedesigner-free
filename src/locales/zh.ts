@@ -726,6 +726,7 @@ export const ZH: Record<string, string> = {
   'Estimated unit scale:': '估计单位比例：',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': '（自动检测）。墙体将创建为可编辑几何。',
   'Use as tracing background': '用作描摹背景',
+  'Draw the walls myself': '自己绘制墙体',
   'Trace {n} walls': '描摹 {n} 面墙',
   'Auto-trace walls': '自动描摹墙体',
   'Import {n} walls': '导入 {n} 面墙',

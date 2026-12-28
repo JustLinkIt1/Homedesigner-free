@@ -726,6 +726,7 @@ export const NL: Record<string, string> = {
   'Estimated unit scale:': 'Geschatte eenheidsschaal:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'per tekeneenheid (automatisch gedetecteerd). Muren worden bewerkbare geometrie.',
   'Use as tracing background': 'Gebruik als overtrek-achtergrond',
+  'Draw the walls myself': 'Zelf de muren tekenen',
   'Trace {n} walls': '{n} muren overtrekken',
   'Auto-trace walls': 'Muren automatisch overtrekken',
   'Import {n} walls': '{n} muren importeren',

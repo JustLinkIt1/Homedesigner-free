@@ -3,7 +3,7 @@
 //
 //   node tests/import-steps.mjs
 import { build } from 'esbuild';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -131,6 +131,21 @@ try {
   const dialog = readFileSync('src/components/ImportDialog.tsx', 'utf8');
   check('every import that worked ends its steps', dialog.split("trackEvent('import_result', 'ok')").length === 4 && dialog.split("importStep('result'); finished.current = true;").length === 4);
   check('the new words hang on the installed app, not on the browser', dialog.includes('const phone = isAndroidApp();') && dialog.includes('{phone ? (') && !/userAgent[^\n]*phone/.test(dialog));
+  // The second choice of the walls step (28 Dec 2026): on Android a link that cannot be read as tracing.
+  {
+    const start = dialog.indexOf("className={phone ? 'import-draw-self' : 'btn'}");
+    const choice = dialog.slice(start, dialog.indexOf('</button>', start));
+    check('Android: "Draw the walls myself" as a link; web and iPhone: "Use as tracing background" as a button',
+      start > 0 && choice.includes("{phone ? t('Draw the walls myself') : t('Use as tracing background')}")
+      && dialog.split("t('Draw the walls myself')").length === 2 && dialog.split("t('Use as tracing background')").length === 2);
+    check("that choice still sends 'background' and does what it did",
+      choice.includes("onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}"));
+    check('the link has no button look and is 44 px high', /\.import-draw-self \{[^}]*height: 44px;[^}]*background: none;/.test(readFileSync('src/index.css', 'utf8')));
+    const langs = ['de', 'es', 'fr', 'it', 'ja', 'ko', 'nl', 'pl', 'pt', 'ru', 'tr', 'zh'];
+    const words = langs.map((l) => readFileSync(`src/locales/${l}.ts`, 'utf8').match(/'Draw the walls myself': '([^']+)'/)?.[1]);
+    check('the link has its own words in all 13 languages', readdirSync('src/locales').length === langs.length + 1
+      && words.every(Boolean) && new Set([...words, 'Draw the walls myself']).size === 13, words.join(' | '));
+  }
   check('the same file can be chosen twice', dialog.includes("e.target.value = '';"));
   const main = readFileSync('android/app/src/main/java/com/homedesigner/app/MainActivity.java', 'utf8');
   check('the Android side is registered', main.includes('registerPlugin(ReturnedFilePlugin.class);') && main.indexOf('registerPlugin(ReturnedFilePlugin.class)') < main.indexOf('super.onCreate('));

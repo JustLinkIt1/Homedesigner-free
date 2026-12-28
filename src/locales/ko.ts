@@ -726,6 +726,7 @@ export const KO: Record<string, string> = {
   'Estimated unit scale:': '추정 단위 배율:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': '도면 단위당 (자동 감지됨). 벽은 편집 가능한 지오메트리로 생성됩니다.',
   'Use as tracing background': '트레이스 배경으로 사용',
+  'Draw the walls myself': '벽 직접 그리기',
   'Trace {n} walls': '벽 {n}개 트레이스',
   'Auto-trace walls': '벽 자동 트레이스',
   'Import {n} walls': '벽 {n}개 가져오기',

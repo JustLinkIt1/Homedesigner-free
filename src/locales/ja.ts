@@ -726,6 +726,7 @@ export const JA: Record<string, string> = {
   'Estimated unit scale:': '推定単位スケール：',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': '（自動検出）。壁は編集可能なジオメトリとして作成されます。',
   'Use as tracing background': 'トレース用の下絵として使用',
+  'Draw the walls myself': '壁を自分で描く',
   'Trace {n} walls': '壁を{n}面トレース',
   'Auto-trace walls': '壁を自動トレース',
   'Import {n} walls': '壁を{n}面読み込み',

@@ -792,6 +792,7 @@ export const TR: Record<string, string> = {
   'Estimated unit scale:': 'Tahmini birim ölçeği:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'çizim birimi başına (otomatik algılandı). Duvarlar düzenlenebilir geometri olarak oluşturulur.',
   'Use as tracing background': 'Çizim arka planı olarak kullan',
+  'Draw the walls myself': 'Duvarları kendim çizeceğim',
   'Trace {n} walls': '{n} duvarı çiz',
   'Auto-trace walls': 'Duvarları otomatik çiz',
   'Import {n} walls': '{n} duvarı içe aktar',

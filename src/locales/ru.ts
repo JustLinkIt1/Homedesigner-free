@@ -720,6 +720,7 @@ export const RU: Record<string, string> = {
   'Estimated unit scale:': 'Оценка масштаба единиц:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'на единицу чертежа (определено автоматически). Стены станут редактируемой геометрией.',
   'Use as tracing background': 'Использовать как фон для обводки',
+  'Draw the walls myself': 'Нарисовать стены вручную',
   'Trace {n} walls': 'Обвести стены: {n}',
   'Auto-trace walls': 'Автообводка стен',
   'Import {n} walls': 'Импорт стен: {n}',
