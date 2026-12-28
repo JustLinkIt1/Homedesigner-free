@@ -163,10 +163,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const sampleRequest = useRef<AbortController | null>(null);
   useEffect(() => () => sampleRequest.current?.abort(), []);
 
+  /** Our own sample PDF, not the user's plan: seeing it in 3D asks for no rating. */
+  const isSample = useRef(false);
   /** The window is gone while a file is still being read: what follows was not seen. */
   const closed = useRef(false);
   const handleFile = async (file: File, sample?: AbortSignal) => {
     setError(null);
+    isSample.current = sample !== undefined;
     importStep(sample ? 'sample' : `file:${importFileKind(file)}`);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -322,7 +325,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
     importStep('result'); finished.current = true;
-    noteImportDone();
+    if (!isSample.current) noteImportDone();
     offerScaleCheck();
     onClose();
   };

@@ -96,6 +96,15 @@ try {
   }
   // ---- Apple's own rating card: the user's own plan, first seen in 3D ----
   console.log('rating request, iPhone');
+  for (const [what, want] of [['our sample PDF', 0], ['their own PDF', 1]]) {
+    const w = await visit('ios', { width: 1024, height: 768 }); await w.open();
+    if (want) await w.page.locator('input[type=file][accept*=pdf]').first().setInputFiles(plan); else await w.page.getByRole('button', { name: /Try a sample PDF/ }).click();
+    await w.walls(); await w.page.locator('.import-foot .btn.primary').click(); await w.page.waitForTimeout(4000);
+    const b = w.page.getByRole('button', { name: '3D View' }).first(); if (await b.count()) await b.click(); await w.page.waitForTimeout(12000);
+    const n = await w.page.evaluate(() => JSON.parse(localStorage.getItem('homedesigner.review.v2') ?? '{}').requests ?? 0);
+    check(`${what} traced and seen in 3D: ${want ? 'asked once' : 'not asked'}`, n === want, String(n));
+    await w.ctx.close();
+  }
   const v = await visit('ios', { width: 1024, height: 768 });
   // Written right before Apple is asked (reviewPolicy.ts); the call itself is seen in the simulator.
   const asked = () => v.page.evaluate(() => JSON.parse(localStorage.getItem('homedesigner.review.v2') ?? '{}').requests ?? 0);
