@@ -88,6 +88,7 @@ export default defineConfig({
       '@react-three/drei',
       '@react-three/postprocessing',
       'postprocessing',
+      'three', // found late too, since nothing needs it at the start any more (28 Dec 2026)
       'three/examples/jsm/objects/Reflector.js',
       'three/examples/jsm/utils/BufferGeometryUtils.js',
     ],
