@@ -1,0 +1,20 @@
+name: Squid card form look
+on: { push: { branches: ['ci/hd-cardform-*'] } }
+permissions: { contents: read }
+jobs:
+  look:
+    strategy: { fail-fast: false, matrix: { os: [macos-15, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: mkdir pw && cd pw && npm init -y >/dev/null && npm i playwright@$(node -p "require('../package.json').devDependencies.playwright.replace(/[^0-9.]/g,'')") && npx playwright install --with-deps chromium webkit
+      - run: |
+          export PW_ROOT=$PWD/pw/package.json OUT=$PWD/out TAG=${{ runner.os }}-
+          curl -s https://ipinfo.io/country || true
+          for a in "webkit 390 844" "webkit 360 740" "webkit 1366 768" "webkit 390 844 de-DE"; do echo "=== $a"; perl -e 'alarm 150; exec @ARGV' node look.mjs $a | grep -v '^FRAME' || true; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'cards-${{ matrix.os }}', path: out }
