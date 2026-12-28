@@ -3,6 +3,7 @@
 //
 //   node tests/plan-check.mjs
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +11,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hd-plancheck-'));
+removeAtExit(dir);
 const sourceRoot = root.replaceAll('\\', '/');
 const entry = join(root, '.plancheck-entry.tmp.ts');
 writeFileSync(entry, `

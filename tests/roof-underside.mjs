@@ -1,12 +1,14 @@
 // The roof's lower face must not hang below the ceiling inside a room
 // (lib/roofUnderside.ts).  node tests/roof-underside.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdroofunder-'));
+removeAtExit(dir);
 let failures = 0;
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${ok || !detail ? '' : ` -- ${detail}`}`);

@@ -3,6 +3,7 @@
 //
 //   node tests/default-plan.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { readFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hddefaultplan-'));
+removeAtExit(dir);
 const out = join(dir, 'b.mjs');
 await build({ entryPoints: [join(root, 'src/lib/defaultPlan.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error' });
 const { defaultPlanID } = await import(pathToFileURL(out).href);

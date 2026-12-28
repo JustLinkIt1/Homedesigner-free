@@ -3,6 +3,7 @@
 //
 //   node tests/keep-plan.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,6 +40,7 @@ const MIN = 60_000;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const dir = mkdtempSync(join(tmpdir(), 'hdkeepplan-'));
+removeAtExit(dir);
 const core = join(dir, 'core.ts');
 writeFileSync(core, `
 import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';

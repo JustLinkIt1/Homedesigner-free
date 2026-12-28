@@ -4,6 +4,7 @@
 //
 //   node tests/owner-dashboard.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { createHmac } from 'node:crypto';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,6 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(process.cwd(), 'workers/design-sync/.owner-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 const transpile = (name) => {

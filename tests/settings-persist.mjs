@@ -5,6 +5,7 @@
 //
 //   node tests/settings-persist.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -19,6 +20,7 @@ globalThis.localStorage = {
 };
 const KEY = 'homedesigner.settings.v1';
 const dir = mkdtempSync(join(tmpdir(), 'hdsettings-'));
+removeAtExit(dir);
 const outfile = join(dir, 'designStore.mjs');
 await build({ entryPoints: ['src/store/designStore.ts'], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent', define: { 'import.meta.env': '{}' } });
 let n = 0;

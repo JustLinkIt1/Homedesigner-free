@@ -16,6 +16,7 @@
 //
 //   node tests/photo-compat.mjs   (needs git history with 8836e4a; SKIPs otherwise)
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -47,6 +48,7 @@ const check = (name, ok, detail = '') => {
 };
 
 const dir = mkdtempSync(join(tmpdir(), 'hdcompat-'));
+removeAtExit(dir);
 try {
   // Extract 1.22.60's src/ (read-only use of git; the work tree is untouched).
   const a = spawnSync('git', ['archive', '--format=tar', OLD, 'src', 'package.json'], { cwd: root, maxBuffer: 1 << 30 });

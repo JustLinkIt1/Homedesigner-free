@@ -2,12 +2,14 @@
 // sees, so furniture must not sit inside walls, block a doorway, or overlap
 // another piece. These are pure geometry checks over the sample definitions.
 import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdsamples-'));
+removeAtExit(dir);
 const sourceRoot = process.cwd().replaceAll('\\', '/');
 const entry = join(process.cwd(), '.samples-entry.tmp.ts');
 writeFileSync(entry, `

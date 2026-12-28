@@ -20,6 +20,7 @@
 //
 //   node tests/web-wall.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { writeFileSync, mkdtempSync, rmSync, readFileSync, readdirSync } from 'node:fs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
@@ -29,6 +30,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdwebwall-'));
+removeAtExit(dir);
 const entry = join(root, '.web-wall-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';

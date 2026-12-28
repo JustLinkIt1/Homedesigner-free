@@ -19,6 +19,7 @@
 //
 //   OWNER_RENDER_BODY=owner-demo.json.local node tests/owner-render.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -26,6 +27,7 @@ import ts from 'typescript';
 
 // Inside the repo, so that "react" resolves from its node_modules.
 const dir = mkdtempSync(join(process.cwd(), 'tests', '.owner-render-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 const realError = console.error;

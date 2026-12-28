@@ -2,6 +2,7 @@
 //
 //   node tests/pro-seen.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -20,6 +21,7 @@ const requests = [];
 globalThis.fetch = async (u) => { requests.push(String(u)); return { ok: true, status: 200, json: async () => ({}), text: async () => '' }; };
 
 const dir = mkdtempSync(join(tmpdir(), 'hdproseen-'));
+removeAtExit(dir);
 const core = join(dir, 'core.ts');
 writeFileSync(core, `
 import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';

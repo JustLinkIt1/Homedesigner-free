@@ -15,6 +15,7 @@
 //
 //   node tests/billing.mjs
 import { writeFileSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -23,6 +24,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdbilling-'));
+removeAtExit(dir);
 const entry = join(root, '.billing-entry.tmp.ts');
 writeFileSync(entry, `
 export { useProStore } from '${rootImport}/src/store/proStore.ts';

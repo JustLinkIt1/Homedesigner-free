@@ -3,6 +3,7 @@
 //
 //   node tests/events.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdevents-'));
+removeAtExit(dir);
 const entry = join(root, '.events-entry.tmp.ts');
 writeFileSync(entry, `export * from '${rootImport}/src/lib/events.ts';`);
 const out = join(dir, 'bundle.mjs');

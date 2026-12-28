@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(process.cwd(), '.points-view-tests-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (value, message) => { assert.ok(value, message); checks++; };
 try {

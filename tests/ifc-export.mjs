@@ -7,6 +7,7 @@
 // Sample files go to $IFC_OUT (or, on the Windows build box, the shared media
 // folder). Elsewhere nothing is written.
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
@@ -18,6 +19,7 @@ import * as WebIFC from 'web-ifc';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdifc-'));
+removeAtExit(dir);
 const entry = join(root, '.ifc-entry.tmp.ts');
 // Row 58 prefix proof: the writer as committed just before stairwell holes
 // (3c22ec3: 1.22.51 with stairs, no holes), bundled beside the current one.

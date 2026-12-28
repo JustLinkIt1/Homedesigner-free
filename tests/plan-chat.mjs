@@ -3,6 +3,7 @@
 //
 //   node tests/plan-chat.mjs
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +11,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hd-planchat-'));
+removeAtExit(dir);
 const sourceRoot = root.replaceAll('\\', '/');
 const entry = join(root, '.planchat-entry.tmp.ts');
 writeFileSync(entry, `
@@ -284,6 +286,7 @@ for (const s of SAMPLES) {
 {
   const { readFileSync } = await import('node:fs');
   const dir2 = mkdtempSync(join(tmpdir(), 'hd-planchat-w-'));
+  removeAtExit(dir2);
   const out = join(dir2, 'chat.mjs');
   await build({ entryPoints: [join(root, 'workers/design-sync/src/ai-chat.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent' });
   const chat = await import(pathToFileURL(out).href);

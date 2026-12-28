@@ -7,6 +7,7 @@
 //
 //   node tests/project-replace.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +28,7 @@ globalThis.document = { addEventListener() {}, visibilityState: 'visible' };
 globalThis.CustomEvent = class { constructor(t) { this.type = t; } };
 
 const dir = mkdtempSync(join(tmpdir(), 'hdreplace-'));
+removeAtExit(dir);
 const entry = join(dir, 'entry.ts');
 const outfile = join(dir, 'bundle.mjs');
 writeFileSync(entry, `export * as projects from '${root}/src/lib/projects.ts';

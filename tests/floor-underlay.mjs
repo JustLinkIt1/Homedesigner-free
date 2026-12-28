@@ -4,12 +4,14 @@
 //
 //   node tests/floor-underlay.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdunderlay-'));
+removeAtExit(dir);
 const bundle = async (src, name) => {
   const outfile = join(dir, name);
   await build({ entryPoints: [src], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent' });

@@ -6,6 +6,7 @@
 //
 //   node tests/photo-budget.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +25,7 @@ globalThis.localStorage = {
 
 const root = process.cwd().replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdphotobudget-'));
+removeAtExit(dir);
 writeFileSync(join(dir, 'entry.ts'), `
 export * from '${root}/src/lib/backgroundBudget.ts';
 export * from '${root}/src/lib/backgroundOriginals.ts';

@@ -9,12 +9,14 @@
 //
 //   node tests/parapet.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const dir = mkdtempSync(join(tmpdir(), 'hdparapet-'));
+removeAtExit(dir);
 let roofs, ceil;
 try {
   const outfile = join(dir, 'roofs.mjs');
