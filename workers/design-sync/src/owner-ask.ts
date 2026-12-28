@@ -36,6 +36,7 @@ How to read the data (JSON below):
 - telemetry.last7.proWallShown counts how often the Pro screen was shown, by which locked feature; deleteChoice is the "delete a project to start a new one" path; imports are plan-image imports.
 - webSince11Dec: web first opens since 11 Dec and how many of those reached Stripe checkout.
 - telemetry.last7.newUsers: for the devices that FIRST opened the app in the last 7 days, per platform, how many got how far (first_opens, editor, saw_3d, pro_screen, buy_tap, checkout, paid). telemetry.last7.buying: the same buying steps for every device active in the last 7 days, plus buy_error (Android and iPhone: the store's payment step failed), link_ok / link_fail / double_pro (web, where people pay first and sign in after: link_ok = a payment was tied to the signed-in account; double_pro = that account already had Pro, so a refund is probably due; link_fail = the check that does the tying failed once in a page load. link_fail also happens when the network or the payment service does not answer, and for a browser that opened the card form without paying, and the check is tried again at every start: by itself it does not mean that anybody paid, so read it together with "paid"). "checkout" and "paid" are logged on the web only: for Android and iPhone they are always 0, which is not a fault (the store apps go from buy_tap straight to the store's own sheet). billingErrors counts failed buy attempts in the store apps by reason: Google Play's codes for Android, names starting with apple_ for iPhone. refusedEvents counts event batches the server refused, by reason (name or detail = an app version sends events this server does not know).
+- period (may be missing) = the period on the owner's screen, live: window.hours 24 means the last 24 hours up to now in 24 hourly buckets, otherwise window.days UTC days in daily buckets (today is not over). now / before = per platform the devices that did each thing in the period and in the same length of time just before it (before is null when there is no data that far back); sales = purchases as they reach this server, without amounts (Google Play and App Store ones checked with the store, website ones from the checkout; now and then a store purchase is missing here, so the store reports in the snapshot are the last word); refunded = how many of those were refunded later. site = page views of the website. newUsers = how far the devices got that first opened the app in the period. hoursOfWeek = devices per hour of the week over 28 days, UTC, 168 values, starting Thursday 00:00. When the owner asks about "now", "today" or "the last 24 hours", use period.
 - visitors (may be { error }): the website itself (homedesignerapp.com pages, not the app), collected since visitors.collectedSince. The site keeps no id in the browser, so site numbers are PAGE VIEWS, never people; "arrivals" are page views that came from outside the site. visitors.tables holds small tables by key (sources, pages, site_countries, site_devices, landing = what web app browsers did by the page they arrived on, app_countries / app_devices / app_browsers / app_languages = the browsers that used the web app in the period and what they did, app_time = time spent in the web app, not_people = crawlers left out, and more); visitors.days is page views per day; visitors.window is the period the owner is looking at. Crawlers and automated browsers are left out.
 - snapshot (may be null or partly missing) is uploaded from the owner's PC (expectedEveryHours says how often; asOf says when): stripe = web payments (minor units, cents); play.days = Google Play per day: newUsers / lostUsers = installs / uninstalls (use these: Google's lostDevices column is always 0), activeDevices = phones that have the app, ratingAll = the store rating, and store listing visitors/conversion; play.sales = Play purchases (major units, as charged); apple = App Store; ads = Google Ads spend per day in the account currency, where conversions are Android installs. A source with {"error": ...} could not be read. Google Play and Apple reports run 1-2 days behind, so their latest days are incomplete or missing.
 - The Android app does not log purchases in telemetry (on purpose); count Android sales from play.sales.
@@ -56,9 +57,9 @@ export function ownerAskSystem(dashboard: Record<string, unknown>, todayIso: str
 }
 
 /** The question and recent conversation, cleaned; a string is a reason to refuse. */
-export function parseAskBody(raw: unknown): { question: string; history: AskTurn[]; days?: number } | string {
+export function parseAskBody(raw: unknown): { question: string; history: AskTurn[]; days?: number; hours?: 24 } | string {
   if (!raw || typeof raw !== 'object') return 'Send a question.';
-  const body = raw as { question?: unknown; history?: unknown; days?: unknown };
+  const body = raw as { question?: unknown; history?: unknown; days?: unknown; hours?: unknown };
   const question = typeof body.question === 'string' ? body.question.trim() : '';
   if (!question) return 'Send a question.';
   if (question.length > ASK_MAX_QUESTION) return `Keep the question under ${ASK_MAX_QUESTION} characters.`;
@@ -79,7 +80,8 @@ export function parseAskBody(raw: unknown): { question: string; history: AskTurn
     else turns.push(turn);
   }
   if (turns.length && turns[turns.length - 1].role === 'user') turns.pop();
-  // The visitor period on the owner's screen, so that the answer reads the same tables.
+  if (body.hours === 24) return { question, history: turns, hours: 24 };
+  // The period on the owner's screen, so that the answer reads the same tables.
   const days = typeof body.days === 'number' && Number.isFinite(body.days) && body.days >= 1 ? body.days : undefined;
   return days === undefined ? { question, history: turns } : { question, history: turns, days };
 }
@@ -114,7 +116,7 @@ export async function ownerAsk(
   }
   // Counted before Claude is called, so a failed call still counts.
   await deps.bucket.put(countKey, JSON.stringify({ n: used + 1 }));
-  const dashboard = await buildOwnerDashboard(parsed.days === undefined ? deps : { ...deps, visitorDays: parsed.days });
+  const dashboard = await buildOwnerDashboard(parsed.hours ? { ...deps, hours: parsed.hours } : parsed.days === undefined ? deps : { ...deps, visitorDays: parsed.days });
   const system = ownerAskSystem(dashboard, new Date(now).toISOString().slice(0, 16).replace('T', ' '));
   try {
     const answer = await deps.ask(system, [...parsed.history, { role: 'user', text: parsed.question }]);
