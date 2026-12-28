@@ -5,11 +5,12 @@
 // without the owner's sign-in (that switch does not exist in a build). It is also a quick way to
 // read every number the owner page shows: the file is plain JSON.
 //
-//   node tools/owner-preview.mjs [--days 7] [--snapshot snapshot.json] [--out file]
+//   node tools/owner-preview.mjs [--hours 24 | --days 7] [--snapshot snapshot.json] [--out file]
 //
 // --snapshot  what the PC uploads, for example from `python tools/owner-snapshot.py > snapshot.json`
 //             (a dry run: nothing is sent). Without it the page says the PC has not uploaded yet.
-// --days      the period of the website-visitor tables, 1 to 90 (the page's own default otherwise).
+// --hours 24  the last 24 hours, hour by hour (what the page opens with).
+// --days      whole UTC days instead, 1 to 90 (7 when neither is given).
 //
 // Read only: every statement must be one SELECT; anything else is refused before it is sent.
 // Totals only, like the page itself. The output holds real business numbers: *.local is
@@ -88,7 +89,7 @@ function option(name) {
 
 async function main() {
   if (process.argv.includes('--help') || process.argv.includes('-h')) {
-    console.log('node tools/owner-preview.mjs [--days 7] [--snapshot snapshot.json] [--out file]\nThen: npm run dev, and open /?owner&demo');
+    console.log('node tools/owner-preview.mjs [--hours 24 | --days 7] [--snapshot snapshot.json] [--out file]\nThen: npm run dev, and open /?owner&demo');
     return;
   }
   const require = createRequire(join(ROOT, 'package.json'));
@@ -98,6 +99,9 @@ async function main() {
   const snapshotPath = option('snapshot');
   const days = option('days') === undefined ? undefined : Number(option('days'));
   if (days !== undefined && !(Number.isInteger(days) && days >= 1 && days <= 90)) throw new Error('--days takes a whole number from 1 to 90');
+
+  const hours = option('hours') === undefined ? undefined : Number(option('hours'));
+  if (hours !== undefined && (hours !== 24 || days !== undefined)) throw new Error('--hours takes 24, and not together with --days');
 
   let calls = 0;
   const wrangler = (command) => new Promise((done, fail) => {
@@ -167,7 +171,7 @@ async function main() {
       writeFileSync(join(dir, `${name}.mjs`), ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
     }
     const owner = await import(pathToFileURL(join(dir, 'owner.mjs')).href);
-    const body = await owner.buildOwnerDashboard({ db, bucket, visitorDays: days });
+    const body = await owner.buildOwnerDashboard({ db, bucket, visitorDays: days, hours });
     const text = JSON.stringify(body);
     writeFileSync(outPath, text);
     const visitors = body.visitors;

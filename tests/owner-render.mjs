@@ -31,7 +31,7 @@ const check = (value, label) => { assert.ok(value, label); checks++; };
 const realError = console.error;
 try {
   const options = { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022, jsx: ts.JsxEmit.ReactJSX } };
-  for (const file of ['ownerData.ts', 'OwnerCharts.tsx', 'OwnerPanels.tsx', 'OwnerDashboard.tsx']) {
+  for (const file of ['ownerData.ts', 'OwnerCharts.tsx', 'OwnerVisuals.tsx', 'OwnerPanels.tsx', 'OwnerDashboard.tsx']) {
     const src = readFileSync(`src/owner/${file}`, 'utf8')
       .replace("import { getGoogleIdToken } from '../lib/googleAuth';", 'const getGoogleIdToken = async () => "t";')
       .replace("import { useAuthStore } from '../store/authStore';", 'const useAuthStore = () => null;')
@@ -44,7 +44,7 @@ try {
   }
   const { createElement } = await import('react');
   const { renderToString } = await import('react-dom/server');
-  const { TABS } = await import(pathToFileURL(join(dir, 'ownerData.mjs')).href);
+  const { RANGES, TABS } = await import(pathToFileURL(join(dir, 'ownerData.mjs')).href);
   const { OwnerDashboardContent } = await import(pathToFileURL(join(dir, 'OwnerDashboard.mjs')).href);
 
   // ---- a full body, with made-up figures ----------------------------------
@@ -143,7 +143,23 @@ try {
       publisherTest: { name: 'A publisher', portal: 'https://example.com/portal', status: 'The test is running.', resultsExpected: '2 January 2027', targets: { day1: 0.4, minutesMedian: 12 } },
     },
   };
-  const full = { generatedAt: `${day(27)}T12:00:00Z`, telemetry, visitors, snapshot: { asOf: `${day(27)}T04:30:05Z`, data } };
+  // The period on screen (owner.ts ownerPeriod): 24 hours in hours, or days.
+  const each = (make) => ({ android: make(3), web: make(2), ios: make(1) });
+  const counts = (k) => ({ active: 30 * k, first_opens: 20 * k, pro_screen: 9 * k, buy_tap: 3 * k, buy_error: k, checkout: 2, paid: 1, link_ok: 1, link_fail: 0, double_pro: 0, sales: k, refunded: k === 3 ? 1 : 0 });
+  const period = (hours, length) => ({
+    window: { hours: hours ? 24 : null, days: length, unit: hours ? 'hour' : 'day', from: `${day(26)}T12:00:00.000Z`, to: `${day(27)}T12:00:00.000Z`, before: { from: `${day(25)}T12:00:00.000Z`, to: `${day(26)}T12:00:00.000Z` }, eventsSince: day(0), siteSince: day(20) },
+    newestEventAt: `${day(27)}T11:58:00.000Z`,
+    buckets: Array.from({ length: hours ? 24 : length }, (_, i) => ({
+      at: new Date(Date.UTC(2026, 10, 27, 12) + i * (hours ? 3_600_000 : 86_400_000)).toISOString(),
+      active: each((k) => k + (i % 5)), first_opens: each((k) => k), pro_screen: each(() => i % 3), buy_tap: each(() => 0), sales: each((k) => (i === 4 && k === 2 ? 1 : 0)), google_ads: i % 2,
+      site: i < 6 ? null : { page_views: i, arrivals: i - 2, to_app: 1 },
+    })),
+    now: each(counts), before: each((k) => counts(4 - k)), googleAds: 4, site: { page_views: 90, arrivals: 70, to_app: 30 }, siteBefore: { page_views: 60, arrivals: 50, to_app: 31 },
+    salesFrom: { android: true, web: true, ios: true }, newUsers: { android: funnel(60), web: funnel(40), ios: funnel(20) },
+    proWallShown: { '3d_exit': 12, direct: 5, 'a:place_nobody_named': 2 }, deleteChoice: { shown: 9, tap: 4, confirm: 3 }, imports: { ok: 20, fail: 2 }, billingErrors: { 2: 3, '12:query:t3': 2 },
+    hoursOfWeek: Array.from({ length: 168 }, (_, i) => (i * 7) % 40),
+  });
+  const full = { period: period(true, 1), generatedAt: `${day(27)}T12:00:00Z`, telemetry, visitors, snapshot: { asOf: `${day(27)}T04:30:05Z`, data } };
 
   // ---- the same body with things missing ----------------------------------
   const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -183,6 +199,15 @@ try {
       d.battlecrew.game.test.countries = [{ country: 'BR', players: 300, day1Cohort: 250, day1Returned: 60, minutesAvg: 7.5 }, { country: 'other', players: 40 }];
     }),
     'a body from the server before this release': { generatedAt: full.generatedAt, telemetry: { ...clone(telemetry), last7: { proWallShown: { direct: 3 }, deleteChoice: { shown: 5, tap: 2, confirm: 1 }, imports: { ok: 9, fail: 1 } } }, snapshot: { asOf: full.snapshot.asOf, data: oldUpload() } },
+    'the server does not send the period yet': (() => { const body = clone(full); delete body.period; return body; })(),
+    'a period of 90 days': { ...clone(full), period: period(false, 90) },
+    'a period with nothing to compare, and sources it could not read': (() => {
+      const body = clone(full);
+      Object.assign(body.period, { before: null, site: null, siteBefore: null, newestEventAt: null, salesFrom: { android: false, web: true, ios: false } });
+      body.period.window.before = null;
+      for (const bucket of body.period.buckets) bucket.site = null;
+      return body;
+    })(),
     'the visitor tables could not be read': { ...clone(full), visitors: { error: 'no such table: hd_visitors' } },
     'visitor tables with some of them missing': (() => { const body = clone(full); for (const key of ['totals', 'landing', 'app_time', 'site_countries']) delete body.visitors.tables[key]; delete body.visitors.days; return body; })(),
     'nothing has happened yet': emptied(full),
@@ -208,14 +233,18 @@ try {
   // Every fault is collected, so that one run shows all of them.
   const faults = [];
   const expect = (value, label) => { if (value) checks++; else faults.push(label); };
-  for (const [name, body] of Object.entries(bodies)) {
+  const drawings = Object.entries(bodies).flatMap(([name, body]) => [
+    [name, body, body.period?.window?.days === 90 ? RANGES[3] : RANGES[0]],
+    ...(name === 'everything there' ? RANGES.slice(1).map((r) => [`everything there, ${r.label}`, { ...body, period: period(false, r.days) }, r]) : []),
+  ]);
+  for (const [name, body, range] of drawings) {
     for (const { id, label } of TABS) {
       const where = `${label} tab, ${name}`;
       window.location.search = `?owner&tab=${id}`;
       warnings.length = 0;
       let html = '';
       try {
-        html = renderToString(createElement(OwnerDashboardContent, { dashboard: body, period: 7 }));
+        html = renderToString(createElement(OwnerDashboardContent, { dashboard: body, range }));
       } catch (error) {
         faults.push(`${where}: drawing threw: ${String(error?.stack ?? error).split('\n').slice(0, 2).join(' ')}`);
         (sizes[id] ??= []).push(0);
@@ -251,21 +280,31 @@ try {
     check(/Google Ads, newest 7 days with spend €10\.50 14 installs · €0\.75 each/.test(said(name, 'sales')), `Sales & ads, ${name}: the ads tile adds up the newest seven days that have spend (${/Google Ads, newest 7 days with spend.{0,60}/.exec(said(name, 'sales'))?.[0]})`);
   }
   const rest = said('the game report names one country and leaves the rest in one row', 'battlecrew');
-  check(/Other countries 40 – –/.test(rest) && rest.includes('how many of them came back is not in it'), `Battle Crew: the row for everybody else has players only (${/Other countries.{0,30}/.exec(rest)?.[0]})`);
+  check(/Other countries 40 (?!·)/.test(rest) && rest.includes('how many of them came back is not in it'), `Battle Crew: the row for everybody else has players only (${/Other countries.{0,30}/.exec(rest)?.[0]})`);
   check(said('everything there', 'visitors').includes('Who uses the web app') && said('everything there', 'visitors').includes('new or returning'), 'Visitors: the who-tables say whom they count');
   check(said('everything there', 'usage').includes('The check that ties a payment to the account failed') && said('everything there', 'usage').includes('by itself it does not say that somebody paid'),
     'App usage: the purchase-check row is named for what it is');
+  check(/Clicks from Google, newest full day 35 /.test(said('everything there', 'today')) && !/newest full day 35/.test(said('every source is null', 'today')), 'Overview: the uploaded figures are drawn when they are there');
+  // The time filter, the live mark and the dates of everything that is not live.
+  const now24 = said('everything there', 'today');
+  check(/People in the app 180 /.test(now24) && now24.includes('the 24 h before') && now24.includes('Live'), `Overview: the period's own figure with its comparison (${/People in the app.{0,60}/.exec(now24)?.[0]})`);
+  check(now24.includes('How fresh each number is') && now24.includes('counted up to') && /Up to \S+ \S+/.test(now24), 'Overview: how old each number is');
+  check(said('the server does not send the period yet', 'today').includes('one release behind') && said('the server does not send the period yet', 'usage').includes('Active users per day'), 'an older server: said, and the old charts stay');
+  check(!/the 24 h before/.test(said('a period with nothing to compare, and sources it could not read', 'today').replace(/newest.*/, '')) && said('a period with nothing to compare, and sources it could not read', 'today').includes('Android and iPhone could not be read'),
+    'nothing to compare: no comparison, and a source that could not be read is named');
+  check(said('everything there, 7 days', 'search').includes('newest 7 days') && said('everything there', 'search').includes('no last-24-hours figure'), 'Search: the period in finished days, and why there is no last 24 hours');
+  check(said('everything there', 'usage').includes('Leaving 3D') && said('everything there', 'usage').includes('a:place_nobody_named'), 'App usage: codes in plain words, an unknown one as it is');
   // A full body draws far more than an empty one, on every tab: the data does reach the page.
-  const names = Object.keys(bodies);
+  const drawn = drawings.map(([name]) => name);
   for (const { id, label } of TABS) {
-    const fullSize = sizes[id][names.indexOf('everything there')];
-    const bareSize = sizes[id][names.indexOf('every source is null')];
-    if (id !== 'visitors' && id !== 'usage') check(fullSize > bareSize * 1.5, `${label} tab: the upload's figures are drawn (${fullSize} against ${bareSize} characters without them)`);
+    const fullSize = sizes[id][drawn.indexOf('everything there')];
+    const bareSize = sizes[id][drawn.indexOf('every source is null')];
+    if (id !== 'visitors' && id !== 'usage' && id !== 'today') check(fullSize > bareSize * 1.5, `${label} tab: the upload's figures are drawn (${fullSize} against ${bareSize} characters without them)`);
   }
-  const visitorsFull = sizes.visitors[names.indexOf('everything there')];
-  check(visitorsFull > sizes.visitors[names.indexOf('the visitor tables could not be read')] * 1.5, 'Visitors tab: the tables are drawn');
+  const visitorsFull = sizes.visitors[drawn.indexOf('everything there')];
+  check(visitorsFull > sizes.visitors[drawn.indexOf('the visitor tables could not be read')] * 1.5, 'Visitors tab: the tables are drawn');
   console.error = realError;
-  console.log(`owner render: ${checks} checks passed (${names.length} bodies on ${TABS.length} tabs)`);
+  console.log(`owner render: ${checks} checks passed (${drawn.length} drawings on ${TABS.length} tabs)`);
 } finally {
   console.error = realError;
   rmSync(dir, { recursive: true, force: true });

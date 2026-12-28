@@ -1,7 +1,7 @@
 // Owner dashboard: GET /v1/owner/dashboard and POST /v1/owner/snapshot.
 //
-// Business totals for the site owner only. The dashboard takes ?days=1..90 for
-// the period of its website-visitor tables (default 7). Both routes answer exactly like an
+// Business totals for the site owner only. The dashboard takes ?hours=24 for the
+// last 24 hours or ?days=1..90 for whole UTC days (default 7). Both routes answer exactly like an
 // unknown route (the caller's 404) on every failure, so nobody else can tell
 // they exist:
 //  - the dashboard needs a Google ID token that verifies (index.ts
@@ -85,6 +85,34 @@ function dailySeries(rows: DayRow[], firstDay: number, lastDay: number, withAds:
   return out;
 }
 
+/** The rows of the "what happened, by detail" query, sorted into what the page shows. */
+function sortDetails(rows: DetailRow[]) {
+  const proWallShown: Record<string, number> = {};
+  const deleteChoice = { shown: 0, tap: 0, confirm: 0 };
+  const imports = { ok: 0, fail: 0 };
+  /** Failed buy attempts in the store apps by the store's code (and the reason or step where the app knows it). */
+  const billingErrors: Record<string, number> = {};
+  for (const row of rows) {
+    const n = Number(row.n);
+    const detail = row.detail ?? '(none)';
+    if (row.event === 'pro_wall_shown') proWallShown[detail] = (proWallShown[detail] ?? 0) + n;
+    else if (row.event === 'import_result') {
+      if (detail === 'ok') imports.ok += n;
+      else if (detail.startsWith('fail')) imports.fail += n;
+    } else if (row.event === 'pro_wall_action') {
+      const stage = detail.split(':')[0];
+      if (stage === 'delete_shown') deleteChoice.shown += n;
+      else if (stage === 'delete_tap') deleteChoice.tap += n;
+      else if (stage === 'delete_confirm') deleteChoice.confirm += n;
+      else if (stage === 'billing_error') {
+        const code = detail.slice('billing_error:'.length) || 'other';
+        billingErrors[code] = (billingErrors[code] ?? 0) + n;
+      }
+    }
+  }
+  return { proWallShown, deleteChoice, imports, billingErrors };
+}
+
 /** Live telemetry totals from hd_events: a handful of GROUP BY queries, day and created_at bounded. */
 export async function ownerTelemetry(db: D1Database, now: number) {
   const today = Math.floor(now / DAY_MS);
@@ -156,29 +184,7 @@ export async function ownerTelemetry(db: D1Database, now: number) {
       .bind(weekDay, since7).all<BuyingRow>(),
   ]);
 
-  const proWallShown: Record<string, number> = {};
-  const deleteChoice = { shown: 0, tap: 0, confirm: 0 };
-  const imports = { ok: 0, fail: 0 };
-  /** Failed Android buy attempts by Google's code (and the reason or step where the app knows it). */
-  const billingErrors: Record<string, number> = {};
-  for (const row of details.results ?? []) {
-    const n = Number(row.n);
-    const detail = row.detail ?? '(none)';
-    if (row.event === 'pro_wall_shown') proWallShown[detail] = (proWallShown[detail] ?? 0) + n;
-    else if (row.event === 'import_result') {
-      if (detail === 'ok') imports.ok += n;
-      else if (detail.startsWith('fail')) imports.fail += n;
-    } else if (row.event === 'pro_wall_action') {
-      const stage = detail.split(':')[0];
-      if (stage === 'delete_shown') deleteChoice.shown += n;
-      else if (stage === 'delete_tap') deleteChoice.tap += n;
-      else if (stage === 'delete_confirm') deleteChoice.confirm += n;
-      else if (stage === 'billing_error') {
-        const code = detail.slice('billing_error:'.length) || 'other';
-        billingErrors[code] = (billingErrors[code] ?? 0) + n;
-      }
-    }
-  }
+  const { proWallShown, deleteChoice, imports, billingErrors } = sortDetails(details.results ?? []);
 
   const newUsers7 = { android: emptyFunnel(), web: emptyFunnel(), ios: emptyFunnel() };
   for (const row of cohort.results ?? []) {
@@ -208,9 +214,214 @@ export async function ownerTelemetry(db: D1Database, now: number) {
   };
 }
 
+// ---- The period on the owner's screen ------------------------------------------
+
+/** The first day hd_events has rows for (22 Nov 2026), as a UTC day number. */
+export const EVENTS_SINCE_DAY = 20779;
+/** The website's pages count since the afternoon of VISITORS_SINCE_DAY (27 Dec 2026, 14:35 UTC): a comparison with a stretch that began earlier would show a rise nobody made. */
+const SITE_SINCE_MS = Date.UTC(2026, 11, 27, 14, 35);
+const HOUR_MS = 3_600_000;
+
+/** One platform's counts. Devices, each counted once, except `sales`, which counts purchases. */
+interface PeriodCounts { active: number; first_opens: number; pro_screen: number; buy_tap: number; buy_error: number; checkout: number; paid: number; link_ok: number; link_fail: number; double_pro: number; sales: number; refunded: number }
+type PerPlatform<T> = Record<Platform, T>;
+interface SiteCounts { page_views: number; arrivals: number; to_app: number }
+interface SeriesBucket { at: string; active: PerPlatform<number>; first_opens: PerPlatform<number>; pro_screen: PerPlatform<number>; buy_tap: PerPlatform<number>; sales: PerPlatform<number>; google_ads: number; site: SiteCounts | null }
+const perPlatform = <T>(make: () => T): PerPlatform<T> => ({ android: make(), web: make(), ios: make() });
+const emptyCounts = (): PeriodCounts => ({ active: 0, first_opens: 0, pro_screen: 0, buy_tap: 0, buy_error: 0, checkout: 0, paid: 0, link_ok: 0, link_fail: 0, double_pro: 0, sales: 0, refunded: 0 });
+const BUY_TAP_SQL = `(event = 'pro_buy_tap' OR (event = 'pro_wall_action' AND (detail = 'buy_tap' OR detail LIKE 'buy\\_tap:%' ESCAPE '\\')))`;
+
+export interface OwnerRange {
+  /** 24 = the last 24 hours up to this minute, in hours. Otherwise `days` counts. */
+  hours?: number;
+  /** UTC days, today included. */
+  days?: number;
+}
+
+/** What the page asked for, held to what the server answers: 24 hours, or 1 to 90 days. */
+export function ownerRange(range: OwnerRange): { hours: 24 | null; days: number } {
+  if (range.hours === 24) return { hours: 24, days: 1 };
+  const days = range.days;
+  return { hours: null, days: typeof days === 'number' && Number.isFinite(days) && days >= 1 ? Math.min(OWNER_VISITOR_DAYS_MAX, Math.floor(days)) : OWNER_VISITOR_DAYS_DEFAULT };
+}
+
+/** A read whose table may be missing (a later migration) or down: null, so that the rest of the page still loads. */
+async function orNull<T>(read: () => Promise<T>): Promise<T | null> {
+  try { return await read(); } catch { return null; }
+}
+
+/**
+ * Everything the page draws for the period on screen, straight from the
+ * database: hour by hour for the last 24 hours (24 full hours that end now),
+ * day by day (UTC) otherwise, and the same length of time just before it to
+ * compare with. The period before ends as far into its last day as we are into
+ * today, so half a day is never held against a whole one.
+ *
+ * `sales` counts purchases as they happen: Google Play and App Store ones when
+ * the app hands them to this server, which checks them with the store, and
+ * website ones when the checkout reports them. No amounts: those come with the
+ * PC's upload. A store purchase can be missing here (an app that never got
+ * through to the server), so the stores' own reports stay the last word.
+ */
+export async function ownerPeriod(db: D1Database, now: number, asked: OwnerRange) {
+  const range = ownerRange(asked);
+  const step = range.hours ? HOUR_MS : DAY_MS;
+  const today = Math.floor(now / DAY_MS);
+  const wanted = range.hours ? now - DAY_MS : (today - range.days + 1) * DAY_MS;
+  const from = Math.max(wanted, EVENTS_SINCE_DAY * DAY_MS);
+  const to = now + 1; // an event of this very millisecond counts
+  const length = range.hours ? DAY_MS : range.days * DAY_MS;
+  const beforeFrom = wanted - length;
+  const beforeTo = range.hours ? wanted : to - length;
+  const hasBefore = beforeFrom >= EVENTS_SINCE_DAY * DAY_MS;
+  const siteHasBefore = beforeFrom >= SITE_SINCE_MS;
+  const oldest = hasBefore ? beforeFrom : from;
+  const day = (ms: number) => Math.floor(ms / DAY_MS);
+  // An event of this very millisecond belongs to the last hour, not to a 25th one: a device counted in both would be there twice.
+  const lastSlot = range.hours ? 23 : Math.floor((now - from) / DAY_MS);
+
+  const counts = `COUNT(DISTINCT install) AS active,
+    COUNT(DISTINCT CASE WHEN event = 'app_first_open' THEN install END) AS first_opens,
+    COUNT(DISTINCT CASE WHEN event = 'app_first_open' AND source LIKE 'google-ads%' THEN install END) AS google_ads,
+    COUNT(DISTINCT CASE WHEN event = 'pro_wall_shown' THEN install END) AS pro_screen,
+    COUNT(DISTINCT CASE WHEN ${BUY_TAP_SQL} THEN install END) AS buy_tap`;
+  const paidRow = `event = 'pro_checkout' AND detail = 'paid' AND ${WEB_SQL}`;
+  const siteCols = `COUNT(CASE WHEN e.event = 'site_view' THEN 1 END) AS page_views,
+    COUNT(CASE WHEN e.event = 'site_view' AND e.detail <> 'in' THEN 1 END) AS arrivals,
+    COUNT(CASE WHEN e.event = 'site_cta' AND (e.detail = 'app' OR e.detail LIKE 'app:%') THEN 1 END) AS to_app`;
+  const siteFrom = `FROM hd_site_events e WHERE e.day >= ? AND e.created_at >= ? AND e.created_at < ? AND e.event <> 'session_time'
+    AND NOT EXISTS (SELECT 1 FROM hd_visitors b WHERE b.install = e.install AND (b.device = 'bot' OR b.auto = 1))`;
+  type CountRow = { part: string; platform: Platform } & Partial<Record<keyof PeriodCounts | 'google_ads', number>>;
+  type StoreRow = { at: number; refunded: number };
+
+  const [series, totals, cohort, details, siteSeries, siteBefore, playSales, appleSales, rhythm, newest] = await Promise.all([
+    db.prepare(`SELECT MIN(CAST((created_at - ?) / ? AS INTEGER), ?) AS slot, ${PLATFORM_SQL} AS platform, ${counts},
+      COUNT(CASE WHEN ${paidRow} THEN 1 END) AS sales
+      FROM hd_events WHERE day >= ? AND created_at >= ? AND created_at < ? AND ${NOT_DEV_SQL} GROUP BY slot, platform`)
+      .bind(from, step, lastSlot, day(from), from, to).all<CountRow & { slot: number }>(),
+    db.prepare(`SELECT CASE WHEN created_at >= ? THEN 'now' ELSE 'before' END AS part, ${PLATFORM_SQL} AS platform, ${counts},
+      COUNT(DISTINCT CASE WHEN event = 'pro_wall_action' AND detail LIKE 'billing\\_error%' ESCAPE '\\' THEN install END) AS buy_error,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'checkout_open' THEN install END) AS checkout,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'paid' THEN install END) AS paid,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'link_ok' THEN install END) AS link_ok,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'link_fail' THEN install END) AS link_fail,
+      COUNT(DISTINCT CASE WHEN event = 'pro_checkout' AND detail = 'double_pro' THEN install END) AS double_pro,
+      COUNT(CASE WHEN ${paidRow} THEN 1 END) AS sales
+      FROM hd_events WHERE day >= ? AND ((created_at >= ? AND created_at < ?) OR (created_at >= ? AND created_at < ?)) AND ${NOT_DEV_SQL}
+      GROUP BY part, platform`)
+      .bind(from, day(oldest), from, to, oldest, hasBefore ? beforeTo : oldest).all<CountRow>(),
+    db.prepare(`SELECT f.platform AS platform, COUNT(DISTINCT f.install) AS first_opens,
+      COUNT(DISTINCT CASE WHEN a.event = 'editor_opened' THEN a.install END) AS editor,
+      COUNT(DISTINCT CASE WHEN a.event = 'view_3d_opened' THEN a.install END) AS saw_3d,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_wall_shown' THEN a.install END) AS pro_screen,
+      COUNT(DISTINCT CASE WHEN ${BUY_TAP_SQL.replace(/\b(event|detail)\b/g, 'a.$1')} THEN a.install END) AS buy_tap,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_checkout' AND a.detail = 'checkout_open' THEN a.install END) AS checkout,
+      COUNT(DISTINCT CASE WHEN a.event = 'pro_checkout' AND a.detail = 'paid' THEN a.install END) AS paid
+      FROM (SELECT install, MIN(${PLATFORM_SQL}) AS platform FROM hd_events
+        WHERE event = 'app_first_open' AND day >= ? AND created_at >= ? AND created_at < ? AND ${NOT_DEV_SQL} GROUP BY install) f
+      LEFT JOIN hd_events a ON a.install = f.install AND a.day >= ? AND a.created_at >= ? AND a.created_at < ?
+      GROUP BY f.platform`)
+      .bind(day(from), from, to, day(from), from, to).all<FunnelRow>(),
+    db.prepare(`SELECT event, detail, COUNT(*) AS n FROM hd_events
+      WHERE day >= ? AND created_at >= ? AND created_at < ? AND ${NOT_DEV_SQL} AND (event = 'pro_wall_shown' OR event = 'import_result'
+        OR (event = 'pro_wall_action' AND (detail LIKE 'delete\\_%' ESCAPE '\\' OR detail LIKE 'billing\\_error%' ESCAPE '\\')))
+      GROUP BY event, detail`)
+      .bind(day(from), from, to).all<DetailRow>(),
+    orNull(() => db.prepare(`SELECT MIN(CAST((e.created_at - ?) / ? AS INTEGER), ?) AS slot, ${siteCols} ${siteFrom} GROUP BY slot`)
+      .bind(from, step, lastSlot, day(from), from, to).all<SiteCounts & { slot: number }>()),
+    siteHasBefore ? orNull(() => db.prepare(`SELECT ${siteCols} ${siteFrom}`).bind(day(beforeFrom), beforeFrom, beforeTo).first<SiteCounts>()) : null,
+    orNull(() => db.prepare("SELECT purchased_at AS at, CASE WHEN status = 'revoked' THEN 1 ELSE 0 END AS refunded FROM play_purchases WHERE purchased_at >= ? AND purchased_at < ?")
+      .bind(oldest, to).all<StoreRow>()),
+    orNull(() => db.prepare("SELECT purchased_at AS at, CASE WHEN status = 'revoked' THEN 1 ELSE 0 END AS refunded FROM apple_purchases WHERE purchased_at >= ? AND purchased_at < ? AND COALESCE(environment, '') <> 'Sandbox'")
+      .bind(oldest, to).all<StoreRow>()),
+    // When people use the app: devices per hour of the week (UTC) over the last 28 days, each once per hour.
+    db.prepare(`SELECT day % 7 AS weekday, hour, SUM(devices) AS n FROM (
+        SELECT day, CAST((created_at % ?) / ? AS INTEGER) AS hour, COUNT(DISTINCT install) AS devices FROM hd_events
+        WHERE day BETWEEN ? AND ? AND ${NOT_DEV_SQL} GROUP BY day, hour)
+      GROUP BY weekday, hour`)
+      .bind(DAY_MS, HOUR_MS, Math.max(EVENTS_SINCE_DAY, today - 28), today - 1).all<{ weekday: number; hour: number; n: number }>(),
+    db.prepare('SELECT created_at AS at FROM hd_events ORDER BY id DESC LIMIT 1').first<{ at: number }>(),
+  ]);
+
+  const buckets: SeriesBucket[] = [];
+  const zero = () => perPlatform(() => 0);
+  for (let at = from; at < to - (range.hours ? 1 : 0); at += step) {
+    // The site's own pages are counted since VISITORS_SINCE_DAY: before that there is no figure, which is not a 0.
+    const counted = siteSeries !== null && at + step > VISITORS_SINCE_DAY * DAY_MS;
+    buckets.push({
+      at: new Date(at).toISOString(), active: zero(), first_opens: zero(), pro_screen: zero(), buy_tap: zero(), sales: zero(), google_ads: 0,
+      site: counted ? { page_views: 0, arrivals: 0, to_app: 0 } : null,
+    });
+  }
+  const bucketAt = (slot: number) => buckets[Math.min(Number(slot), buckets.length - 1)];
+  for (const row of series.results ?? []) {
+    const bucket = bucketAt(row.slot);
+    if (!bucket || !(row.platform in bucket.active)) continue;
+    for (const key of ['active', 'first_opens', 'pro_screen', 'buy_tap', 'sales'] as const) bucket[key][row.platform] += Number(row[key] ?? 0);
+    bucket.google_ads += Number(row.google_ads ?? 0);
+  }
+  for (const row of siteSeries?.results ?? []) {
+    const bucket = bucketAt(row.slot);
+    if (!bucket?.site) continue;
+    for (const key of ['page_views', 'arrivals', 'to_app'] as const) bucket.site[key] += Number(row[key] ?? 0);
+  }
+
+  const current = perPlatform(emptyCounts);
+  const previous = perPlatform(emptyCounts);
+  let googleAds = 0;
+  for (const row of totals.results ?? []) {
+    const into = row.part === 'now' ? current : previous;
+    if (!(row.platform in into)) continue;
+    for (const key of Object.keys(into[row.platform]) as Array<keyof PeriodCounts>) into[row.platform][key] += Number(row[key] ?? 0);
+    if (row.part === 'now') googleAds += Number(row.google_ads ?? 0);
+  }
+  for (const [platform, rows] of [['android', playSales?.results], ['ios', appleSales?.results]] as const) {
+    for (const row of rows ?? []) {
+      const at = Number(row.at);
+      const into = at >= from ? current : at < beforeTo ? previous : null;
+      if (!into) continue;
+      into[platform].sales += 1;
+      into[platform].refunded += Number(row.refunded);
+      if (at >= from) bucketAt(Math.floor((at - from) / step)).sales[platform] += 1;
+    }
+  }
+
+  const site: SiteCounts | null = siteSeries ? { page_views: 0, arrivals: 0, to_app: 0 } : null;
+  if (site) for (const bucket of buckets) for (const key of ['page_views', 'arrivals', 'to_app'] as const) site[key] += bucket.site?.[key] ?? 0;
+  const newUsers = perPlatform(emptyFunnel);
+  for (const row of cohort.results ?? []) {
+    if (!(row.platform in newUsers)) continue;
+    const funnel = newUsers[row.platform];
+    for (const key of Object.keys(funnel) as Array<keyof FunnelCounts>) funnel[key] = Number(row[key] ?? 0);
+  }
+  /** Seven days of 24 hours; 0 = Thursday, because day 0 (1 Jan 1970) was one. */
+  const week: number[] = Array.from({ length: 168 }, () => 0);
+  for (const row of rhythm.results ?? []) week[Number(row.weekday) * 24 + Number(row.hour)] = Number(row.n);
+
+  return {
+    window: {
+      hours: range.hours, days: range.days, unit: range.hours ? 'hour' : 'day', from: new Date(from).toISOString(), to: new Date(now).toISOString(),
+      before: hasBefore ? { from: new Date(beforeFrom).toISOString(), to: new Date(beforeTo).toISOString() } : null,
+      eventsSince: isoDay(EVENTS_SINCE_DAY), siteSince: isoDay(VISITORS_SINCE_DAY),
+    },
+    newestEventAt: newest ? new Date(Number(newest.at)).toISOString() : null,
+    buckets,
+    now: current,
+    before: hasBefore ? previous : null,
+    googleAds,
+    site,
+    siteBefore: siteBefore ? { page_views: Number(siteBefore.page_views), arrivals: Number(siteBefore.arrivals), to_app: Number(siteBefore.to_app) } : null,
+    salesFrom: { android: playSales !== null, web: true, ios: appleSales !== null },
+    newUsers,
+    ...sortDetails(details.results ?? []),
+    hoursOfWeek: week,
+  };
+}
+
 type Cell = string | number | null;
 export interface OwnerVisitors {
-  window: { from: string; to: string; days: number };
+  /** hours = 24: the last 24 hours up to now, not whole days. */
+  window: { from: string; to: string; days: number; hours?: 24 };
   /** The day the visitor tables started to fill. */
   collectedSince: string;
   /** One list of rows per table of visitor-report.ts, by its key. */
@@ -228,12 +439,13 @@ export const OWNER_VISITOR_DAYS_MAX = 90;
  * throws: a failed read (the tables are not there yet, D1 is down) becomes
  * { error }, so it cannot turn the owner's dashboard into a 404.
  */
-export async function ownerVisitors(db: D1Database, now: number, days: number = OWNER_VISITOR_DAYS_DEFAULT): Promise<OwnerVisitors | { error: string }> {
+export async function ownerVisitors(db: D1Database, now: number, days: number = OWNER_VISITOR_DAYS_DEFAULT, hours?: number): Promise<OwnerVisitors | { error: string }> {
   const today = Math.floor(now / DAY_MS);
-  const span = Number.isFinite(days) ? Math.max(1, Math.min(OWNER_VISITOR_DAYS_MAX, Math.floor(days))) : OWNER_VISITOR_DAYS_DEFAULT;
-  const since = today - span + 1;
+  const last24 = hours === 24;
+  const span = last24 ? 1 : Number.isFinite(days) ? Math.max(1, Math.min(OWNER_VISITOR_DAYS_MAX, Math.floor(days))) : OWNER_VISITOR_DAYS_DEFAULT;
+  const since = last24 ? Math.floor((now - DAY_MS) / DAY_MS) : today - span + 1;
   try {
-    const sections = visitorSections({ since, today });
+    const sections = visitorSections(last24 ? { since, today, fromMs: now - DAY_MS } : { since, today });
     const results = await Promise.all(sections.map((section) => db.prepare(section.sql).all<Record<string, Cell>>()));
     const tables: OwnerVisitors['tables'] = {};
     sections.forEach((section, i) => { tables[section.key] = results[i].results ?? []; });
@@ -244,7 +456,7 @@ export async function ownerVisitors(db: D1Database, now: number, days: number = 
       const row = perDay.get(day);
       series.push({ date: isoDay(day), page_views: Number(row?.page_views ?? 0), arrivals: Number(row?.arrivals ?? 0), to_app: Number(row?.to_app ?? 0) });
     }
-    return { window: { from: isoDay(since), to: isoDay(today), days: span }, collectedSince: isoDay(VISITORS_SINCE_DAY), tables, days: series };
+    return { window: { from: isoDay(since), to: isoDay(today), days: span, ...(last24 ? { hours: 24 as const } : {}) }, collectedSince: isoDay(VISITORS_SINCE_DAY), tables, days: series };
   } catch (error) {
     const text = error instanceof Error ? error.message : '';
     return { error: /no such table/i.test(text) ? 'The visitor tables are not in the database yet.' : 'The visitor tables could not be read.' };
@@ -268,8 +480,10 @@ export interface OwnerDeps {
   db: D1Database;
   bucket: R2Bucket;
   now?: number;
-  /** Period of the website-visitor tables, in days (default 7). */
+  /** Period on the owner's screen, in days (default 7). */
   visitorDays?: number;
+  /** 24 = the last 24 hours instead of whole days. */
+  hours?: number;
 }
 
 /** True only for a verified Google token whose verified email is in OWNER_EMAILS. */
@@ -286,14 +500,16 @@ export async function requestIsOwner(request: Request, deps: Pick<OwnerDeps, 'au
 }
 
 /** The dashboard body: live usage and website visitors from D1 plus the latest PC snapshot. */
-export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' | 'now' | 'visitorDays'>): Promise<Record<string, unknown>> {
+export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' | 'now' | 'visitorDays' | 'hours'>): Promise<Record<string, unknown>> {
   const now = deps.now ?? Date.now();
-  const [telemetry, visitors, snapshot] = await Promise.all([
+  const [telemetry, period, visitors, snapshot] = await Promise.all([
     ownerTelemetry(deps.db, now),
-    ownerVisitors(deps.db, now, deps.visitorDays),
+    // The page still loads without it: it then shows what the server sent before this block existed.
+    orNull(() => ownerPeriod(deps.db, now, { hours: deps.hours, days: deps.visitorDays })),
+    ownerVisitors(deps.db, now, deps.visitorDays, deps.hours),
     readOwnerSnapshot(deps.bucket),
   ]);
-  return { generatedAt: new Date(now).toISOString(), telemetry, visitors, snapshot };
+  return { generatedAt: new Date(now).toISOString(), telemetry, ...(period ? { period } : {}), visitors, snapshot };
 }
 
 /**
@@ -303,7 +519,9 @@ export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' 
  */
 export async function ownerDashboard(request: Request, deps: OwnerDeps): Promise<Record<string, unknown> | null> {
   if (!(await requestIsOwner(request, deps))) return null;
-  const asked = Number(new URL(request.url).searchParams.get('days') ?? '');
+  const query = new URL(request.url).searchParams;
+  if (query.get('hours') === '24') return buildOwnerDashboard({ ...deps, hours: 24 });
+  const asked = Number(query.get('days') ?? '');
   return buildOwnerDashboard(Number.isFinite(asked) && asked >= 1 ? { ...deps, visitorDays: asked } : deps);
 }
 

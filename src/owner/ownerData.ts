@@ -39,7 +39,7 @@ export type Cell = string | number | null;
 export type VisitorRow = Record<string, Cell>;
 /** Website visitors (workers/design-sync/src/visitor-report.ts): small tables by key, counts only. */
 export interface Visitors {
-  window: { from: string; to: string; days: number };
+  window: { from: string; to: string; days: number; hours?: 24 };
   collectedSince: string;
   tables: Record<string, VisitorRow[]>;
   days: Array<{ date: string; page_views: number; arrivals: number; to_app: number }>;
@@ -142,9 +142,40 @@ export interface Snapshot {
   notes?: Source<OwnerNotes>;
 }
 
+export type PerPlatform<T> = Record<Platform, T>;
+/** Devices, each counted once, except sales and refunded, which count purchases. */
+export interface PeriodCounts extends BuyingCounts { active: number; first_opens: number; sales: number; refunded: number }
+export interface SiteCounts { page_views: number; arrivals: number; to_app: number }
+export interface PeriodBucket {
+  at: string; active: PerPlatform<number>; first_opens: PerPlatform<number>; pro_screen: PerPlatform<number>; buy_tap: PerPlatform<number>; sales: PerPlatform<number>;
+  google_ads: number; site: SiteCounts | null;
+}
+/** The period on screen, live from the server (owner.ts ownerPeriod): 24 hourly buckets, or one per UTC day. */
+export interface Period {
+  window: { hours: 24 | null; days: number; unit: 'hour' | 'day'; from: string; to: string; before: { from: string; to: string } | null; eventsSince: string; siteSince: string };
+  newestEventAt: string | null;
+  buckets: PeriodBucket[];
+  now: PerPlatform<PeriodCounts>;
+  before: PerPlatform<PeriodCounts> | null;
+  googleAds: number;
+  site: SiteCounts | null;
+  siteBefore: SiteCounts | null;
+  /** False where the server could not read its purchase records. */
+  salesFrom: PerPlatform<boolean>;
+  newUsers: PerPlatform<FunnelCounts>;
+  proWallShown: Record<string, number>;
+  deleteChoice: { shown: number; tap: number; confirm: number };
+  imports: { ok: number; fail: number };
+  billingErrors: Record<string, number>;
+  /** Devices per hour of the week over 28 days, UTC, from Thursday 00:00. */
+  hoursOfWeek: number[];
+}
+
 export interface Dashboard {
   generatedAt: string;
   telemetry: Telemetry;
+  /** Missing from a worker that is one release behind. */
+  period?: Period;
   /** Missing from a worker that is one release behind. */
   visitors?: Visitors | { error: string };
   snapshot: { asOf: string; data: Snapshot | null } | null;
@@ -152,7 +183,7 @@ export interface Dashboard {
 
 export type TabId = 'today' | 'visitors' | 'usage' | 'sales' | 'search' | 'health' | 'battlecrew';
 export const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
-  { id: 'today', label: 'Today' },
+  { id: 'today', label: 'Overview' },
   { id: 'visitors', label: 'Visitors' },
   { id: 'usage', label: 'App usage' },
   { id: 'sales', label: 'Sales & ads' },
@@ -160,7 +191,17 @@ export const TABS: ReadonlyArray<{ id: TabId; label: string }> = [
   { id: 'health', label: 'App health' },
   { id: 'battlecrew', label: 'Battle Crew' },
 ];
-export const VISITOR_PERIODS: readonly number[] = [1, 7, 28];
+
+/** The time filter at the top of the page. */
+export type RangeId = '24h' | '7d' | '28d' | '90d';
+export interface Range { id: RangeId; label: string; days: number; hours?: 24; /** What a change is measured against. */ before: string; words: string }
+export const RANGES: readonly Range[] = [
+  { id: '24h', label: '24 hours', days: 1, hours: 24, before: 'the 24 h before', words: 'last 24 hours' },
+  { id: '7d', label: '7 days', days: 7, before: 'the 7 days before', words: 'last 7 days' },
+  { id: '28d', label: '28 days', days: 28, before: 'the 28 days before', words: 'last 28 days' },
+  { id: '90d', label: '90 days', days: 90, before: 'the 90 days before', words: 'last 90 days' },
+];
+export const rangeOf = (id: string | null | undefined): Range => RANGES.find((r) => r.id === id) ?? RANGES[0];
 
 export type LoadResult =
   | { kind: 'ok'; dashboard: Dashboard }
@@ -177,11 +218,13 @@ export function isDemo(): boolean {
   return import.meta.env.DEV && typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('demo');
 }
 
-/** Loads the dashboard. `days` is the period of the website-visitor tables. Every refusal from the worker is a 404 by design. */
-export async function loadDashboard(days?: number): Promise<LoadResult> {
+/** Loads the dashboard for a period, read fresh from the database every time. Every refusal from the worker is a 404 by design. */
+export async function loadDashboard(range: Range = RANGES[0]): Promise<LoadResult> {
   if (isDemo()) {
     try {
-      const res = await fetch('/owner-demo.json.local', { cache: 'no-store' });
+      const own = await fetch(`/owner-demo-${range.id}.json.local`, { cache: 'no-store' });
+      const isJson = (r: Response) => r.ok && !/html/.test(r.headers.get('content-type') ?? '');
+      const res = isJson(own) ? own : await fetch('/owner-demo.json.local', { cache: 'no-store' });
       return res.ok ? { kind: 'ok', dashboard: (await res.json()) as Dashboard } : { kind: 'error', message: 'No owner-demo.json.local in the project folder.' };
     } catch {
       return { kind: 'error', message: 'owner-demo.json.local could not be read.' };
@@ -196,7 +239,7 @@ export async function loadDashboard(days?: number): Promise<LoadResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   try {
-    const res = await fetch(`${BASE}/v1/owner/dashboard${days ? `?days=${Math.round(days)}` : ''}`, {
+    const res = await fetch(`${BASE}/v1/owner/dashboard?${range.hours ? `hours=${range.hours}` : `days=${range.days}`}`, {
       headers: { Authorization: `Bearer ${token}` },
       signal: controller.signal,
       cache: 'no-store',
@@ -402,6 +445,94 @@ export function salesTotals(rows: readonly SalesDay[], fromDate: string): { coun
     }
   }
   return { count, money };
+}
+
+// ---- Codes in plain words ------------------------------------------------------
+
+/** What the person tapped when the Pro screen came up (ProTrigger in lib/pro.ts, as the server stores it: lower case). */
+const PRO_PLACES: Record<string, string> = {
+  '3d_exit': 'Leaving 3D, or the free 3D time was over', direct: 'Opened it themselves', feed: 'Pro button in a news article', voicetour: 'Voice tour',
+  'projects:new': 'Start another project', 'projects:import': 'Import another plan', 'projects:sample': 'Open a sample home', 'projects:duplicate': 'Copy a project',
+  'multifloor:add': 'Add a floor', 'multifloor:clone': 'Copy a floor', 'multifloor:aiplan': 'AI plan for more floors',
+  'pdfexport:pdf': 'Export as PDF', 'pdfexport:dxf': 'Export as DXF', 'pdfexport:ifc': 'Export as IFC',
+  'catalog:item': 'A Pro piece of furniture', 'catalog:opening': 'A Pro door or window', 'catalog:appliance': 'A Pro appliance', 'catalog:uppers': 'Wall cabinets', 'catalog:corner': 'Corner cabinets',
+  'cleanexport:saved': 'Save without the watermark', 'cleanexport:render': 'AI render without the watermark', 'aiplans:short': 'No AI plans left',
+  'keepplan:edits': 'Keep an imported plan: after 10 changes', 'keepplan:shown': 'Keep an imported plan: on opening it', 'keepplan:bar': 'Keep an imported plan: line in the editor', 'keepplan:locked': 'Keep an imported plan: locked after the visit',
+};
+export const proPlaceText = (key: string): string => PRO_PLACES[key.toLowerCase()] ?? key;
+
+// ---- The period, comparisons and ages ---------------------------------------------
+
+export function addUp(counts: PerPlatform<number>): number {
+  return counts.android + counts.web + counts.ios;
+}
+
+/** One figure of the period, for the three platforms together. Each device is on one platform, so they add up. */
+export function periodTotal(side: PerPlatform<PeriodCounts> | null | undefined, key: keyof PeriodCounts): number | null {
+  return side ? PLATFORMS.reduce((sum, p) => sum + side[p][key], 0) : null;
+}
+
+/** Up or down against the time before. Under 20, a percentage says nothing: the number before is given instead. */
+export function compare(now: number, before: number): { direction: 'up' | 'down' | 'same'; text: string } {
+  const direction = now > before ? 'up' : now < before ? 'down' : 'same';
+  if (direction === 'same') return { direction, text: `same as` };
+  if (before < 20) return { direction, text: `${direction} from ${before.toLocaleString()} in` };
+  const share = Math.abs(Math.round(((now - before) / before) * 100));
+  return { direction, text: share === 0 ? 'under 1% from' : `${share}% ${direction === 'up' ? 'over' : 'under'}` };
+}
+
+/** "3 min ago", "2 h ago", "4 days ago". */
+export function agoText(iso: string, nowMs: number): string {
+  const minutes = Math.floor((nowMs - new Date(iso).getTime()) / 60_000);
+  if (!Number.isFinite(minutes)) return '';
+  if (minutes < 1) return 'just now';
+  if (minutes < 60) return `${minutes} min ago`;
+  if (minutes < 48 * 60) return `${Math.floor(minutes / 60)} h ago`;
+  return `${Math.floor(minutes / 1440)} days ago`;
+}
+
+/** Hours of the week in UTC (from Thursday 00:00) as seven days of 24, Monday first, moved to the reader's clock. */
+export function localWeek(hoursOfWeek: readonly number[], offsetMinutes: number): number[][] {
+  const week = Array.from({ length: 7 }, () => Array.from({ length: 24 }, () => 0));
+  const shift = Math.round(offsetMinutes / 60);
+  for (let i = 0; i < 168; i += 1) {
+    const local = (i + shift + 336) % 168;
+    week[(Math.floor(local / 24) + 3) % 7][local % 24] += hoursOfWeek[i] ?? 0;
+  }
+  return week;
+}
+
+/** The newest `days` rows of a report that counts whole days, and as many just before them. */
+export function newestAndBefore<T extends { date: string }>(rows: readonly T[] | undefined | null, days: number): { now: T[]; before: T[] | null } {
+  const sorted = newestRows(rows ?? [], (rows ?? []).length);
+  const cut = Math.max(0, sorted.length - days);
+  return { now: sorted.slice(cut), before: cut >= days ? sorted.slice(cut - days, cut) : null };
+}
+
+export interface FreshItem { what: string; live?: boolean; /** When the PC fetched it. */ at?: string | null; /** The newest day a report counts. */ day?: string | null; late?: boolean; failed?: boolean; why?: string }
+
+/** Where each group of numbers stands: live, or how old, and why. */
+export function freshness(dashboard: Dashboard, nowMs: number): FreshItem[] {
+  const asOf = dashboard.snapshot?.asOf || null;
+  const snap = dashboard.snapshot?.data ?? null;
+  const late = snapshotAge(asOf, snap?.expectedEveryHours, nowMs)?.stale ?? false;
+  const lastDay = (rows: ReadonlyArray<{ date: string }> | undefined | null) => latest(rows, (r) => r.date)?.date ?? null;
+  const search = sourceData(snap?.search);
+  const vitals = sourceData(snap?.vitals);
+  const game = sourceData(sourceData(snap?.battlecrew)?.game);
+  const from = (what: string, source: Source<unknown>, day: string | null, why?: string, at: string | null = asOf): FreshItem => ({
+    what, at: source ? at : null, day, late: late || !source, failed: !!sourceError(source), why,
+  });
+  return [
+    { what: 'People in the app, website visits, buying steps', live: true },
+    ...(dashboard.period ? [{ what: 'Number of sales', live: true }] : []),
+    from('Website money (Stripe)', snap?.stripe, null),
+    from('Google Play money, installs and rating', snap?.play, lastDay(sourceData(snap?.play)?.days.filter((d) => playInstalls(d) != null)), 'Google reports two to four days late.'),
+    from('Google Ads', snap?.ads, lastDay(sourceData(snap?.ads)?.days), 'The newest day with spend.'),
+    from('Google search', snap?.search, search?.finalDay ?? null, 'Google finishes a day about two days later.'),
+    from('Freezes and crashes', snap?.vitals, latest(sourceData(vitals?.apps?.homedesigner)?.days, (d) => d.anr28 ?? d.crash28)?.date ?? null, 'Google runs about two days behind.'),
+    from('Battle Crew players', snap?.battlecrew, null, undefined, game?.readAt || asOf),
+  ];
 }
 
 // ---- What needs attention (tests/owner-page.mjs) --------------------------------
@@ -645,9 +776,8 @@ const ASK_TIMEOUT_MS = 150_000;
 /** The server keeps the last 10 turns; sending more only costs bytes. */
 const ASK_HISTORY = 10;
 
-/** Asks Claude a question with the whole dashboard as context. */
-/** `days` is the visitor period on screen, so that the answer reads the same tables as the owner. */
-export async function askOwner(question: string, history: readonly AskTurn[], days?: number): Promise<AskResult> {
+/** Asks Claude a question with the whole dashboard as context, for the period on screen, so that the answer reads what the owner sees. */
+export async function askOwner(question: string, history: readonly AskTurn[], range?: Range): Promise<AskResult> {
   let token: string;
   try {
     token = await getGoogleIdToken();
@@ -660,7 +790,7 @@ export async function askOwner(question: string, history: readonly AskTurn[], da
     const res = await fetch(`${BASE}/v1/owner/ask`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, history: history.slice(-ASK_HISTORY), ...(days ? { days } : {}) }),
+      body: JSON.stringify({ question, history: history.slice(-ASK_HISTORY), ...(range?.hours ? { hours: range.hours } : range ? { days: range.days } : {}) }),
       signal: controller.signal,
     });
     const body = (await res.json().catch(() => ({}))) as { answer?: unknown; error?: unknown };

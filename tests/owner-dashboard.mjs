@@ -383,6 +383,94 @@ try {
     "SELECT 'it''s' AS a, '' AS b, '''' AS c", 'SELECT delete_choice, drop_off, insert_count FROM t']) {
     check(preview.readOnly(sql) === true, `reads pass: ${sql}`);
   }
+  // --- The period on screen: the last 24 hours up to now, or whole UTC days. Its own database, made-up rows.
+  {
+    const P_NOW = Date.UTC(2026, 11, 29, 12, 30);
+    const HOUR = 3_600_000;
+    const pSql = new DatabaseSync(':memory:');
+    pSql.exec(readFileSync('workers/design-sync/migrations/0010_hd_events.sql', 'utf8'));
+    const pDb = {
+      prepare(query) {
+        const stmt = pSql.prepare(query);
+        const bound = (args) => ({
+          first: async () => { sent.push({ query, args }); return stmt.get(...args) ?? null; },
+          all: async () => { sent.push({ query, args }); return { results: stmt.all(...args) }; },
+        });
+        return { bind: (...args) => bound(args), ...bound([]) };
+      },
+    };
+    const pIns = pSql.prepare('INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
+    const put = (n, event, detail, source, at) => pIns.run(id(n), event, detail, '1.23.10', source, Math.floor(at / DAY), at);
+    put(1, 'app_first_open', null, 'google-play', P_NOW - DAY); // exactly 24 hours ago: the first moment that counts
+    put(2, 'app_first_open', null, 'google-play', P_NOW - DAY - 1); // a millisecond earlier: the day before
+    put(2, 'pro_wall_shown', 'direct', 'google-play', P_NOW - 30 * HOUR);
+    put(3, 'app_first_open', null, 'google-ads:c', P_NOW - 2 * HOUR - 1);
+    put(3, 'editor_opened', null, 'google-ads:c', P_NOW - 2 * HOUR + 1);
+    put(3, 'pro_wall_shown', '3d_exit', 'google-ads:c', P_NOW - HOUR);
+    put(3, 'pro_wall_shown', '3d_exit', 'google-ads:c', P_NOW - HOUR + 5);
+    put(4, 'editor_opened', null, 'web', P_NOW); // this very millisecond
+    put(4, 'pro_checkout', 'checkout_open', 'web', P_NOW - 10);
+    put(4, 'pro_checkout', 'paid', 'web', P_NOW - 5);
+    put(5, 'editor_opened', null, 'web-dev', P_NOW - 5); // local development: never counted
+    put(6, 'editor_opened', null, 'ios', P_NOW - 47 * HOUR);
+    put(6, 'editor_opened', null, 'ios', P_NOW - 49 * HOUR); // before the day before
+    put(7, 'editor_opened', null, 'google-play', Date.UTC(2026, 11, 24, 15)); // a Thursday, 15:00 UTC
+    put(8, 'editor_opened', null, 'google-play', Date.UTC(2026, 11, 17, 15, 59)); // the Thursday before
+    put(4, 'editor_opened', null, 'web', P_NOW); // the newest row
+
+    let p = await owner.ownerPeriod(pDb, P_NOW, { hours: 24 });
+    check(p.window.hours === 24 && p.window.unit === 'hour' && p.buckets.length === 24 && p.window.from === '2026-12-28T12:30:00.000Z' && p.window.to === '2026-12-29T12:30:00.000Z', '24 hours: 24 full hours that end now');
+    check(p.window.before.from === '2026-12-27T12:30:00.000Z' && p.window.before.to === p.window.from, 'compared with the 24 hours before');
+    check(p.now.android.active === 2 && p.now.android.first_opens === 2 && p.now.web.active === 1 && p.now.ios.active === 0, 'the edge of the day belongs to it, the millisecond before does not, local development never');
+    check(p.before.android.active === 1 && p.before.android.first_opens === 1 && p.before.android.pro_screen === 1 && p.before.ios.active === 1, 'the day before: its own devices, nothing older');
+    check(p.googleAds === 1 && p.now.android.pro_screen === 1 && p.proWallShown['3d_exit'] === 2, 'a device is counted once, a screen each time it was shown');
+    check(p.buckets[0].active.android === 1 && p.buckets[21].first_opens.android === 1 && p.buckets[21].google_ads === 1 && p.buckets[22].active.android === 1 && p.buckets[23].pro_screen.android === 1 && p.buckets[23].active.web === 1,
+      'each event in its own hour, this very millisecond in the last one');
+    check(p.newUsers.android.first_opens === 2 && p.newUsers.android.editor === 1 && p.newUsers.android.pro_screen === 1 && p.newUsers.web.first_opens === 0, 'how far the new devices got');
+    check(p.now.web.sales === 1 && p.now.web.paid === 1 && p.now.web.checkout === 1 && p.buckets[23].sales.web === 1, 'a website sale the moment the checkout reports it');
+    check(p.newestEventAt === '2026-12-29T12:30:00.000Z', 'the time of the newest event');
+    check(p.salesFrom.android === false && p.salesFrom.ios === false && p.salesFrom.web === true && p.now.android.sales === 0, 'no purchase tables: said, not shown as a plain 0');
+    check(p.site === null && p.siteBefore === null && p.buckets.every((b) => b.site === null), 'no visitor tables: no figure, not a 0');
+    check(p.hoursOfWeek.length === 168 && p.hoursOfWeek[15] === 2, 'hour of the week: both Thursdays at 15:00 UTC together (slot 15)');
+    check(p.hoursOfWeek.reduce((a, b) => a + b, 0) === 2 + 2 + 1 + 2, 'hours of the week: a device once an hour, today left out');
+
+    // The purchase and visitor tables, as the later migrations make them.
+    for (const file of ['0003_play_purchases', '0017_apple_purchases', '0018_hd_events_landing_path', '0020_site_visitors']) pSql.exec(readFileSync(`workers/design-sync/migrations/${file}.sql`, 'utf8'));
+    const play = (n, at, status) => pSql.prepare('INSERT INTO play_purchases (purchase_token, product_id, purchased_at, status, last_verified_at) VALUES (?, ?, ?, ?, ?)').run(`t${n}`, 'p', at, status, at);
+    const apple = (n, at, environment) => pSql.prepare("INSERT INTO apple_purchases (original_transaction_id, transaction_id, product_id, purchased_at, environment, status, last_verified_at) VALUES (?, ?, 'p', ?, ?, 'active', ?)").run(`o${n}`, `t${n}`, at, environment, at);
+    play(1, P_NOW - 3 * HOUR, 'active');
+    play(2, P_NOW - 3 * HOUR + 1, 'revoked');
+    play(3, P_NOW - 25 * HOUR, 'active');
+    play(4, P_NOW - 72 * HOUR, 'active');
+    apple(1, P_NOW - HOUR / 2, 'Production');
+    apple(2, P_NOW - HOUR / 2, 'Sandbox');
+    apple(3, P_NOW - HOUR / 2, null);
+    p = await owner.ownerPeriod(pDb, P_NOW, { hours: 24 });
+    check(p.now.android.sales === 2 && p.now.android.refunded === 1 && p.before.android.sales === 1 && p.buckets[21].sales.android === 2, 'Google Play sales in their hour, the refunded one named, the older one in the day before');
+    check(p.now.ios.sales === 2 && p.salesFrom.ios === true, "App Store sales without Apple's test purchases");
+    check(p.site.page_views === 0 && p.siteBefore === null && p.buckets[0].site.page_views === 0, 'visitor tables there but empty: 0 since they started, no comparison with a time before that');
+    check((await owner.ownerPeriod(pDb, P_NOW + 2 * HOUR, { hours: 24 })).siteBefore === null && (await owner.ownerPeriod(pDb, P_NOW + 2.5 * HOUR, { hours: 24 })).siteBefore.page_views === 0,
+      'website pages are compared only once the whole day before was counted (from 27 Dec, 14:35 UTC)');
+    check(!/"(t1|o1)"|purchase_token|transaction/.test(JSON.stringify(p)), 'no purchase is named in the answer');
+
+    // Whole UTC days: 7 days end today, and the 7 before are cut at the same time of day.
+    p = await owner.ownerPeriod(pDb, P_NOW, { days: 7 });
+    check(p.window.hours === null && p.window.unit === 'day' && p.buckets.length === 7 && p.buckets[0].at === '2026-12-23T00:00:00.000Z' && p.buckets[6].at === '2026-12-29T00:00:00.000Z', '7 days: seven UTC days, today the last');
+    check(p.window.before.from === '2026-12-16T00:00:00.000Z' && p.window.before.to.startsWith('2026-12-22T12:30:00'), 'the 7 days before stop at the same time of day');
+    check(p.now.android.active === 4 && p.before.android.active === 1 && p.buckets[1].active.android === 1 && p.now.android.sales === 4, 'devices and sales of seven days');
+    p = await owner.ownerPeriod(pDb, P_NOW, { days: 90 });
+    check(p.window.from === '2026-11-22T00:00:00.000Z' && p.buckets.length === 38 && p.before === null && p.window.before === null, '90 days: from the first day that was counted, with nothing to compare');
+
+    // The address and the question box.
+    const ask = async (search) => owner.ownerDashboard(new Request(`https://x/v1/owner/dashboard${search}`, { headers: await bearer({ email: OWNER, email_verified: true }) }), { authenticate, ownerEmails: OWNER_EMAILS, db: pDb, bucket, now: P_NOW });
+    const byHours = await ask('?hours=24');
+    check(byHours.period.window.hours === 24 && byHours.visitors.window.hours === 24 && byHours.generatedAt === '2026-12-29T12:30:00.000Z', '?hours=24: the last 24 hours, for the visitor tables too, with the time it was read');
+    check((await ask('?days=28')).period.window.days === 28 && (await ask('?hours=5')).period.window.hours === null && (await ask('')).period.window.hours === null, 'days as before; any other number of hours is not a period');
+    check(!/"[^"]*(install|email|order|buyer|customer)[^"]*":/i.test(JSON.stringify(byHours.period)), 'no key of the period names a person');
+    check(ownerAskMod.parseAskBody({ question: 'How is today?', hours: 24 }).hours === 24 && ownerAskMod.parseAskBody({ question: 'How is today?', hours: 5 }).hours === undefined, 'the question box sends the same period');
+    pSql.close();
+  }
+
   // Every statement the worker's owner code sent in this whole run, as the preview tool would send it.
   const statements = new Map(sent.map(({ query, args }) => [preview.inline(query, args), true]));
   const refusedReal = [...statements.keys()].filter((text) => !preview.readOnly(text));
