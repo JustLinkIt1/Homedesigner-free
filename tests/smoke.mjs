@@ -1897,6 +1897,9 @@ await recoveryPage.evaluate(() => {
   }));
 });
 await recoveryPage.reload();
+// The app appears a moment after `load` (loading screen first): wait for it, or a
+// check that something is absent would pass without having looked.
+await recoveryPage.waitForSelector('.projects-screen, .toolbar', { timeout: PAGE_BOOT_TIMEOUT });
 check(
   'orphaned legacy project is re-indexed for cloud sync',
   await recoveryPage.getByRole('button', { name: 'Open Recovered legacy plan' })
@@ -1930,6 +1933,7 @@ await deletedRecoveryPage.evaluate(() => {
   ]));
 });
 await deletedRecoveryPage.reload();
+await deletedRecoveryPage.waitForSelector('.projects-screen, .toolbar', { timeout: PAGE_BOOT_TIMEOUT });
 check(
   'deleted stale project is not resurrected by index recovery',
   !(await deletedRecoveryPage.getByRole('button', { name: 'Open Deleted plan must stay deleted' })
@@ -1960,6 +1964,7 @@ await staleEditorPage.evaluate(() => {
   localStorage.setItem('homedesigner.activeProject.v1', id);
 });
 await staleEditorPage.reload();
+await staleEditorPage.waitForSelector('.projects-screen, .toolbar', { timeout: PAGE_BOOT_TIMEOUT });
 const staleSave = await staleEditorPage.evaluate(async () => {
   const id = 'deleted_stale_editor';
   localStorage.setItem('homedesigner.projects.deleted.v1', JSON.stringify([
