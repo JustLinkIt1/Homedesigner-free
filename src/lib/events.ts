@@ -20,7 +20,16 @@ export type HdEventName =
   | 'app_first_open' | 'template_chosen' | 'editor_opened'
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
-  | 'pro_buy_tap' | 'view_exploded' | 'import_edits' | 'session_time' | 'import_step';
+  | 'pro_buy_tap' | 'view_exploded' | 'import_edits' | 'session_time' | 'import_step'
+  | 'design_chat';
+
+// `design_chat` (web only, 29 Dec 2026): the design chat at /app/?chat was opened,
+// a message was sent, what came of it, and whether the visitor took the design to
+// the app. Never a word of what was typed or drawn. The worker keeps the same list.
+export const DESIGN_CHAT_DETAILS: readonly string[] = [
+  'open', 'sent', 'home', 'kitchen', 'change', 'answer',
+  'failed', 'slow_down', 'busy_day', 'used_up', 'to_app', 'export',
+];
 
 // `import_edits` (web only, EXEC 26 Dec 2026): how many changes a visitor made to
 // the first plan they imported, as they reach 0 (it is on the canvas), 1, 10 and
@@ -287,7 +296,7 @@ const firedThisSession = new Set<string>();
 const slug = (value: string, max: number): string =>
   value.toLowerCase().replace(/[^a-z0-9:_.-]+/g, '-').replace(/^[^a-z0-9]+/, '').slice(0, max);
 
-function installId(): string | null {
+export function installId(): string | null {
   try {
     const stored = localStorage.getItem(INSTALL_KEY);
     if (stored && stored.length === 36) return stored;
@@ -567,6 +576,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'import_edits' && !IMPORT_EDITS_DETAILS.includes(detail ?? '')) return;
     // And for session_time: web only, and only one of its five steps.
     if (event === 'session_time' && (Capacitor.isNativePlatform() || !SESSION_TIME_DETAILS.includes(detail ?? ''))) return;
+    // And for design_chat: web only, and only one of its fixed details.
+    if (event === 'design_chat' && (Capacitor.isNativePlatform() || !DESIGN_CHAT_DETAILS.includes(detail ?? ''))) return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
     if (event === 'home' && !isHomeDetail(detail ?? '')) return;
     if (opts.once) {

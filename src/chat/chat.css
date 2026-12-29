@@ -1,0 +1,58 @@
+/* The design chat (/app/?chat): words on one side, the 3D window on the other. */
+.dc { --ink: #1c2430; --soft: #5c6675; --paper: #ffffff; --back: #f4f6f9; --line: #dfe3ea; --main: #1f5fd6;
+  position: fixed; inset: 0; box-sizing: border-box; color: var(--ink); background: var(--back); font: 15px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+:root[data-theme='dark'] .dc { --ink: #eef1f6; --soft: #a7b0be; --paper: #1b1f27; --back: #12151b; --line: #353c48; --main: #6b9dff; }
+.dc *, .dc *::before { box-sizing: border-box; }
+.dc p, .dc h1, .dc ul { margin: 0; }
+.dc button { font: inherit; cursor: pointer; }
+.dc button:focus-visible, .dc textarea:focus-visible, .dc a:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+
+.dc-start { overflow-y: auto; display: grid; place-items: center; padding: 24px 16px; }
+.dc-hello { width: 100%; max-width: 640px; }
+.dc-hello h1 { font-size: clamp(26px, 5vw, 36px); line-height: 1.15; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.dc-hello > p:first-of-type { margin: 10px 0 20px; color: var(--soft); }
+.dc-ideas { list-style: none; padding: 0; margin: 16px 0 !important; display: grid; gap: 8px; grid-template-columns: 1fr 1fr; }
+.dc-ideas button { width: 100%; height: 100%; padding: 11px 13px; text-align: left; font-size: 14px; line-height: 1.4; color: inherit; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
+.dc-ideas button:hover { border-color: var(--main); }
+
+.dc-form { display: flex; gap: 8px; align-items: flex-end; padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: 14px; }
+.dc-form:focus-within { border-color: var(--main); }
+/* 16 px: anything smaller makes an iPhone zoom in. */
+.dc-form textarea { flex: 1; min-width: 0; padding: 6px 8px; resize: none; border: 0; outline: 0 !important; background: none; color: inherit; font: 16px/1.4 inherit; font-family: inherit; }
+.dc-form button, .dc-go { min-height: 44px; padding: 0 18px; border: 0; border-radius: 10px; background: #1f5fd6; color: #fff; font-weight: 600 !important; }
+.dc-form button:disabled { opacity: .45; cursor: default; }
+.dc-go { width: 100%; }
+.dc-small { padding: 8px 4px 0; font-size: 12.5px; color: var(--soft); }
+.dc-small a { color: inherit; }
+
+.dc-split { display: grid; grid-template-columns: 380px minmax(0, 1fr); }
+.dc-view { grid-column: 2; grid-row: 1; min-width: 0; min-height: 0; background: var(--paper); }
+.dc-blank { width: 100%; height: 100%; background: var(--back) linear-gradient(var(--line) 1px, transparent 1px) 0 0 / 32px 32px; }
+.dc-talk { grid-column: 1; grid-row: 1; min-height: 0; display: flex; flex-direction: column; padding: 14px; border-right: 1px solid var(--line); }
+.dc-lines { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; padding-bottom: 12px; }
+.dc-line { overflow-wrap: anywhere; }
+.dc-line.you { align-self: flex-end; max-width: 88%; padding: 8px 12px; border-radius: 14px 14px 4px 14px; background: #1f5fd6; color: #fff; }
+.dc-line.problem { padding: 10px 12px; border-radius: 12px; background: #fff3d6; color: #4a3500; }
+.dc-note { margin-top: 6px !important; font-size: 13.5px; color: var(--soft); }
+.dc-line > button { margin-top: 6px; min-height: 36px; padding: 0 12px; border: 1px solid var(--line); border-radius: 9px; background: var(--paper); color: inherit; font-size: 13px; font-weight: 600; }
+.dc-busy { display: flex; gap: 10px; align-items: center; color: var(--soft); }
+.dc-dots { display: inline-flex; gap: 4px; }
+.dc-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--main); animation: dc-dot 1.2s infinite ease-in-out; }
+.dc-dots i:nth-child(2) { animation-delay: .15s; }
+.dc-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes dc-dot { 0%, 70%, 100% { opacity: .25; } 35% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .dc-dots i { animation: none; } }
+
+@media (max-width: 819px) {
+  .dc-split { grid-template-columns: minmax(0, 1fr); grid-template-rows: 54% minmax(0, 1fr); }
+  .dc-split.empty { grid-template-rows: 0 minmax(0, 1fr); }
+  .dc-view { grid-column: 1; grid-row: 1; }
+  .dc-talk { grid-column: 1; grid-row: 2; padding: 10px; border: 0; border-top: 1px solid var(--line); }
+  .dc-form textarea { height: 36px; }
+  .dc-view .w-head { padding: 7px 12px; }
+  .dc-view .w-bar { gap: 5px; padding: 6px 8px; }
+  .dc-view .w-btn { padding: 0 7px; }
+  .dc-view .w-go .w-btn { min-height: 36px; }
+  .dc-small { font-size: 12px; }
+}
+@media (max-width: 520px) { .dc-ideas { grid-template-columns: 1fr; } }
