@@ -788,7 +788,11 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
       case 'place_furniture': {
         if (op.x == null || op.y == null) { refuse(op, 'No position was given.'); break; }
         const want = { x: origin.x + op.x, y: origin.y + op.y };
-        const existing = /\d$/.test((op.item ?? '').trim()) ? findPiece(plan, pieces, op.item, null) : null;
+        // "dining_table" with chairs set around "dining_table 1" in the same answer
+        // is that table, moved: not a second one beside it.
+        const meant = /\d$/.test((op.item ?? '').trim()) ? op.item
+          : ops.find((o) => o.op === 'chairs_around' && (o.item ?? '').trim().replace(/ \d+$/, '') === (op.item ?? '').trim() && /\d$/.test((o.item ?? '').trim()))?.item;
+        const existing = meant ? findPiece(plan, pieces, meant, null) : null;
         const type = existing?.type ?? resolveItem(op.item);
         if (!type) { refuse(op, `"${op.item}" is not in the catalogue.`); break; }
         const entry = CATALOG_BY_TYPE[type];
@@ -827,6 +831,7 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
         if (op.count !== 0 && set.placed === 0) { refuse(op, `There is no room for chairs around the ${table.name}.`); break; }
         plan.furniture = set.furniture;
         done(op, `Set ${set.placed} chairs around the ${table.name}.`);
+        if (set.placed < (op.count ?? 4)) refuse(op, `Only ${set.placed} chairs fit around the ${table.name} here.`);
         break;
       }
       case 'furnish_room': {

@@ -134,4 +134,22 @@ check('in a small bedroom both the bed and the wardrobe can be used', () => {
     assert.deepEqual(cutOff(next), { rooms: [], furniture: [] }, `${w}x${d}`);
   }
 });
+check('"dining_table" beside chairs for "dining_table 1" is that table, not a second one', () => {
+  const plan = home(item('dining_table', 150, 120, 0, 't'));
+  const { plan: next } = applyPlanOps(plan, [{ op: 'place_furniture', item: 'dining_table', x: 250, y: 200 }, { op: 'chairs_around', item: 'dining_table 1', count: 6 }], { allowPro: false });
+  assert.equal(next.furniture.filter(isDiningTable).length, 1);
+  assert.equal(next.furniture.filter((f) => f.type === 'dining_chair').length, 6);
+});
+check('fewer chairs than asked for is said, never passed over', () => {
+  const plan = home(item('dining_table', 250, 200, 0, 't'));
+  const { results } = applyPlanOps(plan, [{ op: 'chairs_around', item: 'dining_table 1', count: 12 }], { allowPro: false });
+  assert.ok(results.some((r) => r.ok) && results.some((r) => !r.ok && /^Only \d+ chairs fit/.test(r.message)));
+});
+check('a dining room and an office are furnished with their chairs', () => {
+  const plan = { walls: [wall('n', 0, 0, 400, 0), wall('e', 400, 0, 400, 380), wall('s', 400, 380, 0, 380), wall('o', 0, 380, 0, 0)], rooms: [room('r', 'Room', 0, 0, 400, 380)], openings: [door('d', 's', 0.85)], furniture: [] };
+  for (const [style, chair, least] of [['dining', 'dining_chair', 4], ['office', 'office_chair', 1]]) {
+    const { plan: next } = applyPlanOps(plan, [{ op: 'furnish_room', room: 'Room', style }], { allowPro: false });
+    assert.ok(next.furniture.filter((f) => f.type === chair).length >= least, `${style}: ${next.furniture.map((f) => f.type)}`);
+  }
+});
 console.log(`flow and seating: ${passed} checks passed`);
