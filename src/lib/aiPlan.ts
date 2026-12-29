@@ -164,6 +164,9 @@ const FRONT: Record<string, number> = {
   toilet: 50, sink: 50, wardrobe: 55, dresser: 50, desk: 50, washer: 50, fridge: 55, stove: 55, kitchen_sink: 55, counter: 55,
 };
 
+/** Free floor in front of a sofa that stands in the room, cm. */
+const FLOOR_BEFORE_SOFA = 90;
+
 /** One room being furnished: knows its usable floor, where its doors need
  *  space, and what has been put down so far. */
 class RoomKit {
@@ -296,6 +299,30 @@ class RoomKit {
     return item;
   }
 
+  /** In the middle of the floor, for a room with an opening in every wall: its back
+   *  as near to a wall as the openings allow, and the most open floor in front. */
+  island(type: string): FurnitureItem | null {
+    const { inner } = this;
+    for (const piece of this.swaps[type] ?? [type]) {
+      const e = this.entry(piece);
+      if (!e) continue;
+      const spots = SIDES.flatMap((side) => {
+        const flat = side === 'N' || side === 'S', deep = flat ? this.depth : this.width, from = flat ? inner.x0 : inner.y0, to = flat ? inner.x1 : inner.y1;
+        const found: { side: Side; along: number; back: number; cost: number }[] = [];
+        for (let back = 0; back + e.depth + FLOOR_BEFORE_SOFA <= deep; back += 10) for (let along = from + e.width / 2; along <= to - e.width / 2; along += 10) {
+          found.push({ side, along, back, cost: back + Math.abs(along - (from + to) / 2) / 2 });
+        }
+        return found;
+      }).sort((a, b) => a.cost - b.cost);
+      for (const { side, along, back } of spots) {
+        const at = this.out(side, along, back + e.depth / 2);
+        const item = this.free(piece, at.x, at.y, ROTATION[side]);
+        if (item) return item;
+      }
+    }
+    return null;
+  }
+
   /** A point `distance` out from a wall, level with `along`. */
   out(side: Side, along: number, distance: number): { x: number; y: number } {
     const { inner } = this;
@@ -321,8 +348,9 @@ class RoomKit {
 
 function seating(kit: RoomKit, sides: Side[], t = [0.5, 0.3, 0.7]): void {
   // A room with wide openings on two sides may only have a short piece of wall left.
-  const sofa = kit.anyWall('sofa', sides, t) ?? kit.anyWall('sofa', SIDES, [0.5, 0, 1]) ?? kit.anyWall('sofa_loveseat', SIDES, [0.5, 0, 1]);
-  if (!sofa?.side) return;
+  const sofa = kit.anyWall('sofa', sides, t) ?? kit.anyWall('sofa', SIDES, [0.5, 0, 1]) ?? kit.anyWall('sofa_loveseat', SIDES, [0.5, 0, 1])
+    ?? kit.anyWall('sofa_loveseat', SIDES, [0.1, 0.2, 0.3, 0.4, 0.6, 0.7, 0.8, 0.9]);
+  if (!sofa?.side) { kit.island('sofa_loveseat'); return; }
   const turned = sofa.side === 'E' || sofa.side === 'W' ? 90 : 0;
   const table = kit.out(sofa.side, sofa.along, sofa.item.depth + 40 + 30);
   if (kit.free('coffee_table', table.x, table.y, turned)) kit.free('rug', table.x, table.y, turned, true);

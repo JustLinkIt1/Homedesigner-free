@@ -106,6 +106,23 @@ export function doorZones(plan: Pick<FloorPlan, 'walls' | 'openings'>): Point[][
   return zones;
 }
 
+/** Doors without a leaf that swings into the room. */
+const NO_LEAF = /passage|arch|sliding|pocket|garage|bifold|shutter/;
+
+/** The floor each hinged door sweeps over, on the side it opens to. A piece there
+ *  is not in the way of walking through, but the door knocks against it. */
+export function doorSwings(plan: Pick<FloorPlan, 'walls' | 'openings'>): Point[][] {
+  return plan.openings.flatMap((o) => {
+    const w = o.type === 'door' && !NO_LEAF.test(o.style ?? '') ? plan.walls.find((v) => v.id === o.wallId) : undefined;
+    if (!w) return [];
+    const dx = w.end.x - w.start.x, dy = w.end.y - w.start.y, len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len, side = o.flipSwing ? 1 : -1; // as the plan symbol and the 3D leaf
+    const cx = w.start.x + dx * o.offset, cy = w.start.y + dy * o.offset;
+    const hw = o.width / 2, reach = w.thickness / 2 + (o.style === 'double' ? hw : o.width);
+    return [[[-hw, 0], [hw, 0], [hw, reach], [-hw, reach]].map(([a, c]) => ({ x: cx + ux * a - uy * c * side, y: cy + uy * a + ux * c * side }))];
+  });
+}
+
 /** Is this piece in the way of that door? */
 export function standsInZone(zone: Point[], f: Pick<FurnitureItem, 'type' | 'position' | 'rotation' | 'width' | 'depth' | 'elevation'>): boolean {
   const entry = CATALOG_BY_TYPE[f.type];
