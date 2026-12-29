@@ -730,7 +730,7 @@ function GuideStrip({ at, dir }: { at: Point; dir: number }) {
  * part of its fan clipped, which is the accepted trade for tracking the camera.
  */
 const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
-function SelectionRing3D({ onEdit }: { onEdit: () => void }) {
+function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
   const selection = useDesign((s) => s.selection);
   const item = useDesign((s) =>
     s.selection.kind === 'furniture' ? s.furniture.find((f) => f.id === s.selection.id) : undefined);
@@ -766,7 +766,7 @@ function SelectionRing3D({ onEdit }: { onEdit: () => void }) {
           },
           { id: 'duplicate', run: () => st.duplicateSelection() },
           ...(COARSE ? [{ id: 'more' as const, run: startMultiPick }] : []),
-          { id: 'edit', run: onEdit },
+          ...(onEdit ? [{ id: 'edit' as const, run: onEdit }] : []),
           { id: 'delete', run: () => st.deleteSelected() },
         ]}
       />
@@ -1216,7 +1216,10 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
   return null;
 }
 
-export default function Scene3D({ onEditSelection, onRender }: {
+export default function Scene3D({ onEditSelection, onRender, embedded = false }: {
+  /** The assistant plugin's window: furniture and paint can be changed, walls
+   *  and openings cannot, because only the first two travel with its link. */
+  embedded?: boolean;
   onEditSelection?: () => void;
   onRender?: (p: import('../../lib/walkPhotos').WalkPhoto) => void;
 } = {}) {
@@ -1326,8 +1329,9 @@ export default function Scene3D({ onEditSelection, onRender }: {
   const portraitPull = useMemo(() => {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
     if (scope) return aspect < 0.75 ? Math.min(1.65, 0.65 / aspect) : 1;
-    return aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1;
-  }, [scope]);
+    // The assistant's window is small: start closer, so the house fills it.
+    return (aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1) * (embedded ? 0.7 : 1);
+  }, [scope, embedded]);
   const noPost = postFailed || !caps.post;
   useEffect(() => {
     if (walkMode) setPaintTap(null);
@@ -1370,6 +1374,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
   // selected. Anchoring it to the selection keeps the two in step whatever
   // route the tap took.
   const selectedId = useDesign((st) => st.selection.id);
+  const pieceSelected = useDesign((st) => st.selection.kind === 'furniture');
   useEffect(() => {
     if (paintTap && selectedId !== paintTap.id) setPaintTap(null);
   }, [selectedId, paintTap]);
@@ -1437,6 +1442,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
   }, [buildArmed, draft, tool]);
 
   const handleSurfaceTap = (tap: SurfaceTap) => {
+    if (embedded && tap.kind === 'opening') return;
     if (armedTool()) {
       // Drawing owns surface taps — floors AND walls (wall taps carry their
       // plan position too, so a kitchen run can be tapped out along a wall,
@@ -1732,9 +1738,9 @@ export default function Scene3D({ onEditSelection, onRender }: {
           had too, so gating it would have removed rotate from 3D on desktop. */}
       {/* The exploded view is view-only: these sit at the storeys' real
           heights, so they leave while the storeys are lifted apart. */}
-      {!scope && !walkMode && !exploded && !armedTool() && <SelectionRing3D onEdit={() => onEditSelection?.()} />}
+      {!scope && !walkMode && !exploded && !armedTool() && <SelectionRing3D onEdit={embedded ? undefined : () => onEditSelection?.()} />}
       {!scope && !walkMode && !exploded && !armedTool() && <HeightHandle3D />}
-      {!scope && !walkMode && !exploded && !armedTool() && <SelectionKeys />}
+      {!scope && !walkMode && !exploded && !armedTool() && (!embedded || pieceSelected) && <SelectionKeys />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
@@ -1758,7 +1764,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
       {scope && <FrameRoom key={scope.geom.rooms[0].id} center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
         {!scope && !walkMode && !buildArmed && !exploded && <FocusAnchor />}
-        {!scope && !walkMode && !buildArmed && !exploded && <WallEndpointHandles />}
+        {!scope && !walkMode && !buildArmed && !exploded && !embedded && <WallEndpointHandles />}
         {buildArmed && draft.length > 0 && <BuildGhost draft={draft} tool={tool} />}
       </group>
 
@@ -1792,7 +1798,7 @@ export default function Scene3D({ onEditSelection, onRender }: {
     {/* Decorate popover, anchored at the tapped surface. */}
     {/* On a phone the wall and floor palette is the strip above the selection dock
         (MobileMaterialStrip): a popover here would cover the surface being painted. */}
-    {paintTap && !walkMode && (paintTap.kind === 'opening' || !phoneStrip()) && (
+    {paintTap && !walkMode && (paintTap.kind === 'opening' || embedded || !phoneStrip()) && (
       <PaintPopover tap={paintTap} onClose={() => setPaintTap(null)} />
     )}
     {/* A dropped context used to leave a silent black rectangle with no way

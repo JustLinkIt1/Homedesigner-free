@@ -194,6 +194,7 @@ export default function App() {
   const [glRetry, setGlRetry] = useState(0);
   // Projects home first — the editor opens a specific project.
   const [screen, setScreen] = useState<'projects' | 'editor'>('projects');
+  const [exportAsked, setExportAsked] = useState(0);
   // Every way into the editor: an imported plan from an earlier visit needs Pro
   // (lib/keepPlan.ts). Asked again once we know whether the account has it.
   const notPro = useSurelyNotPro();
@@ -333,16 +334,21 @@ export default function App() {
   // retries. The plan code is loaded on demand: most visits carry no link.
   useEffect(() => {
     const starterHash = /^(#room=|#kitchen=)/.test(window.location.hash) ? window.location.hash : '';
-    if (!starterHash && !new URLSearchParams(window.location.search).has('plan')) return;
+    // A whole plan in the address, from the assistant plugin (lib/planLink.ts).
+    const packedPlan = window.location.hash.startsWith('#plan=') ? window.location.hash.slice(6) : '';
+    if (!starterHash && !packedPlan && !new URLSearchParams(window.location.search).has('plan')) return;
     let cancelled = false;
     void (async () => {
-      const [{ sharedPlanId, fetchSharedPlan, sharedPlanView }, { blueprintToSnapshot }] = await Promise.all([
+      const [{ sharedPlanId, fetchSharedPlan, parseSharedPlan, sharedPlanView }, { blueprintToSnapshot }] = await Promise.all([
         import('./lib/sharedPlan'),
         import('./lib/aiPlan'),
       ]);
       const starter = starterHash ? (await import('./lib/starterPlan')).starterPlan(starterHash) : null;
-      const id = !starterHash && sharedPlanId(window.location.search);
+      const id = !starterHash && !packedPlan && sharedPlanId(window.location.search);
+      const linked = packedPlan ? await (await import('./lib/planLink')).unpackPlan(packedPlan) : null;
+      const unpacked = linked && parseSharedPlan(linked);
       const result = starter ? { ok: true as const, plan: starter.plan }
+        : unpacked ? { ok: true as const, plan: unpacked }
         : id ? await fetchSharedPlan(id) : ({ ok: false, reason: 'gone' } as const);
       if (cancelled) return;
       if (!result.ok && result.reason === 'failed') {
@@ -351,8 +357,11 @@ export default function App() {
       }
       const params = new URLSearchParams(window.location.search);
       params.delete('plan');
+      // The assistant's Export button: open the export choices once the plan is in.
+      const wantsExport = !!packedPlan && params.get('do') === 'export';
+      params.delete('do');
       const query = params.toString();
-      window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${starterHash ? '' : window.location.hash}`);
+      window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${starterHash || packedPlan ? '' : window.location.hash}`);
       if (!result.ok) {
         toast.error(translate('This plan link has expired or was removed.'));
         return;
@@ -362,11 +371,14 @@ export default function App() {
       const { blueprint, exterior, roof, units: planUnits } = result.plan;
       const pro = useProStore.getState().isPro;
       const design = useDesign.getState();
-      const snapshot = blueprintToSnapshot(blueprint, {
+      const drawn = blueprintToSnapshot(blueprint, {
         allowPro: pro,
         floorName: (name) => (name === 'Upper floor 2' ? `${translate('Upper floor')} 2` : translate(name)),
         exterior, roof, groundFurniture: starter?.furniture,
       });
+      const snapshot = unpacked && linked?.changes
+        ? (await import('./lib/planChanges')).withPlanChanges(drawn, linked.changes) : drawn;
+      if (cancelled) return;
       const active = projects.getActiveId();
       const empty = starter && projects.emptyOwnProjectId(design);
       // Only a clearly identified active project may be replaced. Do not
@@ -410,10 +422,13 @@ export default function App() {
       // opens the exit-3D Pro wall (lib/exit3dWall.ts). On a new install the
       // first-3D auto-open (lib/first3d.ts) would flip a 2D entry back to 3D
       // when the editor opens below, so it is used up first.
-      const planView = sharedPlanView(result.plan);
+      // Someone coming from a chat has just seen the plan in 3D and comes here
+      // to change it, so it opens in 2D, where walls are edited.
+      const planView = unpacked ? '2d' : sharedPlanView(result.plan);
       if (planView === '2d') skipFirst3D();
       useDesign.getState().setView(planView);
       setScreen('editor');
+      if (wantsExport) setExportAsked((n) => n + 1);
       toast.success(translate('Your plan is ready to edit'));
     })();
     return () => {
@@ -703,6 +718,7 @@ export default function App() {
     >
       <IntroVideo />
       <Toolbar
+        exportAsked={exportAsked}
         onImport={() => setShowImport(true)}
         onAbout={() => setShowAbout(true)}
         onHelp={() => setShowHelp(true)}
