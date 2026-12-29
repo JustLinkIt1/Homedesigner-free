@@ -84,10 +84,15 @@ export function ConfirmHost() {
     // .confirm-foot` rule keeps matching; only the surface properties it used
     // to duplicate are dropped from the stylesheet, since `.modal` supplies
     // them now.
-    <Modal open={!!req} onClose={dismiss} className="confirm" role="alertdialog" labelledBy="confirm-title">
+    <Modal open={!!req} onClose={dismiss} className={body?.steps ? 'confirm has-steps' : 'confirm'} role="alertdialog" labelledBy="confirm-title">
       <>
         <h3 id="confirm-title">{body?.title}</h3>
         <p>{body?.message}</p>
+        {body?.steps && (
+          <ol className="confirm-steps">
+            {body.steps.map((step) => <li key={step}>{step}</li>)}
+          </ol>
+        )}
         {body?.altLabel ? (
           // Three choices: stacked full-width, the harmless one first, the
           // delete below it, Cancel last. Nothing here is pre-selected.

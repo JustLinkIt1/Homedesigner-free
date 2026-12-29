@@ -347,8 +347,8 @@ export const RU: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Добавляйте верхние этажи и подвалы, переключайтесь между ними и смотрите весь дом в 3D.',
   'Export print-ready PDFs': 'Экспорт PDF, готовых к печати',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Превратите план в PDF-документ с заголовком — идеально для строителей, арендодателей и разрешений.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Превратите план в PDF-документ с заголовком — идеально для строителей и арендодателей.',
   'Unlock the full catalog': 'Откройте весь каталог',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Вся мебель и оборудование, включая премиум-модели 3D.',
@@ -727,6 +727,7 @@ export const RU: Record<string, string> = {
   'Estimated unit scale:': 'Оценка масштаба единиц:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'на единицу чертежа (определено автоматически). Стены станут редактируемой геометрией.',
   'Use as tracing background': 'Использовать как фон для обводки',
+  'Draw the walls myself': 'Нарисовать стены вручную',
   'Trace {n} walls': 'Обвести стены: {n}',
   'Auto-trace walls': 'Автообводка стен',
   'Import {n} walls': 'Импорт стен: {n}',
@@ -1274,8 +1275,16 @@ export const RU: Record<string, string> = {
   'Same as fascia': 'Как лобовая доска',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Нет подключения. Подключитесь к интернету, и оплата Google Play откроется сама.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Не удалось связаться с Google Play. Проверьте подключение и нажмите ещё раз. Деньги не списаны.',
+  'Connecting to Google Play…': 'Подключение к Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play сейчас не может оформить покупку на этом устройстве. Откройте Play Маркет, проверьте, что вы вошли в аккаунт и что приложение обновлено, затем попробуйте снова.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Ваше приложение Play Маркет слишком старое для этой покупки. Обновите Play Маркет и попробуйте снова.',
+  'Update the Play Store to buy Pro': 'Обновите Play Маркет, чтобы купить Pro',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Вероятно, ваше приложение Play Маркет слишком старое для этой покупки. Деньги не списаны.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Откройте Play Маркет и нажмите на фото профиля в правом верхнем углу.',
+  'Tap Settings → About → Update Play Store.': 'Нажмите Настройки → О приложении → Обновить Google Play.',
+  'Once it has updated, come back here and try again.': 'После обновления вернитесь сюда и попробуйте снова.',
+  'Open Play Store': 'Открыть Play Маркет',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Не удалось открыть Play Маркет. Откройте его сами.',
   'Pro includes {plans} AI plans': 'В Pro входит {plans} ИИ-планов',
   '{plans} AI plans included': '{plans} ИИ-планов включено',
   'Plus every project, every floor and plan export.': 'А ещё все проекты, все этажи и экспорт планов.',
@@ -1454,4 +1463,12 @@ export const RU: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': 'Pro в этом браузере принадлежит другому аккаунту Google. Здесь он остаётся активным.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'Не удалось проверить, есть ли уже Pro в этом браузере. Новых списаний не было. Проверьте подключение и попробуйте ещё раз.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'Оплата завершилась ошибкой. Если деньги с карты списаны, Pro включится здесь в течение минуты. Если он так и не включится, попробуйте тогда ещё раз.',
+  'Choose your floor plan': 'Выберите план',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, чёткое фото напечатанного плана либо файл DXF или DWG.',
+  'Choose a file': 'Выбрать файл',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Файл пока не выбран. Подойдёт и фото напечатанного плана, или попробуйте образец ниже.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Файл пока не выбран. Подойдёт и фото напечатанного плана.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'Не удалось прочитать этот файл. Попробуйте PDF, фото в JPG или PNG либо файл DXF или DWG.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Этот PDF защищён паролем. Попробуйте скриншот плана.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Это фото в формате HEIC. Сделайте его скриншот и выберите скриншот.',
 };

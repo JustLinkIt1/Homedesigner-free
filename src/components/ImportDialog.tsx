@@ -25,6 +25,10 @@ import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
 import { useImportScaleCheck } from '../lib/importScaleCheck';
 import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, metresFromFeet } from '../lib/units';
+import { expectImportFile, type ReturnedImport } from '../lib/importReturn';
+import { isAndroidApp } from '../lib/platform';
+import { App } from '@capacitor/app';
+import ImportPickPhone from './ImportPickPhone';
 import Modal from './Modal';
 
 type Stage = 'pick' | 'raster' | 'dxf' | 'busy';
@@ -40,7 +44,18 @@ function viewAfterImport(): '2d' | '3d' {
   return openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d';
 }
 
-export default function ImportDialog({ onClose }: { onClose: () => void }) {
+/** How long after the file window closed a chosen file may still take to arrive. */
+const NO_FILE_WAIT_MS = 2000;
+
+/** Nothing drawn on this floor yet: only then does the canvas frame the picture itself. */
+const isBare = (d: { walls: unknown[]; rooms: unknown[]; furniture: unknown[] }) => d.walls.length + d.rooms.length + d.furniture.length === 0;
+
+export default function ImportDialog({ onClose, returned }: {
+  onClose: () => void;
+  /** Android closed the app behind the file window: what was chosen there. */
+  returned?: ReturnedImport | null;
+}) {
+  const phone = isAndroidApp();
   // Narrow selection: this dialog only needs defaults + actions, so it must
   // not re-render on every design edit (it used to subscribe to everything).
   const s = useDesign(useShallow((st) => ({
@@ -61,9 +76,11 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const widthRange = imperial ? IMPORT_WIDTH_FT : IMPORT_WIDTH_M;
   const t = useI18n();
   const fileRef = useRef<HTMLInputElement>(null);
-  const [stage, setStage] = useState<Stage>('pick');
+  const [stage, setStage] = useState<Stage>(returned?.read ? 'busy' : 'pick');
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Android app: the file window was closed without choosing a file.
+  const [noFile, setNoFile] = useState(false);
 
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
@@ -134,6 +151,15 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const HEIC_MESSAGE = t('iPhone photo format: save it as JPG and try again.');
 
+  /** The Android app names the way on in every language; a library's own words go to the log only. */
+  const phoneError = (file: File, err: unknown): string => {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'PasswordException') return t('This PDF has a password. Try a screenshot of the plan instead.');
+    if (name === DWG_CONVERT_ERROR) return (err as Error).message;
+    if (isHeic(file)) return t('This photo is in HEIC format. Take a screenshot of it and choose that.');
+    return t("We couldn't read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.");
+  };
+
   // Show another page of a multi-page PDF. The background and the preview both
   // come from the new render, so scale (cm/px) is recomputed from its width.
   const changePage = async (next: number) => {
@@ -181,10 +207,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   /** The window is gone while a file is still being read: what follows was not seen. */
   const closed = useRef(false);
+  /** Does a step still count? The Android app counts it either way, as it always has (its counts run on). */
+  const seen = () => phone || !closed.current;
   const handleFile = async (file: File, sample?: AbortSignal) => {
     isSample.current = sample !== undefined;
     setSampleShown(isSample.current);
     setError(null);
+    setNoFile(false);
     importStep(sample ? 'sample' : `file:${importFileKind(file)}`);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -218,8 +247,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           demolished: res.demolishedCount,
         });
         setStage('dxf');
-        if (!closed.current) importStep('preview:cad');
-        if (!closed.current) importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
+        if (seen()) importStep('preview:cad');
+        if (seen()) importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
       } else {
         // HEIC is not refused up front: Safari can decode it. Where decoding fails,
         // the catch below names the format (EXEC cycle 77).
@@ -243,16 +272,16 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
           opacity: 0.5,
         });
         setStage('raster');
-        if (!closed.current) importStep('preview:plan');
+        if (seen()) importStep('preview:plan');
       }
     } catch (err) {
       console.error(err);
-      if (!closed.current) importStep(sample ? 'fail:sample' : importFailure(file, err));
+      if (seen()) importStep(sample ? 'fail:sample' : importFailure(file, err));
       // HEIC failures are counted on their own: HEIC conversion is built in only if
       // they reach 10% of import attempts over 28 days (EXEC cycle 77).
       trackEvent('import_result', isHeic(file) ? 'fail_heic' : 'fail');
       setError(
-        isHeic(file)
+        phone ? phoneError(file, err) : isHeic(file)
           ? HEIC_MESSAGE
           : err instanceof Error
             ? err.message
@@ -281,6 +310,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   const onPick = (e: React.ChangeEvent<HTMLInputElement>) => {
     const f = e.target.files?.[0];
+    e.target.value = ''; // choosing the same file again must count as a choice
+    stopWaiting();
     if (f) handleFile(f);
   };
 
@@ -293,16 +324,67 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     input.click();
   };
 
-  // The import window's own steps: opened, and closed without a plan by whatever way
-  // (Cancel, the backdrop, Back). A closed tab sends nothing.
+  // Coming back from Android's file window without a file. Newer web views say so
+  // with a `cancel` event; for the others, no file soon after the app is in front again.
+  const waiting = useRef<(() => void) | null>(null);
+  const stopWaiting = () => { waiting.current?.(); waiting.current = null; };
+  useEffect(() => () => waiting.current?.(), []);
+  const chooseOnPhone = () => {
+    const input = fileRef.current;
+    if (!input) return;
+    stopWaiting();
+    setError(null);
+    setNoFile(false);
+    importStep('file_window');
+    expectImportFile(getActiveId());
+    let timer = 0;
+    const none = () => { stopWaiting(); setNoFile(true); importStep('no_file'); };
+    const away = () => { window.clearTimeout(timer); timer = 0; };
+    const front = () => {
+      if (document.visibilityState !== 'visible') { away(); return; }
+      if (!timer) timer = window.setTimeout(none, NO_FILE_WAIT_MS);
+    };
+    input.addEventListener('cancel', none);
+    document.addEventListener('visibilitychange', front);
+    // Android's own word for it, for web views that report neither.
+    const app = App.addListener('appStateChange', ({ isActive }) => (isActive ? front() : away()));
+    app.catch(() => { /* the listeners above remain */ });
+    window.addEventListener('blur', away);
+    window.addEventListener('focus', front);
+    waiting.current = () => {
+      window.clearTimeout(timer);
+      input.removeEventListener('cancel', none);
+      document.removeEventListener('visibilitychange', front);
+      app.then((listener) => listener.remove()).catch(() => { /* never added */ });
+      window.removeEventListener('blur', away);
+      window.removeEventListener('focus', front);
+    };
+    input.click();
+  };
+
+  // The window's own start, once: a new import, or the one Android interrupted.
+  const started = useRef(false);
+  useEffect(() => { closed.current = false; return () => { closed.current = true; }; }, []);
+  useEffect(() => {
+    if (started.current) return;
+    started.current = true;
+    if (!returned) { importStep('open'); return; }
+    if (!returned.read) { importStep('back:no_file'); setNoFile(true); return; }
+    void returned.read().then((file) => {
+      if (closed.current) return;
+      importStep(file ? 'back:file' : 'back:lost');
+      if (file) { void handleFile(file); return; }
+      setError(t("We couldn't read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file."));
+      setStage('pick');
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Closed without a plan, by whatever way: Cancel, the backdrop or the phone's back button.
   const finished = useRef(false);
   const stageNow = useRef(stage);
   stageNow.current = stage;
-  useEffect(() => {
-    closed.current = false;
-    importStep('open');
-    return () => { closed.current = true; if (!finished.current) importStep(`left:${stageNow.current}`); };
-  }, []);
+  useEffect(() => () => { if (!finished.current) importStep(`left:${stageNow.current}`); }, []);
 
   const recalibrate = () => {
     if (rendered) s.updateBackground({ scale: cmPerPx });
@@ -439,6 +521,14 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         <div className="modal-body">
           {stage === 'pick' && (
             <>
+              {phone ? (
+                <ImportPickPhone
+                  onChoose={chooseOnPhone}
+                  noFile={noFile}
+                  error={error}
+                  onSample={isEmptyDesign(useDesign.getState()) ? () => void trySample() : undefined}
+                />
+              ) : (<>
               <div
                 className={`dropzone ${drag ? 'drag' : ''}`}
                 onClick={chooseFile}
@@ -482,6 +572,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                 </div>
               )}
               {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
+              </>)}
               <input
                 ref={fileRef}
                 type="file"
@@ -676,14 +767,19 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         )}
 
         {/* import-foot: below 600 px the actions go full width and Cancel becomes a text link (index.css). */}
-        <div className="modal-foot import-foot">
+        <div className={`modal-foot import-foot${phone && stage === 'raster' ? ' phone-walls' : ''}`}>
           <button className="btn import-cancel" onClick={onClose}>
             {t('Cancel')}
           </button>
           {stage === 'raster' && (
             <>
-              <button className="btn" onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}>
-                {t('Use as tracing background')}
+              {/* Android app: a text link that cannot be taken for the tracing itself; 8 of 29 people
+                  took "Use as tracing background" for it (28 Dec 2026). It does the same thing. */}
+              <button
+                className={phone ? 'import-draw-self' : 'btn'}
+                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
+              >
+                {phone ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>
                 {count('wall') > 0 ? t('Trace {n} walls').replace('{n}', String(count('wall'))) : t('Auto-trace walls')}

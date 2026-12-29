@@ -61,6 +61,8 @@ import { explodedFloorsDetail } from './lib/explodedView';
 import { useCompetition } from './components/home/Competition';
 import { competitionEntryUrl, competitionProjectId, competitionStage, openForumPage } from './lib/competition';
 import { accountsAvailable } from './lib/platform';
+import { takeReturnedImport, type ReturnedImport } from './lib/importReturn';
+import { projectForReturnedImport } from './lib/returnedProject';
 
 // Heavy modules loaded on demand to keep the 2D-first experience light:
 //  - Scene3D pulls in three + drei + postprocessing
@@ -154,7 +156,21 @@ export default function App() {
   );
   const isPro = useProStore((st) => st.isPro);
   const proPrice = useProEntryPrice();
-  const [showImport, setShowImport] = useState(false);
+  const [showImport, setImportOpen] = useState(false);
+  // Android closed the app behind the import's file window: carry on there (1.23.18).
+  const [returnedImport, setReturnedImport] = useState<ReturnedImport | null>(null);
+  const setShowImport = (open: boolean) => { setReturnedImport(null); setImportOpen(open); };
+  useEffect(() => {
+    let live = true;
+    void takeReturnedImport().then((back) => {
+      if (!live || !back) return;
+      if (!projectForReturnedImport(back.project)) { trackEvent('import_step', back.read ? 'back:lost' : 'back:no_file', { once: 'detail' }); return; }
+      setScreen('editor');
+      setReturnedImport(back);
+      setImportOpen(true);
+    });
+    return () => { live = false; };
+  }, []);
   const [showAbout, setShowAbout] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -672,7 +688,7 @@ export default function App() {
         {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
         {showImport && (
           <Suspense fallback={null}>
-            <ImportDialog onClose={() => setShowImport(false)} />
+            <ImportDialog key={returnedImport ? 'returned' : 'new'} onClose={() => setShowImport(false)} returned={returnedImport} />
           </Suspense>
         )}
         <AboutDialog open={showAbout} onClose={() => setShowAbout(false)} />
@@ -1393,7 +1409,7 @@ export default function App() {
 
       {showImport && (
         <Suspense fallback={null}>
-          <ImportDialog onClose={() => setShowImport(false)} />
+          <ImportDialog key={returnedImport ? 'returned' : 'new'} onClose={() => setShowImport(false)} returned={returnedImport} />
         </Suspense>
       )}
 

@@ -96,8 +96,19 @@ try {
     await bad({ ...good, events: [{ event: 'import_edits', detail }] }, `import_edits ${detail} is refused`);
   }
   await bad({ ...good, events: [{ event: 'import_edits' }] }, 'import_edits without a detail is refused');
+  // How far an import got in the Android app (1.23.18).
+  {
+    const steps = [...HD_EVENT_DETAILS.import_step];
+    const n = count();
+    for (let i = 0; i < steps.length; i += 12) await post({ ...good, install: '2c8d5ea1-4f63-4b79-8a12-7e3f9b6d8c45', events: steps.slice(i, i + 12).map((detail) => ({ event: 'import_step', detail })) }, T);
+    check(steps.length === 35 && count() === n + 35, 'import_step: all 35 fixed details are stored');
+  }
+  for (const detail of ['fail', 'fail:Invalid', 'file:plan.pdf', 'file', 'left:', 'open:1']) {
+    await bad({ ...good, events: [{ event: 'import_step', detail }] }, `import_step ${detail} is refused`);
+  }
+  await bad({ ...good, events: [{ event: 'import_step' }] }, 'import_step without a detail is refused');
   // E1: the Pro checkout funnel. Nine names (photo since 1.22.52), and pro_checkout's detail is one of five stages.
-  check(HD_EVENT_NAMES.size === 21 && HD_EVENT_NAMES.has('design_chat') && HD_EVENT_NAMES.has('session_time') && HD_EVENT_NAMES.has('import_edits') && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'twenty event names (session_time since 27 Dec 2026, import_edits since 26 Dec 2026, pro_buy_tap and pro_shown_after_purchase since 12314, view_exploded since the exploded view), pro_checkout among them');
+  check(HD_EVENT_NAMES.size === 22 && HD_EVENT_NAMES.has('import_step') && HD_EVENT_NAMES.has('design_chat') && HD_EVENT_NAMES.has('session_time') && HD_EVENT_NAMES.has('import_edits') && HD_EVENT_NAMES.has('view_exploded') && HD_EVENT_NAMES.has('pro_checkout') && HD_EVENT_NAMES.has('export') && HD_EVENT_NAMES.has('home') && HD_EVENT_NAMES.has('pro_buy_tap') && HD_EVENT_NAMES.has('pro_shown_after_purchase'), 'twenty event names (session_time since 27 Dec 2026, import_edits since 26 Dec 2026, pro_buy_tap and pro_shown_after_purchase since 12314, view_exploded since the exploded view), pro_checkout among them');
   check(HD_EVENT_DETAILS.view_exploded.size === 5 && ['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus'].every((d) => HD_EVENT_DETAILS.view_exploded.has(d)), 'view_exploded allows exactly floors:1..4 and floors:5plus');
   // HD 12314: pro_buy_tap, the web Buy / Continue tap, carries only the wall (lowercase) or other.
   {
@@ -248,13 +259,13 @@ try {
     'billing_error:4:t2', 'billing_error:timeout:t3', 'billing_retry_ok:-1:query:t2', 'billing_retry_ok:3:empty:connect:t3', 'billing_retry_ok:store_timeout:query:t2']
     .every((d) => HD_EVENT_DETAILS.pro_wall_action.has(d)), 'retry 1.23.13: the worker accepts the documented examples');
   check(retryDetails.every((d) => d.length <= 64 && /^[a-z0-9][a-z0-9:_.-]*$/.test(d)), 'retry 1.23.13: every new detail is lowercase and within 64 characters');
-  wallDetails.push(...retryDetails);
+  wallDetails.push(...retryDetails, 'open_play_store', 'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none'); // 1.23.15, 1.23.17
   check(wallDetails.filter((d) => d.startsWith('sheet:')).length === 34, 'sheet:<wall> mirrors the 34 buy_tap walls');
-  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 334 details (keepPlan walls, 26 Dec 2026; feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.13)');
+  check([...HD_EVENT_DETAILS.pro_wall_action].sort().join() === [...wallDetails].sort().join(), 'pro_wall_action allows exactly the 338 details (feed wall since 1.22.95, blocked/api_v3 since 1.22.95, delete choice since 1.23.10, close since cycle 701, network stage since 1.23.11, try count and rescues since 1.23.13)');
   check([...HD_EVENT_DETAILS.pro_wall_action, ...HD_EVENT_DETAILS.ai_points].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|pro_lifetime|monthly|yearly/.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   {
-    // 334 details are more than one install may send in a day (60): use six.
+    // 338 details are more than one install may send in a day (60): use six.
     const wallInstalls = ['5c1e7b92-4d3a-4f61-a8b0-9e2d6c4f1a73', '7a2f4c10-9b6e-4e2d-b1c3-2f8e5d9a6b04', '3e9d1a47-2b8c-4f06-9a5e-c1d7f2b8e630',
       '6b0d2e81-3c4a-4b7f-8e19-a2c5d7f0b341', '9f3a6c25-7d1e-4a08-b4c6-e5f1a8d2c970', '2d7e9b14-5a6c-4f3b-9c82-d0a4e7f1b658'];
     const n = count();

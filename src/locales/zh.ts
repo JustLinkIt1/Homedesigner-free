@@ -353,8 +353,8 @@ export const ZH: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     '添加楼层和地下室，在它们之间切换，并在 3D 中查看整栋房屋的叠层。',
   'Export print-ready PDFs': '导出可打印的 PDF',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    '将图纸转换为带标题的 PDF 文档 — 适合施工方、房东和报批。',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    '将图纸转换为带标题的 PDF 文档 — 适合施工方和房东。',
   'Unlock the full catalog': '解锁完整目录',
   'Every furniture piece and fixture, including the premium 3D models.':
     '所有家具和设施，包括高级 3D 模型。',
@@ -733,6 +733,7 @@ export const ZH: Record<string, string> = {
   'Estimated unit scale:': '估计单位比例：',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': '（自动检测）。墙体将创建为可编辑几何。',
   'Use as tracing background': '用作描摹背景',
+  'Draw the walls myself': '自己绘制墙体',
   'Trace {n} walls': '描摹 {n} 面墙',
   'Auto-trace walls': '自动描摹墙体',
   'Import {n} walls': '导入 {n} 面墙',
@@ -1274,8 +1275,16 @@ export const ZH: Record<string, string> = {
   'Same as fascia': '与封檐板相同',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': '当前处于离线状态。连接网络后，Google Play 结账页面会自动打开。',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': '无法连接 Google Play。请检查网络后再点一次。尚未扣款。',
+  'Connecting to Google Play…': '正在连接 Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': '此设备目前无法通过 Google Play 购买。请打开 Play 商店，确认已登录且已更新到最新版本，然后重试。',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play 商店版本过旧，无法完成此次购买。请更新 Play 商店后重试。',
+  'Update the Play Store to buy Pro': '更新 Play 商店后即可购买 Pro',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Play 商店版本可能过旧，无法完成此次购买。尚未扣款。',
+  'Open the Play Store and tap your profile picture at the top right.': '打开 Play 商店，点按右上角的个人资料照片。',
+  'Tap Settings → About → Update Play Store.': '依次点按“设置”→“关于”→“更新 Play 商店”。',
+  'Once it has updated, come back here and try again.': '更新完成后，返回此处重试。',
+  'Open Play Store': '打开 Play 商店',
+  'Couldn’t open the Play Store. Please open it yourself.': '无法打开 Play 商店。请自行打开。',
   'Pro includes {plans} AI plans': 'Pro 包含 {plans} 个 AI 平面图',
   '{plans} AI plans included': '含 {plans} 个 AI 平面图',
   'Plus every project, every floor and plan export.': '还包括所有项目、所有楼层和平面图导出。',
@@ -1454,4 +1463,12 @@ export const ZH: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': '此浏览器中的 Pro 属于另一个 Google 账号。在这里仍可继续使用。',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': '无法确认此浏览器是否已有 Pro。没有产生新的扣款。请检查网络连接后重试。',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': '付款过程因出错而结束。如果您的银行卡已被扣款，Pro 会在一分钟内在此启用。如果仍未启用，请届时再试。',
+  'Choose your floor plan': '选择您的户型图',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': '支持 PDF、清晰的纸质户型图照片，以及 DXF 或 DWG 文件。',
+  'Choose a file': '选择文件',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': '尚未选择文件。纸质户型图的照片也可以，或试试下方的示例。',
+  'No file chosen yet. A photo of a printed plan works too.': '尚未选择文件。纸质户型图的照片也可以。',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': '无法读取此文件。请尝试 PDF、JPG 或 PNG 照片，或 DXF、DWG 文件。',
+  'This PDF has a password. Try a screenshot of the plan instead.': '此 PDF 有密码保护。请改用户型图的截图。',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': '这张照片是 HEIC 格式。请截图后选择该截图。',
 };

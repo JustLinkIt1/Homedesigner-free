@@ -353,8 +353,8 @@ export const KO: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     '위층과 지하를 추가하고 전환하며, 집 전체를 3D로 쌓아 확인하세요.',
   'Export print-ready PDFs': '인쇄용 PDF 내보내기',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    '도면을 제목이 있는 PDF 문서로 변환 — 시공업체, 임대인, 허가에 적합합니다.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    '도면을 제목이 있는 PDF 문서로 변환 — 시공업체와 임대인에게 적합합니다.',
   'Unlock the full catalog': '전체 카탈로그 잠금 해제',
   'Every furniture piece and fixture, including the premium 3D models.':
     '프리미엄 3D 모델을 포함한 모든 가구와 설비.',
@@ -733,6 +733,7 @@ export const KO: Record<string, string> = {
   'Estimated unit scale:': '추정 단위 배율:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': '도면 단위당 (자동 감지됨). 벽은 편집 가능한 지오메트리로 생성됩니다.',
   'Use as tracing background': '트레이스 배경으로 사용',
+  'Draw the walls myself': '벽 직접 그리기',
   'Trace {n} walls': '벽 {n}개 트레이스',
   'Auto-trace walls': '벽 자동 트레이스',
   'Import {n} walls': '벽 {n}개 가져오기',
@@ -1274,8 +1275,16 @@ export const KO: Record<string, string> = {
   'Same as fascia': '처마 돌림과 동일',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': '오프라인 상태입니다. 인터넷에 연결하면 Google Play 결제 화면이 자동으로 열립니다.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play에 연결할 수 없습니다. 연결을 확인하고 다시 눌러 주세요. 결제되지 않았습니다.',
+  'Connecting to Google Play…': 'Google Play에 연결 중…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': '지금은 이 기기에서 Google Play 구매를 진행할 수 없습니다. Play 스토어를 열어 로그인 상태와 최신 버전인지 확인한 뒤 다시 시도해 주세요.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play 스토어 앱이 오래되어 이 구매를 진행할 수 없습니다. Play 스토어를 업데이트한 뒤 다시 시도해 주세요.',
+  'Update the Play Store to buy Pro': 'Pro를 구매하려면 Play 스토어를 업데이트하세요',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Play 스토어 앱이 오래되어 구매를 진행할 수 없는 것 같습니다. 결제되지 않았습니다.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Play 스토어를 열고 오른쪽 상단의 프로필 사진을 누르세요.',
+  'Tap Settings → About → Update Play Store.': '설정 → 정보 → Play 스토어 업데이트를 차례로 누르세요.',
+  'Once it has updated, come back here and try again.': '업데이트가 끝나면 여기로 돌아와 다시 시도해 주세요.',
+  'Open Play Store': 'Play 스토어 열기',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Play 스토어를 열 수 없습니다. 직접 열어 주세요.',
   'Pro includes {plans} AI plans': 'Pro에는 AI 도면 {plans}개가 포함됩니다',
   '{plans} AI plans included': 'AI 도면 {plans}개 포함',
   'Plus every project, every floor and plan export.': '모든 프로젝트, 모든 층, 도면 내보내기도 함께 제공됩니다.',
@@ -1454,4 +1463,12 @@ export const KO: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': '이 브라우저의 Pro는 다른 Google 계정에 속해 있습니다. 여기서는 계속 사용할 수 있습니다.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': '이 브라우저에 이미 Pro가 있는지 확인하지 못했습니다. 새로 결제된 금액은 없습니다. 연결을 확인하고 다시 시도해 주세요.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': '결제가 오류로 종료되었습니다. 카드에서 결제되었다면 1분 안에 여기에서 Pro가 켜집니다. 켜지지 않으면 그때 다시 시도해 주세요.',
+  'Choose your floor plan': '도면을 선택하세요',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, 인쇄된 도면을 선명하게 찍은 사진, DXF 또는 DWG 파일을 사용할 수 있습니다.',
+  'Choose a file': '파일 선택',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': '아직 선택한 파일이 없습니다. 인쇄된 도면 사진도 사용할 수 있습니다. 아래 샘플도 사용해 보세요.',
+  'No file chosen yet. A photo of a printed plan works too.': '아직 선택한 파일이 없습니다. 인쇄된 도면 사진도 사용할 수 있습니다.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': '이 파일을 읽을 수 없습니다. PDF, JPG 또는 PNG 사진, DXF 또는 DWG 파일을 사용해 보세요.',
+  'This PDF has a password. Try a screenshot of the plan instead.': '이 PDF에는 비밀번호가 있습니다. 도면 스크린샷을 사용해 보세요.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': '이 사진은 HEIC 형식입니다. 사진을 스크린샷으로 찍어 선택하세요.',
 };

@@ -19,6 +19,7 @@ import { orderBenefits } from '../lib/proBenefits';
 import { defaultPlanID } from '../lib/defaultPlan';
 import { keepPlanOn, useHeldState, type HeldState } from '../lib/keepPlan';
 import { KEEP_PLAN_WORDS, keepPlanWall } from '../lib/keepPlanWords';
+import { classicProScreen } from '../lib/proScreen';
 import Modal from './Modal';
 import { free3DLimited } from './Free3DClock';
 
@@ -52,7 +53,7 @@ const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blur
   pdfExport: {
     icon: FileText,
     title: 'Export print-ready PDFs',
-    blurb: 'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.',
+    blurb: 'Turn your plan into a titled PDF document — ideal for builders and landlords.',
   },
   catalog: {
     icon: Sofa,
@@ -79,7 +80,7 @@ export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: st
   'multiFloor:add': { title: 'Add another floor', blurb: 'Add upper floors or a basement, switch between them, and see the whole home stacked in 3D.' },
   'multiFloor:clone': { title: 'Copy this floor up or down', blurb: 'Start the next storey from this one instead of drawing it again.' },
   'multiFloor:aiPlan': { title: 'Plan a home with more than one floor', blurb: 'With Pro, the AI plan lays out every storey. Your answers so far are saved.' },
-  'pdfExport:pdf': { title: 'Export this plan as a PDF', blurb: 'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.' },
+  'pdfExport:pdf': { title: 'Export this plan as a PDF', blurb: 'A titled, print-ready PDF for builders and landlords. PNG export stays free.' },
   'pdfExport:ifc': { title: 'Export this plan as IFC', blurb: 'Open your plan in BIM software. PNG export stays free.' },
   'pdfExport:dxf': { title: 'Export this plan as DXF', blurb: 'Open your plan in CAD software. PNG export stays free.' },
   'catalog:item': { title: 'Place this piece', blurb: 'It\'s one of the premium 3D models. Pro unlocks every furniture piece and fixture in the catalog.' },
@@ -163,7 +164,7 @@ function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldStat
  * RevenueCat Web Billing on configured desktop builds). */
 
 export default function ProUpsellModal() {
-  const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
+  const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
   const account = useAuthStore((s) => s.account);
   const authBusy = useAuthStore((s) => s.busy);
   const signIn = useAuthStore((s) => s.signIn);
@@ -250,6 +251,8 @@ export default function ProUpsellModal() {
   const trigger = upsellFeature ? upsellTrigger : lastTrigger.current;
 
   const native = Capacitor.isNativePlatform();
+  // The Android app keeps the 1.23.13 look of this sheet (HD 12320).
+  const classic = classicProScreen();
   const webBilling = !native && isWebBillingConfigured();
   // Google Play and RevenueCat both support anonymous purchases. Do not put
   // Google authentication in front of Android checkout: it is a separate
@@ -269,6 +272,9 @@ export default function ProUpsellModal() {
   // on auth, buying and restoring wait on the Pro store.
   // A signed-out Continue tap stays busy through sign-in AND the checkout that follows.
   const actionBusy = checkoutHandoff || (needsAccount ? authBusy : busy);
+  // Android (1.23.11): the buy tap's first try to reach Google Play failed and
+  // the app is trying again before any sheet; say so instead of a bare spinner.
+  const connectingLabel = actionBusy && connecting ? t('Connecting to Google Play…') : null;
   // Signed-out web shows the real prices before sign-in. They come from the
   // public catalogue and are only ever read; if they cannot load, `shownPlans`
   // stays empty and the wall is today's plain "Sign in with Google" button.
@@ -298,8 +304,8 @@ export default function ProUpsellModal() {
     if (!showContinue) return;
     setSelectedPlanID((current) => shownPlans.some((plan) => plan.id === current)
       ? current
-      : defaultPlanID(shownPlans, pendingPlanID));
-  }, [shownPlans, showContinue, pendingPlanID]);
+      : defaultPlanID(shownPlans, pendingPlanID, classic));
+  }, [shownPlans, showContinue, pendingPlanID, classic]);
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
   // "Best value" has to be true at the prices the store actually returns.
   // Lifetime wins once it costs no more than two years of Yearly — at the
@@ -388,10 +394,11 @@ export default function ProUpsellModal() {
     ...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),
     ...(voiceTours ? [{ icon: Mic, label: 'AI voice tours of your home' }] : []),
   ];
-  // "Unlimited floors & projects" first, then the bullet that matches the wall the user hit, then the rest (orderBenefits).
+  // "Unlimited floors & projects" first, then the bullet that matches the wall the user hit, then the rest;
+  // on Android plan export first instead of the projects line (orderBenefits).
   const benefits = [
     ...(timeUp ? [UNLIMITED_3D] : []),
-    ...orderBenefits(benefitList, feature),
+    ...orderBenefits(benefitList, feature, classic),
     // Only claim what is on sale (Fable 25 Nov): several plans -> the choice; one Lifetime plan, or
     // native with its one-time unlock -> one-time; a single subscription or no prices -> no claim.
     ...(shownPlans.length > 1
@@ -409,7 +416,7 @@ export default function ProUpsellModal() {
   };
 
   return (
-    <Modal open={open} onClose={closeWall} className={keepPlanOn() ? 'pro-upsell keep-on' : 'pro-upsell'} labelledBy="pro-title">
+    <Modal open={open} onClose={closeWall} className={`pro-upsell${classic ? ' pro-classic' : ''}${keepPlanOn() ? ' keep-on' : ''}`} labelledBy="pro-title">
       <>
         <div className="pro-hero">
           <span className="pro-badge" id="pro-title">
@@ -437,7 +444,9 @@ export default function ProUpsellModal() {
             </>
           )}
         </div>
-        <p className="pro-benefits-title pro-free-line">{shown(freeLine) || freeLine === KEEP_PLAN_WORDS.freeLine ? t(freeLine) : t('Everything in Pro')}</p>
+        {classic
+          ? <p className="pro-benefits-title">{t('Everything in Pro')}</p>
+          : <p className="pro-benefits-title pro-free-line">{shown(freeLine) || freeLine === KEEP_PLAN_WORDS.freeLine ? t(freeLine) : t('Everything in Pro')}</p>}
         <ul className="pro-benefits">
           {benefits.map((b) => {
             const BenefitIcon = b.icon;
@@ -471,7 +480,8 @@ export default function ProUpsellModal() {
                   aria-pressed={selectedPlanID === plan.id}
                   // 12314: the sheet opens with focus on the preselected plan (Lifetime),
                   // not on Monthly, so the focus ring never sits on a plan that isn't chosen.
-                  data-autofocus={selectedPlanID === plan.id ? '' : undefined}
+                  // Not on Android, where the sheet opens as it did in 1.23.13.
+                  data-autofocus={!classic && selectedPlanID === plan.id ? '' : undefined}
                 >
                   {plan.id === bestValueID && <span className="pro-plan-badge">{t('Best value')}</span>}
                   <span className="pro-plan-name">{t(plan.label)}</span>
@@ -501,7 +511,7 @@ export default function ProUpsellModal() {
               disabled={actionBusy}
             >
               {actionBusy ? (
-                <span className="spin" />
+                connectingLabel ? <><span className="spin" />{connectingLabel}</> : <span className="spin" />
               ) : (
                 <>
                   <Sparkles className="icon" />
@@ -523,7 +533,7 @@ export default function ProUpsellModal() {
               >
                 {actionBusy ? <span className="spin" /> : <Sparkles className="icon" />}
                 {actionBusy
-                  ? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
+                  ? connectingLabel ?? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
                   : t('Continue with {plan} — {price}').replace('{plan}', t(selectedPlan.label)).replace('{price}', selectedPlan.priceLabel)}
               </button>
               {signedOutWall && (

@@ -353,8 +353,8 @@ export const NL: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Voeg bovenverdiepingen en kelders toe, wissel ertussen en zie het hele huis gestapeld in 3D.',
   'Export print-ready PDFs': 'Exporteer drukklare pdf’s',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Maak van je plan een pdf-document met titel — ideaal voor aannemers, verhuurders en vergunningen.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Maak van je plan een pdf-document met titel — ideaal voor aannemers en verhuurders.',
   'Unlock the full catalog': 'Ontgrendel de volledige catalogus',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Elk meubelstuk en armatuur, inclusief de premium 3D-modellen.',
@@ -733,6 +733,7 @@ export const NL: Record<string, string> = {
   'Estimated unit scale:': 'Geschatte eenheidsschaal:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'per tekeneenheid (automatisch gedetecteerd). Muren worden bewerkbare geometrie.',
   'Use as tracing background': 'Gebruik als overtrek-achtergrond',
+  'Draw the walls myself': 'Muren zelf tekenen',
   'Trace {n} walls': '{n} muren overtrekken',
   'Auto-trace walls': 'Muren automatisch overtrekken',
   'Import {n} walls': '{n} muren importeren',
@@ -1274,8 +1275,16 @@ export const NL: Record<string, string> = {
   'Same as fascia': 'Zoals de dakrand',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Je bent offline. Maak verbinding met internet, dan opent het afrekenen van Google Play vanzelf.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play is niet bereikbaar. Controleer je verbinding en tik opnieuw. Er is niets afgeschreven.',
+  'Connecting to Google Play…': 'Verbinden met Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play kan op dit apparaat nu geen aankopen verwerken. Open de Play Store, controleer of je bent ingelogd en of de app is bijgewerkt, en probeer het opnieuw.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Je Play Store-app is te oud voor deze aankoop. Werk de Play Store bij en probeer het opnieuw.',
+  'Update the Play Store to buy Pro': 'Update de Play Store om Pro te kopen',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Je Play Store-app is waarschijnlijk te oud voor deze aankoop. Er is niets afgeschreven.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Open de Play Store en tik rechtsboven op je profielfoto.',
+  'Tap Settings → About → Update Play Store.': 'Tik op Instellingen → Over → Play Store updaten.',
+  'Once it has updated, come back here and try again.': 'Kom na de update hier terug en probeer het opnieuw.',
+  'Open Play Store': 'Play Store openen',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Kan de Play Store niet openen. Open hem zelf.',
   'Pro includes {plans} AI plans': 'Pro bevat {plans} AI-ontwerpen',
   '{plans} AI plans included': '{plans} AI-ontwerpen inbegrepen',
   'Plus every project, every floor and plan export.': 'Plus al je projecten, alle verdiepingen en het exporteren van plattegronden.',
@@ -1454,4 +1463,12 @@ export const NL: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': 'Pro in deze browser hoort bij een ander Google-account. Hier blijft het actief.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'We konden niet controleren of deze browser al Pro heeft. Er is niets nieuws afgeschreven. Controleer je verbinding en probeer het opnieuw.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'De betaling eindigde met een fout. Als er geld van je kaart is afgeschreven, gaat Pro hier binnen een minuut aan. Blijft het uit, probeer het dan opnieuw.',
+  'Choose your floor plan': 'Kies je plattegrond',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'Een pdf, een duidelijke foto van een geprinte plattegrond, of een DXF- of DWG-bestand.',
+  'Choose a file': 'Bestand kiezen',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Nog geen bestand gekozen. Een foto van een geprinte plattegrond kan ook, of probeer het voorbeeld hieronder.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Nog geen bestand gekozen. Een foto van een geprinte plattegrond kan ook.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'We konden dit bestand niet lezen. Probeer een pdf, een JPG- of PNG-foto, of een DXF- of DWG-bestand.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Deze pdf heeft een wachtwoord. Probeer een screenshot van de plattegrond.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Deze foto is in HEIC-formaat. Maak er een screenshot van en kies die.',
 };

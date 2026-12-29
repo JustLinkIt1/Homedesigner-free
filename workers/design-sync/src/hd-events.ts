@@ -56,6 +56,9 @@ export const HD_EVENT_NAMES = new Set([
   // came of it, and whether the design was taken to the app. Never a word of
   // what was typed or drawn.
   'design_chat',
+  // The Android app, 1.23.18: how far an import got and, if it failed, one fixed
+  // reason. Only the fixed details below; never the file, its name or the plan.
+  'import_step',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -103,6 +106,16 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
+  // App src/lib/events.ts IMPORT_STEP_DETAILS keeps the same list.
+  import_step: new Set([
+    'open', 'file_window', 'no_file', 'sample',
+    'file:pdf', 'file:image', 'file:heic', 'file:dxf', 'file:dwg', 'file:other',
+    'preview:plan', 'preview:cad', 'walls_found', 'trace', 'background', 'result',
+    'fail:password', 'fail:no_access', 'fail:empty_file', 'fail:dwg_convert', 'fail:no_walls', 'fail:sample',
+    'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
+    'left:pick', 'left:busy', 'left:raster', 'left:dxf',
+    'back:file', 'back:no_file', 'back:lost',
+  ]),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
   home: new Set([
@@ -203,6 +216,10 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:keepplan:edits', 'sheet:keepplan:shown', 'sheet:keepplan:bar', 'sheet:keepplan:locked',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
+    // 1.23.15: "Open Play Store" tapped on the "Play Store is too old" message (after billing_error:-2).
+    'open_play_store',
+    // 1.23.17: with each Android buy tap, whether the plan's details were at hand.
+    'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none',
   ]),
 };
 /**

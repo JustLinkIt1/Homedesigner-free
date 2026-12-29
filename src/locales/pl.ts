@@ -353,8 +353,8 @@ export const PL: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Dodawaj wyższe piętra i piwnice, przełączaj się między nimi i zobacz cały dom w 3D.',
   'Export print-ready PDFs': 'Eksportuj pliki PDF gotowe do druku',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Zamień plan w zatytułowany dokument PDF — idealny dla wykonawców, właścicieli i pozwoleń.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Zamień plan w zatytułowany dokument PDF — idealny dla wykonawców i właścicieli.',
   'Unlock the full catalog': 'Odblokuj pełny katalog',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Każdy mebel i element wyposażenia, w tym modele 3D premium.',
@@ -388,8 +388,8 @@ export const PL: Record<string, string> = {
     'Z Pro plan AI rozmieści każdą kondygnację. Twoje dotychczasowe odpowiedzi są zapisane.',
   'Export this plan as a PDF':
     'Eksportuj ten plan do PDF',
-  'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.':
-    'PDF z tytułem, gotowy do druku – dla wykonawcy, wynajmującego lub do pozwolenia. Eksport do PNG pozostaje darmowy.',
+  'A titled, print-ready PDF for builders and landlords. PNG export stays free.':
+    'PDF z tytułem, gotowy do druku – dla wykonawcy lub wynajmującego. Eksport do PNG pozostaje darmowy.',
   'Export this plan as DXF':
     'Eksportuj ten plan do DXF',
   'Open your plan in CAD software. PNG export stays free.':
@@ -798,6 +798,7 @@ export const PL: Record<string, string> = {
   'Estimated unit scale:': 'Szacowana skala jednostki:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'na jednostkę rysunku (wykryto automatycznie). Ściany będą edytowalną geometrią.',
   'Use as tracing background': 'Użyj jako tła do obrysowania',
+  'Draw the walls myself': 'Narysuj ściany samodzielnie',
   'Trace {n} walls': 'Obrysuj ściany: {n}',
   'Auto-trace walls': 'Automatycznie obrysuj ściany',
   'Import {n} walls': 'Importuj ściany: {n}',
@@ -1339,8 +1340,16 @@ export const PL: Record<string, string> = {
   'Same as fascia': 'Jak deska czołowa',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Jesteś offline. Połącz się z internetem, a płatność Google Play otworzy się sama.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Nie udało się połączyć z Google Play. Sprawdź połączenie i dotknij ponownie. Nie pobrano żadnej opłaty.',
+  'Connecting to Google Play…': 'Łączenie z Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play nie może teraz obsłużyć zakupów na tym urządzeniu. Otwórz Sklep Play, sprawdź, czy jesteś zalogowany i czy sklep jest aktualny, a potem spróbuj ponownie.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Twoja aplikacja Sklep Play jest zbyt stara na ten zakup. Zaktualizuj Sklep Play i spróbuj ponownie.',
+  'Update the Play Store to buy Pro': 'Zaktualizuj Sklep Play, aby kupić Pro',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Twoja aplikacja Sklep Play jest prawdopodobnie zbyt stara na ten zakup. Nie pobrano żadnej opłaty.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Otwórz Sklep Play i kliknij swoje zdjęcie profilowe w prawym górnym rogu.',
+  'Tap Settings → About → Update Play Store.': 'Kliknij Ustawienia → Informacje → Zaktualizuj Sklep Play.',
+  'Once it has updated, come back here and try again.': 'Po aktualizacji wróć tutaj i spróbuj ponownie.',
+  'Open Play Store': 'Otwórz Sklep Play',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Nie udało się otworzyć Sklepu Play. Otwórz go samodzielnie.',
   'Pro includes {plans} AI plans': 'Pro zawiera {plans} planów AI',
   '{plans} AI plans included': '{plans} planów AI w cenie',
   'Plus every project, every floor and plan export.': 'Do tego wszystkie projekty, wszystkie piętra i eksport planów.',
@@ -1519,4 +1528,12 @@ export const PL: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': 'Pro w tej przeglądarce należy do innego konta Google. Tutaj pozostaje aktywne.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'Nie udało się sprawdzić, czy ta przeglądarka ma już Pro. Nie pobrano żadnej nowej opłaty. Sprawdź połączenie i spróbuj ponownie.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'Płatność zakończyła się błędem. Jeśli karta została obciążona, Pro włączy się tutaj w ciągu minuty. Jeśli pozostanie wyłączone, spróbuj wtedy ponownie.',
+  'Choose your floor plan': 'Wybierz plan mieszkania',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF, wyraźne zdjęcie wydrukowanego planu albo plik DXF lub DWG.',
+  'Choose a file': 'Wybierz plik',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Nie wybrano jeszcze pliku. Może to być też zdjęcie wydrukowanego planu. Możesz też wypróbować przykład poniżej.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Nie wybrano jeszcze pliku. Może to być też zdjęcie wydrukowanego planu.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'Nie udało się odczytać tego pliku. Spróbuj z plikiem PDF, zdjęciem JPG lub PNG albo plikiem DXF lub DWG.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Ten PDF jest chroniony hasłem. Spróbuj użyć zrzutu ekranu z planem.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'To zdjęcie jest w formacie HEIC. Zrób jego zrzut ekranu i wybierz ten zrzut.',
 };

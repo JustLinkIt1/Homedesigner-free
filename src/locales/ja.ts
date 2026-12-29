@@ -353,8 +353,8 @@ export const JA: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     '上階や地下を追加し、切り替えて、家全体を3Dで積み重ねて確認できます。',
   'Export print-ready PDFs': '印刷対応PDFを書き出し',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'プランをタイトル付きPDF文書に変換 — 施工業者・オーナー・許認可に最適。',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'プランをタイトル付きPDF文書に変換 — 施工業者・オーナーに最適。',
   'Unlock the full catalog': '全カタログを解放',
   'Every furniture piece and fixture, including the premium 3D models.':
     'プレミアム3Dモデルを含む、すべての家具と設備。',
@@ -733,6 +733,7 @@ export const JA: Record<string, string> = {
   'Estimated unit scale:': '推定単位スケール：',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': '（自動検出）。壁は編集可能なジオメトリとして作成されます。',
   'Use as tracing background': 'トレース用の下絵として使用',
+  'Draw the walls myself': '壁を自分で描く',
   'Trace {n} walls': '壁を{n}面トレース',
   'Auto-trace walls': '壁を自動トレース',
   'Import {n} walls': '壁を{n}面読み込み',
@@ -1274,8 +1275,16 @@ export const JA: Record<string, string> = {
   'Same as fascia': '鼻隠しと同じ',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'オフラインです。インターネットに接続すると、Google Play の購入画面が自動で開きます。',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play に接続できませんでした。接続を確認して、もう一度タップしてください。請求は発生していません。',
+  'Connecting to Google Play…': 'Google Play に接続中…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'この端末では現在 Google Play で購入できません。Play ストアを開き、ログインしていることと最新版であることを確認してから、もう一度お試しください。',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play ストアアプリが古いため、この購入はできません。Play ストアを更新してから、もう一度お試しください。',
+  'Update the Play Store to buy Pro': 'Pro の購入には Play ストアの更新が必要です',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Play ストアアプリが古いため、購入できなかった可能性があります。請求は発生していません。',
+  'Open the Play Store and tap your profile picture at the top right.': 'Play ストアを開き、右上のプロフィール写真をタップします。',
+  'Tap Settings → About → Update Play Store.': '設定 → 基本情報 → Google Play ストアを更新 の順にタップします。',
+  'Once it has updated, come back here and try again.': '更新が終わったら、ここに戻ってもう一度お試しください。',
+  'Open Play Store': 'Play ストアを開く',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Play ストアを開けませんでした。ご自身で開いてください。',
   'Pro includes {plans} AI plans': 'ProにはAIプラン{plans}件が含まれます',
   '{plans} AI plans included': 'AIプラン{plans}件付き',
   'Plus every project, every floor and plan export.': 'さらに、すべてのプロジェクト、すべての階、図面の書き出しも使えます。',
@@ -1454,4 +1463,12 @@ export const JA: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': 'このブラウザの Pro は別の Google アカウントのものです。ここでは引き続き使えます。',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'このブラウザにすでに Pro があるかどうかを確認できませんでした。新たな請求は発生していません。接続を確認して、もう一度お試しください。',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'お支払いの手続きがエラーで終了しました。カードに請求されていた場合、Pro は 1 分以内にここで有効になります。1 分たっても有効にならない場合は、もう一度お試しください。',
+  'Choose your floor plan': '間取り図を選択',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'PDF、印刷した間取り図の鮮明な写真、DXF・DWGファイルが使えます。',
+  'Choose a file': 'ファイルを選択',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'ファイルがまだ選択されていません。印刷した間取り図の写真も使えます。下のサンプルも試せます。',
+  'No file chosen yet. A photo of a printed plan works too.': 'ファイルがまだ選択されていません。印刷した間取り図の写真も使えます。',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'このファイルを読み込めませんでした。PDF、JPG・PNGの写真、DXF・DWGファイルをお試しください。',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'このPDFはパスワードで保護されています。間取り図のスクリーンショットをお試しください。',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'この写真はHEIC形式です。写真のスクリーンショットを撮り、それを選択してください。',
 };

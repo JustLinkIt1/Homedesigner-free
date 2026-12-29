@@ -12,7 +12,9 @@ import { toast, useConfirm, useToasts } from '../lib/ui';
 import { t } from '../lib/i18n';
 import { SUPPORT_EMAIL } from '../lib/appInfo';
 import { tryCheckoutAgain } from '../lib/checkoutNote';
-import { billingErrorDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
+import { billingErrorDetail, billingRetryOkDetail, trackProWallAction, trackProWallBuyTap, trackProWallSheet } from '../lib/events';
+import { PlayBilling } from '../lib/playBilling';
+import { notePurchaseFinished, noteProShown } from '../lib/proShown';
 
 const PRO_CACHE_KEY = 'homedesigner.pro.v1';
 
@@ -77,6 +79,11 @@ interface ProState {
    *  both finished, so the sheet does not flicker between its two layouts. */
   checkoutHandoff: boolean;
   busy: boolean;
+  /** Android only (1.23.11): true while a buy tap's first try to reach Google
+   *  Play failed and the provider is trying again before any Play sheet, so
+   *  the button can say "Connecting to Google Play…". Only ever true while
+   *  `busy` is. */
+  connecting: boolean;
   upsellFeature: ProFeature | null;
   /** Which specific wall opened the sheet (null for a direct open or a wall
    *  with no trigger key). Read it for a pro_wall_shown event. */
@@ -144,6 +151,35 @@ export function purchaseFailureMessage(err: unknown, willResume: boolean): strin
     default:
       return null;
   }
+}
+
+/**
+ * 1.23.15: code -2 stops the buyer until the Play Store app is updated, and the
+ * toast above gave no way to do it: 1 of the first 2 buyers on 1.23.14 ended
+ * there. Play has no link to its own update, so the dialog names the steps
+ * (support.google.com/googleplay/answer/15747876) and opens the Play Store.
+ */
+function askToUpdatePlayStore(): void {
+  void useConfirm.getState()
+    .ask({
+      title: t('Update the Play Store to buy Pro'),
+      message: t('Your Play Store app is probably too old for this purchase. You were not charged.'),
+      // The menu words are the ones Google Play shows, in each language.
+      steps: [
+        t('Open the Play Store and tap your profile picture at the top right.'),
+        t('Tap Settings → About → Update Play Store.'),
+        t('Once it has updated, come back here and try again.'),
+      ],
+      confirmLabel: t('Open Play Store'),
+      danger: false,
+    })
+    .then(async (ok) => {
+      if (ok !== true) return;
+      trackProWallAction('open_play_store');
+      const { opened } = await PlayBilling.openPlayStore();
+      if (!opened) throw new Error('not opened');
+    })
+    .catch(() => toast.error(t('Couldn’t open the Play Store. Please open it yourself.')));
 }
 
 /**
@@ -215,6 +251,10 @@ export const RESUME_WINDOW_MS = 5 * 60_000;
 /** Pause after the device reports a connection, so Play has one too. */
 const RESUME_SETTLE_MS = 1_500;
 let cancelResume: (() => void) | null = null;
+/** Counts buy taps, so one given up for another never opens a sheet. */
+let lastTap = 0;
+/** The last tap whose button settleStranded freed. */
+let givenUpTap = 0;
 
 /**
  * A buyer tapped buy with no connection. Open the checkout for them when the
@@ -252,6 +292,7 @@ export const useProStore = create<ProState>((set, get) => ({
   pendingPlanID: null,
   checkoutHandoff: false,
   busy: false,
+  connecting: false,
   upsellFeature: null,
   upsellTrigger: null,
   upsellOpen: false,
@@ -291,7 +332,7 @@ export const useProStore = create<ProState>((set, get) => ({
       /* price is cosmetic */
     }
     try {
-      set({ plans: await provider.getPlans() });
+      showPlans(await provider.getPlans());
     } catch {
       /* plan choices are cosmetic until checkout */
     }
@@ -369,7 +410,8 @@ export const useProStore = create<ProState>((set, get) => ({
       // Offline or store unreachable. Freeing the button is still right: a
       // spinner the user cannot dismiss is worse than one they can retry.
     }
-    set({ busy: false });
+    givenUpTap = lastTap; // whatever still waits for its plan is given up with the button
+    set({ busy: false, connecting: false });
     // The usual reason a sheet never answers: Play is holding the payment for
     // approval in the buyer's UPI or bank app. Tell them now, while they are
     // still here, not only on the next app start.
@@ -389,6 +431,15 @@ export const useProStore = create<ProState>((set, get) => ({
     // (as pro_wall_shown names it), no plan, product or price (part 58).
     const { upsellTrigger, upsellFeature } = get();
     if (!opts.resumed) trackProWallBuyTap(upsellTrigger ?? upsellFeature ?? 'direct');
+    if (!opts.resumed) {
+      // Android only (1.23.17): were the plan's details there already?
+      const ready = getProProvider().buyReadiness?.(planID);
+      if (ready) trackProWallAction(`buy_ready:${ready}`);
+    }
+    // The Pro screen this tap came from; closing it, or freeing the button, ends
+    // the tap until the Play sheet is open.
+    const onScreen = get().upsellOpen;
+    const tap = ++lastTap;
     // The Play sheet normally appears in well under a second. When Play Billing
     // cannot reach its service it appears never — and the provider's bound is
     // deliberately minutes long, because cutting a real purchase short is the
@@ -416,6 +467,18 @@ export const useProStore = create<ProState>((set, get) => ({
       // payment or an error, so it says nothing about the outcome (1.22.85).
       const ok = await getProProvider().purchase(planID, {
         onSheet: () => trackProWallSheet(upsellTrigger ?? upsellFeature ?? 'direct'),
+        isGivenUp: () => tap !== lastTap || tap <= givenUpTap || !get().busy || get().isPro || (onScreen && !get().upsellOpen),
+        // The plan is still loading (1.23.17), or a try before the sheet failed
+        // and is being repeated (1.23.11).
+        onRetrying: () => { if (get().busy && tap === lastTap) set({ connecting: true }); },
+        // A repeated try reached the sheet (1.23.13): count the rescue.
+        onRetryOk: (retriedAfter, tries) => {
+          const rescued = billingRetryOkDetail(retriedAfter, tries);
+          if (rescued) trackProWallAction(rescued);
+        },
+        // The store reported the purchase complete (HD 12314): start the
+        // pro_shown_after_purchase clock, before the server check.
+        onPurchased: () => notePurchaseFinished(get().isPro),
         payFirst: opts.payFirst,
         // Web only: the payment was booked after the checkout had already
         // ended, and the provider found it a little later. The same as a
@@ -430,6 +493,8 @@ export const useProStore = create<ProState>((set, get) => ({
         onTryAgain: () => tryCheckoutAgain({ planID: planID ?? 'lifetime', feature: upsellFeature, trigger: upsellTrigger }),
       });
       if (ok) {
+        // A provider that did not call onPurchased: start it now (a no-op if it did).
+        notePurchaseFinished(get().isPro);
         // `settleStranded` may already have found this purchase on resume and
         // announced it. Setting the flag again is harmless; congratulating the
         // user twice for one payment is not.
@@ -456,6 +521,8 @@ export const useProStore = create<ProState>((set, get) => ({
       // a pending payment gives null and sends nothing.
       const detail = billingErrorDetail(err);
       if (detail) trackProWallAction(detail);
+      // A newer tap has the screen: no message over it.
+      if (tap !== lastTap) return;
       const msg = err instanceof Error ? err.message : '';
       if (!/cancel/i.test(msg)) {
         // No connection at all: reopen the checkout when it comes back. Not
@@ -464,6 +531,10 @@ export const useProStore = create<ProState>((set, get) => ({
         const willResume = offline && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';
         // Play's codes only mean something on Android; the web checkout keeps
         // its own error text.
+        if (Capacitor.getPlatform() === 'android' && playFailureKind(err) === 'outdated') {
+          askToUpdatePlayStore();
+          return;
+        }
         const friendly = Capacitor.isNativePlatform() ? purchaseFailureMessage(err, willResume) : null;
         const text = friendly ?? (msg || 'Purchase did not complete. You were not charged.');
         if (Capacitor.isNativePlatform()) toast.error(text);
@@ -472,7 +543,8 @@ export const useProStore = create<ProState>((set, get) => ({
       }
     } finally {
       clearTimeout(slow);
-      set({ busy: false });
+      // Given up for a newer tap (settleStranded freed the button): the button is that one's now.
+      if (tap === lastTap && tap > givenUpTap) set({ busy: false, connecting: false });
     }
   },
 
@@ -553,3 +625,30 @@ export const useProStore = create<ProState>((set, get) => ({
     set({ upsellFeature: null, upsellTrigger: null, upsellOpen: false, pendingPlanID: null, upsellReplace: null });
   },
 }));
+
+// HD 12314: the first isPro false -> true flip after a completed purchase is
+// when Pro shows (the "Pro unlocked" toast and the closed wall come with the
+// same set()). noteProShown does nothing unless a purchase started the clock.
+useProStore.subscribe((state, prev) => {
+  if (state.isPro && !prev.isPro) noteProShown();
+});
+
+/** Plans that arrived while a purchase was running: shown once it is over, so
+ * the button and the chosen plan never change under a waiting tap. */
+let heldPlans: ProPlan[] | null = null;
+function showPlans(plans: ProPlan[]): void {
+  if (useProStore.getState().busy) { heldPlans = plans; return; }
+  heldPlans = null;
+  useProStore.setState({ plans });
+}
+
+// Android (1.23.17): while the Pro screen is open its plans are looked up, and
+// again if that fails (src/lib/playPlanLoader.ts).
+let stopWatching: (() => void) | null = null;
+useProStore.subscribe((state, prev) => {
+  if (!state.busy && prev.busy && heldPlans) showPlans(heldPlans);
+  const open = state.upsellOpen && !state.isPro;
+  if (open === (prev.upsellOpen && !prev.isPro)) return;
+  stopWatching?.();
+  stopWatching = open ? getProProvider().watchPlans?.(showPlans) ?? null : null;
+});

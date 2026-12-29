@@ -167,7 +167,15 @@ export interface ReviewEnv {
  */
 export function createReviewPrompt(env: ReviewEnv) {
   let asked = false;
+  let holdsProScreen = false;
   return {
+    /** Whether the Pro screen on leaving 3D stays away for this launch, because
+     * the card was asked for. Not after an own-plan request (HD 12320): that one
+     * comes on the first 3D view of nearly every drawn plan, and would take the
+     * Pro screen from most first visits. */
+    holdsBackProScreen(): boolean {
+      return holdsProScreen;
+    },
     /** Play was asked for its card during this launch (its card may be up). */
     askedThisSession(): boolean {
       return asked;
@@ -186,7 +194,7 @@ export function createReviewPrompt(env: ReviewEnv) {
     },
     /** Something went well. Counts it, and asks Play if the time is right.
      * Resolves to whether Play was asked, which is not whether it showed. */
-    async moment(): Promise<boolean> {
+    async moment(holdBackProScreen = true): Promise<boolean> {
       try {
         if (!env.android()) return false;
         const now = env.now();
@@ -197,6 +205,7 @@ export function createReviewPrompt(env: ReviewEnv) {
         env.write(serializeReviewState(ask ? withRequest(state, now) : state));
         if (!ask) return false;
         asked = true;
+        holdsProScreen = holdBackProScreen;
       } catch {
         return false;
       }
@@ -237,6 +246,54 @@ export function createImportMoment(onMoment: () => void) {
         /* a review prompt must not break the 3D view */
       }
       return true;
+    },
+  };
+}
+
+/** A drawn plan counts from this many walls (fences are not walls). */
+export const OWN_PLAN_MIN_WALLS = 4;
+
+/** The plan on screen, all storeys together. */
+export interface OwnPlanView {
+  walls: { id: string; kind?: string }[];
+  /** This project was started from a sample, a showcase home or the competition home. */
+  fromTemplate: boolean;
+}
+
+/**
+ * The user's OWN plan seen in 3D is a good moment too, once per launch. A plan
+ * is theirs when an AI plan they applied is on it, or when they drew every
+ * wall on it themselves. Both are recognised by the ids of the walls made in
+ * this launch, so nothing opened, loaded, imported or duplicated from a sample
+ * can pass, and there is nothing to clear when another project is opened.
+ */
+export function createOwnPlanMoment(env: { dialogOpen(): boolean; onMoment(): void }) {
+  const drawn = new Set<string>();
+  const ai = new Set<string>();
+  let reported = false;
+  return {
+    drew(wallIds: string[]): void {
+      for (const id of wallIds) drawn.add(id);
+    },
+    aiApplied(wallIds: string[]): void {
+      for (const id of wallIds) ai.add(id);
+    },
+    /** Returns whether a moment was reported. With a dialog open nothing is
+     * reported or used up: the next 3D view of the plan may still count. Never throws. */
+    rendered3D(look: () => OwnPlanView): boolean {
+      try {
+        if (reported || (!drawn.size && !ai.size)) return false;
+        const { walls, fromTemplate } = look();
+        const real = walls.filter((w) => w.kind !== 'fence');
+        const own = real.some((w) => ai.has(w.id))
+          || (!fromTemplate && real.length >= OWN_PLAN_MIN_WALLS && real.every((w) => drawn.has(w.id)));
+        if (!own || env.dialogOpen()) return false;
+        reported = true;
+        env.onMoment();
+        return true;
+      } catch {
+        return false; // a review prompt must not break the 3D view
+      }
     },
   };
 }

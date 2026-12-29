@@ -1,7 +1,8 @@
 // Pro sheet "Everything in Pro" order (EXEC decision, HD 12314; replaces the
 // export-first order of EXEC cycle 646/650 and the cycle 651 AI plan exception):
 // "Unlimited floors & projects" first on every wall, then the bullet that
-// matches the wall, then the rest in list order.
+// matches the wall, then the rest in list order. The Android app (classic, HD
+// 12320) keeps the 1.23.13 order: export first, and the AI plan exception.
 //
 //   node tests/pro-benefits.mjs
 import assert from 'node:assert/strict';
@@ -61,6 +62,20 @@ check(order('aiPlans').join() === [FIRST, 'aiPlans', 'catalog', 'cleanExport', P
 check(!order('aiPlans', [...core, VOICE]).includes('aiPlans') && order('aiPlans', [...core, VOICE])[0] === FIRST, 'no bundle: no AI plans line, projects still first');
 // Export is no longer pinned first anywhere except where it is the matched bullet (2nd).
 check([null, 'projects', 'catalog', 'aiPlans', 'voiceTour'].every((f) => order(f)[0] !== EXPORT && order(f)[1] !== EXPORT), 'export is not pinned to the top any more');
+// Android (classic): the 1.23.13 order, export first on every wall but the AI plan one.
+const android = (feature, list = full) => orderBenefits(list, feature, true).map((b) => b.feature ?? b.label);
+for (const f of [null, 'projects', 'multiFloor', 'catalog', 'cleanExport', 'pdfExport', 'aiRender', 'voiceTour']) {
+  check(android(f)[0] === EXPORT, `Android: export first on the ${f ?? 'no-feature'} wall`);
+  check(android(f).length === full.length && new Set(android(f)).size === full.length, `Android, ${f ?? 'no-feature'}: nothing dropped or repeated`);
+}
+const REST = [EXPORT, FIRST, 'catalog', 'cleanExport', PHOTOS, 'aiPlans', VOICE.label];
+for (const f of [null, 'projects', 'multiFloor', 'pdfExport', 'aiRender']) check(android(f).join() === REST.join(), `Android, ${f ?? 'no-feature'} wall: export, projects, then list order`);
+check(android('catalog')[1] === 'catalog', 'Android, catalog wall: catalog second');
+check(android('cleanExport')[1] === 'cleanExport', 'Android, clean export wall: watermark-free second');
+check(android('voiceTour')[1] === VOICE.label, 'Android, voice tour wall: voice tours second');
+check(android('aiPlans').join() === ['aiPlans', EXPORT, FIRST, 'catalog', 'cleanExport', PHOTOS, VOICE.label].join(),
+  'Android, AI plan wall: "N AI plans included" 1st, export 2nd, then list order');
+check(android('aiPlans', [...core, VOICE])[0] === EXPORT, 'Android, no bundle: export first on the AI plan wall');
 // The component uses the helper, and no new string is added.
-check(/orderBenefits\(benefitList, feature\)/.test(src), 'ProUpsellModal orders the list with orderBenefits');
+check(/orderBenefits\(benefitList, feature, classic\)/.test(src), 'ProUpsellModal orders the list with orderBenefits');
 console.log(`PRO BENEFITS: all green (${n} checks)`);

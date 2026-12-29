@@ -353,8 +353,8 @@ export const IT: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Aggiungi piani superiori e scantinati, passa tra loro e vedi tutta la casa impilata in 3D.',
   'Export print-ready PDFs': 'Esporta PDF pronti per la stampa',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Trasforma la tua pianta in un documento PDF con titolo — ideale per costruttori, proprietari e permessi.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Trasforma la tua pianta in un documento PDF con titolo — ideale per costruttori e proprietari.',
   'Unlock the full catalog': 'Sblocca l’intero catalogo',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Ogni mobile e complemento, inclusi i modelli 3D premium.',
@@ -733,6 +733,7 @@ export const IT: Record<string, string> = {
   'Estimated unit scale:': 'Scala unità stimata:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'per unità di disegno (rilevata automaticamente). I muri saranno geometria modificabile.',
   'Use as tracing background': 'Usa come sfondo da ricalcare',
+  'Draw the walls myself': 'Disegna i muri a mano',
   'Trace {n} walls': 'Ricalca {n} muri',
   'Auto-trace walls': 'Ricalca muri automaticamente',
   'Import {n} walls': 'Importa {n} muri',
@@ -1274,8 +1275,16 @@ export const IT: Record<string, string> = {
   'Same as fascia': 'Come la fascia',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Sei offline. Connettiti a Internet e il pagamento di Google Play si aprirà da solo.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Impossibile raggiungere Google Play. Controlla la connessione e tocca di nuovo. Non ti è stato addebitato nulla.',
+  'Connecting to Google Play…': 'Connessione a Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play non può elaborare acquisti su questo dispositivo in questo momento. Apri il Play Store, controlla di aver effettuato l’accesso e che sia aggiornato, poi riprova.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'La tua app Play Store è troppo vecchia per questo acquisto. Aggiorna il Play Store e riprova.',
+  'Update the Play Store to buy Pro': 'Aggiorna il Play Store per acquistare Pro',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'La tua app Play Store è probabilmente troppo vecchia per questo acquisto. Non ti è stato addebitato nulla.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Apri il Play Store e tocca la tua immagine del profilo in alto a destra.',
+  'Tap Settings → About → Update Play Store.': 'Tocca Impostazioni → Informazioni → Aggiorna il Play Store.',
+  'Once it has updated, come back here and try again.': 'Ad aggiornamento completato, torna qui e riprova.',
+  'Open Play Store': 'Apri il Play Store',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Impossibile aprire il Play Store. Aprilo manualmente.',
   'Pro includes {plans} AI plans': 'Pro include {plans} progetti IA',
   '{plans} AI plans included': '{plans} progetti IA inclusi',
   'Plus every project, every floor and plan export.': 'In più tutti i progetti, tutti i piani e l’esportazione delle planimetrie.',
@@ -1454,4 +1463,12 @@ export const IT: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': 'Il Pro di questo browser appartiene a un altro account Google. Qui resta attivo.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'Non è stato possibile verificare se questo browser ha già Pro. Non è stato addebitato nulla di nuovo. Controlla la connessione e riprova.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'Il pagamento si è concluso con un errore. Se la carta è stata addebitata, Pro si attiverà qui entro un minuto. Se resta disattivato, riprova a quel punto.',
+  'Choose your floor plan': 'Scegli la planimetria',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'Un PDF, una foto nitida di una planimetria stampata o un file DXF o DWG.',
+  'Choose a file': 'Scegli un file',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Nessun file scelto. Va bene anche la foto di una planimetria stampata, oppure prova l\'esempio qui sotto.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Nessun file scelto. Va bene anche la foto di una planimetria stampata.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'Non siamo riusciti a leggere questo file. Prova con un PDF, una foto JPG o PNG, o un file DXF o DWG.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Questo PDF ha una password. Prova con uno screenshot della planimetria.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Questa foto è in formato HEIC. Fai uno screenshot della foto e scegli quello.',
 };

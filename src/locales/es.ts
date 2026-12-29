@@ -353,8 +353,8 @@ export const ES: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Añade plantas superiores y sótanos, cambia entre ellos y ve toda la casa apilada en 3D.',
   'Export print-ready PDFs': 'Exporta PDF listos para imprimir',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Convierte tu plano en un documento PDF con título — ideal para constructores, propietarios y permisos.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Convierte tu plano en un documento PDF con título — ideal para constructores y propietarios.',
   'Unlock the full catalog': 'Desbloquea todo el catálogo',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Todos los muebles y accesorios, incluidos los modelos 3D premium.',
@@ -388,8 +388,8 @@ export const ES: Record<string, string> = {
     'Con Pro, el plano con IA distribuye todas las plantas. Tus respuestas están guardadas.',
   'Export this plan as a PDF':
     'Exporta este plano en PDF',
-  'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.':
-    'Un PDF con título, listo para imprimir, para la obra, el alquiler o los permisos. Exportar en PNG sigue siendo gratis.',
+  'A titled, print-ready PDF for builders and landlords. PNG export stays free.':
+    'Un PDF con título, listo para imprimir, para la obra o el alquiler. Exportar en PNG sigue siendo gratis.',
   'Export this plan as DXF':
     'Exporta este plano en DXF',
   'Open your plan in CAD software. PNG export stays free.':
@@ -798,6 +798,7 @@ export const ES: Record<string, string> = {
   'Estimated unit scale:': 'Escala de unidad estimada:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'por unidad de dibujo (autodetectada). Los muros se crearán como geometría editable.',
   'Use as tracing background': 'Usar como fondo para calcar',
+  'Draw the walls myself': 'Dibujar los muros a mano',
   'Trace {n} walls': 'Calcar {n} muros',
   'Auto-trace walls': 'Calcar muros automáticamente',
   'Import {n} walls': 'Importar {n} muros',
@@ -1338,8 +1339,16 @@ export const ES: Record<string, string> = {
   'Same as fascia': 'Igual que el frente',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'No tienes conexión. Conéctate a internet y el pago de Google Play se abrirá solo.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'No se pudo conectar con Google Play. Comprueba tu conexión y vuelve a tocar. No se te ha cobrado nada.',
+  'Connecting to Google Play…': 'Conectando con Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play no puede procesar compras en este dispositivo ahora mismo. Abre Play Store, comprueba que has iniciado sesión y que está actualizada, y vuelve a intentarlo.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Tu aplicación Play Store es demasiado antigua para esta compra. Actualiza Play Store y vuelve a intentarlo.',
+  'Update the Play Store to buy Pro': 'Actualiza Play Store para comprar Pro',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Es probable que tu aplicación Play Store sea demasiado antigua para esta compra. No se te ha cobrado nada.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Abre Play Store y toca tu imagen de perfil, arriba a la derecha.',
+  'Tap Settings → About → Update Play Store.': 'Toca Ajustes → Información → Actualizar Play Store.',
+  'Once it has updated, come back here and try again.': 'Cuando se haya actualizado, vuelve aquí e inténtalo de nuevo.',
+  'Open Play Store': 'Abrir Play Store',
+  'Couldn’t open the Play Store. Please open it yourself.': 'No se pudo abrir Play Store. Ábrela manualmente.',
   'Pro includes {plans} AI plans': 'Pro incluye {plans} planos con IA',
   '{plans} AI plans included': '{plans} planos con IA incluidos',
   'Plus every project, every floor and plan export.': 'Además, todos tus proyectos, todas las plantas y la exportación de planos.',
@@ -1518,4 +1527,12 @@ export const ES: Record<string, string> = {
   'Pro in this browser belongs to another Google account. It stays active here.': 'El Pro de este navegador pertenece a otra cuenta de Google. Aquí sigue activo.',
   'Could not check whether this browser already has Pro. Nothing new was charged. Check your connection and try again.': 'No se pudo comprobar si este navegador ya tiene Pro. No se ha cobrado nada nuevo. Revisa tu conexión e inténtalo de nuevo.',
   'The checkout ended with an error. If your card was charged, Pro switches on here within a minute. If it stays off, try again then.': 'El pago terminó con un error. Si se hizo el cargo en tu tarjeta, Pro se activará aquí en menos de un minuto. Si sigue sin activarse, inténtalo de nuevo entonces.',
+  'Choose your floor plan': 'Elige tu plano',
+  'A PDF, a clear photo of a printed plan, or a DXF or DWG file.': 'Un PDF, una foto nítida de un plano impreso o un archivo DXF o DWG.',
+  'Choose a file': 'Elegir archivo',
+  'No file chosen yet. A photo of a printed plan works too, or try the sample below.': 'Aún no has elegido ningún archivo. También sirve una foto de un plano impreso, o prueba el ejemplo de abajo.',
+  'No file chosen yet. A photo of a printed plan works too.': 'Aún no has elegido ningún archivo. También sirve una foto de un plano impreso.',
+  'We couldn\'t read this file. Try a PDF, a JPG or PNG photo, or a DXF or DWG file.': 'No pudimos leer este archivo. Prueba con un PDF, una foto JPG o PNG, o un archivo DXF o DWG.',
+  'This PDF has a password. Try a screenshot of the plan instead.': 'Este PDF tiene contraseña. Prueba con una captura de pantalla del plano.',
+  'This photo is in HEIC format. Take a screenshot of it and choose that.': 'Esta foto está en formato HEIC. Haz una captura de pantalla de la foto y elígela.',
 };
