@@ -1,0 +1,112 @@
+import {build} from 'vite';
+import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {dirname} from 'node:path';
+const out='dist-furniture', entries=[], assets=[];
+for(const [i,folder] of ['','/Collection-02','/Collection-03'].entries()){
+ const base='furniture-study'+folder;
+ const cat=JSON.parse(readFileSync(base+'/catalog.json'));
+ for(const item of [...cat.entries,...cat.overrides]){
+  const {type,name,category,width,depth,height,color,shape,mountY,placement,style}=item;
+  const path='/study/'+(i+1)+'/';
+  const model={thumbnailUrl:path+item.thumbnail};
+  for(const [tier,prefix] of [['ui1',''],['render1','render']]){
+   const r=item.model[tier], src=base+'/'+r.file;
+   if(createHash('sha256').update(readFileSync(src)).digest('hex')!==r.sha256)throw Error(src);
+   assets.push([src,path+r.file]);
+   model[prefix?'renderUrl':'url']=path+r.file;
+   model[prefix?'renderBytes':'bytes']=r.bytes;
+   model[prefix?'renderSha256':'sha256']=r.sha256;
+  }
+  for(const file of [item.thumbnail,'previews/'+type+'.png'])assets.push([base+'/'+file,path+file]);
+  entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||''],override:cat.overrides.includes(item)});
+ }
+}
+if(new Set(entries.map(e=>e.type)).size!==72)throw Error('Missing or duplicate model');
+const fallback=!existsSync('node_modules/polygon-clipping/package.json');
+function edit(code,from,to){
+ if(!code.includes(from))throw Error('Unexpected app source near '+from);
+ return code.replace(from,to);
+}
+await build({
+ mode:'furniture-review',envDir:false,
+ build:{outDir:out,emptyOutDir:false},
+ plugins:[{
+  name:'isolated-furniture-review',enforce:'pre',
+  resolveId(id){if(fallback&&id==='polygon-clipping')return '\0review-geometry';},
+  load(id){if(id==='\0review-geometry')return "const unavailable=()=>{throw Error('Local review: polygon-clipping unavailable')};export default {difference:unavailable,intersection:unavailable,union:unavailable};";},
+  transform(code,id){
+   if(id.endsWith('/src/data/samples.ts')){
+    const marker='export const SAMPLES: SampleDef[] = [';
+    return "import {newPanel} from '../lib/wallPanels';\n"+edit(code,marker,marker+`
+      { id:'tile-review',name:'Tile and splashback studio',
+        blurb:'Local study / jade glaze, porcelain and fluted ceramic',
+        build:()=>{
+          const walls=[wall([0,0],[720,0]),wall([720,0],[720,320]),wall([720,320],[0,320]),wall([0,320],[0,0]),wall([378,0],[378,320])];
+          const whole={side:1,start:0,end:1};
+          walls[0].panels=[newPanel('jade',{...whole,end:378/720},275,true),newPanel('finger',{...whole,start:378/720},275)];
+          walls[1].panels=[newPanel('porcelain',whole,125)];
+          walls[4].panels=[newPanel('limestone',{...whole,side:-1},275)];
+          const rooms=[room('Kitchen',[[0,0],[378,0],[378,320],[0,320]],'oak','#c9a36b'),
+                       room('Bathroom',[[378,0],[720,0],[720,320],[378,320]],'tile_white','#eceae4')];
+          rooms[1].texture={src:materialUrl('travertine'),scaleCm:140,roughness:0.5};
+          const furniture=['kitchen_base_cabinet','kitchen_sink','kitchen_drawer_cabinet','kitchen_hob_induction','kitchen_drawer_cabinet','kitchen_base_cabinet'].flatMap((type,i)=>{
+            const x=39+i*60;
+            return [{...fur(type,x,36),width:60,depth:60,height:90,worktop:'marble_calacatta',color:'#b2a68f'},
+              {...fur(i===3?'kitchen_hood':'wall_cabinet',x,23.5),width:60,depth:35,elevation:i===3?170:150}];
+          });
+          furniture.push(fur('twin_trough',493,35),fur('suite_mirror',493,10),fur('brass_warmer',638,12),fur('bathtub',667,193,90));
+          const openings=[opening(walls[1].id,'window',0.61,125,110,107),opening(walls[2].id,'door',0.35,88,210,0),opening(walls[2].id,'door',0.72,88,210,0)];
+          return {walls,rooms,furniture,openings,background:null,projectName:'Tile and splashback studio'};
+        }
+      },
+      { id:'furniture-review',name:'Furniture review suite',
+        blurb:'Local study · bedroom, bath, lighting and glass',
+        build:()=>{
+          const walls=[wall([0,0],[900,0]),wall([900,0],[900,510]),wall([900,510],[0,510]),wall([0,510],[0,0]),wall([480,0],[480,510])];
+          const rooms=[room('Bedroom',[[0,0],[480,0],[480,510],[0,510]],'oak','#c9a36b'),
+                       room('Bathroom',[[480,0],[900,0],[900,510],[480,510]],'tile_white','#eceae4')];
+          rooms[1].texture={src:materialUrl('travertine'),scaleCm:140,roughness:0.5};
+          walls[0].panels=[newPanel('jade',{side:1,start:480/900,end:1},275)];
+          walls[1].panels=[newPanel('limestone',{side:1,start:0,end:1},275)];
+          walls[2].panels=[newPanel('ribbed',{side:1,start:0,end:420/900},137)];
+          const furniture=[
+            fur('cocoon_wing',240,122),fur('floating_bedbox',85,24.5),fur('floating_bedbox',395,24.5),
+            fur('opal_sconce',85,12.5),fur('opal_sconce',395,12.5),fur('boucle_end',240,276),
+            fur('orbit_pendant',240,180),fur('cane_armoire',106,473,180),fur('washi_beacon',435,451),
+            fur('twin_trough',595,34.5),fur('suite_mirror',595,10),fur('rain_walkin',807,51.5),
+            fur('brass_warmer',884,168,90),fur('smart_bidette',859.5,254,90),
+            fur('bathtub',769,457,180),fur('spa_linen',872.5,352,90)
+          ];
+          const openings=[opening(walls[4].id,'door',354/510,86,210,0),
+            opening(walls[2].id,'door',510/900,94,210,0),opening(walls[3].id,'window',280/510,174,144,90),
+            opening(walls[2].id,'window',140/900,155,90,138)];
+          return {walls,rooms,furniture,openings,background:null,projectName:'Furniture review suite'};
+        }
+      },
+    `);
+   }
+   if(id.endsWith('/src/data/furnitureCatalog.ts')){
+    const marker='const publishable =';
+    return edit(code,marker,`
+    for (const {override,...e} of ${JSON.stringify(entries)}) {
+      const current=FURNITURE_CATALOG.find(x=>x.type===e.type);
+      if(override!==Boolean(current)) throw Error('Review type mismatch: '+e.type);
+      if(current) Object.assign(current,{model:e.model,searchTerms:[...(current.searchTerms||[]),...e.searchTerms,e.name]});
+      else FURNITURE_CATALOG.push(e);
+    }
+    `+marker);
+   }
+   if(id.endsWith('/src/lib/remoteCatalog.ts'))return edit(code,'import.meta.env.VITE_MODEL_CATALOG_URL || DEFAULT_MANIFEST_URL',"new URL('/study/empty.json',location.origin).href");
+   if(id.endsWith('/Viewer3D/GltfFurniture.tsx')){
+    code=edit(code,'const correction = MODEL_CORRECTIONS[type];',"const correction = base?.url.startsWith('/study/') ? undefined : MODEL_CORRECTIONS[type];");
+    return edit(code,'if (!definition || !preferRender || !definition.renderUrl)',"if (!definition || (!preferRender && !(definition.url.startsWith('/study/') && new URLSearchParams(location.search).get('tier')==='render1')) || !definition.renderUrl)");
+   }
+   if(id.endsWith('/components/CatalogSidebar.tsx'))return edit(code,"const [query, setQuery] = useState('');","const [query, setQuery] = useState(new URLSearchParams(location.search).get('find') ?? 'study');");
+  }
+ }]
+});
+for(const [src,url] of assets){mkdirSync(dirname(out+url),{recursive:true});copyFileSync(src,out+url);}
+writeFileSync(out+'/study/empty.json',JSON.stringify({version:1,entries:[]}));
+writeFileSync(out+'/study/index.json',JSON.stringify(entries));
+console.log('Local models',entries.length,'Geometry fallback',fallback);
