@@ -265,6 +265,34 @@ function FrameRoom({ center, radius, roomId }: { center: number[]; radius: numbe
   return null;
 }
 
+/** The chat's and the assistant's window: aims at the storey that is shown, not at
+ *  the middle of the whole stack, and starts again when another home is drawn.
+ *  Another storey of the same home only moves the view up or down. */
+function FrameHome({ center, radius, pull, y }: { center: number[]; radius: number; pull: number; y: number }) {
+  const { camera, invalidate } = useThree();
+  const controls = useThree(s => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const seen = useRef<{ x: number; z: number; radius: number; y: number; controls: unknown } | null>(null);
+  const [x, , z] = center;
+  useEffect(() => {
+    if (!controls?.target) return;
+    const was = seen.current;
+    if (was && was.x === x && was.z === z && was.radius === radius) {
+      // Back from a walk: new controls, and the camera is where it was before.
+      if (was.controls !== controls) controls.target.y = was.y;
+      controls.target.y += y - was.y;
+      camera.position.y += y - was.y;
+    } else {
+      const d = radius * pull;
+      controls.target.set(x, y, z);
+      camera.position.set(x + 0.95 * d, y + d, z + 0.95 * d);
+    }
+    seen.current = { x, z, radius, y, controls };
+    controls.update();
+    invalidate();
+  }, [x, y, z, radius, pull, camera, controls, invalidate]);
+  return null;
+}
+
 /** On a portrait phone the bottom fifth of the canvas sits under the tab bar
  *  and the render/view chips, so a model framed on the canvas centre looks low
  *  and half covered. Shift the projection up a little instead of moving the
@@ -1340,6 +1368,9 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
     // The assistant's window is small: start closer, so the house fills it.
     return (aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1) * (embedded ? 0.7 : 1);
   }, [scope, embedded, shape]);
+  const shownElevation = useDesign((s) => s.floors.find((f) => f.id === s.activeFloorId)?.elevation ?? 0);
+  const wholeHouse = useDesign((s) => !s.dollhouse);
+  const aimHeight = wholeHouse ? center[1] : shownElevation / 100 + 1.2;
   const noPost = postFailed || !caps.post;
   useEffect(() => {
     if (walkMode) setPaintTap(null);
@@ -1770,6 +1801,7 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
       <RenderedBeacon />
       {!walkMode && <ZoomBridge />}
       <PortraitLift enabled={!scope && !walkMode} />
+      {embedded && !scope && !walkMode && <FrameHome center={center} radius={radius} pull={portraitPull} y={aimHeight} />}
       {scope && <FrameRoom key={scope.geom.rooms[0].id} center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
         {!scope && !walkMode && !buildArmed && !exploded && <FocusAnchor />}
