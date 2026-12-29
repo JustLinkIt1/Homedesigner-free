@@ -186,6 +186,8 @@ export interface Period {
 export interface DesignChatNumbers {
   opened: number; sent: number; designed: number; toApp: number; wall: number; checkout: number; paid: number;
   messages: number; failed: number; costUsd: number;
+  /** Missing from a worker of before 30 Dec 2026. */
+  dailyLimitUsd?: number;
 }
 
 export interface Dashboard {

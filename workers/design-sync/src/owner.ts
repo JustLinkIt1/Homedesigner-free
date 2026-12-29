@@ -17,6 +17,7 @@
 //
 // Self-contained apart from the shared constant-time compare, so tests run it
 // against the real hd_events migration without standing up a Worker.
+import { DAILY_BUDGET_USD } from './design-chat-limits';
 import { timingSafeEqual } from './stripe';
 import { VISITORS_SINCE_DAY, visitorSections } from './visitor-report';
 
@@ -518,6 +519,7 @@ export async function ownerDesignChat(db: D1Database, now: number, asked: OwnerR
   return {
     opened: count('opened'), sent: count('sent'), designed: count('designed'), toApp: count('toApp'), wall: count('wall'), checkout: count('checkout'), paid: count('paid'),
     messages: Number(messages?.n ?? 0), failed: Number(messages?.failed ?? 0), costUsd: Math.round(Number(messages?.cost ?? 0) * 100) / 100,
+    dailyLimitUsd: DAILY_BUDGET_USD,
   };
 }
 
