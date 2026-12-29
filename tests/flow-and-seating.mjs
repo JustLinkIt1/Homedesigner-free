@@ -16,8 +16,10 @@ const { outputFiles } = await build({
   bundle: true, format: 'esm', platform: 'node', write: false, define: { 'import.meta.env': '{"BASE_URL":"/"}' },
 });
 const file = join(dir, 'flow.mjs'); writeFileSync(file, outputFiles[0].text);
-const { cutOff, tidyPlacement, chairsAround, seatsAt, seatsFor, isDiningTable, checkPlan, applyPlanOps, describePlan, CATALOG_BY_TYPE, SAMPLES } = await import(pathToFileURL(file).href);
+const { waysBudget, cutOff, tidyPlacement, chairsAround, seatsAt, seatsFor, isDiningTable, checkPlan, applyPlanOps, describePlan, CATALOG_BY_TYPE, SAMPLES } = await import(pathToFileURL(file).href);
 
+// The checks below are about what it finds, not how fast: no time limit on a slow machine.
+const phoneBudget = waysBudget.ms; waysBudget.ms = Infinity;
 let passed = 0;
 const check = (name, run) => { run(); passed++; console.log(`ok - ${name}`); };
 const item = (type, x, y, rotation = 0, id = type) => {
@@ -180,5 +182,22 @@ check('a dining room and an office are furnished with their chairs', () => {
     const { plan: next } = applyPlanOps(plan, [{ op: 'furnish_room', room: 'Room', style }], { allowPro: false });
     assert.ok(next.furniture.filter((f) => f.type === chair).length >= least, `${style}: ${next.furniture.map((f) => f.type)}`);
   }
+});
+check('a full home never holds the page up: the search for a way through stops in time', () => {
+  waysBudget.ms = phoneBudget;
+  assert.ok(phoneBudget <= 150);
+  let tried = 0, worst = 0;
+  for (const s of SAMPLES) {
+    const d = s.build();
+    for (const r of (d.rooms ?? []).slice(0, 4)) {
+      const cx = r.points.reduce((n, p) => n + p.x, 0) / r.points.length, cy = r.points.reduce((n, p) => n + p.y, 0) / r.points.length;
+      const extra = Array.from({ length: 20 }, (_, i) => item(i % 2 ? 'wardrobe' : 'bookshelf', cx + (i % 5) * 30 - 60, cy + Math.floor(i / 5) * 30 - 45, (i % 4) * 90, `x${i}`));
+      const plan = { walls: d.walls, rooms: d.rooms, openings: d.openings ?? [], furniture: d.furniture ?? [] };
+      const t = performance.now(); tidyPlacement(plan, { ...plan, furniture: [...plan.furniture, ...extra] }); worst = Math.max(worst, performance.now() - t);
+      tried++;
+    }
+  }
+  console.log(`   ${tried} rooms, longest ${Math.round(worst)} ms`);
+  assert.ok(tried > 0 && worst < 4000, `longest ${worst} ms`);
 });
 console.log(`flow and seating: ${passed} checks passed`);
