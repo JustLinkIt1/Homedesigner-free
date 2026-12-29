@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Copy, ListChecks, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Armchair, Copy, ListChecks, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { tapLight } from '../lib/haptics';
 
@@ -18,7 +18,7 @@ import { tapLight } from '../lib/haptics';
  * edge, which is most of the time on a phone.
  */
 export interface SelectionAction {
-  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit';
+  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit' | 'chairs';
   run: () => void;
   /** Optional press-and-drag behaviour, in addition to tapping.
    *
@@ -38,6 +38,8 @@ export interface SelectionAction {
  *  ~55px with five. Changing either without checking the chord will reintroduce it —
  *  tests/smoke.mjs asserts the buttons do not overlap. */
 const RADIUS = 72;
+/** A dining table has a sixth button (Chairs): a wider arc keeps the same gap. */
+const RADIUS_SIX = 88;
 const SPREAD = 180; // total degrees covered by the fan
 const BUTTON = 44; // must match .sel-ring button in index.css
 /** Keep the whole fan clear of the screen edges and the bottom tab bar. */
@@ -77,13 +79,15 @@ export default function SelectionRing({
     more: t('Select more'),
     delete: t('Delete'),
     edit: t('Edit'),
+    chairs: t('Chairs'),
   };
-  const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal };
+  const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal, chairs: Armchair };
+  const radius = actions.length > 5 ? RADIUS_SIX : RADIUS;
 
   // Fan upward by default; flip below when the object sits near the top. The
   // bottom reserve keeps it off the tab bar rather than merely on screen.
   const roomAbove = place === 'auto'
-    ? !bounds || y - RADIUS - BUTTON > EDGE
+    ? !bounds || y - radius - BUTTON > EDGE
     : place === 'above';
   const centreDeg = roomAbove ? -90 : 90;
   const step = actions.length > 1 ? SPREAD / (actions.length - 1) : 0;
@@ -95,7 +99,7 @@ export default function SelectionRing({
   // pairing above exists to avoid.
   const offsets = actions.map((_, i) => {
     const deg = ((start + step * i) * Math.PI) / 180;
-    return { dx: Math.cos(deg) * RADIUS, dy: Math.sin(deg) * RADIUS };
+    return { dx: Math.cos(deg) * radius, dy: Math.sin(deg) * radius };
   });
   const half = BUTTON / 2;
   const minX = Math.min(...offsets.map((o) => o.dx));
