@@ -145,14 +145,14 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
   if (peek && last?.who === 'ai') {
     return (
       <div className="ai-chat-peek" role="status" aria-live="polite" style={{
-        position: 'fixed', left: '50%', bottom: 'calc(16px + env(safe-area-inset-bottom, 0px))', transform: 'translateX(-50%)',
+        position: 'fixed', left: '50%', transform: 'translateX(-50%)',
         zIndex: 60, width: 'min(560px, calc(100vw - 24px))', padding: '10px 12px', borderRadius: 14,
-        background: 'var(--panel, #1c2230)', color: 'var(--text, #fff)', boxShadow: '0 8px 28px rgba(0,0,0,.35)',
+        background: 'var(--surface)', color: 'var(--text)', border: '1px solid var(--border)', boxShadow: '0 8px 28px rgba(0,0,0,.35)',
         display: 'flex', flexDirection: 'column', gap: 8,
       }}>
         <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start' }}>
           <MessageSquareText className="icon" style={{ flex: 'none', marginTop: 2 }} />
-          <span style={{ fontSize: 14, lineHeight: 1.35 }}>{last.text}</span>
+          <span style={{ fontSize: 14, lineHeight: 1.35, maxHeight: '30vh', overflowY: 'auto' }}>{last.text}</span>
         </div>
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
           {last.changed && (
