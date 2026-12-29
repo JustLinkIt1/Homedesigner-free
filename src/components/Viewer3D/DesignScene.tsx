@@ -98,7 +98,7 @@ const isPaper = (texture?: { src: string }) => !!texture?.src.includes('/paper_'
 /** Per-wall fade data shared with the single dollhouse useFrame loop. */
 export interface WallFade {
   mat: THREE.MeshStandardMaterial;
-  /** Wallpaper: its print would lie over the whole room when see-through. */
+  /** Wallpaper goes away completely: even a faint print lies over the whole room. */
   print?: boolean;
   nx: number;
   nz: number;
@@ -2404,7 +2404,7 @@ export default function DesignScene({
         return;
       }
       const camDot = w.nx * (camera.position.x - w.mx) + w.nz * (camera.position.z - w.mz);
-      const target = camDot > 0.25 ? (w.print ? 0.04 : 0.18) : 1;
+      const target = camDot > 0.25 ? (w.print ? 0 : 0.18) : 1;
       if (dollhouseInstant || Math.abs(m.opacity - target) < 0.01) {
         m.opacity = target;
       } else {
