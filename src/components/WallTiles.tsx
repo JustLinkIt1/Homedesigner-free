@@ -5,7 +5,7 @@ import { useI18n } from '../lib/i18n';
 import { worktopId } from '../lib/kitchenUnits';
 import { roomFaces } from '../lib/roomPlanner';
 import { tileSwatch } from '../lib/tilePattern';
-import { finishes, hasWorktopOn, newPanel, panelOn, panelRects, patternTypes, withPanel, type FinishKey } from '../lib/wallPanels';
+import { finishes, jointOf, hasWorktopOn, newPanel, panelOn, panelRects, patternTypes, withPanel, type FinishKey } from '../lib/wallPanels';
 import { useDesign } from '../store/designStore';
 import type { FurnitureItem, Wall, WallFaceRange, WallPanel } from '../types';
 import { NumberInput } from './NumberInput';
@@ -37,10 +37,10 @@ function Finishes({ value, match, onPick }: { value?: FinishKey; match?: string;
   );
 }
 
-/** The same panel in another finish: its place stays, its tile size and colour are the new finish's own. */
+/** The same panel in another finish: its place stays, its tile size, colour and joints are the new finish's own. */
 const refinished = (panel: WallPanel, finish: FinishKey): WallPanel => {
   const [, , width, tileHeight, color] = finishes[finish];
-  return { ...panel, finish, width, tileHeight, color, vertical: false };
+  return { ...panel, finish, width, tileHeight, color, ...jointOf(finish), vertical: false };
 };
 
 function Row({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (v: number) => void }) {
