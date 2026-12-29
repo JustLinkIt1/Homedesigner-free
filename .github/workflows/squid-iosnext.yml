@@ -1,0 +1,87 @@
+name: Squid iPhone look
+on: { push: { branches: ['ci/hd-iosnext-*'] } }
+permissions: { contents: read }
+jobs:
+  shots:
+    strategy: { fail-fast: false, matrix: { device: ['iPhone 17 Pro Max', 'iPad Pro 13-inch (M5)'] } }
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Sideways only, for this look: a simulator can't be turned from the command line.
+      - run: |
+          for K in UISupportedInterfaceOrientations UISupportedInterfaceOrientations~ipad; do /usr/libexec/PlistBuddy -c "Delete :$K" -c "Add :$K array" -c "Add :$K:0 string UIInterfaceOrientationLandscapeRight" ios/App/App/Info.plist; done
+
+      - name: Build the web app (development mode) with the shot script
+        run: |
+          NODE_ENV=development npx vite build
+          cp .github/ios-shots/shots.js dist/hd-shots.js
+          # Load before the app's module script so localStorage is seeded first.
+          perl -0pi -e 's#<head>#<head><script src="/hd-shots.js"></script>#' dist/index.html
+          grep -c hd-shots.js dist/index.html
+
+      - name: Sync Capacitor into the iOS project
+        run: npx cap sync ios
+
+      - name: Pick Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          echo "Using $XC"; sudo xcode-select -s "$XC"
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")
+          echo "runtime $RT"
+          xcrun simctl list runtimes; KIND="${{ matrix.device }}"; UDID=""
+          for T in "$KIND" "iPhone 16 Pro Max" "iPad Pro 13-inch (M4)"; do
+            case "$KIND" in iPad*) case "$T" in iPad*) ;; *) continue;; esac;; *) case "$T" in iPhone*) ;; *) continue;; esac;; esac
+            UDID=$(xcrun simctl create shots "$T" "$RT" 2>/dev/null) && echo "device $T" && break
+          done
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build the app for the simulator
+        working-directory: ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -project App.xcodeproj -scheme App -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build/dd \
+            CODE_SIGNING_ALLOWED=NO build | tail -50
+
+      - name: Run the app and capture
+        timeout-minutes: 15
+        run: |
+          OUT="$PWD/shots"; mkdir -p "$OUT/progress"
+          python3 .github/ios-shots/server.py "$OUT" > server.log 2>&1 &
+          sleep 2
+          APP=$(ls -d ios/App/build/dd/Build/Products/Debug-iphonesimulator/App.app)
+          echo "install $(date +%T)"; xcrun simctl install booted "$APP"
+          echo "launch $(date +%T)"; xcrun simctl launch booted com.homedesignerapp.app
+          echo "launched $(date +%T)"
+          SEEN=0
+          for i in $(seq 1 170); do
+            [ -f "$OUT/.done" ] && break
+            N=$(wc -l < server.log); if [ "$N" -gt "$SEEN" ]; then tail -n +$((SEEN+1)) server.log; SEEN=$N; fi
+            # a picture every 2 minutes shows where it stalls
+            if [ $((i % 24)) -eq 0 ]; then xcrun simctl io booted screenshot --type=png "$OUT/progress/t$((i/12))min.png" >/dev/null 2>&1 || true; fi
+            sleep 5
+          done
+          tail -n +$((SEEN+1)) server.log
+          xcrun simctl io booted screenshot --type=png "$OUT/zz-last.png" || true
+          ls -la "$OUT"
+          [ -f "$OUT/.done" ] || echo "::warning::shot script did not finish"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.device }}
+          path: |
+            shots/
+            server.log
