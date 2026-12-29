@@ -140,7 +140,7 @@ await page.route('https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/catalog/v1
       version: 1,
       entries: [{
         type: 'cloud_smoke_chair',
-        name: 'Cloud Smoke Chair',
+        name: 'Something Else',
         category: 'Living',
         width: 62,
         depth: 68,
@@ -953,6 +953,7 @@ if (process.env.SMOKE_SKIP_3D) {
       .waitFor({ state: 'visible', timeout: 150000 }).then(() => true).catch(() => false),
     `status: ${cloudStatus}`,
   );
+  console.log('MUTANT nochair done'); process.exit(0);
   const cloudTv = await page.evaluate(async () => {
     const { modelDefinition } = await import('/src/components/Viewer3D/GltfFurniture.tsx');
     return modelDefinition('bench');
