@@ -65,6 +65,7 @@ Needs: python -m pip install --user requests google-auth
                     warns when the snapshot is much older than that.
 """
 import argparse
+import tarfile
 import csv
 import datetime as dt
 import hashlib
@@ -307,6 +308,104 @@ def play_totals(since, package=None):
             'purchasesByCountry': dict(sorted(sales_countries.items(), key=lambda kv: -kv[1])),
         },
         'notes': notes,
+    }
+
+
+# ---- App Store ----------------------------------------------------------------
+# Apple's own daily reports, fetched by the "ASC stats" GitHub workflow (the App Store Connect key lives
+# only there). The workflow encrypts them; the key to open them stays in ASC_DIR on this PC.
+ASC_DIR = os.environ.get('ASC_STATS_DIR') or r'C:\Projects\DeepBlue\claude-work\asc-stats'
+ASC_REPO = 'JustLinkIt1/Homedesigner-free'
+ASC_WORKFLOW = 'asc-stats.yml'
+OPENSSL = os.environ.get('OPENSSL') or r'C:\Program Files\Git\usr\bin\openssl.exe'
+
+
+def gh(*args):
+    out = subprocess.run(['gh', *args], capture_output=True, text=True, timeout=60)
+    if out.returncode:
+        raise RuntimeError('GitHub answered: %s' % (out.stderr or '').strip()[:120])
+    return out.stdout
+
+
+def asc_newest_run():
+    runs = json.loads(gh('run', 'list', '-R', ASC_REPO, '--workflow', ASC_WORKFLOW, '--limit', '10', '--json', 'databaseId,conclusion') or '[]')
+    return next((r['databaseId'] for r in runs if r['conclusion'] == 'success'), None)
+
+
+def asc_fresh_run(wait_s=360):
+    """Asks for a new report and waits for it; the newest finished one if that fails."""
+    before = asc_newest_run()
+    try:
+        gh('workflow', 'run', ASC_WORKFLOW, '-R', ASC_REPO, '--ref', 'claude/asc-stats')
+    except (RuntimeError, OSError, subprocess.SubprocessError):
+        return before
+    end = time.time() + wait_s
+    while time.time() < end:
+        time.sleep(15)
+        newest = asc_newest_run()
+        if newest and newest != before:
+            return newest
+    return before
+
+
+def apple_reduce(files, first):
+    """{report: {file date: rows}} to one row per day. Apple sends a day again in later files: the newest one counts."""
+    days = defaultdict(lambda: {'downloads': 0, 'purchases': 0, 'refunds': 0})
+    proceeds = defaultdict(float)
+    for report, by_file in files.items():
+        newest = {}
+        for name in sorted(by_file):
+            for row in by_file[name]:
+                newest[row.get('Date', '')] = name
+        for name, rows in by_file.items():
+            for row in rows:
+                d = row.get('Date', '')
+                if d < first or newest.get(d) != name:
+                    continue
+                if report == 'App_Downloads_Standard' and row.get('Download Type') == 'First-time download':
+                    days[d]['downloads'] += int(num(row.get('Counts')))
+                elif report == 'App_Store_Purchases_Standard':
+                    n = int(num(row.get('Purchases')))
+                    days[d]['purchases' if n >= 0 else 'refunds'] += abs(n)
+                    proceeds[d] += num(row.get('Proceeds in USD'))
+    return ({d: v for d, v in days.items()}, {d: round(v, 2) for d, v in proceeds.items() if round(v, 2)})
+
+
+def apple_totals(since):
+    first = dt.datetime.fromtimestamp(since, dt.timezone.utc).date().isoformat()
+    run = asc_fresh_run()
+    if not run:
+        raise RuntimeError('no finished App Store report')
+    with tempfile.TemporaryDirectory() as tmp:
+        got = subprocess.run(['gh', 'run', 'download', str(run), '-R', ASC_REPO, '-n', 'asc-stats', '-D', tmp], capture_output=True, text=True, timeout=120)
+        if got.returncode:
+            raise RuntimeError('the App Store report could not be downloaded')
+        opened = subprocess.run([OPENSSL, 'cms', '-decrypt', '-binary', '-inkey', os.path.join(ASC_DIR, 'key.pem'), '-inform', 'DER',
+                                 '-in', os.path.join(tmp, 'stats.enc')], capture_output=True, timeout=60)
+        if opened.returncode:
+            raise RuntimeError('the App Store report could not be opened')
+    files = defaultdict(dict)
+    with tarfile.open(fileobj=io.BytesIO(opened.stdout), mode='r:gz') as tar:
+        for member in tar:
+            parts = member.name.replace('\\', '/').split('/')
+            if member.isfile() and member.name.endswith('.tsv') and parts[-2] in ('App_Downloads_Standard', 'App_Store_Purchases_Standard'):
+                text = tar.extractfile(member).read().decode('utf-8', 'replace')
+                files[parts[-2]].setdefault(parts[-1][:10], []).extend(csv.DictReader(io.StringIO(text), delimiter='\t'))
+    days, proceeds = apple_reduce(files, first)
+    # Apple keeps a daily report for about a month; days already read are kept here (totals only).
+    store = os.path.join(ASC_DIR, 'days.json')
+    try:
+        with open(store, encoding='utf-8') as f:
+            old = json.load(f)
+    except (OSError, ValueError):
+        old = {'days': {}, 'proceeds': {}}
+    days, proceeds = {**old['days'], **days}, {**old['proceeds'], **proceeds}
+    with open(store, 'w', encoding='utf-8') as f:
+        json.dump({'days': days, 'proceeds': proceeds}, f, sort_keys=True)
+    return {
+        'days': [dict(date=d, **v) for d, v in sorted(days.items()) if d >= first],
+        'proceeds': [{'date': d, 'currency': 'USD', 'amount': v} for d, v in sorted(proceeds.items()) if d >= first],
+        'notes': ["Apple's report starts on 14 December 2026."],
     }
 
 
@@ -761,7 +860,7 @@ def forbidden_keys(value, path=''):
             yield from forbidden_keys(v, '%s[%d]' % (path, i))
 
 
-SOURCES = (('stripe', stripe_totals), ('play', play_totals), ('ads', ads_totals), ('search', search_totals),
+SOURCES = (('stripe', stripe_totals), ('play', play_totals), ('apple', apple_totals), ('ads', ads_totals), ('search', search_totals),
            ('vitals', vitals_totals), ('battlecrew', battlecrew_totals))
 
 
