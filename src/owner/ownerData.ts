@@ -99,6 +99,13 @@ export interface BcTestDay {
   day1Final: boolean;
   minutesAvg?: number | null; finished1?: number; finished2?: number; adsAvg?: number | null; br?: number; us?: number;
 }
+/** One phase of the publisher's test: everybody whose first day lies in it (UTC days). `until` is missing while it runs. */
+export interface BcPhase {
+  name: string; from: string; until?: string; players: number; br: number; us: number;
+  /** Only first days whose next day is over. */
+  day1: { cohort: number; returned: number };
+  finished1: number; finished2: number; minutesAvg?: number | null; adsAvg?: number | null;
+}
 /** The row "other" is everybody the game's report does not name: it has players only. */
 export interface BcCountry { country: string; players: number; day1Cohort?: number; day1Returned?: number; minutesAvg?: number | null }
 export interface BcTest {
@@ -109,6 +116,8 @@ export interface BcTest {
   sawAdFirstDay?: number; sawAd?: number; adsShown?: number; adsRewarded?: number; wonABattle?: number;
   levels: Array<{ level: number; started: number; finished: number }>;
   days: BcTestDay[];
+  /** Oldest first. Missing in uploads from before 30 Dec 2026 and when the notes file names no phases. */
+  phases?: BcPhase[];
   countries: BcCountry[];
   active: Array<{ date: string; active: number; minutesAvg?: number | null; adsAvg?: number | null }>;
 }
@@ -177,6 +186,8 @@ export interface Period {
 export interface DesignChatNumbers {
   opened: number; sent: number; designed: number; toApp: number; wall: number; checkout: number; paid: number;
   messages: number; failed: number; costUsd: number;
+  /** Missing from a worker of before 30 Dec 2026. */
+  dailyLimitUsd?: number;
 }
 
 export interface Dashboard {

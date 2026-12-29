@@ -10,7 +10,7 @@ import {
 } from './ownerData';
 import type {
   DesignChatNumbers,
-  AttentionLevel, BcGame, Cell, Dashboard, PlayData, PlayDay, PublisherTest, Range, SearchDay, SearchTotals, Snapshot, Source, VisitorRow, VitalsApp, VitalsLimits,
+  AttentionLevel, BcGame, BcPhase, Cell, Dashboard, PlayData, PlayDay, PublisherTest, Range, SearchDay, SearchTotals, Snapshot, Source, VisitorRow, VitalsApp, VitalsLimits,
 } from './ownerData';
 import { Chip, DataTable, Meter, SeriesChart, ShareBars, SourceNote, Tile, bucketWords, n, shortDate, when } from './OwnerCharts';
 import { BarList, Fresh, Kpi, PictureCard, UpDownBars } from './OwnerVisuals';
@@ -116,8 +116,8 @@ function DesignChatCard({ chat }: { chat: DesignChatNumbers }) {
   const share = (value: number) => (chat.opened > 0 ? `${Math.round((value / chat.opened) * 100)}%` : undefined);
   return (
     <PictureCard title="Design chat: from the first message to a sale" fresh={<Fresh live />}
-      note={`${n(chat.messages)} messages, ${n(chat.failed)} of them without an answer. The AI cost $${chat.costUsd.toFixed(2)} in this period; it stops at $3 a day.`}>
-      <BarList rows={steps.map(([key, label], i) => ({ key, label, value: chat[key], note: i > 0 ? share(chat[key]) : undefined }))} empty="Nobody has opened the design chat in this period." />
+      note={`${n(chat.messages)} messages, ${n(chat.failed)} of them without an answer. The AI cost $${chat.costUsd.toFixed(2)} in this period${chat.dailyLimitUsd ? `; it stops at $${chat.dailyLimitUsd} a day for all visitors together` : ''}.`}>
+      <BarList rows={steps.map(([key, label], i) => ({ key, label, value: chat[key] ?? 0, note: i > 0 ? share(chat[key] ?? 0) : undefined }))} empty="Nobody has opened the design chat in this period." />
     </PictureCard>
   );
 }
@@ -458,6 +458,56 @@ function PublisherCard({ test, game }: { test: PublisherTest | undefined; game: 
   );
 }
 
+const phaseSpan = (phase: BcPhase) => (phase.until ? `${shortDate(phase.from)} to ${shortDate(phase.until)}` : `since ${shortDate(phase.from)}`);
+
+/** The newest phase of the publisher's test by itself, then all phases side by side. */
+function PhaseCards({ phases, target, fresh }: { phases: readonly BcPhase[]; target: number | undefined; fresh: ReactNode }) {
+  const newest = phases[phases.length - 1];
+  const before = phases[phases.length - 2];
+  if (!newest) return null;
+  const share = (part: number, whole: number) => (whole > 0 ? wholePct(part / whole) : '–');
+  const then = (text: string) => (before ? ` · ${before.name}: ${text}` : '');
+  const { cohort, returned } = newest.day1;
+  const enough = cohort >= SMALL_GROUP;
+  const level: AttentionLevel = !enough || target == null ? 'info' : returned / cohort < target ? 'warn' : 'good';
+  const rows = [...phases].reverse();
+  return (
+    <>
+      <h2 className="od-part">{newest.name}, {phaseSpan(newest)}</h2>
+      <div className="od-tiles">
+        <Kpi label={`New players in ${newest.name}`} value={n(newest.players)} sub={`Brazil ${n(newest.br)} · US ${n(newest.us)}${then(n(before?.players ?? 0))}`} fresh={fresh} />
+        <Tile label="Came back the next day" value={cohort > 0 ? pct(returned, cohort, 1) : '–'}
+          chip={enough && target != null ? <Chip level={level}>{level === 'good' ? `Target ${wholePct(target)} reached` : `Under the target of ${wholePct(target)}`}</Chip> : undefined}
+          sub={`${cohort > 0 ? `${n(returned)} of ${n(cohort)} whose next day is over` : 'No next day is over yet'}${then(pct(before?.day1.returned ?? 0, before?.day1.cohort ?? 0, 1))}`} />
+        <Tile label="Finished a battle" value={share(newest.finished1, newest.players)} sub={`${n(newest.finished1)} of ${n(newest.players)}${then(share(before?.finished1 ?? 0, before?.players ?? 0))}`} />
+        <Tile label="Minutes on the first day, average" value={one(newest.minutesAvg)} sub={`${newest.until ? 'All of its players' : "Today's players are still playing"}${then(one(before?.minutesAvg))}`} />
+      </div>
+      <PictureCard title="Phase by phase" fresh={fresh} table={(
+        <DataTable
+          words rows={rows} rowKey={(row) => row.from}
+          columns={[
+            { label: 'Phase', cell: (row) => `${row.name}, ${phaseSpan(row)}` },
+            { label: 'New players', cell: (row) => n(row.players) },
+            { label: 'Brazil', cell: (row) => n(row.br) },
+            { label: 'US', cell: (row) => n(row.us) },
+            { label: 'Came back the next day', cell: (row) => cameBack(row.day1.returned, row.day1.cohort) },
+            { label: 'Finished a battle', cell: (row) => share(row.finished1, row.players) },
+            { label: 'Finished two or more', cell: (row) => share(row.finished2, row.players) },
+            { label: 'Minutes, first day (average)', cell: (row) => one(row.minutesAvg) },
+            { label: 'Ads, first day (average)', cell: (row) => one(row.adsAvg) },
+          ]}
+        />
+      )}
+        note="Every player counts for the phase their first day (UTC) lies in, also those who found the game without an ad. The game's report has the middle player's minutes only for the whole test, so the phases show the average.">
+        <ShareBars ownWidth wholeLabel="New players" partLabel="Finished a battle" rows={rows.map((p) => ({ label: p.name, whole: p.players, part: p.finished1 }))} />
+        <ShareBars ownWidth wholeLabel="New players" partLabel="Finished two or more" rows={rows.map((p) => ({ label: p.name, whole: p.players, part: p.finished2 }))} />
+        {rows.some((p) => p.day1.cohort > 0) && <ShareBars ownWidth wholeLabel="New players, next day over" partLabel="Came back" rows={rows.filter((p) => p.day1.cohort > 0).map((p) => ({ label: p.name, whole: p.day1.cohort, part: p.day1.returned }))} />}
+      </PictureCard>
+      <h2 className="od-part">The whole test, all phases</h2>
+    </>
+  );
+}
+
 export function BattleCrewPanel({ snapshot, range }: { snapshot: Snapshot | null; range: Range }) {
   const bc = sourceData(snapshot?.battlecrew);
   const game = sourceData(bc?.game);
@@ -491,6 +541,7 @@ export function BattleCrewPanel({ snapshot, range }: { snapshot: Snapshot | null
   return (
     <>
       <PublisherCard test={test} game={game} />
+      <PhaseCards phases={t.phases ?? []} target={targets?.day1} fresh={stamp} />
       <div className="od-tiles">
         <Tile label="Came back the next day" value={day1 == null ? '–' : pct(t.day1.returned, t.day1.cohort, 1)}
           chip={targets?.day1 != null && day1 != null ? <Chip level={day1Level}>{targetWord(day1Level, wholePct(targets.day1))}</Chip> : undefined}

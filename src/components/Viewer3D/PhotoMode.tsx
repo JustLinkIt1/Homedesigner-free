@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Canvas, useThree, useFrame } from '@react-three/fiber';
-import { OrbitControls, ContactShadows } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
+import FreshContactShadows from './FreshContactShadows';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
 import RedrawOnTexture from './RedrawOnTexture';
@@ -271,7 +272,7 @@ function RasterContent({
       {/* Cool sky fill outside; in a room, the light of its windows. */}
       <WindowLight center={center} sunDir={sun.dir} outside={rig.skyFill} indoors={rig.windowKey} />
       <StudioEnvironment key={Math.round(sun.light * 4)} day={sun.light} envResolution={mobile ? 64 : 256} gain={rig.envGain} />
-      {!mobile && <ContactShadows position={[center[0], 0.015, center[2]]} scale={Math.max(20, radius * 2)}
+      {!mobile && <FreshContactShadows position={[center[0], 0.015, center[2]]} scale={Math.max(20, radius * 2)}
         resolution={1024} blur={2} far={2.2} opacity={0.55} color="#100d0a" />}
       {/* The plot sits in a lawn that runs to the horizon and fades into the sky. */}
       <mesh name="site-lawn" rotation={[-Math.PI / 2, 0, 0]} position={[center[0], -0.01, center[2]]} receiveShadow>

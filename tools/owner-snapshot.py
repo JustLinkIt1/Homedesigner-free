@@ -776,9 +776,68 @@ def bc_reduce(report):
     }
 
 
+def bc_keep_days(days, path=None):
+    """The game's report lists only its newest 14 first days. The days that are over
+    are kept in a small file beside this tool (totals only), so that a test phase can
+    still be read weeks later. What the report says now always wins over the file."""
+    path = path or os.environ.get('BC_DAYS_FILE') or os.path.join(HERE, 'bc-days.json')
+    kept = {}
+    if os.path.exists(path):
+        try:
+            with open(path, encoding='utf-8') as f:
+                kept = {d['date']: d for d in json.load(f)}
+        except (ValueError, KeyError, TypeError) as exc:
+            # A broken file is put aside, not written over: it may hold days nothing else has.
+            os.replace(path, path + '.broken')
+            print('bc-days.json could not be read (%s): put aside' % safe_error(exc), file=sys.stderr)
+    kept.update({d['date']: d for d in days})
+    rows = [kept[date] for date in sorted(kept)]
+    with open(path + '.new', 'w', encoding='utf-8') as f:
+        json.dump(rows, f)
+    os.replace(path + '.new', path)
+    return rows
+
+
+def bc_phases(days, phases, today):
+    """The publisher's test phases side by side. Each covers whole first days (UTC);
+    a phase without an end runs until the next one starts, the last one until today."""
+    out = []
+    phases = sorted(phases or [], key=lambda p: p['from'])
+    for i, phase in enumerate(phases):
+        after = phases[i + 1]['from'] if i + 1 < len(phases) else None
+        if phase['from'] > today:
+            continue
+        rows = [d for d in days if phase['from'] <= d['date'] <= (phase.get('until') or today) and not (after and d['date'] >= after)]
+        total = lambda key, of=rows: sum(int(d.get(key) or 0) for d in of)
+        over = [d for d in rows if d.get('day1Final')]
+
+        def average(key):
+            known = [d for d in rows if d.get(key) is not None and d.get('players')]
+            people = sum(d['players'] for d in known)
+            return round(sum(d[key] * d['players'] for d in known) / people, 1) if people else None
+        row = {'name': phase['name'], 'from': phase['from'], 'players': total('players'), 'br': total('br'), 'us': total('us'),
+               'day1': {'cohort': total('day1Cohort', over), 'returned': total('day1Returned', over)},
+               'finished1': total('finished1'), 'finished2': total('finished2'), 'minutesAvg': average('minutesAvg'), 'adsAvg': average('adsAvg')}
+        end = phase.get('until') or (after and (dt.date.fromisoformat(after) - dt.timedelta(days=1)).isoformat())
+        if end and end < today:  # a phase that still runs has no end yet
+            row['until'] = end
+        out.append(row)
+    return out
+
+
+def bc_game():
+    game = bc_reduce(bc_report())
+    try:
+        phases = ((read_notes() or {}).get('publisherTest') or {}).get('phases')
+        game['test']['phases'] = bc_phases(bc_keep_days(game['test']['days']), phases, game['today'])
+    except Exception as exc:  # the rest of the game's numbers must not go down with the phases
+        print('Test phases left out: %s' % safe_error(exc), file=sys.stderr)
+    return game
+
+
 def battlecrew_totals(since):
     out = {}
-    for name, fn in (('game', lambda: bc_reduce(bc_report())), ('play', lambda: play_totals(since, BC_PACKAGE))):
+    for name, fn in (('game', bc_game), ('play', lambda: play_totals(since, BC_PACKAGE))):
         try:
             out[name] = fn()
         except Exception as exc:  # the game's server and Google Play fail apart
@@ -799,6 +858,14 @@ def read_notes():
     if not isinstance(notes, dict):
         raise RuntimeError('owner-notes.json must hold one JSON object')
     return clean_notes(notes)
+
+
+def day_text(value):
+    """A calendar day as 2026-12-31, or None."""
+    try:
+        return dt.date.fromisoformat(value).isoformat() if isinstance(value, str) and len(value) == 10 else None
+    except ValueError:
+        return None
 
 
 def clean_notes(raw):
@@ -845,7 +912,16 @@ def clean_notes(raw):
             if numbers:
                 row['targets'] = numbers
             left_out += ['publisherTest.targets.%s' % k for k in sorted(set(targets) - set(numbers))]
-        left_out += ['publisherTest.%s' % k for k in sorted(set(test) - {'name', 'portal', 'status', 'resultsExpected', 'targets'})]
+        if isinstance(test.get('phases'), list):
+            row['phases'] = []
+            for i, phase in enumerate(test['phases'][:8]):
+                phase = phase if isinstance(phase, dict) else {}
+                name, start, end = text(phase.get('name'), 40), day_text(phase.get('from')), day_text(phase.get('until'))
+                if not name or not start or (phase.get('until') is not None and (not end or end < start)):
+                    left_out.append('publisherTest.phases[%d] (needs a name, "from" and perhaps "until" as 2026-12-31)' % i)
+                    continue
+                row['phases'].append({'name': name, 'from': start, **({'until': end} if end else {})})
+        left_out += ['publisherTest.%s' % k for k in sorted(set(test) - {'name', 'portal', 'status', 'resultsExpected', 'targets', 'phases'})]
         out['publisherTest'] = row
     if left_out:
         print('owner-notes.json: left out %s' % ', '.join(left_out), file=sys.stderr)

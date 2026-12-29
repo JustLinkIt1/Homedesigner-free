@@ -137,6 +137,15 @@ const MODEL_LAMP: Record<string, { y: number; intensity: number; distance: numbe
   brass_pendant: { y: -0.04, intensity: 3, distance: 4 },
 };
 
+/** Lamps from the cloud list: where they shine from (as a share of the height, and of the
+ *  depth towards the room). A hanging one brings its own ceiling plate. */
+const CLOUD_LAMP: Partial<Record<Shape3D, { y: number; z: number; intensity: number; distance: number }>> = {
+  hung: { y: 0.1, z: 0, intensity: 2.6, distance: 4 },
+  lamp: { y: 0.7, z: 0, intensity: 3, distance: 4 },
+  desk_lamp: { y: 0.6, z: 0, intensity: 1.6, distance: 2.5 },
+  sconce: { y: 0.5, z: 0.5, intensity: 1.8, distance: 3 },
+};
+
 let roseGeo: THREE.LatheGeometry | null = null;
 /** A ceiling rose: 15 cm across, a stepped rim, a domed face and the cord grip.
  *  Its flat back is at y = 0, so it is placed at the ceiling itself. */
@@ -211,6 +220,7 @@ export default function Furniture3D({
   const h = (kitchenUnit ? unitHeightCm(item) : item.height) * M;
   const entry = CATALOG_BY_TYPE[item.type];
   const shape: Shape3D = entry?.shape ?? 'box';
+  const cloudLamp = entry?.cloud && entry.category === 'Lighting' ? CLOUD_LAMP[shape] : undefined;
   const color = item.color;
   // Smallest footprint side of the invisible grab box, in metres.
   const grabMin = Math.min(w, d) <= 0.15 && h > 0.15 ? 0.24 : 0.05;
@@ -457,6 +467,9 @@ export default function Furniture3D({
       )}
       {MODEL_LAMP[item.type] && (
         <LampLight position={[0, h * MODEL_LAMP[item.type].y, 0]} intensity={MODEL_LAMP[item.type].intensity} distance={MODEL_LAMP[item.type].distance} />
+      )}
+      {cloudLamp && (
+        <LampLight position={[0, h * cloudLamp.y, d * cloudLamp.z]} intensity={cloudLamp.intensity} distance={cloudLamp.distance} />
       )}
       {MODEL_GLOW[item.type] && <ModelGlow kind={MODEL_GLOW[item.type]} d={d} h={h} floorDrop={mountY} />}
       {/* The model is fitted to the footprint with one scale; the fire goes with it. */}

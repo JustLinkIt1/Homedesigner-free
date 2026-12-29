@@ -23,6 +23,7 @@ const transpile = (name) => {
 try {
   transpile('stripe');
   transpile('visitor-report');
+  transpile('design-chat-limits');
   transpile('owner');
   transpile('owner-ask');
   const owner = await import(pathToFileURL(join(dir, 'owner.mjs')).href);

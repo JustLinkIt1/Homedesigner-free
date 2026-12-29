@@ -21,7 +21,7 @@ import {
 } from '../../lib/geometry';
 import { FLOOR_BY_ID, CATALOG_BY_TYPE, type Shape3D } from '../../data/furnitureCatalog';
 import { MATERIAL_BY_ID, materialUrl } from '../../data/materials';
-import { FURNITURE_SPRITES, spriteUrl } from '../../data/furnitureSprites';
+import { topPicture } from '../../lib/topPicture';
 import { SPRITE_FILL } from '../../data/furnitureModels';
 import { spriteBox } from '../../lib/spriteFit';
 import { cornerFootprint, hasWorktop, isKitchenUnit, worktopMaterial } from '../../lib/kitchenUnits';
@@ -3848,8 +3848,8 @@ function FurnitureItemGraphic({
   // Modular kitchen units are drawn, not photographed: the old sprites were
   // renders of models they no longer use, and could not show the worktop.
   const kitchenUnit = isKitchenUnit(type);
-  const hasSprite = !plain && FURNITURE_SPRITES.has(type) && !kitchenUnit;
-  const img = useHtmlImage(hasSprite ? spriteUrl(type) : undefined);
+  const picture = plain || kitchenUnit ? undefined : topPicture(type);
+  const img = useHtmlImage(picture);
   const outline = selected ? (
     <Rect
       x={-width / 2}
@@ -3864,7 +3864,7 @@ function FurnitureItemGraphic({
     />
   ) : null;
 
-  if (hasSprite && img && img.width > 0) {
+  if (picture && img && img.width > 0) {
     // Flat tops fill the footprint; everything else contain-fits to preserve
     // the rendered aspect (matches how the 3D model was normalized).
     //
