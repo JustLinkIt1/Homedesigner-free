@@ -29,7 +29,7 @@ function Finishes({ value, match, onPick }: { value?: FinishKey; match?: string;
         return (
           <button key={key} className={`swatch ${value === key ? 'active' : ''}`} style={{ backgroundColor: color, backgroundImage: image ? `url(${image})` : undefined }}
             data-tip={t(name)} aria-label={t(name)} aria-pressed={value === key} onClick={() => onPick(key)}>
-            <span className="sw-name">{t(name)}</span>
+            <span className="sw-name">{t(name).replace('Herringbone', 'Herring\u00ADbone')}</span>
           </button>
         );
       })}
