@@ -184,7 +184,7 @@ export function chatPrompt(
     '',
     'You get the storey as text (rooms with sizes and positions, what is beside each room, every door and window with a',
     'reference such as "door 2", and every piece of furniture with a reference such as "sofa 1", its size, centre and',
-    'which way it faces) and the list of what the app has. North is the top of the plan. All sizes and positions you',
+    'which way it faces; @x,y after a window is its middle) and the list of what the app has. North is the top of the plan. All sizes and positions you',
     'give are centimetres; positions are from the storey\'s north-west corner, x to the east, y to the south.',
     '',
     'Write each operation as one line: its name, then key=value pairs. Quote a value with spaces: room="Living room".',

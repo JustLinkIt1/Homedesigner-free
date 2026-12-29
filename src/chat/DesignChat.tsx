@@ -102,7 +102,7 @@ export default function DesignChat() {
   useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [lines, busy]);
   useEffect(() => {
     if (!busy) { setSlow(false); return; }
-    const timer = setTimeout(() => setSlow(true), 35_000);
+    const timer = setTimeout(() => setSlow(true), 20_000);
     return () => clearTimeout(timer);
   }, [busy]);
 
@@ -147,7 +147,9 @@ export default function DesignChat() {
       : { packed: answer.plan, lost: false };
     // The design it replaces keeps what was changed by hand, for "Show this one".
     const all = now.current.lines.map((l, i) => (i === was && l.drawn && packed ? { ...l, drawn: { ...l.drawn, packed } } : l));
-    const notes = [...answer.notes, ...(fresh.lost ? ['The furniture was placed afresh, so what you had changed yourself is only in the earlier design. “Show this one again” brings it back.'] : [])];
+    // What the drawing had to leave out is said once, not after every change.
+    const said = new Set(all.flatMap((l) => l.notes ?? []));
+    const notes = [...answer.notes.filter((note) => !said.has(note)), ...(fresh.lost ? ['The furniture was placed afresh, so what you had changed yourself is only in the earlier design. “Show this one again” brings it back.'] : [])];
     const next = [...all, { who: 'ai' as const, text: answer.reply, notes, drawn: { packed: fresh.packed, original: answer.plan, design: answer.design } }];
     change({ lines: next, shown: next.length - 1, packed: fresh.packed });
     showPlan(fresh.packed);
@@ -233,7 +235,7 @@ export default function DesignChat() {
               {line.drawn && i !== shown && <button type="button" onClick={() => showAgain(i)}>Show this one again</button>}
             </div>
           ))}
-          {busy && <p className="dc-busy" role="status"><span className="dc-dots" aria-hidden="true"><i /><i /><i /></span>{slow ? 'Still working on it…' : 'Working on it. This usually takes under half a minute.'}</p>}
+          {busy && <p className="dc-busy" role="status"><span className="dc-dots" aria-hidden="true"><i /><i /><i /></span>{slow ? 'Still working on it…' : 'Working on it. This usually takes about ten seconds.'}</p>}
           <div ref={end} />
         </div>
         {form}

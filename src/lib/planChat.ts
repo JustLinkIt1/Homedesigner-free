@@ -24,7 +24,7 @@ import { FURNITURE_CATALOG as CATALOG, CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATER
 import { boundsOf, pointInPolygon, polygonArea, uid } from './geometry';
 import { checkPlan, doorZones, FINDING_TEXT, standsInZone, type FloorPlan } from './planCheck';
 import { tidyPlacement } from './placement';
-import { chairsAround, isDiningTable } from './seating';
+import { chairsAround, isDiningTable, seatsAt } from './seating';
 import { furnishFloor, type BlueprintOpening, type BlueprintRoom, type PlanRoomType } from './aiPlan';
 import type { FurnitureItem, Opening, OpeningStyle, Point, Room, Wall } from '../types';
 
@@ -258,7 +258,9 @@ export function describePlan(plan: FloorPlan, title = 'This storey', options: { 
       .filter((o) => openingRooms(plan, o).includes(r.name))
       .map((o) => {
         const others = openingRooms(plan, o).filter((n) => n !== r.name);
-        return `${refOf.get(o.id)} (${o.style && o.style !== 'single' && o.style !== 'standard' ? `${o.style} ` : ''}${m(o.width)} m${others.length ? `, to ${others[0]}` : ''})`;
+        // Which wall a window is in decides where "by the window" is.
+        const at = positions && o.type === 'window' ? openingPoint(plan, o) : null;
+        return `${refOf.get(o.id)} (${o.style && o.style !== 'single' && o.style !== 'standard' ? `${o.style} ` : ''}${m(o.width)} m${others.length ? `, to ${others[0]}` : ''}${at ? ` @${cm(at.x - min.x)},${cm(at.y - min.y)}` : ''})`;
       });
     const items = inRoom.get(r.id) ?? [];
     lines.push(
@@ -500,7 +502,25 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
     ...tidied.left.map((f) => [f.id, `There is no good place for ${a(f.name)} there, so it was left out.`] as const),
     ...tidied.returned.map((f) => [f.id, `There is no good place for the ${f.name} there, so it stayed where it was.`] as const),
   ]);
-  return { plan: tidied.plan, results: out.results.map((r) => (r.piece && refused.has(r.piece) ? { ...r, ok: false, message: refused.get(r.piece)! } : r)) };
+  // Where the check moved a table, its chairs follow.
+  let corrected = tidied.plan;
+  for (const table of out.plan.furniture.filter(isDiningTable)) {
+    const now = corrected.furniture.find((f) => f.id === table.id);
+    if (!now || (Math.hypot(now.position.x - table.position.x, now.position.y - table.position.y) < 1 && now.rotation === table.rotation)) continue;
+    const ids = new Set(seatsAt(out.plan.furniture, table).map((s) => s.id));
+    const seats = corrected.furniture.filter((f) => ids.has(f.id));
+    if (seats.length) corrected = { ...corrected, furniture: seated(corrected, now.id, seats) };
+  }
+  return { plan: corrected, results: out.results.map((r) => (r.piece && refused.has(r.piece) ? { ...r, ok: false, message: refused.get(r.piece)! } : r)) };
+}
+
+/** A table that moved takes its chairs along: the same chairs, set around it again. */
+function seated(plan: FloorPlan, tableId: string, seats: FurnitureItem[]): FurnitureItem[] {
+  const rest = { ...plan, furniture: plan.furniture.filter((f) => !seats.some((s) => s.id === f.id)) };
+  const set = chairsAround(rest, tableId, seats.length, seats[0].type).furniture;
+  let next = 0;
+  const known = new Set(rest.furniture.map((f) => f.id));
+  return set.map((f) => { if (known.has(f.id)) return f; const was = seats[next++]; return { ...was, position: f.position, rotation: f.rotation }; });
 }
 
 function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: boolean): { out: { plan: FloorPlan; results: OpResult[] }; allLanded: boolean } {
@@ -781,10 +801,12 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
         const spot = nearestFree(plan, room, piece, want, rotation, existing?.id, lifted);
         if (!spot) { refuse(op, `There is no free space for ${a(entry?.name ?? type)} near ${op.x},${op.y} in ${room.name}.`); break; }
         if (existing) {
+          const seats = isDiningTable(existing) ? seatsAt(plan.furniture, existing) : [];
           existing.position = spot;
           existing.rotation = rotation;
           landed.add(existing.id);
-          done(op, `Moved the ${existing.name} in ${room.name}.`, existing.id);
+          if (seats.length) plan.furniture = seated(plan, existing.id, seats);
+          done(op, `Moved the ${existing.name}${seats.length ? ' and its chairs' : ''} in ${room.name}.`, existing.id);
         } else {
           const id = uid();
           plan.furniture.push({

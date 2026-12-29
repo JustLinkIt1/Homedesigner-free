@@ -12,11 +12,11 @@ import { removeAtExit } from './temp-dir.mjs';
 
 const dir = mkdtempSync(join(tmpdir(), 'hd-flow-')); removeAtExit(dir);
 const { outputFiles } = await build({
-  stdin: { contents: "export * from './src/lib/walkway'; export * from './src/lib/placement'; export * from './src/lib/seating'; export { checkPlan } from './src/lib/planCheck'; export { applyPlanOps } from './src/lib/planChat'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog'; export { SAMPLES } from './src/data/samples';", resolveDir: process.cwd(), loader: 'ts' },
+  stdin: { contents: "export * from './src/lib/walkway'; export * from './src/lib/placement'; export * from './src/lib/seating'; export { checkPlan } from './src/lib/planCheck'; export { applyPlanOps, describePlan } from './src/lib/planChat'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog'; export { SAMPLES } from './src/data/samples';", resolveDir: process.cwd(), loader: 'ts' },
   bundle: true, format: 'esm', platform: 'node', write: false, define: { 'import.meta.env': '{"BASE_URL":"/"}' },
 });
 const file = join(dir, 'flow.mjs'); writeFileSync(file, outputFiles[0].text);
-const { cutOff, tidyPlacement, chairsAround, seatsAt, seatsFor, isDiningTable, checkPlan, applyPlanOps, CATALOG_BY_TYPE, SAMPLES } = await import(pathToFileURL(file).href);
+const { cutOff, tidyPlacement, chairsAround, seatsAt, seatsFor, isDiningTable, checkPlan, applyPlanOps, describePlan, CATALOG_BY_TYPE, SAMPLES } = await import(pathToFileURL(file).href);
 
 let passed = 0;
 const check = (name, run) => { run(); passed++; console.log(`ok - ${name}`); };
@@ -107,5 +107,31 @@ check('the assistant sets a new table with chairs in one answer', () => {
 check('and says so when there is no table', () => {
   const { results } = applyPlanOps(home(), [{ op: 'chairs_around', count: 4 }], { allowPro: false });
   assert.equal(results[0].ok, false);
+});
+check('a table that moves takes its chairs along, and the same chairs', () => {
+  const plan = home(item('dining_table', 150, 120, 0, 't'));
+  plan.furniture = chairsAround(plan, 't', 4).furniture;
+  const ids = plan.furniture.filter((f) => f.type === 'dining_chair').map((f) => f.id).sort();
+  for (const ops of [[{ op: 'place_furniture', item: 'dining_table 1', x: 330, y: 270, rotation: 90 }], [{ op: 'place_furniture', item: 'dining_table 1', x: 330, y: 270 }, { op: 'chairs_around', item: 'dining_table 1', count: 4 }]]) {
+    const { plan: next } = applyPlanOps(plan, ops, { allowPro: false });
+    const table = next.furniture.find((f) => f.id === 't'), chairs = next.furniture.filter((f) => f.type === 'dining_chair');
+    assert.ok(table.position.x > 250, 'the table moved');
+    assert.equal(chairs.length, 4);
+    assert.equal(seatsAt(next.furniture, table).length, 4);
+    if (ops.length === 1) assert.deepEqual(chairs.map((f) => f.id).sort(), ids);
+  }
+});
+check('the assistant is told where each window is', () => {
+  const plan = home(); plan.openings.push({ id: 'w', wallId: plan.walls[0].id, offset: 0.3, type: 'window', width: 120, height: 120, sillHeight: 90 });
+  assert.match(describePlan(plan), /window 1 \(1\.2 m[^@)]* @\d+,\d+\)/);
+});
+check('in a small bedroom both the bed and the wardrobe can be used', () => {
+  for (const [w, d] of [[300, 320], [320, 340], [390, 340], [330, 300], [350, 350]]) {
+    const plan = { walls: [wall('n', 0, 0, w, 0), wall('e', w, 0, w, d), wall('s', w, d, 0, d), wall('o', 0, d, 0, 0)], rooms: [room('r', 'Bedroom', 0, 0, w, d)], openings: [door('d', 's', 0.8)], furniture: [] };
+    const { plan: next } = applyPlanOps(plan, [{ op: 'furnish_room', room: 'Bedroom', style: 'bedroom' }], { allowPro: false });
+    const types = next.furniture.map((f) => f.type);
+    assert.ok(types.some((t) => t.startsWith('bed_')) && types.some((t) => /wardrobe/.test(t)), `${w}x${d}: ${types}`);
+    assert.deepEqual(cutOff(next), { rooms: [], furniture: [] }, `${w}x${d}`);
+  }
 });
 console.log(`flow and seating: ${passed} checks passed`);

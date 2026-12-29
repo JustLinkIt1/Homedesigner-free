@@ -9,6 +9,7 @@ import {
   vitalsNow,
 } from './ownerData';
 import type {
+  DesignChatNumbers,
   AttentionLevel, BcGame, Cell, Dashboard, PlayData, PlayDay, PublisherTest, Range, SearchDay, SearchTotals, Snapshot, Source, VisitorRow, VitalsApp, VitalsLimits,
 } from './ownerData';
 import { Chip, DataTable, Meter, SeriesChart, ShareBars, SourceNote, Tile, bucketWords, n, shortDate, when } from './OwnerCharts';
@@ -107,6 +108,20 @@ function VisitorBars({ rows, value, also }: { rows: VisitorRow[] | undefined; va
   }))} />;
 }
 
+function DesignChatCard({ chat }: { chat: DesignChatNumbers }) {
+  const steps: Array<[keyof DesignChatNumbers, string]> = [
+    ['opened', 'Opened the chat'], ['sent', 'Sent a message'], ['designed', 'Got a design'], ['toApp', 'Took it to the app'],
+    ['wall', 'Saw the Pro screen'], ['checkout', 'Opened the checkout'], ['paid', 'Paid'],
+  ];
+  const share = (value: number) => (chat.opened > 0 ? `${Math.round((value / chat.opened) * 100)}%` : undefined);
+  return (
+    <PictureCard title="Design chat: from the first message to a sale" fresh={<Fresh live />}
+      note={`${n(chat.messages)} messages, ${n(chat.failed)} of them without an answer. The AI cost $${chat.costUsd.toFixed(2)} in this period; it stops at $3 a day.`}>
+      <BarList rows={steps.map(([key, label], i) => ({ key, label, value: chat[key], note: i > 0 ? share(chat[key]) : undefined }))} empty="Nobody has opened the design chat in this period." />
+    </PictureCard>
+  );
+}
+
 export function VisitorsPanel({ dashboard, range }: { dashboard: Dashboard; range: Range }) {
   const visitors = dashboard.visitors;
   const p = dashboard.period;
@@ -159,6 +174,7 @@ export function VisitorsPanel({ dashboard, range }: { dashboard: Dashboard; rang
           <VisitorBars rows={table('pages')} value="page_views" also="to_app" />
         </PictureCard>
       </div>
+      {dashboard.designChat && <DesignChatCard chat={dashboard.designChat} />}
       <h2 className="od-section">Who visits the website</h2>
       {pictures([['site_countries', 'Website: country'], ['site_devices', 'Website: device'], ['site_browsers', 'Website: browser'], ['site_languages', 'Website: language']], 'page_views', 'to_app')}
       <h2 className="od-section">Who uses the web app</h2>
