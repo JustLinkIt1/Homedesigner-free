@@ -1,0 +1,482 @@
+{
+  "cedar_heat": {
+    "id": "cedar_heat",
+    "productType": "sauna",
+    "rooms": [
+      "wellness",
+      "bathroom"
+    ],
+    "style": "Nordic spa",
+    "tags": [
+      "type:sauna",
+      "room:wellness",
+      "room:bathroom",
+      "style:nordic-spa"
+    ]
+  },
+  "plunge_slate": {
+    "id": "plunge_slate",
+    "productType": "plunge-pool",
+    "rooms": [
+      "wellness",
+      "bathroom"
+    ],
+    "style": "Quiet luxury",
+    "tags": [
+      "type:plunge-pool",
+      "room:wellness",
+      "room:bathroom",
+      "style:quiet-luxury"
+    ]
+  },
+  "sand_reformer": {
+    "id": "sand_reformer",
+    "productType": "pilates-reformer",
+    "rooms": [
+      "gym",
+      "wellness"
+    ],
+    "style": "Boutique studio",
+    "tags": [
+      "type:pilates-reformer",
+      "room:gym",
+      "room:wellness",
+      "style:boutique-studio"
+    ]
+  },
+  "cycle_ash": {
+    "id": "cycle_ash",
+    "productType": "exercise-bike",
+    "rooms": [
+      "gym",
+      "wellness"
+    ],
+    "style": "Modern athletic",
+    "tags": [
+      "type:exercise-bike",
+      "room:gym",
+      "room:wellness",
+      "style:modern-athletic"
+    ]
+  },
+  "water_rower": {
+    "id": "water_rower",
+    "productType": "rowing-machine",
+    "rooms": [
+      "gym",
+      "wellness"
+    ],
+    "style": "Scandinavian",
+    "tags": [
+      "type:rowing-machine",
+      "room:gym",
+      "room:wellness",
+      "style:scandinavian"
+    ]
+  },
+  "iron_pairs": {
+    "id": "iron_pairs",
+    "productType": "weight-rack",
+    "rooms": [
+      "gym",
+      "wellness"
+    ],
+    "style": "Urban gym",
+    "tags": [
+      "type:weight-rack",
+      "room:gym",
+      "room:wellness",
+      "style:urban-gym"
+    ]
+  },
+  "asana_wall": {
+    "id": "asana_wall",
+    "productType": "yoga-station",
+    "rooms": [
+      "gym",
+      "wellness"
+    ],
+    "style": "Natural studio",
+    "tags": [
+      "type:yoga-station",
+      "room:gym",
+      "room:wellness",
+      "style:natural-studio"
+    ]
+  },
+  "wave_spa": {
+    "id": "wave_spa",
+    "productType": "lounger",
+    "rooms": [
+      "wellness",
+      "bathroom"
+    ],
+    "style": "Spa retreat",
+    "tags": [
+      "type:lounger",
+      "room:wellness",
+      "room:bathroom",
+      "style:spa-retreat"
+    ]
+  },
+  "ink_archive": {
+    "id": "ink_archive",
+    "productType": "bookcase",
+    "rooms": [
+      "office",
+      "library"
+    ],
+    "style": "Modern classic",
+    "tags": [
+      "type:bookcase",
+      "room:office",
+      "room:library",
+      "style:modern-classic"
+    ]
+  },
+  "studio_lift": {
+    "id": "studio_lift",
+    "productType": "desk",
+    "rooms": [
+      "office",
+      "library"
+    ],
+    "style": "Soft industrial",
+    "tags": [
+      "type:desk",
+      "room:office",
+      "room:library",
+      "style:soft-industrial"
+    ]
+  },
+  "harbour_task": {
+    "id": "harbour_task",
+    "productType": "office-chair",
+    "rooms": [
+      "office",
+      "library"
+    ],
+    "style": "Executive",
+    "tags": [
+      "type:office-chair",
+      "room:office",
+      "room:library",
+      "style:executive"
+    ]
+  },
+  "paper_draft": {
+    "id": "paper_draft",
+    "productType": "drafting-table",
+    "rooms": [
+      "studio",
+      "office"
+    ],
+    "style": "Atelier",
+    "tags": [
+      "type:drafting-table",
+      "room:studio",
+      "room:office",
+      "style:atelier"
+    ]
+  },
+  "folio_bank": {
+    "id": "folio_bank",
+    "productType": "flat-files",
+    "rooms": [
+      "studio",
+      "office"
+    ],
+    "style": "Industrial vintage",
+    "tags": [
+      "type:flat-files",
+      "room:studio",
+      "room:office",
+      "style:industrial-vintage"
+    ]
+  },
+  "linen_easel": {
+    "id": "linen_easel",
+    "productType": "easel",
+    "rooms": [
+      "studio",
+      "office"
+    ],
+    "style": "Painterly",
+    "tags": [
+      "type:easel",
+      "room:studio",
+      "room:office",
+      "style:painterly"
+    ]
+  },
+  "atelier_sew": {
+    "id": "atelier_sew",
+    "productType": "sewing-table",
+    "rooms": [
+      "studio",
+      "office"
+    ],
+    "style": "Craft room",
+    "tags": [
+      "type:sewing-table",
+      "room:studio",
+      "room:office",
+      "style:craft-room"
+    ]
+  },
+  "ink_screen": {
+    "id": "ink_screen",
+    "productType": "room-divider",
+    "rooms": [
+      "office",
+      "library"
+    ],
+    "style": "Work from home",
+    "tags": [
+      "type:room-divider",
+      "room:office",
+      "room:library",
+      "style:work-from-home"
+    ]
+  },
+  "tree_loft": {
+    "id": "tree_loft",
+    "productType": "loft-bed",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Woodland",
+    "tags": [
+      "type:loft-bed",
+      "room:bedroom",
+      "room:playroom",
+      "style:woodland"
+    ]
+  },
+  "lunar_nook": {
+    "id": "lunar_nook",
+    "productType": "reading-nook",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Soft play",
+    "tags": [
+      "type:reading-nook",
+      "room:bedroom",
+      "room:playroom",
+      "style:soft-play"
+    ]
+  },
+  "cloud_table": {
+    "id": "cloud_table",
+    "productType": "activity-table",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Playful",
+    "tags": [
+      "type:activity-table",
+      "room:bedroom",
+      "room:playroom",
+      "style:playful"
+    ]
+  },
+  "bunny_seat": {
+    "id": "bunny_seat",
+    "productType": "child-chair",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Nordic nursery",
+    "tags": [
+      "type:child-chair",
+      "room:bedroom",
+      "room:playroom",
+      "style:nordic-nursery"
+    ]
+  },
+  "sail_horse": {
+    "id": "sail_horse",
+    "productType": "rocking-horse",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Heritage toy",
+    "tags": [
+      "type:rocking-horse",
+      "room:bedroom",
+      "room:playroom",
+      "style:heritage-toy"
+    ]
+  },
+  "story_front": {
+    "id": "story_front",
+    "productType": "bookcase",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Montessori",
+    "tags": [
+      "type:bookcase",
+      "room:bedroom",
+      "room:playroom",
+      "style:montessori"
+    ]
+  },
+  "play_market": {
+    "id": "play_market",
+    "productType": "play-market",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Vintage play",
+    "tags": [
+      "type:play-market",
+      "room:bedroom",
+      "room:playroom",
+      "style:vintage-play"
+    ]
+  },
+  "pebble_bins": {
+    "id": "pebble_bins",
+    "productType": "toy-storage",
+    "rooms": [
+      "bedroom",
+      "playroom"
+    ],
+    "style": "Organised play",
+    "tags": [
+      "type:toy-storage",
+      "room:bedroom",
+      "room:playroom",
+      "style:organised-play"
+    ]
+  },
+  "laundry_tower": {
+    "id": "laundry_tower",
+    "productType": "washer-dryer",
+    "rooms": [
+      "laundry",
+      "utility"
+    ],
+    "style": "Fitted utility",
+    "tags": [
+      "type:washer-dryer",
+      "room:laundry",
+      "room:utility",
+      "style:fitted-utility"
+    ]
+  },
+  "linen_island": {
+    "id": "linen_island",
+    "productType": "folding-island",
+    "rooms": [
+      "laundry",
+      "utility"
+    ],
+    "style": "Modern farmhouse",
+    "tags": [
+      "type:folding-island",
+      "room:laundry",
+      "room:utility",
+      "style:modern-farmhouse"
+    ]
+  },
+  "paws_wash": {
+    "id": "paws_wash",
+    "productType": "pet-shower",
+    "rooms": [
+      "mudroom",
+      "utility"
+    ],
+    "style": "Boutique utility",
+    "tags": [
+      "type:pet-shower",
+      "room:mudroom",
+      "room:utility",
+      "style:boutique-utility"
+    ]
+  },
+  "press_station": {
+    "id": "press_station",
+    "productType": "ironing-board",
+    "rooms": [
+      "laundry",
+      "utility"
+    ],
+    "style": "Shaker",
+    "tags": [
+      "type:ironing-board",
+      "room:laundry",
+      "room:utility",
+      "style:shaker"
+    ]
+  },
+  "concertina_dry": {
+    "id": "concertina_dry",
+    "productType": "drying-rack",
+    "rooms": [
+      "laundry",
+      "utility"
+    ],
+    "style": "Space saving",
+    "tags": [
+      "type:drying-rack",
+      "room:laundry",
+      "room:utility",
+      "style:space-saving"
+    ]
+  },
+  "pantry_pets": {
+    "id": "pantry_pets",
+    "productType": "feeding-station",
+    "rooms": [
+      "mudroom",
+      "utility"
+    ],
+    "style": "Country house",
+    "tags": [
+      "type:feeding-station",
+      "room:mudroom",
+      "room:utility",
+      "style:country-house"
+    ]
+  },
+  "boot_dryer": {
+    "id": "boot_dryer",
+    "productType": "coat-stand",
+    "rooms": [
+      "entry",
+      "mudroom"
+    ],
+    "style": "Alpine",
+    "tags": [
+      "type:coat-stand",
+      "room:entry",
+      "room:mudroom",
+      "style:alpine"
+    ]
+  },
+  "bike_dock": {
+    "id": "bike_dock",
+    "productType": "bike-rack",
+    "rooms": [
+      "mudroom",
+      "utility"
+    ],
+    "style": "Urban loft",
+    "tags": [
+      "type:bike-rack",
+      "room:mudroom",
+      "room:utility",
+      "style:urban-loft"
+    ]
+  }
+}

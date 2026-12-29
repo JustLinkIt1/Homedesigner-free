@@ -3,7 +3,15 @@ import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node
 import {createHash} from 'node:crypto';
 import {dirname} from 'node:path';
 const out='dist-furniture', entries=[], assets=[];
-for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05'].entries()){
+const papers=JSON.parse(readFileSync('furniture-study/Collection-06/papers/catalog.json'));
+const index=JSON.parse(readFileSync('furniture-study/import-index.json'));
+const byId=new Map(index.entries.map(item=>[item.id,item]));
+for(const paper of papers){
+ const path=byId.get(paper.id).wallpaper, src='furniture-study/'+path;
+ if(createHash('sha256').update(readFileSync(src)).digest('hex')!==paper.sha256)throw Error(path);
+ assets.push([src,'/textures/'+paper.id+'.webp']);
+}
+for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06'].entries()){
  const base='furniture-study'+folder;
  const cat=JSON.parse(readFileSync(base+'/catalog.json'));
  for(const item of [...cat.entries,...cat.overrides]){
@@ -19,10 +27,10 @@ for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','
    model[prefix?'renderSha256':'sha256']=r.sha256;
   }
   for(const file of [item.thumbnail,'previews/'+type+'.png'])assets.push([base+'/'+file,path+file]);
-  entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||''],override:cat.overrides.includes(item)});
+  entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||'',byId.get(type).productType,...byId.get(type).rooms,byId.get(type).style],override:cat.overrides.includes(item)});
  }
 }
-if(new Set(entries.map(e=>e.type)).size!==136)throw Error('Missing or duplicate model');
+if(new Set(entries.map(e=>e.type)).size!==148)throw Error('Missing or duplicate model');
 const fallback=!existsSync('node_modules/polygon-clipping/package.json');
 function edit(code,from,to){
  if(!code.includes(from))throw Error('Unexpected app source near '+from);
@@ -36,9 +44,37 @@ await build({
   resolveId(id){if(fallback&&id==='polygon-clipping')return '\0review-geometry';},
   load(id){if(id==='\0review-geometry')return "const unavailable=()=>{throw Error('Local review: polygon-clipping unavailable')};export default {difference:unavailable,intersection:unavailable,union:unavailable};";},
   transform(code,id){
+   if(id.endsWith('/src/data/materials.ts')){
+     code=edit(code,'export const MATERIALS: Material[] = [','export const MATERIALS: Material[] = ['+JSON.stringify(papers).slice(1,-1)+',');
+     return edit(code,"export const MATERIAL_GROUPS: MaterialGroup[] = [","export const MATERIAL_GROUPS: MaterialGroup[] = ['Wallpaper',");
+   }
    if(id.endsWith('/src/data/samples.ts')){
     const marker='export const SAMPLES: SampleDef[] = [';
     return "import {newPanel} from '../lib/wallPanels';\n"+edit(code,marker,marker+`
+      {id:'paper-study',name:'Paper and objects',blurb:'Collection 06 / patterned walls and tabletop styling',build:()=>{
+        const walls=[wall([0,0],[575,0]),wall([575,0],[575,464]),wall([575,464],[0,464]),wall([0,464],[0,0])];
+        const rooms=[room('Drawing room',[[0,0],[575,0],[575,464],[0,464]],'oak','#ccaa80')];
+        ['paper_orchard','paper_linen','paper_reed','paper_linen'].forEach((id,i)=>{
+          const m=MATERIAL_BY_ID[id];
+          walls[i].texture={src:materialUrl(id),scaleCm:m.scaleCm,roughness:m.roughness};
+        });
+        const furniture=[];
+        const styleTop=(type,x,y,a,objects)=>{
+          const base=fur(type,x,y,a),t=a*Math.PI/180;
+          furniture.push(base);
+          for(const [key,u,v,r=0] of objects){
+            furniture.push({...fur(key,x+u*Math.cos(t)-v*Math.sin(t),y+u*Math.sin(t)+v*Math.cos(t),a+r),elevation:base.height});
+          }
+        };
+        styleTop('marquetry_chest',150,34,0,[['quince_sprig',-59,0],['reading_stack',-8,0],['brass_frames',39,-4],['amber_reeds',69,2]]);
+        styleTop('studio_lift',450,52,0,[['brass_loops',-59,-8],['open_notebook_pc',-1,12],['cork_caddy',49,6]]);
+        styleTop('keel_dining',248,270,0,[['opal_setting',-57,26],['taper_pair',0,0],['lemon_compote',62,0],['tea_pair',-61,-22]]);
+        styleTop('petal_bistro',481,296,0,[['void_vase',0,0]]);
+        for(const x of [190,308]) furniture.push(fur('rattan_medallion',x,363,180),fur('rattan_medallion',x,177));
+        furniture.push(fur('harbour_task',450,139,180),fur('orbit_pendant',248,270));
+        const openings=[opening(walls[2].id,'door',.29,90,210,0),opening(walls[3].id,'window',.45,175,155,82)];
+        return {walls,rooms,furniture,openings,background:null,projectName:'Paper and objects'};
+      }},
       ...[
         {id:'wellness-suite',name:'Wellness suite',blurb:'Collection 05 / cedar spa and movement studio',
           w:710,d:540,paint:'#e4ddca',pieces:[

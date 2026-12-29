@@ -6,6 +6,7 @@ cat=json.loads((P/'catalog.json').read_text())
 # mode, front use, suggested open space (cm). Layout hints only.
 rules={e['type']:(e['rule']['mode'],e['rule']['use'],e['rule']['gap']) for e in cat['entries']}
 data=dict(units='cm',origin='footprint centre at base',up='+Y',front='+Z',back='-Z',planAxes=['east','south'],clockwiseDegrees={'0':'S','90':'W','180':'N','270':'E'},items={})
+labels=json.loads((P/'source/tags.json').read_text())
 measures=[];tests=0
 for e in cat['overrides']+cat['entries']:
  k=e['type'];mode,use,gap=rules[k]
@@ -20,10 +21,12 @@ for e in cat['overrides']+cat['entries']:
  if k=='harbour_task':info.update(pairWith='studio_lift')
  if k=='cedar_heat':info.update(entrySide='front-right',entryWidthCm=68)
  if k=='bunny_seat':info.update(pairWith='cloud_table')
+ e.update(labels[k])
  data['items'][k]=info
  for tier in ['ui1','render1']:
   meta=e['model'][tier];f=P/meta['file'];raw=f.read_bytes();n=struct.unpack_from('<I',raw,12)[0]
   j=json.loads(raw[20:20+n]);j['asset'].setdefault('extras',{})['homeDesignerPlacement']=info
+  j['asset']['extras']['homeDesignerTags']=labels[k]
   content=json.dumps(j,separators=(',',':')).encode();content+=b' '*(-len(content)%4)
   rest=raw[20+n:]
   output=struct.pack('<4sIII4s',b'glTF',2,20+len(content)+len(rest),len(content),b'JSON')+content+rest

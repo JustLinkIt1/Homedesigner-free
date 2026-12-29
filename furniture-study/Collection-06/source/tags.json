@@ -1,0 +1,196 @@
+{
+  "quince_sprig": {
+    "id": "quince_sprig",
+    "productType": "floral-arrangement",
+    "rooms": [
+      "living",
+      "entry",
+      "dining"
+    ],
+    "style": "Japandi",
+    "tags": [
+      "type:floral-arrangement",
+      "room:living",
+      "room:entry",
+      "room:dining",
+      "style:japandi"
+    ]
+  },
+  "void_vase": {
+    "id": "void_vase",
+    "productType": "vase",
+    "rooms": [
+      "living",
+      "entry",
+      "dining"
+    ],
+    "style": "Sculptural",
+    "tags": [
+      "type:vase",
+      "room:living",
+      "room:entry",
+      "room:dining",
+      "style:sculptural"
+    ]
+  },
+  "reading_stack": {
+    "id": "reading_stack",
+    "productType": "books",
+    "rooms": [
+      "living",
+      "office",
+      "bedroom"
+    ],
+    "style": "Collected",
+    "tags": [
+      "type:books",
+      "room:living",
+      "room:office",
+      "room:bedroom",
+      "style:collected"
+    ]
+  },
+  "brass_loops": {
+    "id": "brass_loops",
+    "productType": "sculpture",
+    "rooms": [
+      "living",
+      "entry",
+      "dining"
+    ],
+    "style": "Gallery",
+    "tags": [
+      "type:sculpture",
+      "room:living",
+      "room:entry",
+      "room:dining",
+      "style:gallery"
+    ]
+  },
+  "lemon_compote": {
+    "id": "lemon_compote",
+    "productType": "fruit-bowl",
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "style": "Mediterranean",
+    "tags": [
+      "type:fruit-bowl",
+      "room:dining",
+      "room:kitchen",
+      "style:mediterranean"
+    ]
+  },
+  "tea_pair": {
+    "id": "tea_pair",
+    "productType": "tea-set",
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "style": "Japanese",
+    "tags": [
+      "type:tea-set",
+      "room:dining",
+      "room:kitchen",
+      "style:japanese"
+    ]
+  },
+  "opal_setting": {
+    "id": "opal_setting",
+    "productType": "place-setting",
+    "rooms": [
+      "dining",
+      "kitchen"
+    ],
+    "style": "Fine dining",
+    "tags": [
+      "type:place-setting",
+      "room:dining",
+      "room:kitchen",
+      "style:fine-dining"
+    ]
+  },
+  "taper_pair": {
+    "id": "taper_pair",
+    "productType": "candlesticks",
+    "rooms": [
+      "living",
+      "entry",
+      "dining"
+    ],
+    "style": "Modern classic",
+    "tags": [
+      "type:candlesticks",
+      "room:living",
+      "room:entry",
+      "room:dining",
+      "style:modern-classic"
+    ]
+  },
+  "brass_frames": {
+    "id": "brass_frames",
+    "productType": "photo-frames",
+    "rooms": [
+      "living",
+      "office",
+      "bedroom"
+    ],
+    "style": "Gallery",
+    "tags": [
+      "type:photo-frames",
+      "room:living",
+      "room:office",
+      "room:bedroom",
+      "style:gallery"
+    ]
+  },
+  "cork_caddy": {
+    "id": "cork_caddy",
+    "productType": "desk-organiser",
+    "rooms": [
+      "office",
+      "studio"
+    ],
+    "style": "Atelier",
+    "tags": [
+      "type:desk-organiser",
+      "room:office",
+      "room:studio",
+      "style:atelier"
+    ]
+  },
+  "open_notebook_pc": {
+    "id": "open_notebook_pc",
+    "productType": "laptop",
+    "rooms": [
+      "office",
+      "studio"
+    ],
+    "style": "Minimal",
+    "tags": [
+      "type:laptop",
+      "room:office",
+      "room:studio",
+      "style:minimal"
+    ]
+  },
+  "amber_reeds": {
+    "id": "amber_reeds",
+    "productType": "diffuser",
+    "rooms": [
+      "bathroom",
+      "bedroom",
+      "entry"
+    ],
+    "style": "Spa",
+    "tags": [
+      "type:diffuser",
+      "room:bathroom",
+      "room:bedroom",
+      "room:entry",
+      "style:spa"
+    ]
+  }
+}

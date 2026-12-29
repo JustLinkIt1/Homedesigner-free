@@ -1,0 +1,326 @@
+[
+  {
+    "id": "paper_olive",
+    "name": "Olive and ochre",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 106,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#eee5d3",
+    "rooms": [
+      "dining",
+      "kitchen",
+      "entry"
+    ],
+    "style": "Mediterranean",
+    "tags": [
+      "type:wallpaper",
+      "room:dining",
+      "room:kitchen",
+      "room:entry",
+      "style:mediterranean",
+      "pattern:botanical"
+    ],
+    "pattern": "botanical",
+    "bytes": 20952,
+    "sha256": "2f1a8477fb3733da727ce787581c59bfd0cc9b0a7d06740dfe8e185b3d25991e"
+  },
+  {
+    "id": "paper_fan",
+    "name": "Midnight fan",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 90,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#183c3c",
+    "rooms": [
+      "dining",
+      "living",
+      "bedroom"
+    ],
+    "style": "Art Deco",
+    "tags": [
+      "type:wallpaper",
+      "room:dining",
+      "room:living",
+      "room:bedroom",
+      "style:art-deco",
+      "pattern:fan"
+    ],
+    "pattern": "fan",
+    "bytes": 88752,
+    "sha256": "78bc74aae077aaa86d73ce9a338aa3b5e3761961a5779c9640ba138fe1f0b4c1"
+  },
+  {
+    "id": "paper_arch",
+    "name": "Clay colonnade",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 155,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#e6c6ab",
+    "rooms": [
+      "living",
+      "office",
+      "entry"
+    ],
+    "style": "Bauhaus",
+    "tags": [
+      "type:wallpaper",
+      "room:living",
+      "room:office",
+      "room:entry",
+      "style:bauhaus",
+      "pattern:arches"
+    ],
+    "pattern": "arches",
+    "bytes": 22166,
+    "sha256": "d602b44543120c8a3f874e7043544756e2e878b927951e41196ec1af198015d6"
+  },
+  {
+    "id": "paper_linen",
+    "name": "Oat grasscloth",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 104,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#ceba9b",
+    "rooms": [
+      "bedroom",
+      "living",
+      "office"
+    ],
+    "style": "Natural",
+    "tags": [
+      "type:wallpaper",
+      "room:bedroom",
+      "room:living",
+      "room:office",
+      "style:natural",
+      "pattern:woven"
+    ],
+    "pattern": "woven",
+    "bytes": 92356,
+    "sha256": "b8a7a4889eb78baaf6c50561b65f2b2c7fbdff0b1d8d17dda6ef8781871aec89"
+  },
+  {
+    "id": "paper_riviera",
+    "name": "Riviera ticking",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 70,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#f1e8d8",
+    "rooms": [
+      "bedroom",
+      "bathroom",
+      "nursery"
+    ],
+    "style": "Coastal",
+    "tags": [
+      "type:wallpaper",
+      "room:bedroom",
+      "room:bathroom",
+      "room:nursery",
+      "style:coastal",
+      "pattern:stripe"
+    ],
+    "pattern": "stripe",
+    "bytes": 50286,
+    "sha256": "e953e6c1ed1173749d598206d1b26b478b5fde5fa37ecbc4ef6a1ece69015043"
+  },
+  {
+    "id": "paper_plaid",
+    "name": "Rose windowpane",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 86,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#eee3d7",
+    "rooms": [
+      "bedroom",
+      "dining",
+      "playroom"
+    ],
+    "style": "English country",
+    "tags": [
+      "type:wallpaper",
+      "room:bedroom",
+      "room:dining",
+      "room:playroom",
+      "style:english-country",
+      "pattern:check"
+    ],
+    "pattern": "check",
+    "bytes": 46036,
+    "sha256": "4e54079cb75dc77b80d11f0c98c3461940e329e88ea33784f30b0f91b526422a"
+  },
+  {
+    "id": "paper_hills",
+    "name": "Blue ridge",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 310,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#e6dec9",
+    "rooms": [
+      "bedroom",
+      "living",
+      "wellness"
+    ],
+    "style": "Japanese modern",
+    "tags": [
+      "type:wallpaper",
+      "room:bedroom",
+      "room:living",
+      "room:wellness",
+      "style:japanese-modern",
+      "pattern:landscape"
+    ],
+    "pattern": "landscape",
+    "bytes": 28300,
+    "sha256": "ce5b073daf907ea16f10dcbc41b50b591b15bd02f8bcf2e76a4db2a7db5cd33d"
+  },
+  {
+    "id": "paper_meadow",
+    "name": "Cut paper meadow",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 106,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#f4e9d8",
+    "rooms": [
+      "playroom",
+      "nursery",
+      "bedroom"
+    ],
+    "style": "Scandinavian",
+    "tags": [
+      "type:wallpaper",
+      "room:playroom",
+      "room:nursery",
+      "room:bedroom",
+      "style:scandinavian",
+      "pattern:floral"
+    ],
+    "pattern": "floral",
+    "bytes": 16908,
+    "sha256": "4ea907bdc29c59036488c18f200c7c3496c2109d3b4995e39797086e2b57926d"
+  },
+  {
+    "id": "paper_ink",
+    "name": "Indigo resist",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 81,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#24394d",
+    "rooms": [
+      "office",
+      "dining",
+      "living"
+    ],
+    "style": "Block print",
+    "tags": [
+      "type:wallpaper",
+      "room:office",
+      "room:dining",
+      "room:living",
+      "style:block-print",
+      "pattern:block print"
+    ],
+    "pattern": "block print",
+    "bytes": 91926,
+    "sha256": "3a073737219fd762cecd4d60ebaeabeeab0d22df2dc6546fc480f650fcec5f26"
+  },
+  {
+    "id": "paper_ripple",
+    "name": "Quiet tide",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 125,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#cee0d9",
+    "rooms": [
+      "wellness",
+      "bedroom",
+      "bathroom"
+    ],
+    "style": "Organic modern",
+    "tags": [
+      "type:wallpaper",
+      "room:wellness",
+      "room:bedroom",
+      "room:bathroom",
+      "style:organic-modern",
+      "pattern:wave"
+    ],
+    "pattern": "wave",
+    "bytes": 37014,
+    "sha256": "9dcbf27d06f1d7c637b1720e54aaeae3788f0f35aaff394acad8a19a18d22cec"
+  },
+  {
+    "id": "paper_reed",
+    "name": "Parchment reeds",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 97,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#e5daca",
+    "rooms": [
+      "living",
+      "entry",
+      "office"
+    ],
+    "style": "Japandi",
+    "tags": [
+      "type:wallpaper",
+      "room:living",
+      "room:entry",
+      "room:office",
+      "style:japandi",
+      "pattern:organic stripe"
+    ],
+    "pattern": "organic stripe",
+    "bytes": 53394,
+    "sha256": "1b0d56068d18752be3afe9f8c07b234f088c03bab4cd388c7cc968c375fb046f"
+  },
+  {
+    "id": "paper_orchard",
+    "name": "Fig orchard",
+    "group": "Wallpaper",
+    "target": "wall",
+    "scaleCm": 131,
+    "roughness": 0.89,
+    "metalness": 0,
+    "color": "#4c323c",
+    "rooms": [
+      "dining",
+      "living",
+      "bedroom"
+    ],
+    "style": "Arts and Crafts",
+    "tags": [
+      "type:wallpaper",
+      "room:dining",
+      "room:living",
+      "room:bedroom",
+      "style:arts-and-crafts",
+      "pattern:botanical"
+    ],
+    "pattern": "botanical",
+    "bytes": 18424,
+    "sha256": "b440085cd25d3f13e6c71ef041886de2f479a5d3535d93e6b1aa41e9b7586322"
+  }
+]

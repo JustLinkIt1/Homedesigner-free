@@ -1,0 +1,248 @@
+{
+  "units": "cm",
+  "origin": "footprint centre at base",
+  "up": "+Y",
+  "front": "+Z",
+  "back": "-Z",
+  "planAxes": [
+    "east",
+    "south"
+  ],
+  "clockwiseDegrees": {
+    "0": "S",
+    "90": "W",
+    "180": "N",
+    "270": "E"
+  },
+  "items": {
+    "quince_sprig": {
+      "type": "quince_sprig",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "wide branch display",
+      "frontClearCm": 0,
+      "widthCm": 44,
+      "depthCm": 28,
+      "heightCm": 58,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        44,
+        28
+      ]
+    },
+    "void_vase": {
+      "type": "void_vase",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "opening on display",
+      "frontClearCm": 0,
+      "widthCm": 22,
+      "depthCm": 9,
+      "heightCm": 26,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        22,
+        9
+      ]
+    },
+    "reading_stack": {
+      "type": "reading_stack",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "spines face aisle",
+      "frontClearCm": 0,
+      "widthCm": 35,
+      "depthCm": 26,
+      "heightCm": 10,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        35,
+        26
+      ]
+    },
+    "brass_loops": {
+      "type": "brass_loops",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "sculpture face",
+      "frontClearCm": 0,
+      "widthCm": 27,
+      "depthCm": 19,
+      "heightCm": 30,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        27,
+        19
+      ]
+    },
+    "lemon_compote": {
+      "type": "lemon_compote",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "radial centrepiece",
+      "frontClearCm": 0,
+      "widthCm": 32,
+      "depthCm": 32,
+      "heightCm": 21,
+      "baseCm": null,
+      "rotationInvariant": true,
+      "supportRequired": true,
+      "footprintCm": [
+        32,
+        32
+      ]
+    },
+    "tea_pair": {
+      "type": "tea_pair",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "cups face guests",
+      "frontClearCm": 0,
+      "widthCm": 43,
+      "depthCm": 27,
+      "heightCm": 17,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        43,
+        27
+      ]
+    },
+    "opal_setting": {
+      "type": "opal_setting",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "diner at front",
+      "frontClearCm": 0,
+      "widthCm": 49,
+      "depthCm": 37,
+      "heightCm": 18,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        49,
+        37
+      ]
+    },
+    "taper_pair": {
+      "type": "taper_pair",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "low candle on right",
+      "frontClearCm": 0,
+      "widthCm": 28,
+      "depthCm": 14,
+      "heightCm": 37,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        28,
+        14
+      ]
+    },
+    "brass_frames": {
+      "type": "brass_frames",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "pictures facing viewer",
+      "frontClearCm": 0,
+      "widthCm": 33,
+      "depthCm": 11,
+      "heightCm": 23,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        33,
+        11
+      ]
+    },
+    "cork_caddy": {
+      "type": "cork_caddy",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "stationery at front",
+      "frontClearCm": 0,
+      "widthCm": 33,
+      "depthCm": 24,
+      "heightCm": 21,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        33,
+        24
+      ]
+    },
+    "open_notebook_pc": {
+      "type": "open_notebook_pc",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "screen and keyboard",
+      "frontClearCm": 0,
+      "widthCm": 33,
+      "depthCm": 27,
+      "heightCm": 22,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        33,
+        27
+      ]
+    },
+    "amber_reeds": {
+      "type": "amber_reeds",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "label toward room",
+      "frontClearCm": 0,
+      "widthCm": 16,
+      "depthCm": 13,
+      "heightCm": 28,
+      "baseCm": null,
+      "supportRequired": true,
+      "footprintCm": [
+        16,
+        13
+      ]
+    }
+  }
+}

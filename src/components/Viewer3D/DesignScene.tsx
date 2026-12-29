@@ -129,7 +129,7 @@ function wallMaterial(color: string, texture?: CustomTexture, shade?: Partial<Ro
     // Synthesised relief (see textures.ts) — brick/plaster/stone gain real depth
     // for zero APK bytes. Skipped on the low tier, where the Sobel pass isn't
     // worth the CPU.
-    if (RELIEF) {
+    if (RELIEF && !texture.src.includes('/paper_')) {
       const nrm = derivedNormalTexture(texture.src, 1);
       nrm.repeat.copy(map.repeat);
       material.normalMap = nrm;
@@ -151,7 +151,9 @@ function WallSpan({
   spanH,
   thickness,
   textured,
+  paper = false,
 }: {
+  paper?: boolean;
   position: [number, number, number];
   material: THREE.MeshStandardMaterial;
   spanW: number;
@@ -159,10 +161,21 @@ function WallSpan({
   thickness: number;
   textured: boolean;
 }) {
-  const geometry = useMemo(
-    () => (textured ? paintedBoxGeometry(spanW, spanH, thickness) : new THREE.BoxGeometry(spanW, spanH, thickness)),
-    [textured, spanW, spanH, thickness],
-  );
+  // Keep the print registered above and below openings on either side.
+  const x = paper ? position[0] : 0;
+  const y = paper ? position[1] : 0;
+  const geometry = useMemo(() => {
+    if (!textured) return new THREE.BoxGeometry(spanW, spanH, thickness);
+    const geo = paintedBoxGeometry(spanW, spanH, thickness);
+    if (paper) {
+      const uv = geo.attributes.uv;
+      for (let i=16; i<24; i++) {
+        const start = (i<20 ? x : -x) - spanW/2;
+        uv.setXY(i, uv.getX(i)+start, uv.getY(i)+y-spanH/2);
+      }
+    }
+    return geo;
+  }, [textured, spanW, spanH, thickness, paper, x, y]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh position={position} geometry={geometry} material={material} castShadow receiveShadow />;
 }
@@ -404,6 +417,7 @@ function WallMesh({
           spanH={(s.y1 - s.y0) * M}
           thickness={t}
           textured={!!wall.texture}
+          paper={wall.texture?.src.includes('/paper_')}
         />
       ))}
       {parts.flatMap(({panel, layer, rect}, i) => spans.map((span,j) => {
@@ -438,6 +452,8 @@ function WallMesh({
               spanW={(b - a) * M}
               spanH={(span.y1 - span.y0) * M}
               side={finish.side}
+              u0={finish.texture?.src.includes('/paper_') ? (finish.side===1 ? a : -b)*M : 0}
+              v0={finish.texture?.src.includes('/paper_') ? span.y0*M : 0}
             />,
           ];
         });

@@ -17,19 +17,19 @@
         },
         "ui1": {
           "file": "ui1/cedar_heat.glb",
-          "bytes": 85244,
+          "bytes": 85432,
           "triangles": 3852,
           "materials": 8,
           "textures": 0,
-          "sha256": "9b35a38ee006041ff52ad0521a5e8c297e62080cc25bbaba7518a6faeee7966f"
+          "sha256": "11bc1895acb9c0b0abb61033bef0a72dec75e0457aaa40424bca3fee158a18ac"
         },
         "render1": {
           "file": "render1/cedar_heat.glb",
-          "bytes": 274036,
+          "bytes": 274224,
           "triangles": 9452,
           "materials": 8,
           "textures": 2,
-          "sha256": "34b211e457d1141e3d232235e050792a7297b9a77ab1b55b38f371c323585f6b"
+          "sha256": "e148f0df73c5965e417b4e2216d638671f1f9694d57de97a2afaa3f142239795"
         }
       },
       "thumbnail": "thumbs/cedar_heat.png",
@@ -44,7 +44,19 @@
         "use": "entry and door swing",
         "gap": 95,
         "z": 0
-      }
+      },
+      "id": "cedar_heat",
+      "productType": "sauna",
+      "rooms": [
+        "wellness",
+        "bathroom"
+      ],
+      "tags": [
+        "type:sauna",
+        "room:wellness",
+        "room:bathroom",
+        "style:nordic-spa"
+      ]
     },
     {
       "type": "plunge_slate",
@@ -62,19 +74,19 @@
         },
         "ui1": {
           "file": "ui1/plunge_slate.glb",
-          "bytes": 19620,
+          "bytes": 19824,
           "triangles": 1668,
           "materials": 4,
           "textures": 0,
-          "sha256": "84c60638b5bf14b71a7724ae60f8a48c042e17e0ded126787c08f2f525a46558"
+          "sha256": "faef35edd682d309a64377c5f54bd300648140f8e962cbef52dd749ffa1f7640"
         },
         "render1": {
           "file": "render1/plunge_slate.glb",
-          "bytes": 60768,
+          "bytes": 60972,
           "triangles": 3516,
           "materials": 4,
           "textures": 0,
-          "sha256": "3e7b9cbdc0f7ce46a0cb1b6a00b96084c3522d297b609e3ac61ac6209f1aefe1"
+          "sha256": "5bc1f5aec09bdc076a37c68a34904dfd9666697d0fc4c44d011562afa1585a18"
         }
       },
       "thumbnail": "thumbs/plunge_slate.png",
@@ -89,7 +101,19 @@
         "use": "step over long rim",
         "gap": 85,
         "z": 0
-      }
+      },
+      "id": "plunge_slate",
+      "productType": "plunge-pool",
+      "rooms": [
+        "wellness",
+        "bathroom"
+      ],
+      "tags": [
+        "type:plunge-pool",
+        "room:wellness",
+        "room:bathroom",
+        "style:quiet-luxury"
+      ]
     },
     {
       "type": "sand_reformer",
@@ -107,19 +131,19 @@
         },
         "ui1": {
           "file": "ui1/sand_reformer.glb",
-          "bytes": 48452,
+          "bytes": 48664,
           "triangles": 2612,
           "materials": 8,
           "textures": 0,
-          "sha256": "3002cc2d29eac238c87bd96bea92e1413ecb539db67dca6b3a0b6f174b06b20e"
+          "sha256": "220222efe8e33fa9cd89cd80435b16cb7915ca14fb138501166d5c0d7d6e950c"
         },
         "render1": {
           "file": "render1/sand_reformer.glb",
-          "bytes": 174308,
+          "bytes": 174520,
           "triangles": 6020,
           "materials": 8,
           "textures": 3,
-          "sha256": "4d05d93c586d311baaa4d2de19683b0889be87088b301aafa0d31a2aa8b5ea7d"
+          "sha256": "4745013c2fdda9df4b3dab67560cde85ecc123a648d40b8e6ddee471634fb0e3"
         }
       },
       "thumbnail": "thumbs/sand_reformer.png",
@@ -134,7 +158,19 @@
         "use": "approach carriage from side",
         "gap": 85,
         "z": 0
-      }
+      },
+      "id": "sand_reformer",
+      "productType": "pilates-reformer",
+      "rooms": [
+        "gym",
+        "wellness"
+      ],
+      "tags": [
+        "type:pilates-reformer",
+        "room:gym",
+        "room:wellness",
+        "style:boutique-studio"
+      ]
     },
     {
       "type": "cycle_ash",
@@ -152,19 +188,19 @@
         },
         "ui1": {
           "file": "ui1/cycle_ash.glb",
-          "bytes": 35672,
+          "bytes": 35872,
           "triangles": 1948,
           "materials": 4,
           "textures": 0,
-          "sha256": "cbceb87c707606b31c9b64e3c3571c84d137f126fb1550687181f9210c89e417"
+          "sha256": "51905f25386f976276d019886fcac2a677bd0354530a1a0c7c033ad3ed2257a3"
         },
         "render1": {
           "file": "render1/cycle_ash.glb",
-          "bytes": 81364,
+          "bytes": 81564,
           "triangles": 2708,
           "materials": 4,
           "textures": 1,
-          "sha256": "6f01e58f0ad3c3ef8df1fc7f12f2b41e15c08d2eec1736d92f61ab258a044652"
+          "sha256": "fb7f5f4a043284e5fa9765888fd11cb9357cbc7fa48c6b8e7293e8efdf0a8a5b"
         }
       },
       "thumbnail": "thumbs/cycle_ash.png",
@@ -179,7 +215,19 @@
         "use": "screen and handlebars at rear",
         "gap": 58,
         "z": 0
-      }
+      },
+      "id": "cycle_ash",
+      "productType": "exercise-bike",
+      "rooms": [
+        "gym",
+        "wellness"
+      ],
+      "tags": [
+        "type:exercise-bike",
+        "room:gym",
+        "room:wellness",
+        "style:modern-athletic"
+      ]
     },
     {
       "type": "water_rower",
@@ -197,19 +245,19 @@
         },
         "ui1": {
           "file": "ui1/water_rower.glb",
-          "bytes": 38432,
+          "bytes": 38632,
           "triangles": 2020,
           "materials": 5,
           "textures": 0,
-          "sha256": "651a85ff212e26a22955895561a0cf4f43c8e0f2db87c7dc20b18ca3b17a524f"
+          "sha256": "a5d282da442f7b60854f3f84e6695c46f163b5de4186fac42a61a443af13c619"
         },
         "render1": {
           "file": "render1/water_rower.glb",
-          "bytes": 127416,
+          "bytes": 127616,
           "triangles": 4556,
           "materials": 5,
           "textures": 2,
-          "sha256": "032768ec6792425df1fb3e1c0e11f08c2aafc72048ae1811fa28862b00989056"
+          "sha256": "6615a761dc709b2c2817c8fbf7be6d609c5150b2f1dd0d45ab50616ecc83bef3"
         }
       },
       "thumbnail": "thumbs/water_rower.png",
@@ -224,7 +272,19 @@
         "use": "approach sliding seat",
         "gap": 78,
         "z": 0
-      }
+      },
+      "id": "water_rower",
+      "productType": "rowing-machine",
+      "rooms": [
+        "gym",
+        "wellness"
+      ],
+      "tags": [
+        "type:rowing-machine",
+        "room:gym",
+        "room:wellness",
+        "style:scandinavian"
+      ]
     },
     {
       "type": "iron_pairs",
@@ -242,19 +302,19 @@
         },
         "ui1": {
           "file": "ui1/iron_pairs.glb",
-          "bytes": 26816,
+          "bytes": 27004,
           "triangles": 1352,
           "materials": 3,
           "textures": 0,
-          "sha256": "ad3ca91f62ec8a8520739dc32a9447a03490c143a248f6af976c73d98a7759cd"
+          "sha256": "5a5831ab3d2ddb75e4797aa6f45f5d7c7ab058fbfc16287ebf1db819436fe065"
         },
         "render1": {
           "file": "render1/iron_pairs.glb",
-          "bytes": 55036,
+          "bytes": 55220,
           "triangles": 1736,
           "materials": 3,
           "textures": 0,
-          "sha256": "ffc42d7e25cc6766a53e7b5da621ec2ab540efb534fa8e4599777cb215391603"
+          "sha256": "f15eb0076cda4a29a514993d3051e2b4f46ee0923cbd4bfc3468da2167fe6e42"
         }
       },
       "thumbnail": "thumbs/iron_pairs.png",
@@ -269,7 +329,19 @@
         "use": "lift from rails",
         "gap": 95,
         "z": 0
-      }
+      },
+      "id": "iron_pairs",
+      "productType": "weight-rack",
+      "rooms": [
+        "gym",
+        "wellness"
+      ],
+      "tags": [
+        "type:weight-rack",
+        "room:gym",
+        "room:wellness",
+        "style:urban-gym"
+      ]
     },
     {
       "type": "asana_wall",
@@ -287,19 +359,19 @@
         },
         "ui1": {
           "file": "ui1/asana_wall.glb",
-          "bytes": 65040,
+          "bytes": 65240,
           "triangles": 5536,
           "materials": 9,
           "textures": 0,
-          "sha256": "57a293881c7e6be94c2fe9dcd7bad9735696f25c42c117881d991f8f1e705ee4"
+          "sha256": "9636882d750556b9de7379993e0f04e672bfb5f2876f65dde9bc5f20cdce54c2"
         },
         "render1": {
           "file": "render1/asana_wall.glb",
-          "bytes": 281412,
+          "bytes": 281612,
           "triangles": 11344,
           "materials": 9,
           "textures": 6,
-          "sha256": "f8eb90bb77155b74c611c4f3cadf8090cd9ef9c702a47d068e426afb80918b97"
+          "sha256": "13e17db130294630652aace9d2ab2af2bdac57c9ecc660227e7d8f0ac27e2d2b"
         }
       },
       "thumbnail": "thumbs/asana_wall.png",
@@ -314,7 +386,19 @@
         "use": "reach mats and rails",
         "gap": 110,
         "z": 0
-      }
+      },
+      "id": "asana_wall",
+      "productType": "yoga-station",
+      "rooms": [
+        "gym",
+        "wellness"
+      ],
+      "tags": [
+        "type:yoga-station",
+        "room:gym",
+        "room:wellness",
+        "style:natural-studio"
+      ]
     },
     {
       "type": "wave_spa",
@@ -332,19 +416,19 @@
         },
         "ui1": {
           "file": "ui1/wave_spa.glb",
-          "bytes": 43260,
+          "bytes": 43448,
           "triangles": 2044,
           "materials": 3,
           "textures": 0,
-          "sha256": "224e268d34cce73c9b453e7a32b64da4fcda6a8771222d9e66f63ad4919d367e"
+          "sha256": "60bc4648f3e6fba37045ef629ee3cd55204f53b911d65de5036934bfd7943e5f"
         },
         "render1": {
           "file": "render1/wave_spa.glb",
-          "bytes": 148668,
+          "bytes": 148860,
           "triangles": 3812,
           "materials": 3,
           "textures": 3,
-          "sha256": "3d486259f3c54f91c2b53916d8fb5152a3bece7abe0a1f860b244a72ee0ba174"
+          "sha256": "8fdea9a77a58a67c10770e4295429d2b0d637512316a8ecd948c0e9d1626b294"
         }
       },
       "thumbnail": "thumbs/wave_spa.png",
@@ -359,7 +443,19 @@
         "use": "foot end",
         "gap": 84,
         "z": 0
-      }
+      },
+      "id": "wave_spa",
+      "productType": "lounger",
+      "rooms": [
+        "wellness",
+        "bathroom"
+      ],
+      "tags": [
+        "type:lounger",
+        "room:wellness",
+        "room:bathroom",
+        "style:spa-retreat"
+      ]
     },
     {
       "type": "ink_archive",
@@ -377,19 +473,19 @@
         },
         "ui1": {
           "file": "ui1/ink_archive.glb",
-          "bytes": 127100,
+          "bytes": 127296,
           "triangles": 8152,
           "materials": 15,
           "textures": 0,
-          "sha256": "cf2c9b61a330ebd5fcd11d0a52cbe57eba376429b75adff9b4ab1a25a27e3452"
+          "sha256": "c65e84d182e9cd24b45fa34481753da3d369e91d07050ea994b36c3b142ce828"
         },
         "render1": {
           "file": "render1/ink_archive.glb",
-          "bytes": 479692,
+          "bytes": 479888,
           "triangles": 17624,
           "materials": 15,
           "textures": 6,
-          "sha256": "d756f65a9af4a92d4a32a7eba6a987f845c84ff71ccd91760a0824d0fda20016"
+          "sha256": "c300c18a33c2ad9e9e0e098a1f016b8f94d69244d134139854d56dbd88d6717f"
         }
       },
       "thumbnail": "thumbs/ink_archive.png",
@@ -404,7 +500,19 @@
         "use": "cupboards and files",
         "gap": 90,
         "z": 0
-      }
+      },
+      "id": "ink_archive",
+      "productType": "bookcase",
+      "rooms": [
+        "office",
+        "library"
+      ],
+      "tags": [
+        "type:bookcase",
+        "room:office",
+        "room:library",
+        "style:modern-classic"
+      ]
     },
     {
       "type": "studio_lift",
@@ -422,19 +530,19 @@
         },
         "ui1": {
           "file": "ui1/studio_lift.glb",
-          "bytes": 27748,
+          "bytes": 27940,
           "triangles": 1496,
           "materials": 6,
           "textures": 0,
-          "sha256": "d5450bc66674c35a02ecc54e1f3120bb6db04574645548e8a07c57d9b41b4a3d"
+          "sha256": "b33fa867cf5a99312397fa420be2ae844d15491399a3926466dc96e09880eb45"
         },
         "render1": {
           "file": "render1/studio_lift.glb",
-          "bytes": 100340,
+          "bytes": 100528,
           "triangles": 3480,
           "materials": 6,
           "textures": 1,
-          "sha256": "1dbd3f502cfb07acb9f391a1d45549180786b9753b3356d2c90023a8c90b82f2"
+          "sha256": "9e93a94e9feba7cb8f972751d3480c03d09fee5357b6d103b1a44d97a16a8196"
         }
       },
       "thumbnail": "thumbs/studio_lift.png",
@@ -449,7 +557,19 @@
         "use": "standing work edge",
         "gap": 93,
         "z": 0
-      }
+      },
+      "id": "studio_lift",
+      "productType": "desk",
+      "rooms": [
+        "office",
+        "library"
+      ],
+      "tags": [
+        "type:desk",
+        "room:office",
+        "room:library",
+        "style:soft-industrial"
+      ]
     },
     {
       "type": "harbour_task",
@@ -467,19 +587,19 @@
         },
         "ui1": {
           "file": "ui1/harbour_task.glb",
-          "bytes": 48280,
+          "bytes": 48472,
           "triangles": 3556,
           "materials": 6,
           "textures": 0,
-          "sha256": "bf9519203845d3a797ad0e5fc679334c58a7d8ba24309ffad825c1f8a34dd204"
+          "sha256": "84266c04f1f88b18a0e05f426634a4b64fc30b2d86e0a61b51014e8c6358ff3c"
         },
         "render1": {
           "file": "render1/harbour_task.glb",
-          "bytes": 153464,
+          "bytes": 153660,
           "triangles": 7636,
           "materials": 6,
           "textures": 2,
-          "sha256": "d29e88ed799285d90961d0fca15900891a6c82813a4eb7dbce170c724fd845c8"
+          "sha256": "98ad323fb22866e4fc5cd6c0132a621665378a81744b8ff8e5b54b12d39b5ed4"
         }
       },
       "thumbnail": "thumbs/harbour_task.png",
@@ -494,7 +614,19 @@
         "use": "seat",
         "gap": 65,
         "z": 0
-      }
+      },
+      "id": "harbour_task",
+      "productType": "office-chair",
+      "rooms": [
+        "office",
+        "library"
+      ],
+      "tags": [
+        "type:office-chair",
+        "room:office",
+        "room:library",
+        "style:executive"
+      ]
     },
     {
       "type": "paper_draft",
@@ -512,19 +644,19 @@
         },
         "ui1": {
           "file": "ui1/paper_draft.glb",
-          "bytes": 24796,
+          "bytes": 24988,
           "triangles": 820,
           "materials": 6,
           "textures": 0,
-          "sha256": "7f7393972395ae5eb5dd18fd507ff7658346d06852733cd4ddc0c632ad9f6b02"
+          "sha256": "1f5fbf3332799f06f9e0d9174ffcab75b5c20774d287698771f311fdc344220d"
         },
         "render1": {
           "file": "render1/paper_draft.glb",
-          "bytes": 69228,
+          "bytes": 69420,
           "triangles": 1396,
           "materials": 6,
           "textures": 2,
-          "sha256": "0ba9d5fb2e04a66ae7cdc3c0776f277f6da682ba1e2279010448631ea8f0d55a"
+          "sha256": "ccfd03af9bc614cc00d4a397a51a384a3dea3ead34d3ea73517a8420530feb00"
         }
       },
       "thumbnail": "thumbs/paper_draft.png",
@@ -539,7 +671,19 @@
         "use": "drawing edge",
         "gap": 88,
         "z": 0
-      }
+      },
+      "id": "paper_draft",
+      "productType": "drafting-table",
+      "rooms": [
+        "studio",
+        "office"
+      ],
+      "tags": [
+        "type:drafting-table",
+        "room:studio",
+        "room:office",
+        "style:atelier"
+      ]
     },
     {
       "type": "folio_bank",
@@ -557,19 +701,19 @@
         },
         "ui1": {
           "file": "ui1/folio_bank.glb",
-          "bytes": 76992,
+          "bytes": 77196,
           "triangles": 4164,
           "materials": 6,
           "textures": 0,
-          "sha256": "eecfa6bf386a3e9d598710fd296ad6c7283a41e9ac979445092841427d22fa79"
+          "sha256": "e029439dbb4770f05dd2c0cf402478f6f0b35c23e50273568c3a34453372ac9c"
         },
         "render1": {
           "file": "render1/folio_bank.glb",
-          "bytes": 222200,
+          "bytes": 222404,
           "triangles": 7044,
           "materials": 6,
           "textures": 1,
-          "sha256": "fdaf9c6d5af0988018f334e72621466f301ed85fd3b288504cb6c62cb2c0ba76"
+          "sha256": "9934247d86359c3bf5fd0dd6739429faa2bfb539e1cf180dcf5c499a14eabc0e"
         }
       },
       "thumbnail": "thumbs/folio_bank.png",
@@ -584,7 +728,19 @@
         "use": "extend flat drawers",
         "gap": 100,
         "z": 0
-      }
+      },
+      "id": "folio_bank",
+      "productType": "flat-files",
+      "rooms": [
+        "studio",
+        "office"
+      ],
+      "tags": [
+        "type:flat-files",
+        "room:studio",
+        "room:office",
+        "style:industrial-vintage"
+      ]
     },
     {
       "type": "linen_easel",
@@ -602,19 +758,19 @@
         },
         "ui1": {
           "file": "ui1/linen_easel.glb",
-          "bytes": 20460,
+          "bytes": 20640,
           "triangles": 444,
           "materials": 8,
           "textures": 0,
-          "sha256": "a42227c431dab99389ccbd2f12b0a3e06d93ea230dea64d6bde2174732594484"
+          "sha256": "8665f4180b504c249b575d2aeb08254bd4220caab221c37487029be262c618c7"
         },
         "render1": {
           "file": "render1/linen_easel.glb",
-          "bytes": 120340,
+          "bytes": 120520,
           "triangles": 828,
           "materials": 8,
           "textures": 6,
-          "sha256": "970f9cc748153cc336e68a396c3ff1253f9315a7e5606195f67200d850ba88ef"
+          "sha256": "6ea4c316eb1d70af61eb9a4f623fc3162a35fc333da5711ec21bd1f2166af4bb"
         }
       },
       "thumbnail": "thumbs/linen_easel.png",
@@ -629,7 +785,19 @@
         "use": "canvas face",
         "gap": 100,
         "z": 0
-      }
+      },
+      "id": "linen_easel",
+      "productType": "easel",
+      "rooms": [
+        "studio",
+        "office"
+      ],
+      "tags": [
+        "type:easel",
+        "room:studio",
+        "room:office",
+        "style:painterly"
+      ]
     },
     {
       "type": "atelier_sew",
@@ -647,19 +815,19 @@
         },
         "ui1": {
           "file": "ui1/atelier_sew.glb",
-          "bytes": 65560,
+          "bytes": 65756,
           "triangles": 4580,
           "materials": 12,
           "textures": 0,
-          "sha256": "c0f66905f8157bb972fb3e6b6cf190c07e1f3d8e175eafe88b4d7eff1e8a0ca9"
+          "sha256": "cba64e7f7dffde8b379ff37b64c5bf35184f2ea51f116c4856b24dcfe2128fe6"
         },
         "render1": {
           "file": "render1/atelier_sew.glb",
-          "bytes": 276576,
+          "bytes": 276768,
           "triangles": 9124,
           "materials": 12,
           "textures": 6,
-          "sha256": "18649bddf00d6d36b2baed171551eeb038946588d7150e8b26cd528b8d3e76b8"
+          "sha256": "3b20a39026189c9be526df6f3cbd0f0ca902ad0b51b6b5d39c2116c4c615d837"
         }
       },
       "thumbnail": "thumbs/atelier_sew.png",
@@ -674,7 +842,19 @@
         "use": "seated sewing",
         "gap": 85,
         "z": 0
-      }
+      },
+      "id": "atelier_sew",
+      "productType": "sewing-table",
+      "rooms": [
+        "studio",
+        "office"
+      ],
+      "tags": [
+        "type:sewing-table",
+        "room:studio",
+        "room:office",
+        "style:craft-room"
+      ]
     },
     {
       "type": "ink_screen",
@@ -692,19 +872,19 @@
         },
         "ui1": {
           "file": "ui1/ink_screen.glb",
-          "bytes": 23228,
+          "bytes": 23432,
           "triangles": 1684,
           "materials": 4,
           "textures": 0,
-          "sha256": "403cf20b2f0ebad001af52f06c65c4b131219701771e87bb2b7dd255d288ad8c"
+          "sha256": "f9729332df61f4554930c9b42014e196bbefb98ca9f8024ce9a1c2423e20c775"
         },
         "render1": {
           "file": "render1/ink_screen.glb",
-          "bytes": 102624,
+          "bytes": 102828,
           "triangles": 4268,
           "materials": 4,
           "textures": 3,
-          "sha256": "82ebf25aba7da301579a48bf2ef31e8db55effbecf90d09d97797d4e356d65ad"
+          "sha256": "38decc33f6e3a04948eccce1fc7a6562ba1deed6002bef84646ba379eb89e5d8"
         }
       },
       "thumbnail": "thumbs/ink_screen.png",
@@ -719,7 +899,19 @@
         "use": "soft panel face",
         "gap": 30,
         "z": 0
-      }
+      },
+      "id": "ink_screen",
+      "productType": "room-divider",
+      "rooms": [
+        "office",
+        "library"
+      ],
+      "tags": [
+        "type:room-divider",
+        "room:office",
+        "room:library",
+        "style:work-from-home"
+      ]
     },
     {
       "type": "tree_loft",
@@ -737,19 +929,19 @@
         },
         "ui1": {
           "file": "ui1/tree_loft.glb",
-          "bytes": 67876,
+          "bytes": 68060,
           "triangles": 4636,
           "materials": 10,
           "textures": 0,
-          "sha256": "b9a95f492fab8d84d180a5bdc2c5906a7e47bfeb05190832c9fc5d81e19ab560"
+          "sha256": "3e006689683dadfcc308f54189ad35792f5b18e2d2f02fc911ef4020f331b284"
         },
         "render1": {
           "file": "render1/tree_loft.glb",
-          "bytes": 335196,
+          "bytes": 335380,
           "triangles": 10804,
           "materials": 10,
           "textures": 7,
-          "sha256": "536cf01d0e9407d8cdecda5f6f12cb9bf80a869a47dac2bb075f6817d26c1bcf"
+          "sha256": "bc55d701f58617d5295f40ee5a4ce02cf5680f99517384385b7fdb6c12c107de"
         }
       },
       "thumbnail": "thumbs/tree_loft.png",
@@ -764,7 +956,19 @@
         "use": "ladder and den entry",
         "gap": 105,
         "z": 0
-      }
+      },
+      "id": "tree_loft",
+      "productType": "loft-bed",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:loft-bed",
+        "room:bedroom",
+        "room:playroom",
+        "style:woodland"
+      ]
     },
     {
       "type": "lunar_nook",
@@ -782,19 +986,19 @@
         },
         "ui1": {
           "file": "ui1/lunar_nook.glb",
-          "bytes": 33224,
+          "bytes": 33420,
           "triangles": 2216,
           "materials": 9,
           "textures": 0,
-          "sha256": "15dfed604dc8474f8d649a034b95cc8d17e068f22fb206317610aebb80095352"
+          "sha256": "d8c2258d6502718866151dd3f964900e4a46c4d469027d6286d1c206cb6c178c"
         },
         "render1": {
           "file": "render1/lunar_nook.glb",
-          "bytes": 185692,
+          "bytes": 185888,
           "triangles": 5064,
           "materials": 9,
           "textures": 6,
-          "sha256": "58b4b30e3806237cd7b1b41d592090b0eec3c927206c653987534025d1809c06"
+          "sha256": "c43794ceb16c2bef6591a12d006a46ea271bb5cce80a84adf68c41495b45403f"
         }
       },
       "thumbnail": "thumbs/lunar_nook.png",
@@ -809,7 +1013,19 @@
         "use": "sit inside arch",
         "gap": 70,
         "z": 0
-      }
+      },
+      "id": "lunar_nook",
+      "productType": "reading-nook",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:reading-nook",
+        "room:bedroom",
+        "room:playroom",
+        "style:soft-play"
+      ]
     },
     {
       "type": "cloud_table",
@@ -827,19 +1043,19 @@
         },
         "ui1": {
           "file": "ui1/cloud_table.glb",
-          "bytes": 14052,
+          "bytes": 14252,
           "triangles": 524,
           "materials": 2,
           "textures": 0,
-          "sha256": "bfa92318264fad799e82d775b67ef094dc35e6ebc6c09594233c951c49e09a7b"
+          "sha256": "089cd34aeddfa44cc83a88f2dc640e5d4a39db2a3cd0df0bdbf298bc8e6922a7"
         },
         "render1": {
           "file": "render1/cloud_table.glb",
-          "bytes": 39516,
+          "bytes": 39712,
           "triangles": 812,
           "materials": 2,
           "textures": 1,
-          "sha256": "1812f2e521c50c34df185027b9983d1cf13085d031297851d72f8cfc04942a2b"
+          "sha256": "4478bd1f7b75b5302b1c4c1c2a8b8cd8ba7082243c2daec539611766cc4bd650"
         }
       },
       "thumbnail": "thumbs/cloud_table.png",
@@ -854,7 +1070,19 @@
         "use": "craft surface",
         "gap": 47,
         "z": 0
-      }
+      },
+      "id": "cloud_table",
+      "productType": "activity-table",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:activity-table",
+        "room:bedroom",
+        "room:playroom",
+        "style:playful"
+      ]
     },
     {
       "type": "bunny_seat",
@@ -872,19 +1100,19 @@
         },
         "ui1": {
           "file": "ui1/bunny_seat.glb",
-          "bytes": 26164,
+          "bytes": 26368,
           "triangles": 1984,
           "materials": 4,
           "textures": 0,
-          "sha256": "818f8174c5935bd61650d58211dd101b25d66cc7233db524ed6aff0742c6bd06"
+          "sha256": "5b2eecb4e4a086a5c497684335bd9bdc8ca4c1e82398c73907c317aafe44ce25"
         },
         "render1": {
           "file": "render1/bunny_seat.glb",
-          "bytes": 109344,
+          "bytes": 109548,
           "triangles": 4440,
           "materials": 4,
           "textures": 2,
-          "sha256": "5bdcbe0de88d69f02ab22ab398c79c407da133ef7c5a87a3f5a1d71ed8e0d2c2"
+          "sha256": "6aa90b668421c87dfb931f844e5238084c2060043521749c4c4026c5947bf5ad"
         }
       },
       "thumbnail": "thumbs/bunny_seat.png",
@@ -899,7 +1127,19 @@
         "use": "seat",
         "gap": 40,
         "z": 0
-      }
+      },
+      "id": "bunny_seat",
+      "productType": "child-chair",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:child-chair",
+        "room:bedroom",
+        "room:playroom",
+        "style:nordic-nursery"
+      ]
     },
     {
       "type": "sail_horse",
@@ -917,19 +1157,19 @@
         },
         "ui1": {
           "file": "ui1/sail_horse.glb",
-          "bytes": 48588,
+          "bytes": 48792,
           "triangles": 3484,
           "materials": 5,
           "textures": 0,
-          "sha256": "ed07ece3bd4103e2f47e0297b19c6b2fa3278a6302b901b3f572bd00d0b48074"
+          "sha256": "961f49466fefb8dd036761f56164c30276f220f2a66f009123f3f9abfac3f536"
         },
         "render1": {
           "file": "render1/sail_horse.glb",
-          "bytes": 151556,
+          "bytes": 151760,
           "triangles": 6564,
           "materials": 5,
           "textures": 3,
-          "sha256": "d07b11b4216f299e20e8dd81148a34cf39662166f819a6c888f9c30cbbe16b1d"
+          "sha256": "c651a3d99cb2f889fc4caf58273a165ea1565aa64afb951019be885074f89648"
         }
       },
       "thumbnail": "thumbs/sail_horse.png",
@@ -944,7 +1184,19 @@
         "use": "ride along long axis",
         "gap": 60,
         "z": 0
-      }
+      },
+      "id": "sail_horse",
+      "productType": "rocking-horse",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:rocking-horse",
+        "room:bedroom",
+        "room:playroom",
+        "style:heritage-toy"
+      ]
     },
     {
       "type": "story_front",
@@ -962,19 +1214,19 @@
         },
         "ui1": {
           "file": "ui1/story_front.glb",
-          "bytes": 50180,
+          "bytes": 50372,
           "triangles": 1856,
           "materials": 8,
           "textures": 0,
-          "sha256": "0c3862d029124489d4376d3d4df4a406c075226d51643345f13c867661c7f14e"
+          "sha256": "bbf1281fa1b0261800d180996ab45bdd5e07b421be341f69c14c2b2b606612d2"
         },
         "render1": {
           "file": "render1/story_front.glb",
-          "bytes": 243752,
+          "bytes": 243944,
           "triangles": 3840,
           "materials": 8,
           "textures": 7,
-          "sha256": "cafdbfffc578932cb1d1a3b60806ee2355b3dc9e50f33f937fbfcde533948ea1"
+          "sha256": "53824f7111708827e8aedc8538d30fcd61857e4a2be46c4c3802027ce4b90d45"
         }
       },
       "thumbnail": "thumbs/story_front.png",
@@ -989,7 +1241,19 @@
         "use": "choose cover",
         "gap": 60,
         "z": 0
-      }
+      },
+      "id": "story_front",
+      "productType": "bookcase",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:bookcase",
+        "room:bedroom",
+        "room:playroom",
+        "style:montessori"
+      ]
     },
     {
       "type": "play_market",
@@ -1007,19 +1271,19 @@
         },
         "ui1": {
           "file": "ui1/play_market.glb",
-          "bytes": 78580,
+          "bytes": 78784,
           "triangles": 6696,
           "materials": 8,
           "textures": 0,
-          "sha256": "20e9adc374239494e0332d754b7516a6f0073b7dd4896216bc37ac5a12aee953"
+          "sha256": "79ad0525a2f511354a73e20cb87a43bed34aa86a560935701799f8e580c1e708"
         },
         "render1": {
           "file": "render1/play_market.glb",
-          "bytes": 347140,
+          "bytes": 347340,
           "triangles": 16344,
           "materials": 8,
           "textures": 5,
-          "sha256": "c7ac175f5e6da816e6d7891d1f51a7c419eefb5bb90a7e8b6c15c668d0e71949"
+          "sha256": "0f68fad500f42b6c4a985a2a6d49b2a9895fd18a02ba411490810d1ddb9d23c6"
         }
       },
       "thumbnail": "thumbs/play_market.png",
@@ -1034,7 +1298,19 @@
         "use": "counter front",
         "gap": 55,
         "z": 0
-      }
+      },
+      "id": "play_market",
+      "productType": "play-market",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:play-market",
+        "room:bedroom",
+        "room:playroom",
+        "style:vintage-play"
+      ]
     },
     {
       "type": "pebble_bins",
@@ -1052,19 +1328,19 @@
         },
         "ui1": {
           "file": "ui1/pebble_bins.glb",
-          "bytes": 55308,
+          "bytes": 55516,
           "triangles": 3232,
           "materials": 9,
           "textures": 0,
-          "sha256": "811c9a92369258d5483ac57dc668fc0be45c0f0f3612a59a02cc10a6512480e5"
+          "sha256": "6925fcef9a635aa91657ba78615d7dd4fd19080be39e382b673b5dcb90d07671"
         },
         "render1": {
           "file": "render1/pebble_bins.glb",
-          "bytes": 278668,
+          "bytes": 278872,
           "triangles": 6624,
           "materials": 9,
           "textures": 7,
-          "sha256": "4010093c4b0cff762d61ad42ea6e65c09099219b4ae1a846b3f1ee26b74e5856"
+          "sha256": "92028035b0c10faa3790de83c2a1b9e7ab0de594c2b85b21f1e7b055cb1e6eba"
         }
       },
       "thumbnail": "thumbs/pebble_bins.png",
@@ -1079,7 +1355,19 @@
         "use": "pull out bins",
         "gap": 68,
         "z": 0
-      }
+      },
+      "id": "pebble_bins",
+      "productType": "toy-storage",
+      "rooms": [
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:toy-storage",
+        "room:bedroom",
+        "room:playroom",
+        "style:organised-play"
+      ]
     },
     {
       "type": "laundry_tower",
@@ -1097,19 +1385,19 @@
         },
         "ui1": {
           "file": "ui1/laundry_tower.glb",
-          "bytes": 62380,
+          "bytes": 62588,
           "triangles": 2856,
           "materials": 11,
           "textures": 0,
-          "sha256": "13cd60d1b066c16bd57cad43b74372cc94600803ad78bfb532925ab0d2c046cc"
+          "sha256": "674fb42c3b83ceee79d113377ab9f696c620c455081395ac7bb2131bc3d327c4"
         },
         "render1": {
           "file": "render1/laundry_tower.glb",
-          "bytes": 161496,
+          "bytes": 161704,
           "triangles": 4584,
           "materials": 11,
           "textures": 2,
-          "sha256": "9aee1d24a17753d12b5fa2c10b7f363d924d7da7f4e8ca70f83709b6e9183f7a"
+          "sha256": "c06f8be906929f7b34995353623a54045d0dc7c58f19e5d6dc439562d6cfa942"
         }
       },
       "thumbnail": "thumbs/laundry_tower.png",
@@ -1124,7 +1412,19 @@
         "use": "appliance doors",
         "gap": 108,
         "z": 0
-      }
+      },
+      "id": "laundry_tower",
+      "productType": "washer-dryer",
+      "rooms": [
+        "laundry",
+        "utility"
+      ],
+      "tags": [
+        "type:washer-dryer",
+        "room:laundry",
+        "room:utility",
+        "style:fitted-utility"
+      ]
     },
     {
       "type": "linen_island",
@@ -1142,19 +1442,19 @@
         },
         "ui1": {
           "file": "ui1/linen_island.glb",
-          "bytes": 57828,
+          "bytes": 58040,
           "triangles": 3420,
           "materials": 6,
           "textures": 0,
-          "sha256": "5e8de66d25d820476706312624d0776198ea6be12a2c237009ce57083a4f9fce"
+          "sha256": "ee2756be985bc98108f73fd560bdaa7a466156298532b395c79de85e83dbcad6"
         },
         "render1": {
           "file": "render1/linen_island.glb",
-          "bytes": 229324,
+          "bytes": 229536,
           "triangles": 7356,
           "materials": 6,
           "textures": 3,
-          "sha256": "7a68295fc3376edd3491867d6d68a309d986bf8b36644138a013c8c365584a85"
+          "sha256": "3cae391a3e96089115173a0d9763e12bed2f5af7cde6c0e3f91be05f93030bfd"
         }
       },
       "thumbnail": "thumbs/linen_island.png",
@@ -1169,7 +1469,19 @@
         "use": "sort and fold",
         "gap": 88,
         "z": 0
-      }
+      },
+      "id": "linen_island",
+      "productType": "folding-island",
+      "rooms": [
+        "laundry",
+        "utility"
+      ],
+      "tags": [
+        "type:folding-island",
+        "room:laundry",
+        "room:utility",
+        "style:modern-farmhouse"
+      ]
     },
     {
       "type": "paws_wash",
@@ -1187,19 +1499,19 @@
         },
         "ui1": {
           "file": "ui1/paws_wash.glb",
-          "bytes": 80932,
+          "bytes": 81136,
           "triangles": 3396,
           "materials": 10,
           "textures": 0,
-          "sha256": "3d4aa984c26706c4ef5a989967a5e6a12c669db4bd486ca03e6ac96b2373b9d0"
+          "sha256": "e65fa8a28303d498a283eb29282b13261cadfaea58edce4ec6abe44a901660ad"
         },
         "render1": {
           "file": "render1/paws_wash.glb",
-          "bytes": 287320,
+          "bytes": 287524,
           "triangles": 7652,
           "materials": 10,
           "textures": 3,
-          "sha256": "ffdc018133bf65c406dcfe0b181fd552bbea41072146ecec3b91f7e68eba19fa"
+          "sha256": "3ea17380f7de712542263d8d421f8c23cbb20086378168df418d61b40958baee"
         }
       },
       "thumbnail": "thumbs/paws_wash.png",
@@ -1214,7 +1526,19 @@
         "use": "low step and spray",
         "gap": 98,
         "z": 0
-      }
+      },
+      "id": "paws_wash",
+      "productType": "pet-shower",
+      "rooms": [
+        "mudroom",
+        "utility"
+      ],
+      "tags": [
+        "type:pet-shower",
+        "room:mudroom",
+        "room:utility",
+        "style:boutique-utility"
+      ]
     },
     {
       "type": "press_station",
@@ -1232,19 +1556,19 @@
         },
         "ui1": {
           "file": "ui1/press_station.glb",
-          "bytes": 47372,
+          "bytes": 47564,
           "triangles": 3324,
           "materials": 10,
           "textures": 0,
-          "sha256": "36a76bfdec9cf6f4eb0abd87a40ca1c226628d35ad4961a0d039befab373f3da"
+          "sha256": "7f2631c522c0282f073b39b97e0171a571e2908a0514a4ebec168361d170b990"
         },
         "render1": {
           "file": "render1/press_station.glb",
-          "bytes": 195948,
+          "bytes": 196144,
           "triangles": 7868,
           "materials": 10,
           "textures": 3,
-          "sha256": "cc17ac67c49192ee82ffaa5fd84580ef130326acff51b368487daaf4f3ad758f"
+          "sha256": "91cddf203cc056eb2ee2e4bd612733ef3ac0b8007f91db8643152a5927ebd5e1"
         }
       },
       "thumbnail": "thumbs/press_station.png",
@@ -1259,7 +1583,19 @@
         "use": "board extends to room",
         "gap": 64,
         "z": 0
-      }
+      },
+      "id": "press_station",
+      "productType": "ironing-board",
+      "rooms": [
+        "laundry",
+        "utility"
+      ],
+      "tags": [
+        "type:ironing-board",
+        "room:laundry",
+        "room:utility",
+        "style:shaker"
+      ]
     },
     {
       "type": "concertina_dry",
@@ -1277,19 +1613,19 @@
         },
         "ui1": {
           "file": "ui1/concertina_dry.glb",
-          "bytes": 34832,
+          "bytes": 35032,
           "triangles": 1992,
           "materials": 4,
           "textures": 0,
-          "sha256": "7871c18e330b7bdb0a8fadea48ec4efcaf408ec969888e2c043ed2ddc438ab78"
+          "sha256": "eca9b7abce343ba0b61fa626b2a0805d821531dbf6c2e3211a100cb7592de816"
         },
         "render1": {
           "file": "render1/concertina_dry.glb",
-          "bytes": 77392,
+          "bytes": 77596,
           "triangles": 2248,
           "materials": 4,
           "textures": 2,
-          "sha256": "3080f39a5860d97647789aca9c4104657566ce295a7a686212c2db43ea6068fa"
+          "sha256": "87426aab755c05ff1e09b7ddfb603247a0fea66cc974fb7a76654c6f2bb1b58c"
         }
       },
       "thumbnail": "thumbs/concertina_dry.png",
@@ -1306,7 +1642,19 @@
         "z": 124
       },
       "placement": "wall",
-      "mountY": 124
+      "mountY": 124,
+      "id": "concertina_dry",
+      "productType": "drying-rack",
+      "rooms": [
+        "laundry",
+        "utility"
+      ],
+      "tags": [
+        "type:drying-rack",
+        "room:laundry",
+        "room:utility",
+        "style:space-saving"
+      ]
     },
     {
       "type": "pantry_pets",
@@ -1324,19 +1672,19 @@
         },
         "ui1": {
           "file": "ui1/pantry_pets.glb",
-          "bytes": 37444,
+          "bytes": 37652,
           "triangles": 2112,
           "materials": 7,
           "textures": 0,
-          "sha256": "c0a460196b9ba89eef2127b3545e8f8206e78bd9399bb3e203e84e18728e7981"
+          "sha256": "44af78d6116678cac57f520aca05f0b452730b3b0aa8e01a1259e87098f70cb4"
         },
         "render1": {
           "file": "render1/pantry_pets.glb",
-          "bytes": 150412,
+          "bytes": 150624,
           "triangles": 4512,
           "materials": 7,
           "textures": 3,
-          "sha256": "1d6ba7d00881bd4a42476da3838e5309ade5d32a91274031d7c0c6e777787c91"
+          "sha256": "440968fd7401908de7ece5cf731aafb5ef6b95aec0e28209a40c5c599c2d8e0d"
         }
       },
       "thumbnail": "thumbs/pantry_pets.png",
@@ -1351,7 +1699,19 @@
         "use": "feeding side",
         "gap": 68,
         "z": 0
-      }
+      },
+      "id": "pantry_pets",
+      "productType": "feeding-station",
+      "rooms": [
+        "mudroom",
+        "utility"
+      ],
+      "tags": [
+        "type:feeding-station",
+        "room:mudroom",
+        "room:utility",
+        "style:country-house"
+      ]
     },
     {
       "type": "boot_dryer",
@@ -1369,19 +1729,19 @@
         },
         "ui1": {
           "file": "ui1/boot_dryer.glb",
-          "bytes": 69664,
+          "bytes": 69848,
           "triangles": 5792,
           "materials": 7,
           "textures": 0,
-          "sha256": "7e644c67e8dcaa519472d05697d08a1ae8143e3ef107986941aab83b637aa6c9"
+          "sha256": "567b9da3a86aa70343e71fec2e27d337585679ce9c790a0ae92ce6a894974015"
         },
         "render1": {
           "file": "render1/boot_dryer.glb",
-          "bytes": 255244,
+          "bytes": 255424,
           "triangles": 11712,
           "materials": 7,
           "textures": 3,
-          "sha256": "e84ab9ca124f72d8cfe3150829bb236bf6229d2da53e83dfe6693f77b631c3fa"
+          "sha256": "2bb2370a7ee755d52591bba192d26f6fd000ab22e7c92eacddbfce1951ff24bc"
         }
       },
       "thumbnail": "thumbs/boot_dryer.png",
@@ -1396,7 +1756,19 @@
         "use": "reach coats",
         "gap": 76,
         "z": 0
-      }
+      },
+      "id": "boot_dryer",
+      "productType": "coat-stand",
+      "rooms": [
+        "entry",
+        "mudroom"
+      ],
+      "tags": [
+        "type:coat-stand",
+        "room:entry",
+        "room:mudroom",
+        "style:alpine"
+      ]
     },
     {
       "type": "bike_dock",
@@ -1414,19 +1786,19 @@
         },
         "ui1": {
           "file": "ui1/bike_dock.glb",
-          "bytes": 42900,
+          "bytes": 43092,
           "triangles": 2388,
           "materials": 7,
           "textures": 0,
-          "sha256": "bc9f39bee11a1eff582566112793da78362dc030a618ac07eea7a52b305a36b8"
+          "sha256": "92518fbfaf2c01376956ecca7590ea3dd1c9d7cda2c2a2caf6fcfa3028570aaf"
         },
         "render1": {
           "file": "render1/bike_dock.glb",
-          "bytes": 120576,
+          "bytes": 120768,
           "triangles": 3340,
           "materials": 7,
           "textures": 3,
-          "sha256": "e636d35beb2de6779c16ef40643263e70dd614d3c81ba6def39b650993d84c6b"
+          "sha256": "9ca31c9209513d79d1d87db3a2b7eade3de1a4d861a8d345958ce81f1d35b999"
         }
       },
       "thumbnail": "thumbs/bike_dock.png",
@@ -1441,7 +1813,19 @@
         "use": "remove cycle",
         "gap": 105,
         "z": 0
-      }
+      },
+      "id": "bike_dock",
+      "productType": "bike-rack",
+      "rooms": [
+        "mudroom",
+        "utility"
+      ],
+      "tags": [
+        "type:bike-rack",
+        "room:mudroom",
+        "room:utility",
+        "style:urban-loft"
+      ]
     }
   ],
   "overrides": []
