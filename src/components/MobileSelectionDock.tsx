@@ -2,7 +2,6 @@ import type { LucideIcon } from 'lucide-react';
 import {
   ArrowLeftRight,
   ArrowUpDown,
-  Armchair,
   Check,
   Copy,
   MoreHorizontal,
@@ -14,8 +13,6 @@ import { tapLight } from '../lib/haptics';
 import { useI18n } from '../lib/i18n';
 import { useDesign } from '../store/designStore';
 import { isStairs, stairTurns } from '../lib/stairs';
-import { isDiningTable, seatsAt, seatsFor } from '../lib/seating';
-import { toast } from '../lib/ui';
 
 function DockAction({
   icon: Icon,
@@ -52,7 +49,6 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
     furniture: state.furniture,
     openings: state.openings,
     updateFurniture: state.updateFurniture,
-    setChairs: state.setChairs,
     updateOpening: state.updateOpening,
     duplicateSelection: state.duplicateSelection,
     deleteSelected: state.deleteSelected,
@@ -102,18 +98,6 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
               icon={ArrowLeftRight}
               label={stairTurns(item.type) ? t('Flip turn') : t('Flip corner')}
               onClick={act(() => s.updateFurniture(item.id, { mirrored: !item.mirrored }))}
-            />
-          )}
-          {/* First tap: four chairs; each tap after that two more, until the table is full. */}
-          {isDiningTable(item) && (
-            <DockAction
-              icon={Armchair}
-              label={t('Chairs')}
-              onClick={act(() => {
-                const now = seatsAt(s.furniture, item).length, most = seatsFor(item);
-                const want = now === 0 ? Math.min(4, most) : Math.min(now + 2, most);
-                if (now >= most || s.setChairs(item.id, want) < want) toast.info(t('There is no room for more chairs here.'));
-              })}
             />
           )}
           <DockAction icon={Copy} label={t('Duplicate')} onClick={act(s.duplicateSelection)} />

@@ -58,7 +58,7 @@ export function readInput(body: Json): ChatInput | null {
   return { message, turns, design, storey: capabilities ? storey : null, capabilities: storey ? capabilities : null, language: chatLanguage(body.language) };
 }
 
-const REPLY = { type: 'string', description: 'One to three short, plain sentences to the person, in their language: what you made or changed, and one idea they could ask for next. No lists, no colour codes. Do not claim a kitchen island or say how much room is left: the drawing decides that and adds its own note.' };
+const REPLY = { type: 'string', description: 'One to three short, plain sentences to the person, in their language: what you made or changed, and one idea they could ask for next. No lists, no colour codes. Say a word on each thing they asked for, also when it was there already (an island comes with its stools). Do not promise a new kitchen island or say how much room is left: the drawing decides that and adds its own note.' };
 const withReply = (schema: Json): Json => ({ ...schema, properties: { ...(schema.properties as Json), reply: REPLY }, required: [...(schema.required as string[]), 'reply'] });
 
 const TOOLS = [

@@ -48,6 +48,8 @@ import { useI18n } from '../../lib/i18n';
 import { hangOnWall } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { startMultiPick } from '../../lib/multiPick';
+import { isDiningTable } from '../../lib/seating';
+import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
 import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
@@ -731,6 +733,7 @@ function GuideStrip({ at, dir }: { at: Point; dir: number }) {
  */
 const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
+  const t = useI18n();
   const selection = useDesign((s) => s.selection);
   const item = useDesign((s) =>
     s.selection.kind === 'furniture' ? s.furniture.find((f) => f.id === s.selection.id) : undefined);
@@ -764,6 +767,8 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
               rotation: norm360(snapAngleTo(deg, 15, 5)),
             }),
           },
+          // Inside the chat window the bar below has its own chairs control.
+          ...(onEdit && isDiningTable(item) ? [{ id: 'chairs' as const, run: () => moreChairs(item.id, t) }] : []),
           { id: 'duplicate', run: () => st.duplicateSelection() },
           ...(COARSE ? [{ id: 'more' as const, run: startMultiPick }] : []),
           ...(onEdit ? [{ id: 'edit' as const, run: onEdit }] : []),

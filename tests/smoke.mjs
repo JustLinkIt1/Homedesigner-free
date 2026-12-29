@@ -939,16 +939,18 @@ if (process.env.SMOKE_SKIP_3D) {
     .waitFor({ state: 'visible', timeout: WAIT_3D }).then(() => true).catch(() => false));
   // The manifest fetch tolerates a frozen page (stallTolerantTimeout, up to
   // 30 s), and smoke's software-GL 3D compile freezes it, so wait for the
-  // catalog's own visible status to settle (ready or offline, <= 45 s) before
+  // catalog's own visible status to settle (ready or offline, <= 150 s) before
   // looking for the chair. Ending offline still fails the check.
+  // 150 s, not 45: on GitHub's machines the frozen stretch alone has passed 80 s.
+  await settleIdle('cloud catalog');
   const cloudStatus = await page.locator('.catalog.docked .catalog-cloud-status.ready, .catalog.docked .catalog-cloud-status.offline')
-    .first().waitFor({ state: 'visible', timeout: 45000 })
+    .first().waitFor({ state: 'visible', timeout: 150000 })
     .then(() => page.locator('.catalog.docked .catalog-cloud-status').first().getAttribute('class'))
     .catch(() => 'timeout');
   check(
     'cloud catalog manifest loads',
     (cloudStatus ?? '').split(' ').includes('ready') && await page.locator('.catalog.docked .cat-item', { hasText: 'Cloud Smoke Chair' })
-      .waitFor({ state: 'visible', timeout: 45000 }).then(() => true).catch(() => false),
+      .waitFor({ state: 'visible', timeout: 150000 }).then(() => true).catch(() => false),
     `status: ${cloudStatus}`,
   );
   const cloudTv = await page.evaluate(async () => {

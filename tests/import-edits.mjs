@@ -168,10 +168,10 @@ try {
 
   const dialog = readFileSync('src/components/ImportDialog.tsx', 'utf8');
   check('every import that worked is noted', dialog.split("trackEvent('import_result', 'ok')").length === dialog.split('noteFirstImport(').length && dialog.split('noteFirstImport(').length === 4 && dialog.includes('useEffect(() => holdImportEdits(), []);'));
-  check('main.tsx starts it', /^initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
+  check('main.tsx starts it', /^if \(!chatRequested\) initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
   const privacy = readFileSync('public/privacy.html', 'utf8');
   const names = [...readFileSync('src/lib/events.ts', 'utf8').match(/export type HdEventName =([^;]+);/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1]);
-  check('the privacy page has the right number of events', privacy.includes('twenty-one fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 21, String(names.length));
+  check('the privacy page has the right number of events', privacy.includes('twenty-two fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 22, String(names.length));
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
