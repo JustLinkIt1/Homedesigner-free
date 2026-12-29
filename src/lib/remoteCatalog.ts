@@ -9,7 +9,10 @@ import { stallTolerantTimeout } from './stallTimeout';
 
 const DEFAULT_MANIFEST_URL =
   'https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/catalog/v1/catalog.json';
-const MANIFEST_URL = import.meta.env.VITE_MODEL_CATALOG_URL || DEFAULT_MANIFEST_URL;
+/** `?catalog=preview` shows the next list before it is published, for looking at new pieces. */
+const PREVIEW = typeof location !== 'undefined' && new URLSearchParams(location.search).get('catalog') === 'preview';
+const LIVE_MANIFEST_URL: string = import.meta.env.VITE_MODEL_CATALOG_URL || DEFAULT_MANIFEST_URL;
+const MANIFEST_URL = PREVIEW ? new URL('preview.json', LIVE_MANIFEST_URL).href : LIVE_MANIFEST_URL;
 const CACHE_KEY = 'homedesigner.remote-catalog.v1';
 // Types whose bundled model must not be swapped by a manifest override. Each
 // published override here is the wrong shape for its catalogue box, so the
@@ -138,7 +141,9 @@ function validateModel(value: unknown, manifestUrl: URL): NonNullable<CatalogEnt
     const generated = value.source.license === 'AI-generated' &&
       value.source.provider === 'fal.ai' &&
       !!generatedModel;
-    if (sourceName && sourceUrl && (cc0 || generated)) {
+    // Our own models: made for the app, so the source is the app itself.
+    const original = value.source.license === 'Original' && sourceUrl?.startsWith('https://homedesignerapp.com/');
+    if (sourceName && sourceUrl && (cc0 || generated || original)) {
       try {
         const parsed = new URL(sourceUrl);
         if (parsed.protocol === 'https:') {
@@ -151,7 +156,7 @@ function validateModel(value: unknown, manifestUrl: URL): NonNullable<CatalogEnt
                 provider: 'fal.ai',
                 model: generatedModel!,
               }
-            : { name: sourceName, url: parsed.href, author, license: 'CC0' };
+            : { name: sourceName, url: parsed.href, author, license: original ? 'Original' : 'CC0' };
         }
       } catch {
         // Provenance is mandatory; malformed source URLs reject the model.
@@ -178,6 +183,8 @@ function validateModel(value: unknown, manifestUrl: URL): NonNullable<CatalogEnt
     ? renderShaText.toLowerCase()
     : undefined;
   const thumbnailUrl = sameOriginUrl(value.thumbnailUrl, manifestUrl);
+  const topUrl = sameOriginUrl(value.topUrl, manifestUrl);
+  const isPicture = (url: string) => /\.(?:png|jpe?g|webp)$/i.test(new URL(url).pathname);
   return {
     url: modelUrl,
     yaw,
@@ -186,7 +193,8 @@ function validateModel(value: unknown, manifestUrl: URL): NonNullable<CatalogEnt
     bytes,
     sha256,
     ...(renderUrl?.toLowerCase().endsWith('.glb') ? { renderUrl, renderBytes, renderSha256 } : {}),
-    ...((thumbnailUrl && /\.(?:png|jpe?g|webp)$/i.test(new URL(thumbnailUrl).pathname)) ? { thumbnailUrl } : {}),
+    ...(thumbnailUrl && isPicture(thumbnailUrl) ? { thumbnailUrl } : {}),
+    ...(topUrl && isPicture(topUrl) ? { topUrl } : {}),
     source,
   };
 }
@@ -208,55 +216,8 @@ function validateEntry(value: unknown, manifestUrl: URL): CatalogEntry | null {
   // the immutable baseline rather than CATALOG_BY_TYPE, which also contains
   // entries from the previous manifest refresh.
   if (bundledByType[type]) return null;
-  if (!isRecord(value.model)) return null;
-  const modelUrl = sameOriginUrl(value.model.url, manifestUrl);
-  if (!modelUrl || !modelUrl.toLowerCase().endsWith('.glb')) return null;
-
-  let source: NonNullable<CatalogEntry['model']>['source'];
-  if (isRecord(value.model.source)) {
-    const sourceName = cleanText(value.model.source.name, 100);
-    const sourceUrl = cleanText(value.model.source.url, 500);
-    const author = cleanText(value.model.source.author, 100) ?? undefined;
-    const cc0 = value.model.source.license === 'CC0';
-    const generatedModel = generatedModelEndpoint(value.model.source.model) ? value.model.source.model : null;
-    const generated = value.model.source.license === 'AI-generated' &&
-      value.model.source.provider === 'fal.ai' &&
-      !!generatedModel;
-    if (sourceName && sourceUrl && (cc0 || generated)) {
-      try {
-        const parsed = new URL(sourceUrl);
-        if (parsed.protocol === 'https:') {
-          source = generated
-            ? {
-                name: sourceName,
-                url: parsed.href,
-                author,
-                license: 'AI-generated',
-                provider: 'fal.ai',
-                model: generatedModel!,
-              }
-            : { name: sourceName, url: parsed.href, author, license: 'CC0' };
-        }
-      } catch {
-        // Provenance is required below; malformed URLs reject the entry.
-      }
-    }
-  }
-  if (!source) return null;
-
-  const bytes = cleanBytes(value.model.bytes);
-  const shaText = cleanText(value.model.sha256, 64);
-  const sha256 = shaText && /^[a-f0-9]{64}$/i.test(shaText) ? shaText.toLowerCase() : undefined;
-  const yaw = typeof value.model.yaw === 'number' && Number.isFinite(value.model.yaw)
-    ? value.model.yaw
-    : undefined;
-  const fit = value.model.fit === 'width' || value.model.fit === 'depth' || value.model.fit === 'contain'
-    || value.model.fit === 'height' || value.model.fit === 'stretch'
-    ? value.model.fit
-    : undefined;
-  const offsetY = typeof value.model.offsetY === 'number' && Number.isFinite(value.model.offsetY) && Math.abs(value.model.offsetY) <= 2_000
-    ? value.model.offsetY
-    : undefined;
+  const model = validateModel(value.model, manifestUrl);
+  if (!model) return null;
   return {
     type,
     name,
@@ -269,33 +230,13 @@ function validateEntry(value: unknown, manifestUrl: URL): CatalogEntry | null {
     icon,
     pro: value.pro === false ? undefined : true,
     placement: value.placement === 'surface' || value.placement === 'wall' ? value.placement : undefined,
+    back: value.back === true ? true : undefined,
     searchTerms: cleanSearchTerms(value.searchTerms),
     mountY: typeof value.mountY === 'number' && Number.isFinite(value.mountY) && value.mountY >= 0 && value.mountY <= 2_000
       ? value.mountY
       : undefined,
     cloud: true,
-    model: {
-      url: modelUrl,
-      yaw,
-      fit,
-      offsetY,
-      bytes,
-      sha256,
-      ...(() => {
-        const renderUrl = sameOriginUrl(value.model.renderUrl, manifestUrl);
-        const renderBytes = cleanBytes(value.model.renderBytes);
-        const text = cleanText(value.model.renderSha256, 64);
-        const renderSha256 = text && /^[a-f0-9]{64}$/i.test(text) ? text.toLowerCase() : undefined;
-        return renderUrl?.toLowerCase().endsWith('.glb') ? { renderUrl, renderBytes, renderSha256 } : {};
-      })(),
-      ...(() => {
-        const thumbnailUrl = sameOriginUrl(value.model.thumbnailUrl, manifestUrl);
-        return thumbnailUrl && /\.(?:png|jpe?g|webp)$/i.test(new URL(thumbnailUrl).pathname)
-          ? { thumbnailUrl }
-          : {};
-      })(),
-      source,
-    },
+    model,
   };
 }
 
