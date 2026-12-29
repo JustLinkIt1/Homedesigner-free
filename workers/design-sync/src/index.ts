@@ -32,6 +32,7 @@ import { stripeSignatureValid } from './stripe';
 import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
 import { recordHdEvents, purgeOldHdEvents } from './hd-events';
+import { answerDesignChat } from './design-chat';
 import { PLAY_ENTITLED_ROWS_SQL, syncPlayRefunds } from './play-refunds';
 import { ownerDashboard, ownerSnapshotUpload } from './owner';
 import { ownerAsk } from './owner-ask';
@@ -75,6 +76,8 @@ interface Env {
   /** Claude, for the designer review and the voice-tour script. Absent means
    *  both features are off and the client hides them. */
   ANTHROPIC_API_KEY?: string;
+  /** The website's free design chat (src/design-chat.ts). Anything but 'true' is off. */
+  DESIGN_CHAT_ENABLED?: string;
   /** ElevenLabs, for the voice-tour narration. Absent means no voice tour. */
   ELEVENLABS_API_KEY?: string;
   /** Optional narration voice from the ElevenLabs account's library. */
@@ -2378,6 +2381,19 @@ export default {
       } catch {
         return json(request, { error: 'Events are unavailable right now.' }, 503);
       }
+    }
+
+    // The free design chat on the website. Public, so every message is counted
+    // against the visitor's few free ones and the day's budget before Claude is
+    // asked (design-chat-limits.ts). The address only feeds the limiter.
+    if (request.method === 'POST' && url.pathname === '/v1/design-chat') {
+      if (env.DESIGN_CHAT_ENABLED !== 'true' || !env.ANTHROPIC_API_KEY) return json(request, { error: 'off' }, 404);
+      if (!allowedOrigins.has(request.headers.get('Origin') ?? '')) return json(request, { error: 'off' }, 403);
+      const { success } = await env.USER_WRITE_LIMITER.limit({ key: `ip:${request.headers.get('CF-Connecting-IP') ?? 'anon'}:design-chat` });
+      if (!success) return json(request, { error: 'slow_down' }, 429, { 'Retry-After': '60' });
+      const body = await boundedBody(request, 40_000).then((b) => JSON.parse(new TextDecoder().decode(b)) as unknown).catch(() => null);
+      const result = await answerDesignChat(body, env.COMMUNITY, env.ANTHROPIC_API_KEY, Date.now());
+      return json(request, result.body, result.status);
     }
 
     // Email unsubscribe. Public: the person clicking a link in an email, or

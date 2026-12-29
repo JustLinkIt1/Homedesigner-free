@@ -4,6 +4,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-07-22",
   "workers_dev": true,
+  // The design chat draws with the app's own code (src/drawing.js), which asks for these.
+  "define": { "import.meta.env.BASE_URL": "\"/\"", "import.meta.env.VITE_CLOUD_SYNC_URL": "\"\"" },
   // Keep console logs so a failed render can be looked up. Invocation logs are off: they recorded client IP and location (checked with wrangler tail, 22 Nov 2026).
   "observability": { "enabled": true, "logs": { "invocation_logs": false } },
   "vars": {

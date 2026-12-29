@@ -29,6 +29,9 @@ const CommunityApp = React.lazy(() => import('./community/CommunityApp'));
 // the owner's Google account. Reached at /app/?owner (a query, not a hash,
 // because the web sign-in redirect keeps path + query only).
 const OwnerDashboard = React.lazy(() => import('./owner/OwnerDashboard'));
+// The design chat (say what you want, see it in 3D). Lazy and web-only too:
+// reached at /app/?chat, and never part of the store apps.
+const DesignChat = React.lazy(() => import('./chat/DesignChat'));
 
 // Complete OAuth before mounting the full editor. This is normally handled by
 // the provider popup itself; the fallback covers browsers that turn the popup
@@ -39,8 +42,10 @@ const communityRequested =
   (window.location.pathname === '/community' || window.location.pathname.startsWith('/community/'));
 const ownerRequested =
   !Capacitor.isNativePlatform() && new URLSearchParams(window.location.search).has('owner');
-if (ownerRequested) {
-  // Private screen: keep it out of search results even if a link leaks.
+const chatRequested =
+  !Capacitor.isNativePlatform() && new URLSearchParams(window.location.search).has('chat');
+if (ownerRequested || chatRequested) {
+  // Private screen, or one still being tried out: keep it out of search results even if a link leaks.
   const robots = document.createElement('meta');
   robots.name = 'robots';
   robots.content = 'noindex, nofollow';
@@ -119,9 +124,9 @@ primeGpuName();
 // Not on the owner's dashboard: reading the numbers is not using the app, and
 // it would put the owner's own visit into the numbers being read.
 if (!ownerRequested) initEvents();
-initImportEdits();
+if (!chatRequested) initImportEdits();
 initProSeen();
-initKeepPlan();
+if (!chatRequested) initKeepPlan();
 
 // Expose the design store on window for Playwright tests only (dev builds).
 // The compiled production bundle will still include this because it's
@@ -143,7 +148,7 @@ if (import.meta.env.DEV) {
 
 // The loading screen in index.html stays up until the words (and the intro, when
 // there is one to play) are here.
-const opensApp = !ownerRequested && !communityRequested && !modelStudioRequested;
+const opensApp = !ownerRequested && !chatRequested && !communityRequested && !modelStudioRequested;
 if (!completedGooglePopup) {
   void Promise.all([languageReady, opensApp ? prepareIntro() : null]).then(() => ReactDOM.createRoot(document.getElementById('root')!).render(
     <React.StrictMode>
@@ -166,7 +171,7 @@ if (!completedGooglePopup) {
         <LazyMotion features={domMax} strict>
           <MotionConfig reducedMotion="user">
             <React.Suspense fallback={null}>
-              {ownerRequested ? <OwnerDashboard /> : communityRequested ? <CommunityApp /> : modelStudioRequested ? <ModelStudio /> : <App />}
+              {ownerRequested ? <OwnerDashboard /> : chatRequested ? <DesignChat /> : communityRequested ? <CommunityApp /> : modelStudioRequested ? <ModelStudio /> : <App />}
             </React.Suspense>
           </MotionConfig>
         </LazyMotion>

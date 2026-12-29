@@ -159,6 +159,10 @@ const hits = (a: Box, b: Box, gap = 0) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap
 /** Pieces to try, in order, in place of the furnisher's usual one. */
 export type PieceSwaps = Record<string, readonly string[]>;
 interface Placed { item: FurnitureItem; side?: Side; along: number }
+/** Floor to keep free in front of what people stand at, cm (lib/walkway.ts checks the same). */
+const FRONT: Record<string, number> = {
+  toilet: 50, sink: 50, wardrobe: 55, dresser: 50, desk: 50, washer: 50, fridge: 55, stove: 55, kitchen_sink: 55, counter: 55,
+};
 
 /** One room being furnished: knows its usable floor, where its doors need
  *  space, and what has been put down so far. */
@@ -168,6 +172,7 @@ class RoomKit {
   private readonly solids: Box[] = [];
   private readonly doorZones: Box[] = [];
   private readonly windowZones: Box[] = [];
+  private readonly fronts: Box[] = [];
   private readonly doorsBySide: Record<Side, number> = { N: 0, E: 0, S: 0, W: 0 };
 
   constructor(readonly room: BlueprintRoom, openings: BlueprintOpening[], private readonly allowPro: boolean, private readonly swaps: PieceSwaps = {}) {
@@ -204,11 +209,13 @@ class RoomKit {
     return entry && (this.allowPro || !entry.pro) ? entry : null;
   }
 
-  private fits(box: Box, tall: boolean, gap = 4): boolean {
+  /** `light`: a chair, which is pushed aside to get at the cupboard or desk behind it. */
+  private fits(box: Box, tall: boolean, gap = 4, light = false): boolean {
     const { inner } = this;
     if (box.x0 < inner.x0 - 0.5 || box.y0 < inner.y0 - 0.5 || box.x1 > inner.x1 + 0.5 || box.y1 > inner.y1 + 0.5) return false;
     if (this.doorZones.some((zone) => hits(box, zone))) return false;
     if (tall && this.windowZones.some((zone) => hits(box, zone))) return false;
+    if (!light && this.fronts.some((zone) => hits(box, zone))) return false;
     return !this.solids.some((solid) => hits(box, solid, gap));
   }
 
@@ -228,6 +235,14 @@ class RoomKit {
         : side === 'W' ? { x0: inner.x0, x1: inner.x0 + e.depth, y0: along - e.width / 2, y1: along + e.width / 2 }
           : { x0: inner.x1 - e.depth, x1: inner.x1, y0: along - e.width / 2, y1: along + e.width / 2 };
     if (!this.fits(box, tall, snug ? -0.5 : 4)) return null;
+    // The strip people stand on: free now, and kept free for what comes later.
+    const reach = FRONT[type] ?? 0;
+    const front: Box = side === 'N' ? { ...box, y0: box.y1, y1: box.y1 + reach } : side === 'S' ? { ...box, y0: box.y0 - reach, y1: box.y0 }
+      : side === 'W' ? { ...box, x0: box.x1, x1: box.x1 + reach } : { ...box, x0: box.x0 - reach, x1: box.x0 };
+    const clear = !reach || (front.x0 >= inner.x0 && front.y0 >= inner.y0 && front.x1 <= inner.x1 && front.y1 <= inner.y1
+      && !this.solids.some((solid) => hits(front, solid, -1)));
+    if (!clear && this.strict) return null;
+    if (clear && reach) this.fronts.push(front);
     const item = this.make(type, (box.x0 + box.x1) / 2, (box.y0 + box.y1) / 2, ROTATION[side]);
     this.items.push(item);
     this.solids.push(box);
@@ -243,8 +258,19 @@ class RoomKit {
     return end < start ? null : this.wallAt(type, side, start + (end - start) * t, tall);
   }
 
-  /** First wall and position that works. */
+  private strict = false;
+  /** First wall and position that works, with floor to stand on in front of it if there is any such place. */
   anyWall(type: string, sides: Side[], ts: number[], tall = false): Placed | null {
+    for (const strict of [true, false]) {
+      this.strict = strict;
+      const placed = this.tryWalls(type, sides, ts, tall);
+      this.strict = false;
+      if (placed) return placed;
+    }
+    return null;
+  }
+
+  tryWalls(type: string, sides: Side[], ts: number[], tall: boolean): Placed | null {
     for (const piece of this.swaps[type] ?? [type]) for (const side of sides) for (const t of ts) {
       const placed = this.wall(piece, side, t, tall);
       if (placed) return placed;
@@ -263,7 +289,7 @@ class RoomKit {
     const { inner } = this;
     if (overlay) {
       if (box.x0 < inner.x0 || box.y0 < inner.y0 || box.x1 > inner.x1 || box.y1 > inner.y1) return null;
-    } else if (!this.fits(box, false)) return null;
+    } else if (!this.fits(box, false, 4, /chair/.test(type))) return null;
     const item = this.make(type, x, y, rotation);
     this.items.push(item);
     if (!overlay) this.solids.push(box);
@@ -280,12 +306,22 @@ class RoomKit {
   }
 
   /** Undo everything placed since `mark` (for all-or-nothing groups). */
-  mark() { return [this.items.length, this.solids.length] as const; }
-  rollback([items, solids]: readonly [number, number]) { this.items.length = items; this.solids.length = solids; }
+  mark() { return [this.items.length, this.solids.length, this.fronts.length] as const; }
+  rollback([items, solids, fronts]: readonly [number, number, number]) { this.items.length = items; this.solids.length = solids; this.fronts.length = fronts; }
+  /** Every one of these with floor in front of it, or nothing. */
+  together(place: () => (Placed | null)[]): boolean {
+    const mark = this.mark();
+    this.strict = true;
+    const ok = place().every(Boolean);
+    this.strict = false;
+    if (!ok) this.rollback(mark);
+    return ok;
+  }
 }
 
 function seating(kit: RoomKit, sides: Side[], t = [0.5, 0.3, 0.7]): void {
-  const sofa = kit.anyWall('sofa', sides, t);
+  // A room with wide openings on two sides may only have a short piece of wall left.
+  const sofa = kit.anyWall('sofa', sides, t) ?? kit.anyWall('sofa', SIDES, [0.5, 0, 1]) ?? kit.anyWall('sofa_loveseat', SIDES, [0.5, 0, 1]);
   if (!sofa?.side) return;
   const turned = sofa.side === 'E' || sofa.side === 'W' ? 90 : 0;
   const table = kit.out(sofa.side, sofa.along, sofa.item.depth + 40 + 30);
@@ -298,9 +334,10 @@ function seating(kit: RoomKit, sides: Side[], t = [0.5, 0.3, 0.7]): void {
 function diningSet(kit: RoomKit, x: number, y: number, turned: boolean): boolean {
   if (!kit.free('dining_table', x, y, turned ? 90 : 0)) return false;
   for (const across of [-1, 1]) for (const along of [-40, 40]) {
-    // A chair's back faces away from the table.
-    if (turned) kit.free('dining_chair', x + across * 73, y + along, across < 0 ? 270 : 90);
-    else kit.free('dining_chair', x + along, y + across * 73, across < 0 ? 0 : 180);
+    // A chair's back faces away from the table. 45 (half the table) + 25 (half
+    // a chair) + the 4 that fits() keeps between two pieces.
+    if (turned) kit.free('dining_chair', x + across * 75, y + along, across < 0 ? 270 : 90);
+    else kit.free('dining_chair', x + along, y + across * 75, across < 0 ? 0 : 180);
   }
   return true;
 }
@@ -336,16 +373,31 @@ function furnish(kit: RoomKit, stairs: boolean): void {
   const order = kit.sides();
   switch (room.type) {
     case 'bedroom': {
-      const double = kit.area >= 10 && Math.min(kit.width, kit.depth) >= 270;
-      const bed = kit.anyWall(double ? 'bed_double' : 'bed_single', order, [0.5, 0.3, 0.7, 0, 1])
-        ?? kit.anyWall('bed_single', order, [0.5, 0, 1]);
-      if (bed?.side) {
+      const roomy = Math.min(kit.width, kit.depth) >= 270;
+      const spots = [0.5, 0.3, 0.7, 0, 1];
+      let bed: Placed | null = null;
+      const nightstands = () => {
+        if (!bed?.side) return;
         const reach = bed.item.width / 2 + 45 / 2 + 4;
         kit.wallAt('nightstand', bed.side, bed.along - reach);
         kit.wallAt('nightstand', bed.side, bed.along + reach);
+      };
+      const closet = (beside: Side[]) => beside.filter((side) => side !== bed?.side);
+      // In a small room a bed in the middle of its wall leaves nobody room to open
+      // the wardrobe: move it along until both can be used.
+      const both = [...(roomy && kit.area >= 9 ? ['bed_double'] : []), ...(kit.area < 10 ? ['bed_single'] : [])]
+        .some((type) => spots.some((t) => order.some((side) => kit.together(() => {
+          bed = kit.tryWalls(type, [side], [t], false);
+          if (!bed) return [null];
+          nightstands();
+          return [kit.tryWalls('wardrobe', closet(order), [0, 1, 0.5], true)];
+        }))));
+      if (!both) {
+        bed = kit.anyWall(roomy && kit.area >= 10 ? 'bed_double' : 'bed_single', order, spots) ?? kit.anyWall('bed_single', order, [0.5, 0, 1]);
+        nightstands();
+        kit.anyWall('wardrobe', closet(order), [0, 1, 0.5], true);
       }
-      kit.anyWall('wardrobe', order.filter((side) => side !== bed?.side), [0, 1, 0.5], true);
-      if (kit.area >= 13) kit.anyWall('dresser', order.filter((side) => side !== bed?.side), [0.5, 0, 1]);
+      if (kit.area >= 13) kit.anyWall('dresser', closet(order), [0.5, 0, 1]);
       break;
     }
     case 'living':
@@ -379,11 +431,21 @@ function furnish(kit: RoomKit, stairs: boolean): void {
       diningSet(kit, centre.x, centre.y, !wide);
       kit.anyWall('cabinets', order, [0.5, 0, 1]);
       break;
-    case 'bathroom':
+    case 'bathroom': {
+      // A bath only where you can still stand at the toilet and the basin;
+      // turn it to another wall first, then take a shower instead.
+      const washing = [...(kit.area >= 6 ? ['bathtub'] : []), 'shower'].flatMap((type) => order.flatMap((side) => [0, 1].map((corner) => ({ type, side, corner }))));
+      const stands = washing.some(({ type, side, corner }) => kit.together(() => [
+        kit.tryWalls(type, [side], [corner], false),
+        kit.tryWalls('toilet', order, [1, 0, 0.5], false),
+        kit.tryWalls('sink', order, [0.5, 0, 1], false),
+      ]));
+      if (stands) break;
       if (!(kit.area >= 6 && kit.anyWall('bathtub', order, [0, 1]))) kit.anyWall('shower', order, [0, 1]);
       kit.anyWall('toilet', order, [1, 0, 0.5]);
       kit.anyWall('sink', order, [0.5, 0, 1]);
       break;
+    }
     case 'toilet':
       kit.anyWall('toilet', order, [0.5, 0, 1]);
       kit.anyWall('sink', order, [0, 1, 0.5]);

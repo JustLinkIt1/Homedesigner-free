@@ -6,6 +6,7 @@
 // HomeDesigner's own implementation over its own plan model.
 import { CATALOG_BY_TYPE, type Shape3D } from '../data/furnitureCatalog';
 import type { FurnitureItem, Opening, Point, Room, Wall } from '../types';
+import { cutOff } from './walkway';
 
 export type FindingCode =
   | 'door_blocked'
@@ -13,7 +14,9 @@ export type FindingCode =
   | 'opening_overlap'
   | 'opening_past_wall'
   | 'door_narrow'
-  | 'wall_gap';
+  | 'wall_gap'
+  | 'room_cut_off'
+  | 'no_way_to';
 
 export interface Finding {
   code: FindingCode;
@@ -29,6 +32,8 @@ export const FINDING_TEXT: Record<FindingCode, string> = {
   opening_past_wall: 'runs past the end of its wall',
   door_narrow: 'is narrower than 60 cm',
   wall_gap: 'stops just short of another wall',
+  room_cut_off: 'cannot be walked into: furniture is in the way',
+  no_way_to: 'has no free space to get to it',
 };
 
 /** Clear floor a doorway needs on each side, measured from the middle of the wall, cm. */
@@ -48,7 +53,7 @@ const segDist = (p: Point, a: Point, b: Point): number => {
   return Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
 };
 
-const footprint = (f: Pick<FurnitureItem, 'position' | 'rotation' | 'width' | 'depth'>): Point[] => {
+export const footprint = (f: Pick<FurnitureItem, 'position' | 'rotation' | 'width' | 'depth'>): Point[] => {
   const r = (f.rotation * Math.PI) / 180;
   const c = Math.cos(r), s = Math.sin(r);
   const hw = f.width / 2, hd = f.depth / 2;
@@ -59,7 +64,7 @@ const footprint = (f: Pick<FurnitureItem, 'position' | 'rotation' | 'width' | 'd
 };
 
 /** Separating-axis test for two convex polygons; touching edges do not count. */
-function overlaps(a: Point[], b: Point[]): boolean {
+export function overlaps(a: Point[], b: Point[]): boolean {
   for (const poly of [a, b]) {
     for (let i = 0; i < poly.length; i++) {
       const p = poly[i], q = poly[(i + 1) % poly.length];
@@ -145,6 +150,11 @@ export function checkPlan(plan: FloorPlan): Finding[] {
       out.push({ code: 'door_blocked', target: { kind: 'furniture', id: f.id } });
     }
   }
+
+  // --- What the furniture closes off (lib/walkway.ts).
+  const closed = cutOff(plan);
+  for (const id of closed.rooms) out.push({ code: 'room_cut_off', target: { kind: 'room', id } });
+  for (const id of closed.furniture) if (!blocking.has(id)) out.push({ code: 'no_way_to', target: { kind: 'furniture', id } });
 
   // --- Rooms nobody can get into: every side walled, and no door on any of them.
   const doorPoints = plan.openings

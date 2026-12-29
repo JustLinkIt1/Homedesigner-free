@@ -23,6 +23,7 @@ import { exteriorFaces } from '../lib/exteriorFaces';
 import { withFaceFinish } from '../lib/wallFaces';
 import { paintRoomFace } from '../lib/roomPlanner';
 import { copyOffset } from '../lib/furnitureSnap';
+import { chairsAround } from '../lib/seating';
 import { CATALOG_BY_TYPE, DEFAULT_WALL_THICKNESS } from '../data/furnitureCatalog';
 import { findKitchenCorner, kitchenRunUnits, kitchenUpperUnits, type CornerSpot } from '../lib/kitchenRun';
 import { applyFrontColorToAll, applyHandlesToAll, applyWorktopToAll, swapUnit } from '../lib/kitchenUnits';
@@ -202,6 +203,8 @@ interface DesignState extends DesignSnapshot {
   applyKitchenColor: (color: string) => void;
   applyKitchenHandles: (handles: 'bar' | 'none') => void;
   updateFurniture: (id: string, patch: Partial<FurnitureItem>) => void;
+  /** Sets this many chairs around a table, in place of the ones there. Returns how many found a place. */
+  setChairs: (tableId: string, count: number) => number;
   /** `type` is a catalog key (door, double_door, sliding_door, window, french_window…). */
   addOpening: (wallId: string, offset: number, type: string) => string;
   updateOpening: (id: string, patch: Partial<Opening>) => void;
@@ -341,7 +344,7 @@ const PRIOR_RUN_KEYS = [
   'homedesigner.activeProject.v1',
   'homedesigner.projects.deleted.v1',
   'homedesigner.lang.v1',
-  'hd-intro-first-played',
+  'hd-intro-first-played', // written until 29 Dec 2026, when the first-open video went
 ];
 const isFirstRun = (): boolean => {
   if (PRIOR_RUN_KEYS.some((k) => localStorage.getItem(k) !== null)) return false;
@@ -533,7 +536,11 @@ const flushPersist = () => {
   writeSnap(snap, projects.movedTo(id, at));
 };
 projects.projectHooks.beforeMove = flushPersist;
+/** Off on the design chat page (src/chat): what is drawn there must never be
+ * written over the visitor's own project. */
+export const projectSaving = { on: true };
 const persist = (snap: DesignSnapshot) => {
+  if (!projectSaving.on) return;
   const id = projects.getActiveId();
   if (!id) {
     // First save ever mints the project — do it now so it exists immediately.
@@ -992,6 +999,14 @@ export const useDesign = create<DesignState>((set, get) => {
         const i = d.furniture.findIndex((f) => f.id === id);
         if (i >= 0) d.furniture[i] = { ...d.furniture[i], ...patch };
       }),
+
+    setChairs: (tableId, count) => {
+      const { walls, rooms, openings, furniture } = get();
+      const set = chairsAround({ walls, rooms, openings, furniture }, tableId, count);
+      const before = furniture.filter((f) => !set.furniture.includes(f)).length;
+      if (set.placed > 0 || before > 0) commit((d) => { d.furniture = set.furniture; });
+      return set.placed;
+    },
 
     addOpening: (wallId, offset, type) => {
       const id = uid();

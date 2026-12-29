@@ -57,6 +57,8 @@ import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } fr
 const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import { startMultiPick } from '../../lib/multiPick';
+import { isDiningTable } from '../../lib/seating';
+import { moreChairs } from '../moreChairs';
 import { hangOnWall, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
@@ -3080,6 +3082,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                 rotation: norm360(snapAngleTo(deg, 15, 5)),
               }),
             },
+            ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
             { id: 'duplicate', run: () => s.duplicateSelection() },
             { id: 'more', run: startMultiPick },
             { id: 'edit', run: () => onEditSelection?.() },

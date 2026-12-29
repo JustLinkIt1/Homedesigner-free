@@ -23,6 +23,8 @@
 import { FURNITURE_CATALOG as CATALOG, CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, OUTDOOR_MATERIALS } from '../data/furnitureCatalog';
 import { boundsOf, pointInPolygon, polygonArea, uid } from './geometry';
 import { checkPlan, doorZones, FINDING_TEXT, standsInZone, type FloorPlan } from './planCheck';
+import { tidyPlacement } from './placement';
+import { chairsAround, isDiningTable, seatsAt } from './seating';
 import { furnishFloor, type BlueprintOpening, type BlueprintRoom, type PlanRoomType } from './aiPlan';
 import type { FurnitureItem, Opening, OpeningStyle, Point, Room, Wall } from '../types';
 
@@ -36,7 +38,7 @@ export interface PlanOp {
     | 'set_floor' | 'rename_room'
     | 'add_door' | 'add_window' | 'remove_opening' | 'resize_opening'
     | 'move_wall' | 'add_room'
-    | 'place_furniture' | 'furnish_room';
+    | 'place_furniture' | 'furnish_room' | 'chairs_around';
   /** Centimetres from the storey's north-west corner (see describePlan). */
   x?: number | null;
   y?: number | null;
@@ -63,11 +65,11 @@ export interface PlanOp {
   name?: string | null;
   material?: string | null;
   style?: string | null;
-  /** How many to remove; 0 or missing means one, -1 means all. */
+  /** How many to remove; 0 or missing means one, -1 means all. For chairs_around: how many chairs. */
   count?: number | null;
 }
 
-export interface OpResult { op: PlanOp; ok: boolean; message: string }
+export interface OpResult { op: PlanOp; ok: boolean; message: string; /** The piece it placed. */ piece?: string }
 
 const M2 = (cm2: number) => (cm2 / 10000).toFixed(1);
 const m = (cm: number) => (cm / 100).toFixed(2).replace(/\.?0+$/, '');
@@ -256,7 +258,9 @@ export function describePlan(plan: FloorPlan, title = 'This storey', options: { 
       .filter((o) => openingRooms(plan, o).includes(r.name))
       .map((o) => {
         const others = openingRooms(plan, o).filter((n) => n !== r.name);
-        return `${refOf.get(o.id)} (${o.style && o.style !== 'single' && o.style !== 'standard' ? `${o.style} ` : ''}${m(o.width)} m${others.length ? `, to ${others[0]}` : ''})`;
+        // Which wall a window is in decides where "by the window" is.
+        const at = positions && o.type === 'window' ? openingPoint(plan, o) : null;
+        return `${refOf.get(o.id)} (${o.style && o.style !== 'single' && o.style !== 'standard' ? `${o.style} ` : ''}${m(o.width)} m${others.length ? `, to ${others[0]}` : ''}${at ? ` @${cm(at.x - min.x)},${cm(at.y - min.y)}` : ''})`;
       });
     const items = inRoom.get(r.id) ?? [];
     lines.push(
@@ -490,7 +494,33 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
   // attempt away and apply the answer the plain way, which can stop halfway but
   // never puts one piece inside another (build-manager review of part 52).
   const lifted = applyOps(input, ops, options, true);
-  return lifted.allLanded ? lifted.out : applyOps(input, ops, options, false).out;
+  const out = lifted.allLanded ? lifted.out : applyOps(input, ops, options, false).out;
+  if (!out.results.some((r) => r.ok && r.piece)) return out;
+  // Every piece it placed is measured again, and corrected (lib/placement.ts).
+  const tidied = tidyPlacement({ ...input, walls: out.plan.walls, rooms: out.plan.rooms, openings: out.plan.openings }, out.plan);
+  const refused = new Map([
+    ...tidied.left.map((f) => [f.id, `There is no good place for ${a(f.name)} there, so it was left out.`] as const),
+    ...tidied.returned.map((f) => [f.id, `There is no good place for the ${f.name} there, so it stayed where it was.`] as const),
+  ]);
+  // Where the check moved a table, its chairs follow.
+  let corrected = tidied.plan;
+  for (const table of out.plan.furniture.filter(isDiningTable)) {
+    const now = corrected.furniture.find((f) => f.id === table.id);
+    if (!now || (Math.hypot(now.position.x - table.position.x, now.position.y - table.position.y) < 1 && now.rotation === table.rotation)) continue;
+    const ids = new Set(seatsAt(out.plan.furniture, table).map((s) => s.id));
+    const seats = corrected.furniture.filter((f) => ids.has(f.id));
+    if (seats.length) corrected = { ...corrected, furniture: seated(corrected, now.id, seats) };
+  }
+  return { plan: corrected, results: out.results.map((r) => (r.piece && refused.has(r.piece) ? { ...r, ok: false, message: refused.get(r.piece)! } : r)) };
+}
+
+/** A table that moved takes its chairs along: the same chairs, set around it again. */
+function seated(plan: FloorPlan, tableId: string, seats: FurnitureItem[]): FurnitureItem[] {
+  const rest = { ...plan, furniture: plan.furniture.filter((f) => !seats.some((s) => s.id === f.id)) };
+  const set = chairsAround(rest, tableId, seats.length, seats[0].type).furniture;
+  let next = 0;
+  const known = new Set(rest.furniture.map((f) => f.id));
+  return set.map((f) => { if (known.has(f.id)) return f; const was = seats[next++]; return { ...was, position: f.position, rotation: f.rotation }; });
 }
 
 function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: boolean): { out: { plan: FloorPlan; results: OpResult[] }; allLanded: boolean } {
@@ -505,7 +535,7 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
   const pieces = furnitureRefs(input);
   const origin = planOrigin(input);
   const results: OpResult[] = [];
-  const done = (op: PlanOp, message: string) => results.push({ op, ok: true, message });
+  const done = (op: PlanOp, message: string, piece?: string) => results.push({ op, ok: true, message, ...(piece ? { piece } : {}) });
   const refuse = (op: PlanOp, message: string) => results.push({ op, ok: false, message });
 
   // A re-arrangement moves several existing pieces one after another. Until its
@@ -758,7 +788,11 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
       case 'place_furniture': {
         if (op.x == null || op.y == null) { refuse(op, 'No position was given.'); break; }
         const want = { x: origin.x + op.x, y: origin.y + op.y };
-        const existing = /\d$/.test((op.item ?? '').trim()) ? findPiece(plan, pieces, op.item, null) : null;
+        // "dining_table" with chairs set around "dining_table 1" in the same answer
+        // is that table, moved: not a second one beside it.
+        const meant = /\d$/.test((op.item ?? '').trim()) ? op.item
+          : ops.find((o) => o.op === 'chairs_around' && (o.item ?? '').trim().replace(/ \d+$/, '') === (op.item ?? '').trim() && /\d$/.test((o.item ?? '').trim()))?.item;
+        const existing = meant ? findPiece(plan, pieces, meant, null) : null;
         const type = existing?.type ?? resolveItem(op.item);
         if (!type) { refuse(op, `"${op.item}" is not in the catalogue.`); break; }
         const entry = CATALOG_BY_TYPE[type];
@@ -771,17 +805,33 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
         const spot = nearestFree(plan, room, piece, want, rotation, existing?.id, lifted);
         if (!spot) { refuse(op, `There is no free space for ${a(entry?.name ?? type)} near ${op.x},${op.y} in ${room.name}.`); break; }
         if (existing) {
+          const seats = isDiningTable(existing) ? seatsAt(plan.furniture, existing) : [];
           existing.position = spot;
           existing.rotation = rotation;
           landed.add(existing.id);
-          done(op, `Moved the ${existing.name} in ${room.name}.`);
+          if (seats.length) plan.furniture = seated(plan, existing.id, seats);
+          done(op, `Moved the ${existing.name}${seats.length ? ' and its chairs' : ''} in ${room.name}.`, existing.id);
         } else {
+          const id = uid();
           plan.furniture.push({
-            id: uid(), type, name: entry.name, position: spot, rotation,
+            id, type, name: entry.name, position: spot, rotation,
             width: entry.width, depth: entry.depth, height: entry.height, color: entry.color,
           });
-          done(op, `Added ${a(entry.name)} to ${room.name}.`);
+          done(op, `Added ${a(entry.name)} to ${room.name}.`, id);
         }
+        break;
+      }
+      case 'chairs_around': {
+        const byRef = /\d$/.test((op.item ?? '').trim()) ? findPiece(plan, pieces, op.item, null) : null;
+        const tables = plan.furniture.filter(isDiningTable);
+        // A table placed in this same answer has no reference yet: it is the last one.
+        const table = byRef && isDiningTable(byRef) ? byRef : tables[tables.length - 1];
+        if (!table) { refuse(op, 'There is no table to put chairs around.'); break; }
+        const set = chairsAround(plan, table.id, op.count ?? 4);
+        if (op.count !== 0 && set.placed === 0) { refuse(op, `There is no room for chairs around the ${table.name}.`); break; }
+        plan.furniture = set.furniture;
+        done(op, `Set ${set.placed} chairs around the ${table.name}.`);
+        if (set.placed < (op.count ?? 4)) refuse(op, `Only ${set.placed} chairs fit around the ${table.name} here.`);
         break;
       }
       case 'furnish_room': {

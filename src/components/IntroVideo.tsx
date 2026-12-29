@@ -1,12 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { markIntroPlayed } from '../lib/introPref';
 import { INTRO_SESSION_KEY, introClip } from '../lib/introStart';
 import { useI18n } from '../lib/i18n';
 
 /**
- * Full-screen animated-logo intro shown automatically once per installation.
- * After that first play it defaults off; users can opt into replaying it on cold
- * launches from Settings.
+ * Full-screen animated-logo intro. Off unless switched on in Settings; then it
+ * plays on cold launches.
  */
 // Module-scoped so it survives React StrictMode's dev remount (which would
 // otherwise re-mount a fresh component). Set only once the intro is dismissed,
@@ -25,7 +23,6 @@ export default function IntroVideo() {
 
   const dismiss = () => {
     played = true;
-    markIntroPlayed();
     try {
       sessionStorage.setItem(INTRO_SESSION_KEY, '1');
     } catch {

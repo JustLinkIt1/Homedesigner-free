@@ -72,7 +72,7 @@
       The app creates a random install identifier on first launch. It is not your Android ID,
       advertising ID or account. The app sends that identifier, the app version, how the app was
       installed (from Google Play's install referrer: campaign source and name, or "organic"; on the web, the site that sent you, such as a search engine or campaign tag, and the path of the first homedesignerapp.com page you opened, such as /upload-floor-plan-free/, never the full address or anything typed into it),
-      and twenty-one fixed events:
+      and twenty-two fixed events:
     </p>
     <ul>
       <li>first open, template chosen, editor opened, 3D view opened, exploded 3D view switched on
@@ -87,6 +87,9 @@
         your own file or our sample (never what you changed, the file, its name or your plan);</li>
       <li>on the web only, how long the app has been open on your screen in a visit, sent as it
         passes 10 seconds and 1, 3, 10 and 30 minutes (only that step, never what you did);</li>
+      <li>on the web only, that the design chat was opened, that a message was sent, what came of it (a home,
+        a kitchen, a change, an answer or none) and whether you took the design to the app (never what
+        you typed or what was drawn);</li>
       <li>plan exported (only the file format, such as PNG, PDF, DXF or IFC; never the file, its
         name or your plan);</li>
       <li>Photo mode step (only whether the photorealistic or the standard photo started, fell back
@@ -192,6 +195,16 @@
       Open in HomeDesigner, the design travels in the part of the link that browsers do not send to
       our server, and opens in the web app like any other project. OpenAI handles your conversation under its own
       <a href="https://openai.com/policies/privacy-policy/" rel="noopener">privacy policy</a>.
+    </p>
+
+    <h2>The design chat on our website</h2>
+    <p>
+      In the design chat you describe a home or a kitchen and an AI designs it. What you type, the
+      design on screen and the last few messages go through our server to Anthropic, whose Claude
+      model answers. We do not store or log them; we only count how many messages were sent and what
+      they cost, with the random number your browser already has with us, so that the free messages
+      last. Please leave out names and addresses: they are not needed. See
+      <a href="https://www.anthropic.com/legal/privacy" rel="noopener">Anthropic's privacy policy</a>.
     </p>
 
     <h2>Purchases</h2>

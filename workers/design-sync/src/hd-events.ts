@@ -52,6 +52,10 @@ export const HD_EVENT_NAMES = new Set([
   // imported, as they reach 0 (imported), 1, 10 and 50. Only <own|sample>:<that
   // number>; never what was changed, the plan or its name.
   'import_edits',
+  // Web, 29 Dec 2026: the design chat (/app/?chat). Opened, a message sent, what
+  // came of it, and whether the design was taken to the app. Never a word of
+  // what was typed or drawn.
+  'design_chat',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -91,6 +95,11 @@ const BILLING_RETRY_DETAILS: readonly string[] = [
 export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   // App src/lib/events.ts SESSION_TIME_DETAILS keeps the same list.
   session_time: new Set(['s10', 'm1', 'm3', 'm10', 'm30']),
+  // App src/lib/events.ts DESIGN_CHAT_DETAILS keeps the same list.
+  design_chat: new Set([
+    'open', 'sent', 'home', 'kitchen', 'change', 'answer',
+    'failed', 'slow_down', 'busy_day', 'used_up', 'to_app', 'export',
+  ]),
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),

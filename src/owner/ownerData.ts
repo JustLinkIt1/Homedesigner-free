@@ -173,11 +173,19 @@ export interface Period {
   hoursOfWeek: number[];
 }
 
+/** Browsers that reached each step after opening the design chat, and what its answers cost us. */
+export interface DesignChatNumbers {
+  opened: number; sent: number; designed: number; toApp: number; wall: number; checkout: number; paid: number;
+  messages: number; failed: number; costUsd: number;
+}
+
 export interface Dashboard {
   generatedAt: string;
   telemetry: Telemetry;
   /** Missing from a worker that is one release behind. */
   period?: Period;
+  /** The website's design chat (/app/?chat). Missing until its table exists. */
+  designChat?: DesignChatNumbers;
   /** Missing from a worker that is one release behind. */
   visitors?: Visitors | { error: string };
   snapshot: { asOf: string; data: Snapshot | null } | null;

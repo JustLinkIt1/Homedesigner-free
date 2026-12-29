@@ -50,7 +50,9 @@ export const CHAT_OPS = [
 ] as const;
 /** Operations an app older than 1.22.66 does not know. */
 const NEW_OPS: readonly ChatOpName[] = ['place_furniture', 'furnish_room'];
-export type ChatOpName = (typeof CHAT_OPS)[number];
+/** Only the website's design chat asks for this one: its page is always the newest. */
+export const PAGE_OPS = [...CHAT_OPS, 'chairs_around'] as const;
+export type ChatOpName = (typeof PAGE_OPS)[number];
 
 const SIDES = ['north', 'south', 'east', 'west'] as const;
 const PLACES = [...SIDES, 'centre'] as const;
@@ -182,7 +184,7 @@ export function chatPrompt(
     '',
     'You get the storey as text (rooms with sizes and positions, what is beside each room, every door and window with a',
     'reference such as "door 2", and every piece of furniture with a reference such as "sofa 1", its size, centre and',
-    'which way it faces) and the list of what the app has. North is the top of the plan. All sizes and positions you',
+    'which way it faces; @x,y after a window is its middle) and the list of what the app has. North is the top of the plan. All sizes and positions you',
     'give are centimetres; positions are from the storey\'s north-west corner, x to the east, y to the south.',
     '',
     'Write each operation as one line: its name, then key=value pairs. Quote a value with spaces: room="Living room".',
@@ -261,7 +263,7 @@ const oneOf = <T extends string>(value: unknown, list: readonly T[]): T | null =
   typeof value === 'string' && (list as readonly string[]).includes(value) ? (value as T) : null;
 
 /** Check everything the model returned. Throws when the answer is not usable at all. */
-export function sanitizeChat(value: unknown, newOps = true): ChatAnswer {
+export function sanitizeChat(value: unknown, newOps = true, known: readonly ChatOpName[] = CHAT_OPS): ChatAnswer {
   if (!value || typeof value !== 'object') throw new Error('The assistant returned an unreadable answer. Your points were returned.');
   const raw = value as Record<string, unknown>;
   const ops: ChatOp[] = [];
@@ -269,7 +271,7 @@ export function sanitizeChat(value: unknown, newOps = true): ChatAnswer {
     // Lines (current) or objects (the shape before 1.22.66); both end up as the same fields.
     const o = typeof entry === 'string' ? parseOpLine(entry) : entry && typeof entry === 'object' ? entry as Record<string, unknown> : null;
     if (!o) continue;
-    const op = oneOf(o.op, CHAT_OPS);
+    const op = oneOf(o.op, known);
     if (!op || (!newOps && NEW_OPS.includes(op))) continue;
     ops.push({
       op,
