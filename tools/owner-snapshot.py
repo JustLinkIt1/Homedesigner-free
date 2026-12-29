@@ -450,6 +450,10 @@ def ads_python():
     override = os.environ.get('GOOGLE_ADS_PY')
     if override:
         return override
+    # A copy beside this script comes first: a tool installed from inside an app can sit in a folder only that app sees.
+    beside = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ads-env', 'Scripts', 'python.exe')
+    if os.path.exists(beside):
+        return beside
     appdata = os.environ.get('APPDATA') or os.path.join(os.path.expanduser('~'), 'AppData', 'Roaming')
     return os.path.join(appdata, 'uv', 'tools', 'google-ads-mcp', 'Scripts', 'python.exe')
 
