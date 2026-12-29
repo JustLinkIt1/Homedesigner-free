@@ -154,6 +154,8 @@ sent.length = 0;
 store.delete('homedesigner.firstOpen.v1');
 store.set('homedesigner.projects.index.v1', '[]');
 initEvents();
+// The page's own listener: the harness keeps one per name, and proShown takes its place for a while.
+const pageVisibility = listeners.visibilitychange;
 await flush();
 check(store.get('homedesigner.firstOpen.v1') === 'upgrade', 'upgrade remembered as such');
 check(!sent.some((r) => r.body.events.some((e) => e.event === 'app_first_open')), 'an upgrade sends no app_first_open');
@@ -679,7 +681,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const pro = readFileSync('src/lib/pro.ts', 'utf8');
   check(pro.split('notePurchased(opts);').length === 6, 'five purchase-complete points call onPurchased: Play (sheet, timeout found it), web (paid), App Store (purchased, timeout found it)');
   check(/if \(!isCompletedProPurchase\(purchase\)\) return false;\s*notePurchased\(opts\);\s*await this\.verifyOwned\(\[purchase\]\);/.test(pro), 'Play: the clock starts at PURCHASED, before the server check');
-  check(/if \(paid\) \{\s*notePurchased\(opts\);\s*trackProCheckout\('paid'\);/.test(pro), 'web: the clock starts with the paid step');
+  check(/if \(paid\) \{\s*notePurchased\(opts\);[^}]*this\.ownPaid\(buyer\);\s*else this\.accountPaid\(buyer\);/.test(pro), 'web: the clock starts with the paid step');
   check(/const transaction = result\.transaction;\s*notePurchased\(opts\);\s*await this\.verifyOwned\(\[transaction\]\);/.test(pro), 'App Store: the clock starts at purchased, before the server check');
   check(/function notePurchased\(opts: ProPurchaseOpts\): void \{\s*try \{ opts\.onPurchased\?\.\(\); \} catch/.test(pro), 'a throwing onPurchased cannot change how the purchase ends');
   const shownSrc = readFileSync('src/lib/proShown.ts', 'utf8');
@@ -824,9 +826,9 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
       run(5);
       check((await steps()) === 's10', '10 seconds on screen sends s10');
       // A hidden tab: the page's own visibility listener stops the count.
-      document.visibilityState = 'hidden'; listeners.visibilitychange();
+      document.visibilityState = 'hidden'; pageVisibility();
       clock += 20 * 60_000; tick(); tick();
-      document.visibilityState = 'visible'; listeners.visibilitychange();
+      document.visibilityState = 'visible'; pageVisibility();
       run(45);
       check((await steps()) === 's10', 'twenty minutes in a hidden tab count for nothing (55 seconds on screen so far)');
       run(5);
