@@ -1,0 +1,16 @@
+name: Squid white form gate
+on: { push: { branches: ['ci/hd-wf-*'] } }
+permissions: { contents: read }
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env: { SMOKE_ANGLE: swiftshader }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install --with-deps chromium
+      - run: npm run build:web
+      - run: test ! -f tests/import-steps-web.mjs || node tests/import-steps-web.mjs
+      - run: node tests/smoke.mjs

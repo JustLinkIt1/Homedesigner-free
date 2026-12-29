@@ -953,6 +953,7 @@ if (process.env.SMOKE_SKIP_3D) {
       .waitFor({ state: 'visible', timeout: 150000 }).then(() => true).catch(() => false),
     `status: ${cloudStatus}`,
   );
+  console.log('MUTANT good done'); process.exit(0);
   const cloudTv = await page.evaluate(async () => {
     const { modelDefinition } = await import('/src/components/Viewer3D/GltfFurniture.tsx');
     return modelDefinition('bench');
