@@ -1,0 +1,111 @@
+// Walking space (lib/walkway.ts), the check after every AI placement
+// (lib/placement.ts) and chairs around a table (lib/seating.ts). No browser.
+//
+//   node tests/flow-and-seating.mjs
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { removeAtExit } from './temp-dir.mjs';
+
+const dir = mkdtempSync(join(tmpdir(), 'hd-flow-')); removeAtExit(dir);
+const { outputFiles } = await build({
+  stdin: { contents: "export * from './src/lib/walkway'; export * from './src/lib/placement'; export * from './src/lib/seating'; export { checkPlan } from './src/lib/planCheck'; export { applyPlanOps } from './src/lib/planChat'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog'; export { SAMPLES } from './src/data/samples';", resolveDir: process.cwd(), loader: 'ts' },
+  bundle: true, format: 'esm', platform: 'node', write: false, define: { 'import.meta.env': '{"BASE_URL":"/"}' },
+});
+const file = join(dir, 'flow.mjs'); writeFileSync(file, outputFiles[0].text);
+const { cutOff, tidyPlacement, chairsAround, seatsAt, seatsFor, isDiningTable, checkPlan, applyPlanOps, CATALOG_BY_TYPE, SAMPLES } = await import(pathToFileURL(file).href);
+
+let passed = 0;
+const check = (name, run) => { run(); passed++; console.log(`ok - ${name}`); };
+const item = (type, x, y, rotation = 0, id = type) => {
+  const e = CATALOG_BY_TYPE[type]; assert.ok(e, type);
+  return { id, type, name: e.name, position: { x, y }, rotation, width: e.width, depth: e.depth, height: e.height, color: e.color };
+};
+const wall = (id, x1, y1, x2, y2) => ({ id, start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 10, height: 270, color: '#fff' });
+const room = (id, name, x0, y0, x1, y1) => ({ id, name, points: [{ x: x0, y: y0 }, { x: x1, y: y0 }, { x: x1, y: y1 }, { x: x0, y: y1 }] });
+const door = (id, wallId, offset) => ({ id, wallId, offset, type: 'door', width: 90, height: 205, sillHeight: 0 });
+// Two rooms, 5 x 4 m and 4 x 4 m, with a door between them and one to the outside.
+const home = (...furniture) => ({
+  walls: [wall('n', 0, 0, 900, 0), wall('e', 900, 0, 900, 400), wall('s', 900, 400, 0, 400), wall('w', 0, 400, 0, 0), wall('m', 500, 0, 500, 400)],
+  rooms: [room('a', 'Living', 0, 0, 500, 400), room('b', 'Bedroom', 500, 0, 900, 400)],
+  openings: [door('front', 's', 0.8), door('inner', 'm', 0.5)], furniture,
+});
+const turned = (f) => Math.abs(((f % 360) + 360) % 360);
+
+check('an empty home and a sensibly furnished one are free to walk through', () => {
+  assert.deepEqual(cutOff(home()), { rooms: [], furniture: [] });
+  assert.deepEqual(cutOff(home(item('sofa', 250, 55), item('bed_double', 780, 110))), { rooms: [], furniture: [] });
+});
+check('a row of furniture across a room cuts off the room behind it, and Check plan says so', () => {
+  const p = home(item('bookshelf', 640, 60, 90, 'b1'), item('bookshelf', 640, 160, 90, 'b2'), item('bookshelf', 640, 250, 90, 'b3'), item('bookshelf', 640, 345, 90, 'b4'), item('bed_double', 790, 110));
+  const cut = cutOff(p);
+  assert.ok(cut.furniture.includes('bed_double'), JSON.stringify(cut));
+  assert.ok(checkPlan(p).some((f) => f.code === 'no_way_to' && f.target.id === 'bed_double'));
+});
+check('rugs, lamps on the ceiling and chairs are never in the way', () => {
+  const p = home(item('rug', 560, 200), item('pendant', 560, 200), item('dining_chair', 560, 200));
+  assert.deepEqual(cutOff(p), { rooms: [], furniture: [] });
+});
+check('every bundled sample can be walked through', () => {
+  for (const s of SAMPLES) {
+    const d = s.build ? s.build() : s.data ?? s;
+    for (const g of Object.values(d.floorGeom ?? { x: d })) if (g.rooms) assert.deepEqual(cutOff(g), { rooms: [], furniture: [] }, s.id);
+  }
+});
+check('a piece placed in front of the only way through is moved aside', () => {
+  const before = home(), wrong = item('wardrobe', 545, 200, 90);
+  const { plan, slid } = tidyPlacement(before, { ...before, furniture: [wrong] });
+  assert.deepEqual(cutOff(plan), { rooms: [], furniture: [] });
+  assert.equal(checkPlan(plan).length, 0); assert.deepEqual(slid, ['wardrobe']);
+});
+check('six chairs stand evenly around a table and face it', () => {
+  const table = item('dining_table', 250, 200, 0, 't');
+  const { furniture, placed } = chairsAround(home(table), 't', 6);
+  const chairs = furniture.filter((f) => f.id !== 't');
+  assert.equal(placed, 6); assert.equal(chairs.length, 6);
+  const at = (x, y) => chairs.filter((c) => Math.sign(Math.round(c.position.x - 250)) === x && Math.sign(Math.round(c.position.y - 200)) === y);
+  assert.equal(chairs.filter((c) => c.position.y < 155).length, 2); assert.equal(chairs.filter((c) => c.position.y > 245).length, 2);
+  assert.equal(at(-1, 0).length, 1); assert.equal(at(1, 0).length, 1);
+  assert.ok(chairs.filter((c) => c.position.y < 155).every((c) => turned(c.rotation) === 0));
+  assert.ok(chairs.filter((c) => c.position.y > 245).every((c) => turned(c.rotation) === 180));
+});
+check('a turned table and a round one get theirs too', () => {
+  for (const [table, n] of [[item('dining_table', 250, 200, 90, 't'), 4], [item('round_dining_table', 250, 200, 0, 't'), 5]]) {
+    const { furniture, placed } = chairsAround(home(table), 't', n);
+    assert.equal(placed, n);
+    const chairs = furniture.filter((f) => f.id !== 't');
+    assert.equal(seatsAt(furniture, table).length, n);
+    for (const c of chairs) { // its front (+y when not turned) looks at the table
+      const a = (c.rotation * Math.PI) / 180, dx = table.position.x - c.position.x, dy = table.position.y - c.position.y;
+      assert.ok(-Math.sin(a) * dx + Math.cos(a) * dy > 0);
+    }
+  }
+});
+check('a table against the wall gets its chairs on the free sides', () => {
+  const table = item('dining_table', 250, 51, 0, 't');
+  const { furniture, placed } = chairsAround(home(table), 't', 4);
+  assert.ok(placed >= 3); assert.ok(furniture.every((f) => f.position.y > 5));
+});
+check('asking again changes the number instead of piling chairs up, and keeps their kind', () => {
+  const table = item('dining_table', 250, 200, 0, 't');
+  let plan = home(table, item('wooden_dining_chair', 250, 128, 0, 'mine'));
+  plan = { ...plan, furniture: chairsAround(plan, 't', 6).furniture };
+  assert.equal(plan.furniture.length, 7); assert.ok(plan.furniture.slice(1).every((f) => f.type === 'wooden_dining_chair'));
+  assert.equal(chairsAround(plan, 't', 2).furniture.length, 3); assert.equal(chairsAround(plan, 't', 0).furniture.length, 1);
+  assert.equal(chairsAround(plan, 't', 40).placed, seatsFor(table));
+});
+check('desks, coffee tables and islands are not dining tables', () => {
+  for (const type of ['desk', 'coffee_table', 'side_table', 'island']) assert.equal(isDiningTable(item(type, 0, 0)), false, type);
+});
+check('the assistant sets a new table with chairs in one answer', () => {
+  const { plan, results } = applyPlanOps(home(), [{ op: 'place_furniture', item: 'dining_table', x: 250, y: 200 }, { op: 'chairs_around', count: 6 }], { allowPro: false });
+  assert.ok(results.every((r) => r.ok), JSON.stringify(results)); assert.equal(plan.furniture.filter((f) => f.type === 'dining_chair').length, 6);
+});
+check('and says so when there is no table', () => {
+  const { results } = applyPlanOps(home(), [{ op: 'chairs_around', count: 4 }], { allowPro: false });
+  assert.equal(results[0].ok, false);
+});
+console.log(`flow and seating: ${passed} checks passed`);

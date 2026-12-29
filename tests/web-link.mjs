@@ -23,7 +23,9 @@ let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
   const indexSource = readFileSync('workers/design-sync/src/index.ts', 'utf8');
-  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask']) {
+  // The design chat is off here, so the drawing code it brings along is not needed.
+  writeFileSync(join(dir, 'drawing.mjs'), 'export const DESIGN_INPUT = { properties: {}, required: [] }, KITCHEN_INPUT = DESIGN_INPUT; export class PlanProblem extends Error {} export const draw = async () => { throw new PlanProblem("off"); };');
+  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask', 'design-chat', 'design-chat-limits']) {
     let source = readFileSync(`workers/design-sync/src/${name}.ts`, 'utf8');
     if (name === 'index') source += '\nexport { linkWebPurchaseRequest, entitlement, isProSubject };\n';
     const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;

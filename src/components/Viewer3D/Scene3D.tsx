@@ -1216,10 +1216,12 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
   return null;
 }
 
-export default function Scene3D({ onEditSelection, onRender, embedded = false }: {
+export default function Scene3D({ onEditSelection, onRender, embedded = false, shape }: {
   /** The assistant plugin's window: furniture and paint can be changed, walls
    *  and openings cannot, because only the first two travel with its link. */
   embedded?: boolean;
+  /** Width by height of the picture, where it is only a part of the page. */
+  shape?: number;
   onEditSelection?: () => void;
   onRender?: (p: import('../../lib/walkPhotos').WalkPhoto) => void;
 } = {}) {
@@ -1327,11 +1329,11 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false }:
   // the width a desktop does and the opening view cropped the house at both
   // sides. Start further back there; pinch still zooms in as far as before.
   const portraitPull = useMemo(() => {
-    const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const aspect = shape ?? window.innerWidth / Math.max(1, window.innerHeight);
     if (scope) return aspect < 0.75 ? Math.min(1.65, 0.65 / aspect) : 1;
     // The assistant's window is small: start closer, so the house fills it.
     return (aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1) * (embedded ? 0.7 : 1);
-  }, [scope, embedded]);
+  }, [scope, embedded, shape]);
   const noPost = postFailed || !caps.post;
   useEffect(() => {
     if (walkMode) setPaintTap(null);

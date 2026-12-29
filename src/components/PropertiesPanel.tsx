@@ -3,7 +3,7 @@ import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
   AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Crown,
-  ArrowLeftRight, ArrowUpDown, RotateCcw, RotateCw, Home,
+  ArrowLeftRight, ArrowUpDown, RotateCcw, RotateCw, Home, Minus, Plus,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -26,12 +26,13 @@ import {
   structuralWalls, isFence, isHalfWall, FENCE_HEIGHTS, DEFAULT_FENCE_STYLE, HALF_WALL_HEIGHT,
   METAL_FENCES, METAL_RAILING_COLOR,
 } from '../lib/fence';
-import type { CustomTexture, FacadeStyle, FenceStyle, OpeningStyle, RoofType, Room, Wall } from '../types';
+import type { CustomTexture, FacadeStyle, FenceStyle, FurnitureItem, OpeningStyle, RoofType, Room, Wall } from '../types';
 
 import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, WALL_PAINTS } from '../data/materials';
 import { hasFronts, hasWorktop, swapTargets, worktopId } from '../lib/kitchenUnits';
 import { isStairs, stairFitHeight, stairTurns, type StairRailing } from '../lib/stairs';
 import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
+import { isDiningTable, seatsAt, seatsFor } from '../lib/seating';
 import { openingLabel } from '../lib/planSchedule';
 
 // Opening styles whose catalog entry is Pro — derived from the catalog's
@@ -353,6 +354,29 @@ function PlanCard() {
             ))}
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+/** One tap for the whole table: chairs set evenly around it, facing it. */
+function ChairsCard({ table }: { table: FurnitureItem }) {
+  const t = useI18n();
+  const furniture = useDesign((st) => st.furniture);
+  const setChairs = useDesign((st) => st.setChairs);
+  const now = seatsAt(furniture, table).length;
+  const most = seatsFor(table);
+  const set = (count: number) => {
+    const placed = setChairs(table.id, count);
+    if (placed < count) toast.info(t('There is no room for more chairs here.'));
+  };
+  return (
+    <div className="prop-card">
+      <div className="prop-label">{t('Chairs around the table')}</div>
+      <div className="quick-transform" role="group" aria-label={t('Chairs around the table')} style={{ alignItems: 'center' }}>
+        <button disabled={now === 0} aria-label={t('Fewer chairs')} onClick={() => set(Math.max(0, Math.min(now, most) - 1))}><Minus className="icon" /></button>
+        <strong role="status" style={{ textAlign: 'center' }}>{now}</strong>
+        <button disabled={now >= most} aria-label={t('More chairs')} onClick={() => set(now === 0 ? Math.min(4, most) : now + 1)}><Plus className="icon" /></button>
       </div>
     </div>
   );
@@ -1090,6 +1114,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                 </button>
               )}
             </div>
+            {isDiningTable(item) && <ChairsCard table={item} />}
             {isStairs(item) && (
               <div className="prop-card">
                 <div className="prop-label">{t('Handrail')}</div>

@@ -74,7 +74,7 @@ export const isSeat = (f: Pick<Piece, 'type' | 'width'>) =>
   (shapeOf(f) === 'stool' || (shapeOf(f) === 'chair' && f.type !== 'rocking_chair')) && f.width <= 66;
 /** A table (or, for stools, an island) people sit at. Sets that already carry
  *  their own seats, and low coffee tables, are not. */
-const seatsPeople = (table: Piece, seat: Piece) => {
+export const seatsPeople = (table: Piece, seat: Piece) => {
   if (ISLANDS.has(table.type)) return shapeOf(seat) === 'stool';
   const h = table.height ?? CATALOG_BY_TYPE[table.type]?.height ?? 0;
   return shapeOf(table) === 'table' && h >= 65 && h <= 115 && Math.min(table.width, table.depth) >= 50

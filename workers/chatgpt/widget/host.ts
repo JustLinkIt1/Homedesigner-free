@@ -12,12 +12,18 @@ interface OpenAi {
 }
 const openai = () => (window as unknown as { openai?: OpenAi }).openai;
 
-export interface HostState { packed: string | null; failed: boolean; mode: string; theme: 'light' | 'dark'; maxHeight: number | null; modes: string[] | null }
-let state: HostState = { packed: null, failed: false, mode: 'inline', theme: 'light', maxHeight: null, modes: null };
+export interface HostState { packed: string | null; failed: boolean; mode: string; theme: 'light' | 'dark'; maxHeight: number | null; modes: string[] | null; app: string }
+let state: HostState = { packed: null, failed: false, mode: 'inline', theme: 'light', maxHeight: null, modes: null, app: 'https://homedesignerapp.com/app/?ref=chatgpt-plugin' };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<HostState>) => { state = { ...state, ...patch }; listeners.forEach((l) => l()); };
 export const hostState = () => state;
 export const subscribe = (listener: () => void) => { listeners.add(listener); return () => { listeners.delete(listener); }; };
+
+/** A page of our own around the window (src/chat): it hands over the plan
+ *  itself, and nothing is posted to a conversation. */
+let page: { open: (url: string) => void; tell: (text: string) => void } | null = null;
+export function drive(around: NonNullable<typeof page>, patch: Partial<HostState>): void { page = around; set(patch); }
+export function showPlan(packed: string): void { set({ packed }); }
 
 let nextId = 1;
 const waiting = new Map<number, { resolve: (v: Json) => void; reject: (e: Error) => void }>();
@@ -87,6 +93,7 @@ export function connect(): void {
 }
 
 export async function openLink(url: string): Promise<void> {
+  if (page) { page.open(url); return; }
   const o = openai();
   if (o?.openExternal) { await o.openExternal({ href: url, redirectUrl: false }); return; }
   await request('ui/open-link', { url }).catch(() => { window.open(url, '_blank', 'noopener'); });
@@ -94,6 +101,7 @@ export async function openLink(url: string): Promise<void> {
 
 /** Asks for a size and says which one the window got. */
 export async function display(mode: 'inline' | 'fullscreen'): Promise<string> {
+  if (page) return state.mode;
   const o = openai();
   try {
     const got = o?.requestDisplayMode ? await o.requestDisplayMode({ mode }) : await request('ui/request-display-mode', { mode });
@@ -105,10 +113,12 @@ export async function display(mode: 'inline' | 'fullscreen'): Promise<string> {
 
 /** Lets the assistant know what was changed here, for when it draws again. */
 export function tellAssistant(text: string): void {
+  if (page) { page.tell(text); return; }
   void request('ui/update-model-context', { content: [{ type: 'text', text }] }).catch(() => { /* a host without it */ });
 }
 
 export function reportHeight(height: number): void {
+  if (page) return;
   openai()?.notifyIntrinsicHeight?.(height);
   post({ method: 'ui/notifications/size-changed', params: { height } });
 }
