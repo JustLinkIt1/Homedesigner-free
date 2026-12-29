@@ -175,7 +175,8 @@ function PeriodTiles({ p, range, onTab }: { p: Period; range: Range; onTab: (tab
 function refundedWords(p: Period): string {
   const back = periodTotal(p.now, 'refunded') ?? 0;
   const missing = PLATFORMS.filter((q) => !p.salesFrom[q]).map((q) => PLATFORM_LABEL[q]);
-  return `${back ? ` · ${back} refunded since` : ''}${missing.length ? ` · ${missing.join(' and ')} could not be read` : ''}`;
+  const apple = (p.appleByDay ?? []).map((d) => `${d.purchases} on ${shortDate(d.date)}`).join(', ');
+  return `${back ? ` · ${back} refunded since` : ''}${apple ? ` · plus iPhone, which Apple reports by day: ${apple}` : ''}${missing.length ? ` · ${missing.join(' and ')} could not be read` : ''}`;
 }
 
 /** The figures that come with the PC's upload, each with its own date. */
@@ -430,7 +431,7 @@ function SalesAndAds({ dashboard, range }: { dashboard: Dashboard; range: Range 
           fresh={ads ? <Fresh at={asOf} /> : undefined} />
       </div>
       {p ? <StackedBars title={`Sales as they happen, ${perWord(p)}`} fresh={<Fresh live />} firstColumn="When" days={bucketPoints(p, (b) => b.sales)}
-        note="Counted the moment the purchase reaches our server: the stores confirm the app ones, the checkout reports the website ones. Now and then a store purchase never gets through to us, so the reports below have the last word, and the money." /> : <OldServer />}
+        note="Counted the moment the purchase reaches our server: the stores confirm the app ones, the checkout reports the website ones. iPhone sales come from Apple's daily report, a day or two late. Now and then a store purchase never gets through to us, so the reports below have the last word, and the money." /> : <OldServer />}
       <Sales snapshot={snap} asOf={asOf} today={today} range={range} />
       <HomeDesignerPlay snapshot={snap} range={range} />
       <Ads snapshot={snap} range={range} />

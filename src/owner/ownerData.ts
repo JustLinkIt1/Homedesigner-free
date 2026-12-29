@@ -162,6 +162,8 @@ export interface Period {
   siteBefore: SiteCounts | null;
   /** False where the server could not read its purchase records. */
   salesFrom: PerPlatform<boolean>;
+  /** Set by withAppleReport for the hourly view: Apple's report only knows days. */
+  appleByDay?: Array<{ date: string; purchases: number }>;
   newUsers: PerPlatform<FunnelCounts>;
   proWallShown: Record<string, number>;
   deleteChoice: { shown: number; tap: number; confirm: number };
@@ -225,7 +227,7 @@ export async function loadDashboard(range: Range = RANGES[0]): Promise<LoadResul
       const own = await fetch(`/owner-demo-${range.id}.json.local`, { cache: 'no-store' });
       const isJson = (r: Response) => r.ok && !/html/.test(r.headers.get('content-type') ?? '');
       const res = isJson(own) ? own : await fetch('/owner-demo.json.local', { cache: 'no-store' });
-      return res.ok ? { kind: 'ok', dashboard: (await res.json()) as Dashboard } : { kind: 'error', message: 'No owner-demo.json.local in the project folder.' };
+      return res.ok ? { kind: 'ok', dashboard: withAppleReport((await res.json()) as Dashboard) } : { kind: 'error', message: 'No owner-demo.json.local in the project folder.' };
     } catch {
       return { kind: 'error', message: 'owner-demo.json.local could not be read.' };
     }
@@ -247,7 +249,7 @@ export async function loadDashboard(range: Range = RANGES[0]): Promise<LoadResul
     if (res.status === 404) return { kind: 'not-owner' };
     if (res.status === 401) return { kind: 'signed-out' };
     if (!res.ok) return { kind: 'error', message: `The server answered ${res.status}.` };
-    return { kind: 'ok', dashboard: (await res.json()) as Dashboard };
+    return { kind: 'ok', dashboard: withAppleReport((await res.json()) as Dashboard) };
   } catch (error) {
     const aborted = error instanceof DOMException && error.name === 'AbortError';
     return { kind: 'error', message: aborted ? 'The server took too long to answer.' : 'Could not reach the server.' };
@@ -432,6 +434,32 @@ export function salesByDay(snapshot: Snapshot | null): SalesDay[] {
     if (p.amount) addMoney(row(p.date).apple.money, p.currency, p.amount);
   }
   return [...byDate.values()].sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/**
+ * Our server hears of an iPhone purchase only while it holds Apple's purchase key, so "0" there can mean "not told".
+ * Apple's own daily report (from the PC's upload) fills the gap: per UTC day the larger of the two counts. The hourly
+ * view cannot place a day's sales in an hour, so there they are given beside the figure (appleByDay).
+ */
+export function withAppleReport(dashboard: Dashboard): Dashboard {
+  const p = dashboard.period;
+  const days = sourceData(dashboard.snapshot?.data?.apple)?.days;
+  if (!p || !days?.length) return dashboard;
+  const reported = new Map(days.map((d) => [d.date, d.purchases]));
+  if (p.window.unit === 'hour') {
+    const appleByDay = days.filter((d) => d.purchases > 0 && d.date >= p.window.from.slice(0, 10) && d.date <= p.window.to.slice(0, 10))
+      .map(({ date, purchases }) => ({ date, purchases }));
+    return p.now.ios.sales || !appleByDay.length ? dashboard : { ...dashboard, period: { ...p, appleByDay } };
+  }
+  const buckets = p.buckets.map((b) => ({ ...b, sales: { ...b.sales, ios: Math.max(b.sales.ios, reported.get(b.at.slice(0, 10)) ?? 0) } }));
+  const now = { ...p.now, ios: { ...p.now.ios, sales: buckets.reduce((sum, b) => sum + b.sales.ios, 0) } };
+  let before = p.before;
+  if (before && p.window.before) {
+    const { from, to } = p.window.before;
+    const sum = days.filter((d) => `${d.date}T00:00:00.000Z` >= from && `${d.date}T00:00:00.000Z` < to).reduce((t, d) => t + d.purchases, 0);
+    before = { ...before, ios: { ...before.ios, sales: Math.max(before.ios.sales, sum) } };
+  }
+  return { ...dashboard, period: { ...p, buckets, now, before } };
 }
 
 export function salesTotals(rows: readonly SalesDay[], fromDate: string): { count: number; money: Money } {
