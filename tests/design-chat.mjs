@@ -106,4 +106,9 @@ await check('the longest request fits the input that is budgeted', () => {
   const c = claude({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
   return L.designChat(c, input, used(0, 0)).then(() => { const n = JSON.stringify([c.asked[0].system, c.asked[0].tools, c.asked[0].messages]).length; console.log(`   longest request: ${n} characters`); assert.ok(n / 3 <= L.MAX_INPUT_TOKENS, String(n)); });
 });
+await check('the server is built with the values the drawing code asks for', () => {
+  const config = readFileSync('workers/design-sync/wrangler.jsonc', 'utf8');
+  for (const name of ['BASE_URL', 'VITE_CLOUD_SYNC_URL']) assert.ok(config.includes(`"import.meta.env.${name}"`), name);
+});
+
 console.log(`${passed} passed`);
