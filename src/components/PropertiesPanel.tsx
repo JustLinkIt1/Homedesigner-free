@@ -1,3 +1,5 @@
+import { finishes, newPanel, panelRects, patternTypes, type FinishKey } from '../lib/wallPanels';
+import type { WallPanel, WallFaceRange as PanelFace, FurnitureItem as PanelItem, Wall as PanelWall } from '../types';
 import {
   SlidersHorizontal, Sparkles, Trash2, MousePointer2, Copy, Boxes, Image as ImageIcon,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
@@ -816,6 +818,9 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
             </div>
             <HalfWallCard wall={wall} />
             <FenceCard wall={wall} />
+            {!isFence(wall) && <WallPanelEditor key={wall.id + ':' + selectedWallFace?.side + ':' + selectedWallFace?.start}
+              wall={wall} face={selectedWallFace} furniture={s.furniture}
+              onChange={panels => s.updateWall(wall.id, {panels})} />}
             <div className="prop-card">
               <div className="prop-label">{selectedWallFace ? t('Wall section paint') : t('Wall paint')}</div>
               <div className="paint-row">
@@ -1609,4 +1614,70 @@ function BackgroundProps() {
       </button>
     </div>
   );
+}
+
+function WallPanelEditor({wall,face,furniture,onChange}: {
+  wall: PanelWall; face?: PanelFace; furniture: PanelItem[]; onChange: (p: WallPanel[])=>void;
+}) {
+  const panels = wall.panels ?? [];
+  const [selected, select] = useState(Math.max(0, panels.findIndex(p =>
+    face && p.side===face.side && p.start<face.end && p.end>face.start)));
+  const index = Math.min(selected,panels.length-1);
+  const p = panels[index];
+  const length = Math.hypot(wall.end.x-wall.start.x,wall.end.y-wall.start.y);
+  const kind = finishes[p?.finish]?.[1];
+  const tiled = patternTypes.includes(kind);
+  const add = (auto:boolean) => {
+    const next = newPanel(auto?'finger':'limestone',face ?? {side:1,start:0,end:1},wall.height,auto);
+    if (!face && auto && !panelRects(wall,next,furniture).length) next.side=-1;
+    select(panels.length);
+    onChange([...panels,next]);
+  };
+  const set = (patch: Partial<WallPanel>) =>
+    onChange(panels.map((item,i)=>i===index ? {...item,...patch} : item));
+  const style = (finish: FinishKey) => {
+    const [, , width, tileHeight, color] = finishes[finish];
+    set({finish,width,tileHeight,color});
+  };
+  const number = (label:string,value:number,min:number,max:number,change:(n:number)=>void) =>
+    <NumberRow label={label} value={value} min={min} max={max} onChange={change}/>;
+  return <div className="prop-card" style={{display:'grid',gap:7}}>
+    <div className="prop-label">Wall tiles &amp; splashbacks</div>
+    <div style={{display:'flex',gap:4,flexWrap:'wrap'}}>
+      <button className="btn" onClick={()=>add(false)}>Add wall tiles</button>
+      <button className="btn" onClick={()=>add(true)}>Auto splashback</button>
+    </div>
+    {p && <>
+      <select aria-label="Panel" value={index} onChange={e=>select(Number(e.target.value))}>
+        {panels.map((item,i)=><option key={i} value={i}>{i+1}. {item.auto?'Splashback':'Panel'} {item.side===1?'A':'B'} / {finishes[item.finish]?.[0]}</option>)}
+      </select>
+      <select aria-label="Panel finish" value={p.finish} onChange={e=>style(e.target.value as FinishKey)}>
+        {(Object.keys(finishes) as FinishKey[]).filter(k=>p.auto || k!=='match').map(k=>
+          <option key={k} value={k}>{finishes[k][0]}</option>)}
+      </select>
+      <button className="btn" onClick={()=>set({side:p.side===1?-1:1})}>Flip to side {p.side===1?'B':'A'}</button>
+      {number('Start (cm)',p.start*length,0,p.end*length-1,n=>set({start:n/length}))}
+      {number('End (cm)',p.end*length,p.start*length+1,length,n=>set({end:n/length}))}
+      {p.auto ? <small>{panelRects(wall,p,furniture).length ?
+        'Follows worktops to cupboards or 60 cm above the counter.' :
+        'No worktop here. Flip sides or move cabinets against this wall.'}</small> :
+        <>
+          <div style={{display:'flex',gap:5}}>
+            <button className="btn" onClick={()=>set({bottom:0,top:wall.height})}>Full height</button>
+            <button className="btn" onClick={()=>set({bottom:0,top:wall.height/2})}>Half height</button>
+          </div>
+          {number('Bottom (cm)',p.bottom,0,p.top-1,bottom=>set({bottom}))}
+          {number('Top (cm)',p.top,p.bottom+1,wall.height,top=>set({top}))}
+        </>}
+      {tiled && <>
+        {kind!=='herringbone' && number('Tile width (cm)',p.width,2,200,width=>set({width}))}
+        {number(kind==='herringbone'?'Short edge (2:1, cm)':'Tile height (cm)',p.tileHeight,2,200,tileHeight=>set({tileHeight}))}
+        {number('Joint (mm)',p.joint,1,10,joint=>set({joint}))}
+        <label className="prop-row">Grout<input type="color" value={p.grout} onChange={e=>set({grout:e.target.value})}/></label>
+      </>}
+      {(tiled || kind==='solid') && <label className="prop-row">Colour<input type="color" value={p.color} onChange={e=>set({color:e.target.value})}/></label>}
+      {kind!=='solid' && <label><input type="checkbox" checked={p.vertical} onChange={()=>set({vertical:!p.vertical})}/> Rotate 90 degrees</label>}
+      <button className="btn" onClick={()=>onChange(panels.filter((_,i)=>i!==index))}>Remove panel</button>
+    </>}
+  </div>;
 }
