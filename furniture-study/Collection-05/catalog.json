@@ -1,0 +1,1448 @@
+{
+  "status": "Local design review only. Unsupported provenance. No price tier assigned.",
+  "entries": [
+    {
+      "type": "cedar_heat",
+      "name": "Cedar glass sauna",
+      "width": 176,
+      "depth": 145,
+      "height": 211,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cedar_heat.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cedar_heat.glb",
+          "bytes": 85244,
+          "triangles": 3852,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "9b35a38ee006041ff52ad0521a5e8c297e62080cc25bbaba7518a6faeee7966f"
+        },
+        "render1": {
+          "file": "render1/cedar_heat.glb",
+          "bytes": 274036,
+          "triangles": 9452,
+          "materials": 8,
+          "textures": 2,
+          "sha256": "34b211e457d1141e3d232235e050792a7297b9a77ab1b55b38f371c323585f6b"
+        }
+      },
+      "thumbnail": "thumbs/cedar_heat.png",
+      "color": "#be8757",
+      "style": "Nordic spa",
+      "group": "Wellness",
+      "rule": {
+        "style": "Nordic spa",
+        "group": "Wellness",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "entry and door swing",
+        "gap": 95,
+        "z": 0
+      }
+    },
+    {
+      "type": "plunge_slate",
+      "name": "Slate cold plunge",
+      "width": 154,
+      "depth": 81,
+      "height": 76,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/plunge_slate.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/plunge_slate.glb",
+          "bytes": 19620,
+          "triangles": 1668,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "84c60638b5bf14b71a7724ae60f8a48c042e17e0ded126787c08f2f525a46558"
+        },
+        "render1": {
+          "file": "render1/plunge_slate.glb",
+          "bytes": 60768,
+          "triangles": 3516,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "3e7b9cbdc0f7ce46a0cb1b6a00b96084c3522d297b609e3ac61ac6209f1aefe1"
+        }
+      },
+      "thumbnail": "thumbs/plunge_slate.png",
+      "color": "#292524",
+      "style": "Quiet luxury",
+      "group": "Wellness",
+      "rule": {
+        "style": "Quiet luxury",
+        "group": "Wellness",
+        "color": "#292524",
+        "mode": "free",
+        "use": "step over long rim",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "sand_reformer",
+      "name": "Ash Pilates reformer",
+      "width": 243,
+      "depth": 71,
+      "height": 81,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/sand_reformer.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/sand_reformer.glb",
+          "bytes": 48452,
+          "triangles": 2612,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "3002cc2d29eac238c87bd96bea92e1413ecb539db67dca6b3a0b6f174b06b20e"
+        },
+        "render1": {
+          "file": "render1/sand_reformer.glb",
+          "bytes": 174308,
+          "triangles": 6020,
+          "materials": 8,
+          "textures": 3,
+          "sha256": "4d05d93c586d311baaa4d2de19683b0889be87088b301aafa0d31a2aa8b5ea7d"
+        }
+      },
+      "thumbnail": "thumbs/sand_reformer.png",
+      "color": "#cfb999",
+      "style": "Boutique studio",
+      "group": "Wellness",
+      "rule": {
+        "style": "Boutique studio",
+        "group": "Wellness",
+        "color": "#cfb999",
+        "mode": "free",
+        "use": "approach carriage from side",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "cycle_ash",
+      "name": "Flywheel studio bike",
+      "width": 61,
+      "depth": 126,
+      "height": 126,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cycle_ash.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cycle_ash.glb",
+          "bytes": 35672,
+          "triangles": 1948,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "cbceb87c707606b31c9b64e3c3571c84d137f126fb1550687181f9210c89e417"
+        },
+        "render1": {
+          "file": "render1/cycle_ash.glb",
+          "bytes": 81364,
+          "triangles": 2708,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "6f01e58f0ad3c3ef8df1fc7f12f2b41e15c08d2eec1736d92f61ab258a044652"
+        }
+      },
+      "thumbnail": "thumbs/cycle_ash.png",
+      "color": "#2b3130",
+      "style": "Modern athletic",
+      "group": "Wellness",
+      "rule": {
+        "style": "Modern athletic",
+        "group": "Wellness",
+        "color": "#2b3130",
+        "mode": "free",
+        "use": "screen and handlebars at rear",
+        "gap": 58,
+        "z": 0
+      }
+    },
+    {
+      "type": "water_rower",
+      "name": "Water drum rower",
+      "width": 211,
+      "depth": 56,
+      "height": 55,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/water_rower.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/water_rower.glb",
+          "bytes": 38432,
+          "triangles": 2020,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "651a85ff212e26a22955895561a0cf4f43c8e0f2db87c7dc20b18ca3b17a524f"
+        },
+        "render1": {
+          "file": "render1/water_rower.glb",
+          "bytes": 127416,
+          "triangles": 4556,
+          "materials": 5,
+          "textures": 2,
+          "sha256": "032768ec6792425df1fb3e1c0e11f08c2aafc72048ae1811fa28862b00989056"
+        }
+      },
+      "thumbnail": "thumbs/water_rower.png",
+      "color": "#78452f",
+      "style": "Scandinavian",
+      "group": "Wellness",
+      "rule": {
+        "style": "Scandinavian",
+        "group": "Wellness",
+        "color": "#78452f",
+        "mode": "free",
+        "use": "approach sliding seat",
+        "gap": 78,
+        "z": 0
+      }
+    },
+    {
+      "type": "iron_pairs",
+      "name": "Twin rack free weights",
+      "width": 126,
+      "depth": 53,
+      "height": 82,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/iron_pairs.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/iron_pairs.glb",
+          "bytes": 26816,
+          "triangles": 1352,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "ad3ca91f62ec8a8520739dc32a9447a03490c143a248f6af976c73d98a7759cd"
+        },
+        "render1": {
+          "file": "render1/iron_pairs.glb",
+          "bytes": 55036,
+          "triangles": 1736,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "ffc42d7e25cc6766a53e7b5da621ec2ab540efb534fa8e4599777cb215391603"
+        }
+      },
+      "thumbnail": "thumbs/iron_pairs.png",
+      "color": "#2b3130",
+      "style": "Urban gym",
+      "group": "Wellness",
+      "rule": {
+        "style": "Urban gym",
+        "group": "Wellness",
+        "color": "#2b3130",
+        "mode": "prefer-wall",
+        "use": "lift from rails",
+        "gap": 95,
+        "z": 0
+      }
+    },
+    {
+      "type": "asana_wall",
+      "name": "Yoga and stretch station",
+      "width": 107,
+      "depth": 43,
+      "height": 196,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/asana_wall.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/asana_wall.glb",
+          "bytes": 65040,
+          "triangles": 5536,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "57a293881c7e6be94c2fe9dcd7bad9735696f25c42c117881d991f8f1e705ee4"
+        },
+        "render1": {
+          "file": "render1/asana_wall.glb",
+          "bytes": 281412,
+          "triangles": 11344,
+          "materials": 9,
+          "textures": 6,
+          "sha256": "f8eb90bb77155b74c611c4f3cadf8090cd9ef9c702a47d068e426afb80918b97"
+        }
+      },
+      "thumbnail": "thumbs/asana_wall.png",
+      "color": "#be8757",
+      "style": "Natural studio",
+      "group": "Wellness",
+      "rule": {
+        "style": "Natural studio",
+        "group": "Wellness",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "reach mats and rails",
+        "gap": 110,
+        "z": 0
+      }
+    },
+    {
+      "type": "wave_spa",
+      "name": "Wave relaxation bed",
+      "width": 72,
+      "depth": 184,
+      "height": 91,
+      "category": "Living",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wave_spa.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wave_spa.glb",
+          "bytes": 43260,
+          "triangles": 2044,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "224e268d34cce73c9b453e7a32b64da4fcda6a8771222d9e66f63ad4919d367e"
+        },
+        "render1": {
+          "file": "render1/wave_spa.glb",
+          "bytes": 148668,
+          "triangles": 3812,
+          "materials": 3,
+          "textures": 3,
+          "sha256": "3d486259f3c54f91c2b53916d8fb5152a3bece7abe0a1f860b244a72ee0ba174"
+        }
+      },
+      "thumbnail": "thumbs/wave_spa.png",
+      "color": "#be8757",
+      "style": "Spa retreat",
+      "group": "Wellness",
+      "rule": {
+        "style": "Spa retreat",
+        "group": "Wellness",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "foot end",
+        "gap": 84,
+        "z": 0
+      }
+    },
+    {
+      "type": "ink_archive",
+      "name": "Ink archive wall",
+      "width": 234,
+      "depth": 49,
+      "height": 232,
+      "category": "Office",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ink_archive.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ink_archive.glb",
+          "bytes": 127100,
+          "triangles": 8152,
+          "materials": 15,
+          "textures": 0,
+          "sha256": "cf2c9b61a330ebd5fcd11d0a52cbe57eba376429b75adff9b4ab1a25a27e3452"
+        },
+        "render1": {
+          "file": "render1/ink_archive.glb",
+          "bytes": 479692,
+          "triangles": 17624,
+          "materials": 15,
+          "textures": 6,
+          "sha256": "d756f65a9af4a92d4a32a7eba6a987f845c84ff71ccd91760a0824d0fda20016"
+        }
+      },
+      "thumbnail": "thumbs/ink_archive.png",
+      "color": "#233952",
+      "style": "Modern classic",
+      "group": "Studio",
+      "rule": {
+        "style": "Modern classic",
+        "group": "Studio",
+        "color": "#233952",
+        "mode": "prefer-wall",
+        "use": "cupboards and files",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "studio_lift",
+      "name": "Cantilever sit-stand desk",
+      "width": 166,
+      "depth": 77,
+      "height": 109,
+      "category": "Office",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/studio_lift.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/studio_lift.glb",
+          "bytes": 27748,
+          "triangles": 1496,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "d5450bc66674c35a02ecc54e1f3120bb6db04574645548e8a07c57d9b41b4a3d"
+        },
+        "render1": {
+          "file": "render1/studio_lift.glb",
+          "bytes": 100340,
+          "triangles": 3480,
+          "materials": 6,
+          "textures": 1,
+          "sha256": "1dbd3f502cfb07acb9f391a1d45549180786b9753b3356d2c90023a8c90b82f2"
+        }
+      },
+      "thumbnail": "thumbs/studio_lift.png",
+      "color": "#be8757",
+      "style": "Soft industrial",
+      "group": "Studio",
+      "rule": {
+        "style": "Soft industrial",
+        "group": "Studio",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "standing work edge",
+        "gap": 93,
+        "z": 0
+      }
+    },
+    {
+      "type": "harbour_task",
+      "name": "Harbour swivel chair",
+      "width": 68,
+      "depth": 72,
+      "height": 109,
+      "category": "Office",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/harbour_task.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/harbour_task.glb",
+          "bytes": 48280,
+          "triangles": 3556,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "bf9519203845d3a797ad0e5fc679334c58a7d8ba24309ffad825c1f8a34dd204"
+        },
+        "render1": {
+          "file": "render1/harbour_task.glb",
+          "bytes": 153464,
+          "triangles": 7636,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "d29e88ed799285d90961d0fca15900891a6c82813a4eb7dbce170c724fd845c8"
+        }
+      },
+      "thumbnail": "thumbs/harbour_task.png",
+      "color": "#633e35",
+      "style": "Executive",
+      "group": "Studio",
+      "rule": {
+        "style": "Executive",
+        "group": "Studio",
+        "color": "#633e35",
+        "mode": "free",
+        "use": "seat",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "paper_draft",
+      "name": "Tilting draughting bench",
+      "width": 141,
+      "depth": 89,
+      "height": 113,
+      "category": "Office",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/paper_draft.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/paper_draft.glb",
+          "bytes": 24796,
+          "triangles": 820,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "7f7393972395ae5eb5dd18fd507ff7658346d06852733cd4ddc0c632ad9f6b02"
+        },
+        "render1": {
+          "file": "render1/paper_draft.glb",
+          "bytes": 69228,
+          "triangles": 1396,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "0ba9d5fb2e04a66ae7cdc3c0776f277f6da682ba1e2279010448631ea8f0d55a"
+        }
+      },
+      "thumbnail": "thumbs/paper_draft.png",
+      "color": "#be8757",
+      "style": "Atelier",
+      "group": "Studio",
+      "rule": {
+        "style": "Atelier",
+        "group": "Studio",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "drawing edge",
+        "gap": 88,
+        "z": 0
+      }
+    },
+    {
+      "type": "folio_bank",
+      "name": "Flat file cabinet",
+      "width": 112,
+      "depth": 77,
+      "height": 84,
+      "category": "Office",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/folio_bank.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/folio_bank.glb",
+          "bytes": 76992,
+          "triangles": 4164,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "eecfa6bf386a3e9d598710fd296ad6c7283a41e9ac979445092841427d22fa79"
+        },
+        "render1": {
+          "file": "render1/folio_bank.glb",
+          "bytes": 222200,
+          "triangles": 7044,
+          "materials": 6,
+          "textures": 1,
+          "sha256": "fdaf9c6d5af0988018f334e72621466f301ed85fd3b288504cb6c62cb2c0ba76"
+        }
+      },
+      "thumbnail": "thumbs/folio_bank.png",
+      "color": "#2a5046",
+      "style": "Industrial vintage",
+      "group": "Studio",
+      "rule": {
+        "style": "Industrial vintage",
+        "group": "Studio",
+        "color": "#2a5046",
+        "mode": "prefer-wall",
+        "use": "extend flat drawers",
+        "gap": 100,
+        "z": 0
+      }
+    },
+    {
+      "type": "linen_easel",
+      "name": "Studio landscape easel",
+      "width": 81,
+      "depth": 91,
+      "height": 181,
+      "category": "Office",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/linen_easel.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/linen_easel.glb",
+          "bytes": 20460,
+          "triangles": 444,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "a42227c431dab99389ccbd2f12b0a3e06d93ea230dea64d6bde2174732594484"
+        },
+        "render1": {
+          "file": "render1/linen_easel.glb",
+          "bytes": 120340,
+          "triangles": 828,
+          "materials": 8,
+          "textures": 6,
+          "sha256": "970f9cc748153cc336e68a396c3ff1253f9315a7e5606195f67200d850ba88ef"
+        }
+      },
+      "thumbnail": "thumbs/linen_easel.png",
+      "color": "#78452f",
+      "style": "Painterly",
+      "group": "Studio",
+      "rule": {
+        "style": "Painterly",
+        "group": "Studio",
+        "color": "#78452f",
+        "mode": "free",
+        "use": "canvas face",
+        "gap": 100,
+        "z": 0
+      }
+    },
+    {
+      "type": "atelier_sew",
+      "name": "Tailor worktable",
+      "width": 137,
+      "depth": 61,
+      "height": 113,
+      "category": "Office",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/atelier_sew.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/atelier_sew.glb",
+          "bytes": 65560,
+          "triangles": 4580,
+          "materials": 12,
+          "textures": 0,
+          "sha256": "c0f66905f8157bb972fb3e6b6cf190c07e1f3d8e175eafe88b4d7eff1e8a0ca9"
+        },
+        "render1": {
+          "file": "render1/atelier_sew.glb",
+          "bytes": 276576,
+          "triangles": 9124,
+          "materials": 12,
+          "textures": 6,
+          "sha256": "18649bddf00d6d36b2baed171551eeb038946588d7150e8b26cd528b8d3e76b8"
+        }
+      },
+      "thumbnail": "thumbs/atelier_sew.png",
+      "color": "#8faaa1",
+      "style": "Craft room",
+      "group": "Studio",
+      "rule": {
+        "style": "Craft room",
+        "group": "Studio",
+        "color": "#8faaa1",
+        "mode": "prefer-wall",
+        "use": "seated sewing",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "ink_screen",
+      "name": "Felt privacy divider",
+      "width": 128,
+      "depth": 43,
+      "height": 161,
+      "category": "Office",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ink_screen.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ink_screen.glb",
+          "bytes": 23228,
+          "triangles": 1684,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "403cf20b2f0ebad001af52f06c65c4b131219701771e87bb2b7dd255d288ad8c"
+        },
+        "render1": {
+          "file": "render1/ink_screen.glb",
+          "bytes": 102624,
+          "triangles": 4268,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "82ebf25aba7da301579a48bf2ef31e8db55effbecf90d09d97797d4e356d65ad"
+        }
+      },
+      "thumbnail": "thumbs/ink_screen.png",
+      "color": "#415d74",
+      "style": "Work from home",
+      "group": "Studio",
+      "rule": {
+        "style": "Work from home",
+        "group": "Studio",
+        "color": "#415d74",
+        "mode": "free",
+        "use": "soft panel face",
+        "gap": 30,
+        "z": 0
+      }
+    },
+    {
+      "type": "tree_loft",
+      "name": "Treehouse loft with reading den",
+      "width": 214,
+      "depth": 119,
+      "height": 204,
+      "category": "Bedroom",
+      "shape": "bed",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tree_loft.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tree_loft.glb",
+          "bytes": 67876,
+          "triangles": 4636,
+          "materials": 10,
+          "textures": 0,
+          "sha256": "b9a95f492fab8d84d180a5bdc2c5906a7e47bfeb05190832c9fc5d81e19ab560"
+        },
+        "render1": {
+          "file": "render1/tree_loft.glb",
+          "bytes": 335196,
+          "triangles": 10804,
+          "materials": 10,
+          "textures": 7,
+          "sha256": "536cf01d0e9407d8cdecda5f6f12cb9bf80a869a47dac2bb075f6817d26c1bcf"
+        }
+      },
+      "thumbnail": "thumbs/tree_loft.png",
+      "color": "#2a5046",
+      "style": "Woodland",
+      "group": "Play",
+      "rule": {
+        "style": "Woodland",
+        "group": "Play",
+        "color": "#2a5046",
+        "mode": "prefer-wall",
+        "use": "ladder and den entry",
+        "gap": 105,
+        "z": 0
+      }
+    },
+    {
+      "type": "lunar_nook",
+      "name": "Moon arch reading nook",
+      "width": 122,
+      "depth": 64,
+      "height": 151,
+      "category": "Bedroom",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/lunar_nook.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/lunar_nook.glb",
+          "bytes": 33224,
+          "triangles": 2216,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "15dfed604dc8474f8d649a034b95cc8d17e068f22fb206317610aebb80095352"
+        },
+        "render1": {
+          "file": "render1/lunar_nook.glb",
+          "bytes": 185692,
+          "triangles": 5064,
+          "materials": 9,
+          "textures": 6,
+          "sha256": "58b4b30e3806237cd7b1b41d592090b0eec3c927206c653987534025d1809c06"
+        }
+      },
+      "thumbnail": "thumbs/lunar_nook.png",
+      "color": "#de7764",
+      "style": "Soft play",
+      "group": "Play",
+      "rule": {
+        "style": "Soft play",
+        "group": "Play",
+        "color": "#de7764",
+        "mode": "prefer-wall",
+        "use": "sit inside arch",
+        "gap": 70,
+        "z": 0
+      }
+    },
+    {
+      "type": "cloud_table",
+      "name": "Cloud activity table",
+      "width": 111,
+      "depth": 75,
+      "height": 51,
+      "category": "Bedroom",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cloud_table.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cloud_table.glb",
+          "bytes": 14052,
+          "triangles": 524,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "bfa92318264fad799e82d775b67ef094dc35e6ebc6c09594233c951c49e09a7b"
+        },
+        "render1": {
+          "file": "render1/cloud_table.glb",
+          "bytes": 39516,
+          "triangles": 812,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "1812f2e521c50c34df185027b9983d1cf13085d031297851d72f8cfc04942a2b"
+        }
+      },
+      "thumbnail": "thumbs/cloud_table.png",
+      "color": "#8faaa1",
+      "style": "Playful",
+      "group": "Play",
+      "rule": {
+        "style": "Playful",
+        "group": "Play",
+        "color": "#8faaa1",
+        "mode": "free",
+        "use": "craft surface",
+        "gap": 47,
+        "z": 0
+      }
+    },
+    {
+      "type": "bunny_seat",
+      "name": "Rabbit ear chair",
+      "width": 33,
+      "depth": 35,
+      "height": 59,
+      "category": "Bedroom",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bunny_seat.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bunny_seat.glb",
+          "bytes": 26164,
+          "triangles": 1984,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "818f8174c5935bd61650d58211dd101b25d66cc7233db524ed6aff0742c6bd06"
+        },
+        "render1": {
+          "file": "render1/bunny_seat.glb",
+          "bytes": 109344,
+          "triangles": 4440,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "5bdcbe0de88d69f02ab22ab398c79c407da133ef7c5a87a3f5a1d71ed8e0d2c2"
+        }
+      },
+      "thumbnail": "thumbs/bunny_seat.png",
+      "color": "#be8757",
+      "style": "Nordic nursery",
+      "group": "Play",
+      "rule": {
+        "style": "Nordic nursery",
+        "group": "Play",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "seat",
+        "gap": 40,
+        "z": 0
+      }
+    },
+    {
+      "type": "sail_horse",
+      "name": "Bent runner rocking horse",
+      "width": 36,
+      "depth": 88,
+      "height": 64,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/sail_horse.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/sail_horse.glb",
+          "bytes": 48588,
+          "triangles": 3484,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "ed07ece3bd4103e2f47e0297b19c6b2fa3278a6302b901b3f572bd00d0b48074"
+        },
+        "render1": {
+          "file": "render1/sail_horse.glb",
+          "bytes": 151556,
+          "triangles": 6564,
+          "materials": 5,
+          "textures": 3,
+          "sha256": "d07b11b4216f299e20e8dd81148a34cf39662166f819a6c888f9c30cbbe16b1d"
+        }
+      },
+      "thumbnail": "thumbs/sail_horse.png",
+      "color": "#78452f",
+      "style": "Heritage toy",
+      "group": "Play",
+      "rule": {
+        "style": "Heritage toy",
+        "group": "Play",
+        "color": "#78452f",
+        "mode": "free",
+        "use": "ride along long axis",
+        "gap": 60,
+        "z": 0
+      }
+    },
+    {
+      "type": "story_front",
+      "name": "Forward face book ledges",
+      "width": 91,
+      "depth": 34,
+      "height": 81,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/story_front.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/story_front.glb",
+          "bytes": 50180,
+          "triangles": 1856,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "0c3862d029124489d4376d3d4df4a406c075226d51643345f13c867661c7f14e"
+        },
+        "render1": {
+          "file": "render1/story_front.glb",
+          "bytes": 243752,
+          "triangles": 3840,
+          "materials": 8,
+          "textures": 7,
+          "sha256": "cafdbfffc578932cb1d1a3b60806ee2355b3dc9e50f33f937fbfcde533948ea1"
+        }
+      },
+      "thumbnail": "thumbs/story_front.png",
+      "color": "#be8757",
+      "style": "Montessori",
+      "group": "Play",
+      "rule": {
+        "style": "Montessori",
+        "group": "Play",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "choose cover",
+        "gap": 60,
+        "z": 0
+      }
+    },
+    {
+      "type": "play_market",
+      "name": "Striped play market",
+      "width": 96,
+      "depth": 49,
+      "height": 124,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/play_market.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/play_market.glb",
+          "bytes": 78580,
+          "triangles": 6696,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "20e9adc374239494e0332d754b7516a6f0073b7dd4896216bc37ac5a12aee953"
+        },
+        "render1": {
+          "file": "render1/play_market.glb",
+          "bytes": 347140,
+          "triangles": 16344,
+          "materials": 8,
+          "textures": 5,
+          "sha256": "c7ac175f5e6da816e6d7891d1f51a7c419eefb5bb90a7e8b6c15c668d0e71949"
+        }
+      },
+      "thumbnail": "thumbs/play_market.png",
+      "color": "#de7764",
+      "style": "Vintage play",
+      "group": "Play",
+      "rule": {
+        "style": "Vintage play",
+        "group": "Play",
+        "color": "#de7764",
+        "mode": "free",
+        "use": "counter front",
+        "gap": 55,
+        "z": 0
+      }
+    },
+    {
+      "type": "pebble_bins",
+      "name": "Pebble toy cubbies",
+      "width": 128,
+      "depth": 41,
+      "height": 85,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pebble_bins.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pebble_bins.glb",
+          "bytes": 55308,
+          "triangles": 3232,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "811c9a92369258d5483ac57dc668fc0be45c0f0f3612a59a02cc10a6512480e5"
+        },
+        "render1": {
+          "file": "render1/pebble_bins.glb",
+          "bytes": 278668,
+          "triangles": 6624,
+          "materials": 9,
+          "textures": 7,
+          "sha256": "4010093c4b0cff762d61ad42ea6e65c09099219b4ae1a846b3f1ee26b74e5856"
+        }
+      },
+      "thumbnail": "thumbs/pebble_bins.png",
+      "color": "#efe6d3",
+      "style": "Organised play",
+      "group": "Play",
+      "rule": {
+        "style": "Organised play",
+        "group": "Play",
+        "color": "#efe6d3",
+        "mode": "prefer-wall",
+        "use": "pull out bins",
+        "gap": 68,
+        "z": 0
+      }
+    },
+    {
+      "type": "laundry_tower",
+      "name": "Washer and dryer tower",
+      "width": 78,
+      "depth": 73,
+      "height": 230,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/laundry_tower.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/laundry_tower.glb",
+          "bytes": 62380,
+          "triangles": 2856,
+          "materials": 11,
+          "textures": 0,
+          "sha256": "13cd60d1b066c16bd57cad43b74372cc94600803ad78bfb532925ab0d2c046cc"
+        },
+        "render1": {
+          "file": "render1/laundry_tower.glb",
+          "bytes": 161496,
+          "triangles": 4584,
+          "materials": 11,
+          "textures": 2,
+          "sha256": "9aee1d24a17753d12b5fa2c10b7f363d924d7da7f4e8ca70f83709b6e9183f7a"
+        }
+      },
+      "thumbnail": "thumbs/laundry_tower.png",
+      "color": "#2a5046",
+      "style": "Fitted utility",
+      "group": "Utility",
+      "rule": {
+        "style": "Fitted utility",
+        "group": "Utility",
+        "color": "#2a5046",
+        "mode": "prefer-wall",
+        "use": "appliance doors",
+        "gap": 108,
+        "z": 0
+      }
+    },
+    {
+      "type": "linen_island",
+      "name": "Linen folding island",
+      "width": 162,
+      "depth": 82,
+      "height": 94,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/linen_island.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/linen_island.glb",
+          "bytes": 57828,
+          "triangles": 3420,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "5e8de66d25d820476706312624d0776198ea6be12a2c237009ce57083a4f9fce"
+        },
+        "render1": {
+          "file": "render1/linen_island.glb",
+          "bytes": 229324,
+          "triangles": 7356,
+          "materials": 6,
+          "textures": 3,
+          "sha256": "7a68295fc3376edd3491867d6d68a309d986bf8b36644138a013c8c365584a85"
+        }
+      },
+      "thumbnail": "thumbs/linen_island.png",
+      "color": "#79867b",
+      "style": "Modern farmhouse",
+      "group": "Utility",
+      "rule": {
+        "style": "Modern farmhouse",
+        "group": "Utility",
+        "color": "#79867b",
+        "mode": "free",
+        "use": "sort and fold",
+        "gap": 88,
+        "z": 0
+      }
+    },
+    {
+      "type": "paws_wash",
+      "name": "Tiled dog shower",
+      "width": 118,
+      "depth": 78,
+      "height": 154,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/paws_wash.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/paws_wash.glb",
+          "bytes": 80932,
+          "triangles": 3396,
+          "materials": 10,
+          "textures": 0,
+          "sha256": "3d4aa984c26706c4ef5a989967a5e6a12c669db4bd486ca03e6ac96b2373b9d0"
+        },
+        "render1": {
+          "file": "render1/paws_wash.glb",
+          "bytes": 287320,
+          "triangles": 7652,
+          "materials": 10,
+          "textures": 3,
+          "sha256": "ffdc018133bf65c406dcfe0b181fd552bbea41072146ecec3b91f7e68eba19fa"
+        }
+      },
+      "thumbnail": "thumbs/paws_wash.png",
+      "color": "#8faaa1",
+      "style": "Boutique utility",
+      "group": "Utility",
+      "rule": {
+        "style": "Boutique utility",
+        "group": "Utility",
+        "color": "#8faaa1",
+        "mode": "prefer-wall",
+        "use": "low step and spray",
+        "gap": 98,
+        "z": 0
+      }
+    },
+    {
+      "type": "press_station",
+      "name": "Ironing cupboard",
+      "width": 71,
+      "depth": 137,
+      "height": 202,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/press_station.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/press_station.glb",
+          "bytes": 47372,
+          "triangles": 3324,
+          "materials": 10,
+          "textures": 0,
+          "sha256": "36a76bfdec9cf6f4eb0abd87a40ca1c226628d35ad4961a0d039befab373f3da"
+        },
+        "render1": {
+          "file": "render1/press_station.glb",
+          "bytes": 195948,
+          "triangles": 7868,
+          "materials": 10,
+          "textures": 3,
+          "sha256": "cc17ac67c49192ee82ffaa5fd84580ef130326acff51b368487daaf4f3ad758f"
+        }
+      },
+      "thumbnail": "thumbs/press_station.png",
+      "color": "#9aa9bb",
+      "style": "Shaker",
+      "group": "Utility",
+      "rule": {
+        "style": "Shaker",
+        "group": "Utility",
+        "color": "#9aa9bb",
+        "mode": "prefer-wall",
+        "use": "board extends to room",
+        "gap": 64,
+        "z": 0
+      }
+    },
+    {
+      "type": "concertina_dry",
+      "name": "Concertina airer",
+      "width": 99,
+      "depth": 60,
+      "height": 64,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/concertina_dry.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/concertina_dry.glb",
+          "bytes": 34832,
+          "triangles": 1992,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "7871c18e330b7bdb0a8fadea48ec4efcaf408ec969888e2c043ed2ddc438ab78"
+        },
+        "render1": {
+          "file": "render1/concertina_dry.glb",
+          "bytes": 77392,
+          "triangles": 2248,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "3080f39a5860d97647789aca9c4104657566ce295a7a686212c2db43ea6068fa"
+        }
+      },
+      "thumbnail": "thumbs/concertina_dry.png",
+      "color": "#be8757",
+      "style": "Space saving",
+      "group": "Utility",
+      "rule": {
+        "style": "Space saving",
+        "group": "Utility",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "lower drying rods",
+        "gap": 60,
+        "z": 124
+      },
+      "placement": "wall",
+      "mountY": 124
+    },
+    {
+      "type": "pantry_pets",
+      "name": "Pet pantry with bowls",
+      "width": 96,
+      "depth": 56,
+      "height": 131,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pantry_pets.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pantry_pets.glb",
+          "bytes": 37444,
+          "triangles": 2112,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "c0a460196b9ba89eef2127b3545e8f8206e78bd9399bb3e203e84e18728e7981"
+        },
+        "render1": {
+          "file": "render1/pantry_pets.glb",
+          "bytes": 150412,
+          "triangles": 4512,
+          "materials": 7,
+          "textures": 3,
+          "sha256": "1d6ba7d00881bd4a42476da3838e5309ade5d32a91274031d7c0c6e777787c91"
+        }
+      },
+      "thumbnail": "thumbs/pantry_pets.png",
+      "color": "#67765c",
+      "style": "Country house",
+      "group": "Utility",
+      "rule": {
+        "style": "Country house",
+        "group": "Utility",
+        "color": "#67765c",
+        "mode": "prefer-wall",
+        "use": "feeding side",
+        "gap": 68,
+        "z": 0
+      }
+    },
+    {
+      "type": "boot_dryer",
+      "name": "Boot and coat stand",
+      "width": 93,
+      "depth": 44,
+      "height": 182,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/boot_dryer.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/boot_dryer.glb",
+          "bytes": 69664,
+          "triangles": 5792,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "7e644c67e8dcaa519472d05697d08a1ae8143e3ef107986941aab83b637aa6c9"
+        },
+        "render1": {
+          "file": "render1/boot_dryer.glb",
+          "bytes": 255244,
+          "triangles": 11712,
+          "materials": 7,
+          "textures": 3,
+          "sha256": "e84ab9ca124f72d8cfe3150829bb236bf6229d2da53e83dfe6693f77b631c3fa"
+        }
+      },
+      "thumbnail": "thumbs/boot_dryer.png",
+      "color": "#78452f",
+      "style": "Alpine",
+      "group": "Utility",
+      "rule": {
+        "style": "Alpine",
+        "group": "Utility",
+        "color": "#78452f",
+        "mode": "prefer-wall",
+        "use": "reach coats",
+        "gap": 76,
+        "z": 0
+      }
+    },
+    {
+      "type": "bike_dock",
+      "name": "Bicycle storage dock",
+      "width": 182,
+      "depth": 53,
+      "height": 117,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bike_dock.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bike_dock.glb",
+          "bytes": 42900,
+          "triangles": 2388,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "bc9f39bee11a1eff582566112793da78362dc030a618ac07eea7a52b305a36b8"
+        },
+        "render1": {
+          "file": "render1/bike_dock.glb",
+          "bytes": 120576,
+          "triangles": 3340,
+          "materials": 7,
+          "textures": 3,
+          "sha256": "e636d35beb2de6779c16ef40643263e70dd614d3c81ba6def39b650993d84c6b"
+        }
+      },
+      "thumbnail": "thumbs/bike_dock.png",
+      "color": "#315552",
+      "style": "Urban loft",
+      "group": "Utility",
+      "rule": {
+        "style": "Urban loft",
+        "group": "Utility",
+        "color": "#315552",
+        "mode": "prefer-wall",
+        "use": "remove cycle",
+        "gap": 105,
+        "z": 0
+      }
+    }
+  ],
+  "overrides": []
+}

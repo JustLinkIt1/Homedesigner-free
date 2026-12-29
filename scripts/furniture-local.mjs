@@ -3,7 +3,7 @@ import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node
 import {createHash} from 'node:crypto';
 import {dirname} from 'node:path';
 const out='dist-furniture', entries=[], assets=[];
-for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04'].entries()){
+for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05'].entries()){
  const base='furniture-study'+folder;
  const cat=JSON.parse(readFileSync(base+'/catalog.json'));
  for(const item of [...cat.entries,...cat.overrides]){
@@ -22,7 +22,7 @@ for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04'].
   entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||''],override:cat.overrides.includes(item)});
  }
 }
-if(new Set(entries.map(e=>e.type)).size!==104)throw Error('Missing or duplicate model');
+if(new Set(entries.map(e=>e.type)).size!==136)throw Error('Missing or duplicate model');
 const fallback=!existsSync('node_modules/polygon-clipping/package.json');
 function edit(code,from,to){
  if(!code.includes(from))throw Error('Unexpected app source near '+from);
@@ -39,6 +39,39 @@ await build({
    if(id.endsWith('/src/data/samples.ts')){
     const marker='export const SAMPLES: SampleDef[] = [';
     return "import {newPanel} from '../lib/wallPanels';\n"+edit(code,marker,marker+`
+      ...[
+        {id:'wellness-suite',name:'Wellness suite',blurb:'Collection 05 / cedar spa and movement studio',
+          w:710,d:540,paint:'#e4ddca',pieces:[
+            ['cedar_heat',103,81],['plunge_slate',297,58],['asana_wall',492,30],['iron_pairs',620,35],
+            ['wave_spa',80,345],['sand_reformer',351,244],['water_rower',351,420],['cycle_ash',616,264,90],
+          ]},
+        {id:'artists-workroom',name:'Artist workroom',blurb:'Collection 05 / art, sewing and work from home',
+          w:610,d:480,paint:'#c5d0ca',pieces:[
+            ['ink_archive',174,32],['atelier_sew',477,41],['studio_lift',178,207],['harbour_task',178,289,180],
+            ['paper_draft',540,261,90],['linen_easel',495,401,61],['folio_bank',153,432,180],['ink_screen',349,239,90],
+          ]},
+        {id:'playroom',name:'Woodland playroom',blurb:'Collection 05 / loft bed and reading arch',
+          w:530,d:442,paint:'#f0e2d3',pieces:[
+            ['tree_loft',133,71],['lunar_nook',337,41],['pebble_bins',499,102,90],
+            ['story_front',91,415,180],['cloud_table',237,270],['bunny_seat',237,209],
+            ['bunny_seat',237,330,180],['sail_horse',84,244,36],['play_market',451,344,61],
+          ]},
+        {id:'mudroom',name:'Laundry and mudroom',blurb:'Collection 05 / pet wash, laundry and cycle storage',
+          w:620,d:500,paint:'#dfe5dc',pieces:[
+            ['laundry_tower',64,46],['paws_wash',194,49],['concertina_dry',364,39],['press_station',523,77],
+            ['pantry_pets',580,269,90],['linen_island',296,256],['boot_dryer',511,468,180],['bike_dock',130,462,180],
+          ]},
+      ].map(({id,name,blurb,w,d,paint,pieces})=>({id,name,blurb,build:()=>{
+        const walls=[wall([0,0],[w,0],paint),wall([w,0],[w,d],paint),wall([w,d],[0,d],paint),wall([0,d],[0,0],paint)];
+        const rooms=[room(name,[[0,0],[w,0],[w,d],[0,d]],'oak','#cbad87')];
+        if(id==='mudroom'||id==='wellness-suite'){
+          rooms[0].texture={src:materialUrl('travertine'),scaleCm:140,roughness:0.5};
+          walls[0].panels=[newPanel(id==='mudroom'?'subway':'ribbed',{side:1,start:0,end:1},id==='mudroom'?156:275)];
+        }
+        const furniture=pieces.map(([type,x,y,a=0])=>fur(type,x,y,a));
+        const openings=[opening(walls[2].id,'door',0.44,90,210,0),opening(walls[3].id,'window',0.46,132,142,93)];
+        return {walls,rooms,furniture,openings,background:null,projectName:name};
+      }})),
       { id:'listening-lounge',name:'Listening lounge',
         blurb:'Collection 04 / walnut hi-fi, low seating and a supper booth',
         build:()=>{
