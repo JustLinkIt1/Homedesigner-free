@@ -16,6 +16,9 @@ class H(BaseHTTPRequestHandler):
             print('SHOT', name, 'ok' if r.returncode == 0 else r.stderr.strip(), flush=True)
         elif u.path == '/log':
             print('APP', q.get('m', [''])[0], flush=True)
+        elif u.path == '/mem':
+            r = subprocess.run("ps axo rss,comm | grep -E 'WebKit.(WebContent|GPU)' | grep -i simruntime | sort -rn | head -2", shell=True, capture_output=True, text=True)
+            print('MEM', q.get('m', [''])[0], ' | '.join('%d MB %s' % (int(l.split()[0]) // 1024, l.split('/')[-1]) for l in r.stdout.splitlines()), flush=True)
         elif u.path == '/done':
             print('DONE', flush=True); open(os.path.join(OUT, '.done'), 'w').close()
         self.send_response(200); self.send_header('Content-Type', 'image/gif')
