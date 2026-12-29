@@ -30,7 +30,7 @@ button:focus-visible{outline:4px solid #633faf}
 #board button.hit{background:var(--tone);transform:translateY(4px)}
 #board button:focus-visible{outline-offset:-5px}
 @keyframes bop{to{transform:translateY(-5px) scale(1.09)}}
-@media(max-width:440px),(max-height:420px){#studio button{font-size:14px;padding:0 8px;height:39px}#tools{gap:5px;margin-bottom:9px}#board span{max-height:30px;max-width:30px}}
+@media(max-width:440px),(max-height:420px){#tools button{font-size:14px;padding:0 8px;height:39px}#tools{gap:5px;margin-bottom:9px}#board span{max-height:30px;max-width:30px}}
 </style>
 <button id="learn"><svg width="35" viewBox="0 0 40 32"><rect x="1" y="2" width="38" height="28" rx="4" fill="white"/><path d="M11 2V30M20 2V30M29 2V30" stroke="#6740bd"/><path d="M11 2V18M20 2V18M29 2V18" stroke="#6740bd" stroke-width="5"/></svg>Piano</button>
 <section id="studio" hidden><div id="tools"><button id="listen">▶ Hear it</button><button id="nextSong">Next ›</button><button id="free">♫ Free play</button><button id="rhythm">🎯 Rhythm</button></div><div id="board" aria-label="Piano keyboard"></div></section>
@@ -117,6 +117,7 @@ body.menu button svg{max-width:5vw;max-height:6vh}
 @media(max-width:700px){#levelName{display:none}#level{padding:0 10px}}
 #sample{border:2px solid #0002}
 @media(max-width:589px) and (min-height:501px){#shelf{top:auto;left:50%;transform:translateX(-50%);bottom:calc(36% + clamp(44px,8.6dvh,74px)/2 + 5px);padding:1px 10px;font-size:15px;line-height:22px}#shelf svg{width:17px;height:22px}}
+@media(min-width:590px) and (min-height:501px) and (max-aspect-ratio:119/100){#shelf{top:auto;left:50%;transform:translateX(-50%);bottom:calc(36% + clamp(44px,8.6dvh,74px)/2 + 10px)}}
 @media(max-width:350px){#language{left:8px}#tune{right:72px}#level{right:132px;padding:0 8px}#levelStars{font-size:17px;letter-spacing:0}}
 </style><button id="level" aria-label="Level"><span id="levelStars"></span><span id="levelName"></span></button><div id="shelf" aria-label="Medals"></div><div id="medal" hidden></div><script>
 Object.hasOwn??=(o,k)=>Object.prototype.hasOwnProperty.call(o,k)
