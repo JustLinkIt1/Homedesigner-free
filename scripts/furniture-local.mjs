@@ -3,7 +3,7 @@ import {existsSync,readFileSync,writeFileSync,mkdirSync,copyFileSync} from 'node
 import {createHash} from 'node:crypto';
 import {dirname} from 'node:path';
 const out='dist-furniture', entries=[], assets=[];
-for(const [i,folder] of ['','/Collection-02','/Collection-03'].entries()){
+for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04'].entries()){
  const base='furniture-study'+folder;
  const cat=JSON.parse(readFileSync(base+'/catalog.json'));
  for(const item of [...cat.entries,...cat.overrides]){
@@ -22,7 +22,7 @@ for(const [i,folder] of ['','/Collection-02','/Collection-03'].entries()){
   entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||''],override:cat.overrides.includes(item)});
  }
 }
-if(new Set(entries.map(e=>e.type)).size!==72)throw Error('Missing or duplicate model');
+if(new Set(entries.map(e=>e.type)).size!==104)throw Error('Missing or duplicate model');
 const fallback=!existsSync('node_modules/polygon-clipping/package.json');
 function edit(code,from,to){
  if(!code.includes(from))throw Error('Unexpected app source near '+from);
@@ -39,6 +39,53 @@ await build({
    if(id.endsWith('/src/data/samples.ts')){
     const marker='export const SAMPLES: SampleDef[] = [';
     return "import {newPanel} from '../lib/wallPanels';\n"+edit(code,marker,marker+`
+      { id:'listening-lounge',name:'Listening lounge',
+        blurb:'Collection 04 / walnut hi-fi, low seating and a supper booth',
+        build:()=>{
+          const walls=[wall([0,0],[840,0],'#c4ab93'),wall([840,0],[840,540]),wall([840,540],[0,540]),wall([0,540],[0,0])];
+          const rooms=[room('Lounge',[[0,0],[840,0],[840,540],[0,540]],'oak','#bc9063')];
+          const openings=[opening(walls[3].id,'window',0.55,204,150,78),opening(walls[2].id,'door',0.37,96,212,0),opening(walls[1].id,'window',0.49,141,155,72)];
+          const furniture=[
+            fur('truffle_pit',242,82),fur('oxbow_rug',244,240),{...fur('tripod_nog',246,235),elevation:2},
+            fur('pear_swivel',77,235,287),fur('loop_sling',425,243,62),fur('lily_ottoman',359,323),
+            fur('groove_tower',124,505,180),fur('groove_tower',362,505,180),fur('tube_rack',182,502,180),
+            fur('vinyl_browser',278,505,180),fur('stage_keys',485,35),
+            fur('crescent_banquette',704,63),fur('petal_bistro',704,162),fur('rattan_medallion',704,244,180),
+            fur('marquetry_chest',807,413,90),fur('orbit_pendant',704,162),fur('washi_beacon',43,56)
+          ];
+          return {walls,rooms,furniture,openings,background:null,projectName:'Listening lounge'};
+        }
+      },
+      { id:'garden-club',name:'Garden games club',
+        blurb:'Collection 04 / billiards, cards and a covered daybed',
+        build:()=>{
+          const walls=[wall([0,0],[920,0]),wall([920,0],[920,675]),wall([920,675],[0,675]),wall([0,675],[0,0])];
+          const rooms=[room('Games',[[0,0],[920,0],[920,675],[0,675]],'oak','#c9a36b'),
+            outdoor('Garden deck',[[920,0],[1330,0],[1330,675],[920,675]],'out_deck')];
+          const furniture=[fur('pocket_billiards',285,414),fur('club_football',727,131),
+            fur('fan_croupier',726,402),fur('rattan_medallion',726,283),fur('rattan_medallion',726,513,180),
+            fur('rattan_medallion',615,402,270),fur('rattan_medallion',837,402,90),
+            fur('pavilion_settee',210,55),fur('ebony_draughts',210,148),fur('vine_cellar',439,29),
+            fur('double_pool',1041,124),fur('teak_rinse',1250,66),fur('ice_pedestal',1186,213),
+            fur('cocoon_sun',1036,463,221),fur('azure_mosaic',1123,367),fur('orchard_swing',1250,456,90)];
+          const openings=[opening(walls[1].id,'door',0.5,102,210,0),opening(walls[3].id,'window',0.5,252,159,73)];
+          return {walls,rooms,furniture,openings,background:null,projectName:'Garden games club'};
+        }
+      },
+      { id:'supper-club',name:'Supper club',
+        blurb:'Collection 04 / dining, cocktail bar and a pizza terrace',
+        build:()=>{
+          const walls=[wall([0,0],[745,0]),wall([745,0],[745,512]),wall([745,512],[0,512]),wall([0,512],[0,0])];
+          const rooms=[room('Dining',[[0,0],[745,0],[745,512],[0,512]],'oak','#c9a36b'),
+            outdoor('Courtyard',[[0,512],[745,512],[745,810],[0,810]],'out_paving')];
+          const openings=[opening(walls[2].id,'door',0.43,112,210,0),opening(walls[3].id,'window',0.57,208,139,92)];
+          const furniture=[fur('spice_hutch',197,33),fur('keel_dining',222,281),
+            ...[138,222,306].flatMap(x=>[fur('rattan_medallion',x,190),fur('rattan_medallion',x,371,180)]),
+            fur('letterpress_bar',594,181),fur('saddle_counter',549,247,180),fur('saddle_counter',633,247,180),
+            fur('vine_cellar',594,27),fur('terracotta_oven',113,566),fur('potting_station',623,553),fur('azure_mosaic',309,687)];
+          return {walls,rooms,furniture,openings,background:null,projectName:'Supper club'};
+        }
+      },
       { id:'tile-review',name:'Tile and splashback studio',
         blurb:'Local study / jade glaze, porcelain and fluted ceramic',
         build:()=>{

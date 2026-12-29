@@ -1,0 +1,1446 @@
+{
+  "status": "Local design review only. Unsupported provenance. No price tier assigned.",
+  "entries": [
+    {
+      "type": "truffle_pit",
+      "name": "Truffle channel pit sofa",
+      "width": 278,
+      "depth": 119,
+      "height": 76,
+      "category": "Living",
+      "shape": "sofa",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/truffle_pit.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/truffle_pit.glb",
+          "bytes": 60388,
+          "triangles": 6548,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "2649c75a1d98204b41c76a80acc16cd60adb2ce86bd2c9f327393ff7166c8ad7"
+        },
+        "render1": {
+          "file": "render1/truffle_pit.glb",
+          "bytes": 296344,
+          "triangles": 16836,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "c83768973438ff3d97e28407d0bf6e40686483efe1dd677f2787cdac2da7c4be"
+        }
+      },
+      "thumbnail": "thumbs/truffle_pit.png",
+      "color": "#633e35",
+      "style": "1970s revival",
+      "group": "Salon",
+      "rule": {
+        "style": "1970s revival",
+        "group": "Salon",
+        "color": "#633e35",
+        "mode": "free",
+        "use": "seat",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "pear_swivel",
+      "name": "Pear swivel tub",
+      "width": 91,
+      "depth": 88,
+      "height": 82,
+      "category": "Living",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pear_swivel.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pear_swivel.glb",
+          "bytes": 19360,
+          "triangles": 1712,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "85d538313ea78438de3297d0edb2a259972ca47be592e0b66094886686ad7fe0"
+        },
+        "render1": {
+          "file": "render1/pear_swivel.glb",
+          "bytes": 108124,
+          "triangles": 4056,
+          "materials": 3,
+          "textures": 2,
+          "sha256": "b9a52f9773a216ff8bcb9ac8918b25dc217d69be07d042daaa6d3bf2d09c357a"
+        }
+      },
+      "thumbnail": "thumbs/pear_swivel.png",
+      "color": "#929443",
+      "style": "Soft modern",
+      "group": "Salon",
+      "rule": {
+        "style": "Soft modern",
+        "group": "Salon",
+        "color": "#929443",
+        "mode": "free",
+        "use": "seat",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "pavilion_settee",
+      "name": "Pavilion skirted settee",
+      "width": 164,
+      "depth": 86,
+      "height": 88,
+      "category": "Living",
+      "shape": "sofa",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pavilion_settee.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pavilion_settee.glb",
+          "bytes": 93704,
+          "triangles": 5280,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "0827b3e8262b367b1ee5ef674cd041be25e74feea5d17191b67df3c0475b37b3"
+        },
+        "render1": {
+          "file": "render1/pavilion_settee.glb",
+          "bytes": 408400,
+          "triangles": 13904,
+          "materials": 4,
+          "textures": 4,
+          "sha256": "21c804f6298fbd6f055a659bbf3480d84e6850e79766ff6d0be3cb5a2c81de5a"
+        }
+      },
+      "thumbnail": "thumbs/pavilion_settee.png",
+      "color": "#415d74",
+      "style": "English country",
+      "group": "Salon",
+      "rule": {
+        "style": "English country",
+        "group": "Salon",
+        "color": "#415d74",
+        "mode": "prefer-wall",
+        "use": "seat",
+        "gap": 75,
+        "z": 0
+      }
+    },
+    {
+      "type": "loop_sling",
+      "name": "Loop chrome sling chair",
+      "width": 74,
+      "depth": 83,
+      "height": 79,
+      "category": "Living",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/loop_sling.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/loop_sling.glb",
+          "bytes": 29000,
+          "triangles": 1832,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "df1a271bc81d0777a120a2f07c8a4e5cff03ca4738817bbe9e4a8845b50b0711"
+        },
+        "render1": {
+          "file": "render1/loop_sling.glb",
+          "bytes": 91412,
+          "triangles": 3448,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "e53d97e34c029900f93915eeb8357e4f5526ebf2fcba6d546154e734d9242dab"
+        }
+      },
+      "thumbnail": "thumbs/loop_sling.png",
+      "color": "#b35939",
+      "style": "Bauhaus",
+      "group": "Salon",
+      "rule": {
+        "style": "Bauhaus",
+        "group": "Salon",
+        "color": "#b35939",
+        "mode": "free",
+        "use": "seat",
+        "gap": 75,
+        "z": 0
+      }
+    },
+    {
+      "type": "tripod_nog",
+      "name": "Pebble tripod table",
+      "width": 124,
+      "depth": 86,
+      "height": 35,
+      "category": "Living",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tripod_nog.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tripod_nog.glb",
+          "bytes": 12924,
+          "triangles": 1200,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "cc2ccc406bd4fce4015f6b75e3903c4db69593374d077ce06f667bc1546d7874"
+        },
+        "render1": {
+          "file": "render1/tripod_nog.glb",
+          "bytes": 58176,
+          "triangles": 2416,
+          "materials": 2,
+          "textures": 2,
+          "sha256": "d353a32910e21fce437c7c350cdf8724566ed95121426d26786fd27daf6660d9"
+        }
+      },
+      "thumbnail": "thumbs/tripod_nog.png",
+      "color": "#d6c6b0",
+      "style": "Organic modern",
+      "group": "Salon",
+      "rule": {
+        "style": "Organic modern",
+        "group": "Salon",
+        "color": "#d6c6b0",
+        "mode": "free",
+        "use": "coffee",
+        "gap": 40,
+        "z": 0
+      }
+    },
+    {
+      "type": "marquetry_chest",
+      "name": "Sunset marquetry credenza",
+      "width": 189,
+      "depth": 48,
+      "height": 80,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/marquetry_chest.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/marquetry_chest.glb",
+          "bytes": 39456,
+          "triangles": 2344,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "3a73262bce7f0a19d4ad7ed119b14618d23b6f23152d14556fe9df8229208cc2"
+        },
+        "render1": {
+          "file": "render1/marquetry_chest.glb",
+          "bytes": 127072,
+          "triangles": 4744,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "f95281f88ef1b6eee19e2e3dbdb92af384237dbf8eb5545cdafc7696ccf86099"
+        }
+      },
+      "thumbnail": "thumbs/marquetry_chest.png",
+      "color": "#985334",
+      "style": "Art Deco",
+      "group": "Salon",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Salon",
+        "color": "#985334",
+        "mode": "prefer-wall",
+        "use": "doors",
+        "gap": 80,
+        "z": 0
+      }
+    },
+    {
+      "type": "lily_ottoman",
+      "name": "Lily petal pouffe",
+      "width": 74,
+      "depth": 74,
+      "height": 43,
+      "category": "Living",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/lily_ottoman.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/lily_ottoman.glb",
+          "bytes": 34748,
+          "triangles": 3632,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "32cc8c6eea358813b5a12225a41c2fb758cdc9815326fb766cec3d703db2d554"
+        },
+        "render1": {
+          "file": "render1/lily_ottoman.glb",
+          "bytes": 158516,
+          "triangles": 9256,
+          "materials": 3,
+          "textures": 2,
+          "sha256": "dfed5c4bef59ccac4b9ee325c6ed21162a9b4b7fa4e9c94e1ae4a631d7164c45"
+        }
+      },
+      "thumbnail": "thumbs/lily_ottoman.png",
+      "color": "#c68174",
+      "style": "Playful modern",
+      "group": "Salon",
+      "rule": {
+        "style": "Playful modern",
+        "group": "Salon",
+        "color": "#c68174",
+        "mode": "free",
+        "use": "radial seating",
+        "gap": 45,
+        "z": 0
+      }
+    },
+    {
+      "type": "oxbow_rug",
+      "name": "Oxbow contour carpet",
+      "width": 279,
+      "depth": 193,
+      "height": 2,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/oxbow_rug.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/oxbow_rug.glb",
+          "bytes": 10900,
+          "triangles": 544,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "2c38a7f606c3d2787426637c37b70c5081c587f0424642f7a4f8b48c79809679"
+        },
+        "render1": {
+          "file": "render1/oxbow_rug.glb",
+          "bytes": 93160,
+          "triangles": 944,
+          "materials": 4,
+          "textures": 4,
+          "sha256": "9dfabb8794d06c91236c40a78331eb6900b31ca3f2a9d301f272cf831642d2ef"
+        }
+      },
+      "thumbnail": "thumbs/oxbow_rug.png",
+      "color": "#b35939",
+      "style": "Freeform",
+      "group": "Salon",
+      "rule": {
+        "style": "Freeform",
+        "group": "Salon",
+        "color": "#b35939",
+        "mode": "free",
+        "use": "floor accent",
+        "gap": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "keel_dining",
+      "name": "Twin keel dining table",
+      "width": 228,
+      "depth": 100,
+      "height": 75,
+      "category": "Dining",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/keel_dining.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/keel_dining.glb",
+          "bytes": 27668,
+          "triangles": 2180,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "69372b44984cd83819ff9c1149358d4a6a36d579858acc99533c6ec07a98ad15"
+        },
+        "render1": {
+          "file": "render1/keel_dining.glb",
+          "bytes": 81920,
+          "triangles": 3588,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "9a8b19e250e277cc5568fcab52c8ee3e5deaaed2f2501c987e07580645c470fa"
+        }
+      },
+      "thumbnail": "thumbs/keel_dining.png",
+      "color": "#be8757",
+      "style": "Japandi",
+      "group": "Dining",
+      "rule": {
+        "style": "Japandi",
+        "group": "Dining",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "dine along long edges",
+        "gap": 95,
+        "z": 0
+      }
+    },
+    {
+      "type": "petal_bistro",
+      "name": "Scallop bistro table",
+      "width": 86,
+      "depth": 86,
+      "height": 74,
+      "category": "Dining",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/petal_bistro.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/petal_bistro.glb",
+          "bytes": 30324,
+          "triangles": 3276,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "e12b2678c978b38cbce05fd21570d94d86821fee682b732466100b740a9cf661"
+        },
+        "render1": {
+          "file": "render1/petal_bistro.glb",
+          "bytes": 131112,
+          "triangles": 6636,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "d4177ea41c218fdf45aeefbb875cc1604c5fe3f7d7e7c273efa7fc5a0d94f8b3"
+        }
+      },
+      "thumbnail": "thumbs/petal_bistro.png",
+      "color": "#d6c6b0",
+      "style": "Parisian",
+      "group": "Dining",
+      "rule": {
+        "style": "Parisian",
+        "group": "Dining",
+        "color": "#d6c6b0",
+        "mode": "free",
+        "use": "radial dining",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "crescent_banquette",
+      "name": "Crescent dining booth",
+      "width": 190,
+      "depth": 103,
+      "height": 103,
+      "category": "Dining",
+      "shape": "sofa",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/crescent_banquette.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/crescent_banquette.glb",
+          "bytes": 76304,
+          "triangles": 8360,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "bb17eaad9dab0c253343b350032cb21039388d5656b3ccc7be0964ae0d683fb1"
+        },
+        "render1": {
+          "file": "render1/crescent_banquette.glb",
+          "bytes": 314804,
+          "triangles": 20760,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "b11919179ac6d444c9233bb7aa7a21b37c2a2e9764cb3b67b3af965e5fe6e420"
+        }
+      },
+      "thumbnail": "thumbs/crescent_banquette.png",
+      "color": "#6b3035",
+      "style": "Supper club",
+      "group": "Dining",
+      "rule": {
+        "style": "Supper club",
+        "group": "Dining",
+        "color": "#6b3035",
+        "mode": "prefer-wall",
+        "use": "dine inside curve",
+        "gap": 105,
+        "z": 0
+      }
+    },
+    {
+      "type": "rattan_medallion",
+      "name": "Medallion cane chair",
+      "width": 49,
+      "depth": 55,
+      "height": 91,
+      "category": "Dining",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rattan_medallion.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rattan_medallion.glb",
+          "bytes": 42060,
+          "triangles": 2624,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "8c090cae56c323471f18bb85ed6849e8143132629d49ca0cde7b7dc6f440409a"
+        },
+        "render1": {
+          "file": "render1/rattan_medallion.glb",
+          "bytes": 135568,
+          "triangles": 4072,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "258d7e32692ed07f633e2877e76f5b934bdd66956496c6aaa0b272cfafd83127"
+        }
+      },
+      "thumbnail": "thumbs/rattan_medallion.png",
+      "color": "#be8757",
+      "style": "Colonial revival",
+      "group": "Dining",
+      "rule": {
+        "style": "Colonial revival",
+        "group": "Dining",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "seat",
+        "gap": 75,
+        "z": 0
+      }
+    },
+    {
+      "type": "saddle_counter",
+      "name": "Saddle counter perch",
+      "width": 46,
+      "depth": 42,
+      "height": 69,
+      "category": "Dining",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/saddle_counter.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/saddle_counter.glb",
+          "bytes": 37616,
+          "triangles": 1712,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "e5468996d4683b3857f97c951140692f5cabac3aa369e94423ad0d69cba095b9"
+        },
+        "render1": {
+          "file": "render1/saddle_counter.glb",
+          "bytes": 134848,
+          "triangles": 4056,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "a84c09fb1ac88bcf38ff284affe49bbf6d89508b63a3b0beedad8093343b8bc8"
+        }
+      },
+      "thumbnail": "thumbs/saddle_counter.png",
+      "color": "#462a22",
+      "style": "Nordic",
+      "group": "Dining",
+      "rule": {
+        "style": "Nordic",
+        "group": "Dining",
+        "color": "#462a22",
+        "mode": "free",
+        "use": "seat",
+        "gap": 68,
+        "z": 0
+      }
+    },
+    {
+      "type": "letterpress_bar",
+      "name": "Letterpress cocktail bar",
+      "width": 161,
+      "depth": 65,
+      "height": 110,
+      "category": "Dining",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/letterpress_bar.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/letterpress_bar.glb",
+          "bytes": 36504,
+          "triangles": 1836,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "e47aaa995cc89572eb9c9cb01564afe887115ec82a4232ab6fb5b5de0c0f424c"
+        },
+        "render1": {
+          "file": "render1/letterpress_bar.glb",
+          "bytes": 110832,
+          "triangles": 2668,
+          "materials": 5,
+          "textures": 3,
+          "sha256": "2eb1deace39cd3f8a2556458abd3fb043c2d2732d5816c175763a4a71325136a"
+        }
+      },
+      "thumbnail": "thumbs/letterpress_bar.png",
+      "color": "#315552",
+      "style": "Deco revival",
+      "group": "Dining",
+      "rule": {
+        "style": "Deco revival",
+        "group": "Dining",
+        "color": "#315552",
+        "mode": "free",
+        "use": "serve guests",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "spice_hutch",
+      "name": "Spice dresser with plate rack",
+      "width": 145,
+      "depth": 49,
+      "height": 201,
+      "category": "Dining",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/spice_hutch.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/spice_hutch.glb",
+          "bytes": 67260,
+          "triangles": 4532,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "440294b77c1a9bb5ce7e44eff10dc5ffd7c043c072f2c30181bd07e30e0b8d2a"
+        },
+        "render1": {
+          "file": "render1/spice_hutch.glb",
+          "bytes": 239808,
+          "triangles": 9076,
+          "materials": 5,
+          "textures": 2,
+          "sha256": "3dc7525d3cda96d1c335b1a1fb74cf148265887c81d9dc2311731eaeafaa5002"
+        }
+      },
+      "thumbnail": "thumbs/spice_hutch.png",
+      "color": "#67765c",
+      "style": "Modern cottage",
+      "group": "Dining",
+      "rule": {
+        "style": "Modern cottage",
+        "group": "Dining",
+        "color": "#67765c",
+        "mode": "prefer-wall",
+        "use": "drawers",
+        "gap": 92,
+        "z": 0
+      }
+    },
+    {
+      "type": "vine_cellar",
+      "name": "Diamond wine rack",
+      "width": 91,
+      "depth": 37,
+      "height": 96,
+      "category": "Dining",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/vine_cellar.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/vine_cellar.glb",
+          "bytes": 38384,
+          "triangles": 1716,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "04b4cc1ec9a8f8adca3eba4c89a6dd7ca986c61e1a4fac1444fc723ab6547548"
+        },
+        "render1": {
+          "file": "render1/vine_cellar.glb",
+          "bytes": 90288,
+          "triangles": 2676,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "17bdd1cdc9f5a29a16b2f92cec770a0cf2d22a54ac43e52a342717264431b836"
+        }
+      },
+      "thumbnail": "thumbs/vine_cellar.png",
+      "color": "#78452f",
+      "style": "Contemporary",
+      "group": "Dining",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Dining",
+        "color": "#78452f",
+        "mode": "prefer-wall",
+        "use": "bottle access",
+        "gap": 60,
+        "z": 0
+      }
+    },
+    {
+      "type": "pocket_billiards",
+      "name": "Walnut billiards table",
+      "width": 254,
+      "depth": 142,
+      "height": 84,
+      "category": "Living",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pocket_billiards.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pocket_billiards.glb",
+          "bytes": 76428,
+          "triangles": 7336,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "4abafa1bb8f63c35d6bfff98bb74640640befd12667a00e1b678ccdc4ff07b66"
+        },
+        "render1": {
+          "file": "render1/pocket_billiards.glb",
+          "bytes": 291164,
+          "triangles": 16600,
+          "materials": 8,
+          "textures": 2,
+          "sha256": "ad4c1ea09d15d8261a949700d929a462a37a1f05c6a358764403fbe80a035222"
+        }
+      },
+      "thumbnail": "thumbs/pocket_billiards.png",
+      "color": "#316c60",
+      "style": "Clubhouse",
+      "group": "Leisure",
+      "rule": {
+        "style": "Clubhouse",
+        "group": "Leisure",
+        "color": "#316c60",
+        "mode": "free",
+        "use": "cue space",
+        "gap": 145,
+        "z": 0
+      }
+    },
+    {
+      "type": "fan_croupier",
+      "name": "Eight place card table",
+      "width": 144,
+      "depth": 144,
+      "height": 76,
+      "category": "Living",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/fan_croupier.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/fan_croupier.glb",
+          "bytes": 46304,
+          "triangles": 3468,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "3fd2727eced651297092c26a03e1ec0b31230d4ebd570abdb38b741535c273d0"
+        },
+        "render1": {
+          "file": "render1/fan_croupier.glb",
+          "bytes": 172000,
+          "triangles": 7596,
+          "materials": 5,
+          "textures": 2,
+          "sha256": "8bb8c46f9bfa50b10fc31bb1b3c5d074146761b4e5f54aff28b831a2305e4b4a"
+        }
+      },
+      "thumbnail": "thumbs/fan_croupier.png",
+      "color": "#315552",
+      "style": "Speakeasy",
+      "group": "Leisure",
+      "rule": {
+        "style": "Speakeasy",
+        "group": "Leisure",
+        "color": "#315552",
+        "mode": "free",
+        "use": "player at each edge",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "ebony_draughts",
+      "name": "Inlaid games table",
+      "width": 73,
+      "depth": 73,
+      "height": 76,
+      "category": "Living",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ebony_draughts.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ebony_draughts.glb",
+          "bytes": 89824,
+          "triangles": 6020,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "f18f087dc6221db30295eb1a6717fd6e77c77fdb1632c17981a1ec501f3c3fb2"
+        },
+        "render1": {
+          "file": "render1/ebony_draughts.glb",
+          "bytes": 390932,
+          "triangles": 13252,
+          "materials": 6,
+          "textures": 4,
+          "sha256": "5efc0aaf521de247c89c7adb20f8db32b52899e51a734cfc939f161435687295"
+        }
+      },
+      "thumbnail": "thumbs/ebony_draughts.png",
+      "color": "#78452f",
+      "style": "Heritage",
+      "group": "Leisure",
+      "rule": {
+        "style": "Heritage",
+        "group": "Leisure",
+        "color": "#78452f",
+        "mode": "free",
+        "use": "play opposite",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "club_football",
+      "name": "Table football",
+      "width": 145,
+      "depth": 131,
+      "height": 94,
+      "category": "Living",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/club_football.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/club_football.glb",
+          "bytes": 67804,
+          "triangles": 3360,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "81480adc192ca6df4e1da873b44fd29171cb5339314a114a92c1eaaad42f06c4"
+        },
+        "render1": {
+          "file": "render1/club_football.glb",
+          "bytes": 187512,
+          "triangles": 5728,
+          "materials": 7,
+          "textures": 1,
+          "sha256": "42f371ac3d5c0fdfd4995b6e7e59476825f213476725e7a171ed257d399bcbc8"
+        }
+      },
+      "thumbnail": "thumbs/club_football.png",
+      "color": "#be8757",
+      "style": "Italian modern",
+      "group": "Leisure",
+      "rule": {
+        "style": "Italian modern",
+        "group": "Leisure",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "two players opposite",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "groove_tower",
+      "name": "Studio horn loudspeaker",
+      "width": 38,
+      "depth": 38,
+      "height": 104,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/groove_tower.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/groove_tower.glb",
+          "bytes": 38524,
+          "triangles": 2264,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "aea02eeaea22888fc3476c3559aa3e0e09c15eb2917be27fc08d0146b7b5bb6c"
+        },
+        "render1": {
+          "file": "render1/groove_tower.glb",
+          "bytes": 75052,
+          "triangles": 2776,
+          "materials": 5,
+          "textures": 1,
+          "sha256": "0da999ffdc4c28e60a92eae9faaa66183c779ccfe5822b950cdc334965d16b30"
+        }
+      },
+      "thumbnail": "thumbs/groove_tower.png",
+      "color": "#78452f",
+      "style": "Hi-fi revival",
+      "group": "Leisure",
+      "rule": {
+        "style": "Hi-fi revival",
+        "group": "Leisure",
+        "color": "#78452f",
+        "mode": "prefer-wall",
+        "use": "face listening position",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "tube_rack",
+      "name": "Valve amp listening rack",
+      "width": 66,
+      "depth": 48,
+      "height": 79,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tube_rack.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tube_rack.glb",
+          "bytes": 56524,
+          "triangles": 3548,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "2ba676ac3deaa537cd0fa34c6ca73e1d432c2444bf87fc664fb59552fd076634"
+        },
+        "render1": {
+          "file": "render1/tube_rack.glb",
+          "bytes": 163096,
+          "triangles": 6812,
+          "materials": 8,
+          "textures": 1,
+          "sha256": "c6b58ec33bb985879388656e84b56b2ceb86c574ab4a1f7e6f21e7cbec11bc81"
+        }
+      },
+      "thumbnail": "thumbs/tube_rack.png",
+      "color": "#462a22",
+      "style": "Analogue",
+      "group": "Leisure",
+      "rule": {
+        "style": "Analogue",
+        "group": "Leisure",
+        "color": "#462a22",
+        "mode": "prefer-wall",
+        "use": "controls",
+        "gap": 70,
+        "z": 0
+      }
+    },
+    {
+      "type": "vinyl_browser",
+      "name": "Flip-through LP bin",
+      "width": 116,
+      "depth": 42,
+      "height": 86,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/vinyl_browser.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/vinyl_browser.glb",
+          "bytes": 75476,
+          "triangles": 2604,
+          "materials": 12,
+          "textures": 0,
+          "sha256": "d88bfa7363325e99610d0eacd90c37535626e75eac6fc7fab25f991bd25b38bd"
+        },
+        "render1": {
+          "file": "render1/vinyl_browser.glb",
+          "bytes": 275884,
+          "triangles": 5548,
+          "materials": 12,
+          "textures": 7,
+          "sha256": "eb9c4ec6bf99495c293c563dce4f63ebc811a6e61ed7385b8d072469fa0add46"
+        }
+      },
+      "thumbnail": "thumbs/vinyl_browser.png",
+      "color": "#be8757",
+      "style": "Mid-century",
+      "group": "Leisure",
+      "rule": {
+        "style": "Mid-century",
+        "group": "Leisure",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "browse sleeve fronts",
+        "gap": 75,
+        "z": 0
+      }
+    },
+    {
+      "type": "stage_keys",
+      "name": "Electric stage keys",
+      "width": 134,
+      "depth": 49,
+      "height": 87,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/stage_keys.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/stage_keys.glb",
+          "bytes": 42040,
+          "triangles": 2168,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "fb62ad802e5497252882a513492b8f69b035c4c3f0fbd92b419865a9d34abb73"
+        },
+        "render1": {
+          "file": "render1/stage_keys.glb",
+          "bytes": 368216,
+          "triangles": 11640,
+          "materials": 7,
+          "textures": 1,
+          "sha256": "6558718ece411b59a7d0f7f71df57808dd03ab1a5733ab345d265f72b9778ca5"
+        }
+      },
+      "thumbnail": "thumbs/stage_keys.png",
+      "color": "#292524",
+      "style": "Seventies",
+      "group": "Leisure",
+      "rule": {
+        "style": "Seventies",
+        "group": "Leisure",
+        "color": "#292524",
+        "mode": "prefer-wall",
+        "use": "player and bench",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "double_pool",
+      "name": "Riviera pool cabana",
+      "width": 195,
+      "depth": 218,
+      "height": 216,
+      "category": "Outdoor",
+      "shape": "bed",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/double_pool.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/double_pool.glb",
+          "bytes": 72320,
+          "triangles": 4512,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "6453de219d193e5ab58fbb454a4fb5bf95b53cd874a17f3cc5ebbdc64f84a317"
+        },
+        "render1": {
+          "file": "render1/double_pool.glb",
+          "bytes": 334372,
+          "triangles": 11664,
+          "materials": 5,
+          "textures": 5,
+          "sha256": "1b3b2eef2b3d6a92341ca29361da4f59ad45dd42184bfccf79c9ea2f21b0bf3e"
+        }
+      },
+      "thumbnail": "thumbs/double_pool.png",
+      "color": "#f2e7d0",
+      "style": "Resort",
+      "group": "Terrace",
+      "rule": {
+        "style": "Resort",
+        "group": "Terrace",
+        "color": "#f2e7d0",
+        "mode": "free",
+        "use": "enter at foot",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "orchard_swing",
+      "name": "Orchard swing seat",
+      "width": 220,
+      "depth": 135,
+      "height": 202,
+      "category": "Outdoor",
+      "shape": "sofa",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/orchard_swing.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/orchard_swing.glb",
+          "bytes": 39640,
+          "triangles": 2392,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "91b4bc8d5aa324ffac13919dc67fecf0f831ea26b45275e4872c0a4171dff137"
+        },
+        "render1": {
+          "file": "render1/orchard_swing.glb",
+          "bytes": 218804,
+          "triangles": 5392,
+          "materials": 6,
+          "textures": 6,
+          "sha256": "ef0d9613b4a47805434d29cc1170d63098bd8ea3b723e17e7d3d7e72236a1457"
+        }
+      },
+      "thumbnail": "thumbs/orchard_swing.png",
+      "color": "#67765c",
+      "style": "Garden retreat",
+      "group": "Terrace",
+      "rule": {
+        "style": "Garden retreat",
+        "group": "Terrace",
+        "color": "#67765c",
+        "mode": "free",
+        "use": "swing forward",
+        "gap": 90,
+        "z": 0
+      }
+    },
+    {
+      "type": "teak_rinse",
+      "name": "Slatted garden shower",
+      "width": 99,
+      "depth": 105,
+      "height": 227,
+      "category": "Outdoor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/teak_rinse.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/teak_rinse.glb",
+          "bytes": 42908,
+          "triangles": 2012,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "55a3c7caad6c1215a52d185d72778f28f2f47d595316fa4570363032a0793d01"
+        },
+        "render1": {
+          "file": "render1/teak_rinse.glb",
+          "bytes": 137956,
+          "triangles": 4252,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "376cda86a5dfe456beb51e6f5e8ae9b7d137d3b43aafc16adfef191ab4f3b9dc"
+        }
+      },
+      "thumbnail": "thumbs/teak_rinse.png",
+      "color": "#be8757",
+      "style": "Coastal",
+      "group": "Terrace",
+      "rule": {
+        "style": "Coastal",
+        "group": "Terrace",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "step onto tray",
+        "gap": 78,
+        "z": 0
+      }
+    },
+    {
+      "type": "terracotta_oven",
+      "name": "Garden pizza oven",
+      "width": 147,
+      "depth": 88,
+      "height": 184,
+      "category": "Outdoor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/terracotta_oven.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/terracotta_oven.glb",
+          "bytes": 40572,
+          "triangles": 2432,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "e424daea357e4ee347ce7b6b389d2b94ff03107bb2135920afa3c29066526d52"
+        },
+        "render1": {
+          "file": "render1/terracotta_oven.glb",
+          "bytes": 152956,
+          "triangles": 4224,
+          "materials": 9,
+          "textures": 4,
+          "sha256": "d68856a42d2012628ffca9fc600dc1d71d850ab151ff45969a5e4df30a9ef050"
+        }
+      },
+      "thumbnail": "thumbs/terracotta_oven.png",
+      "color": "#9b5039",
+      "style": "Mediterranean",
+      "group": "Terrace",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Terrace",
+        "color": "#9b5039",
+        "mode": "prefer-wall",
+        "use": "oven mouth",
+        "gap": 120,
+        "z": 0
+      }
+    },
+    {
+      "type": "cocoon_sun",
+      "name": "Woven pod lounger",
+      "width": 106,
+      "depth": 102,
+      "height": 131,
+      "category": "Outdoor",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cocoon_sun.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cocoon_sun.glb",
+          "bytes": 129792,
+          "triangles": 8716,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "1751bf2444b0b2c55d82002f9c2ae6ce49f3d0a024818e9e720c3f95675b4083"
+        },
+        "render1": {
+          "file": "render1/cocoon_sun.glb",
+          "bytes": 381600,
+          "triangles": 13420,
+          "materials": 5,
+          "textures": 5,
+          "sha256": "ce3024f1621796995796174f00a9fa86d476597e216a135f38d70533a43c7b8e"
+        }
+      },
+      "thumbnail": "thumbs/cocoon_sun.png",
+      "color": "#cfb999",
+      "style": "Bohemian",
+      "group": "Terrace",
+      "rule": {
+        "style": "Bohemian",
+        "group": "Terrace",
+        "color": "#cfb999",
+        "mode": "free",
+        "use": "seat",
+        "gap": 82,
+        "z": 0
+      }
+    },
+    {
+      "type": "azure_mosaic",
+      "name": "Azure mosaic cafe table",
+      "width": 76,
+      "depth": 76,
+      "height": 74,
+      "category": "Outdoor",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/azure_mosaic.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/azure_mosaic.glb",
+          "bytes": 47152,
+          "triangles": 2564,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "44e268b22c2d342fda08b6c1dae7a30763e88975d2eaf0c80e48e2041d544a8b"
+        },
+        "render1": {
+          "file": "render1/azure_mosaic.glb",
+          "bytes": 130784,
+          "triangles": 3460,
+          "materials": 5,
+          "textures": 3,
+          "sha256": "b06f397c643e9d57fe1155b3d789c0a0d2d4ef1f4ed506321aeb9a72ae6bb0d6"
+        }
+      },
+      "thumbnail": "thumbs/azure_mosaic.png",
+      "color": "#254659",
+      "style": "Andalusian",
+      "group": "Terrace",
+      "rule": {
+        "style": "Andalusian",
+        "group": "Terrace",
+        "color": "#254659",
+        "mode": "free",
+        "use": "radial dining",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "ice_pedestal",
+      "name": "Pedestal drinks cooler",
+      "width": 58,
+      "depth": 58,
+      "height": 78,
+      "category": "Outdoor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ice_pedestal.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ice_pedestal.glb",
+          "bytes": 29996,
+          "triangles": 2060,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "6515cd4dc70aef537809a6a567012969e86285b56fef852cbdf16da764ff9d15"
+        },
+        "render1": {
+          "file": "render1/ice_pedestal.glb",
+          "bytes": 72920,
+          "triangles": 3340,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "cc3382227ab2e6f7ebff1ef4f6b7967873c4e464a851b68d0fba3379e40c46bc"
+        }
+      },
+      "thumbnail": "thumbs/ice_pedestal.png",
+      "color": "#abb6ba",
+      "style": "Pool club",
+      "group": "Terrace",
+      "rule": {
+        "style": "Pool club",
+        "group": "Terrace",
+        "color": "#abb6ba",
+        "mode": "free",
+        "use": "radial service",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "potting_station",
+      "name": "Greenhouse potting bench",
+      "width": 146,
+      "depth": 59,
+      "height": 162,
+      "category": "Outdoor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/potting_station.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/potting_station.glb",
+          "bytes": 27456,
+          "triangles": 2548,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "5b2db609fed8451e848abd0f372ce143d89d84f95117fb14664fd8c232a96389"
+        },
+        "render1": {
+          "file": "render1/potting_station.glb",
+          "bytes": 129908,
+          "triangles": 5556,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "9d13622d6763c724d60b06e70183096a19ec5f11f914460c4bffa629fe62b8dc"
+        }
+      },
+      "thumbnail": "thumbs/potting_station.png",
+      "color": "#79867b",
+      "style": "English garden",
+      "group": "Terrace",
+      "rule": {
+        "style": "English garden",
+        "group": "Terrace",
+        "color": "#79867b",
+        "mode": "prefer-wall",
+        "use": "work surface",
+        "gap": 85,
+        "z": 0
+      }
+    }
+  ],
+  "overrides": []
+}
