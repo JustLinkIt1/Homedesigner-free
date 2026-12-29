@@ -427,7 +427,11 @@ export function Meter({ value, limit, format, limitLabel, level }: {
 }
 
 /** Part of a whole, one row per step: the whole as a light bar, the part as a full one. */
-export function ShareBars({ rows, wholeLabel, partLabel }: { rows: Array<{ label: string; whole: number; part: number }>; wholeLabel: string; partLabel: string }) {
+export function ShareBars({ rows, wholeLabel, partLabel, ownWidth = false }: {
+  rows: Array<{ label: string; whole: number; part: number }>; wholeLabel: string; partLabel: string;
+  /** Every row fills the width, so that the shares of groups of different size can be compared. */
+  ownWidth?: boolean;
+}) {
   const max = Math.max(1, ...rows.map((r) => r.whole));
   return (
     <div className="od-share">
@@ -439,8 +443,8 @@ export function ShareBars({ rows, wholeLabel, partLabel }: { rows: Array<{ label
         <div className="od-share-row" key={r.label}>
           <span className="od-share-label">{r.label}</span>
           <span className="od-share-bar" aria-hidden>
-            <i className="od-share-whole" style={{ width: `${(r.whole / max) * 100}%` }} />
-            <i className="od-share-part" style={{ width: `${(r.part / max) * 100}%` }} />
+            <i className="od-share-whole" style={{ width: `${ownWidth ? 100 : (r.whole / max) * 100}%` }} />
+            <i className="od-share-part" style={{ width: `${(r.part / (ownWidth ? Math.max(1, r.whole) : max)) * 100}%` }} />
           </span>
           <span className="od-share-text">
             {n(r.whole)} {wholeLabel.toLowerCase()} · {n(r.part)} {partLabel.toLowerCase()}{r.whole > 0 ? ` (${Math.round((r.part / r.whole) * 100)}%)` : ''}
