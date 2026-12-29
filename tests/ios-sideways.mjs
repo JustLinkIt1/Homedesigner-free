@@ -1,6 +1,7 @@
 // The iPhone and iPad app on wide screens (end of index.css): the selection bar
-// floats over the plan, the Room planner button stands clear of the tools, and
-// none of it can reach the website or Android.
+// floats over the plan, the Room planner button stands clear of the tools. On a
+// short iPhone: a piece tapped in the Objects list shows its button. None of it
+// can reach the website or Android.
 //   node tests/ios-sideways.mjs
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
@@ -18,8 +19,13 @@ for (const line of css.split('\n')) {
 }
 check('there are iPhone and iPad rules', rules.length > 10);
 check('each one starts at :root.ios-app', rules.every((r) => r.line.startsWith(':root.ios-app ')));
-check('each one is for screens from 881px only, held either way',
-  rules.every((r) => r.media.includes('(min-width: 881px)') && !r.media.includes('orientation')));
+// The Objects list on a short iPhone has its own rules; every other one stays wide.
+const small = rules.filter((r) => /\.(sidebar\.catalog|catalog-preview)/.test(r.line));
+const wide = rules.filter((r) => !small.includes(r));
+check('each one but the Objects list is for screens from 881px only, held either way',
+  wide.length > 10 && wide.every((r) => r.media.includes('(min-width: 881px)') && !r.media.includes('orientation')));
+check('the Objects list rules are for short phones only',
+  small.length > 3 && small.every((r) => /\(max-width: (350|880)px\) and \(max-height: (480|900)px\)/.test(r.media)));
 const body = (sel) => { const i = css.indexOf(`${sel} {`); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
 const bar = body(':root.ios-app .mobile-selection-dock');
 check('the selection bar floats, so it takes no width from the plan', bar.includes('position: absolute'));
@@ -29,6 +35,12 @@ const button = body(':root.ios-app .mobile-selection-dock button');
 check('its buttons are at least 44px', button.includes('min-width: 44px') && button.includes('min-height: 44px'));
 check('Room planner ends above the first tool (14 + 42 < 64)',
   body(':root.ios-app .tool-dock').includes('--dock-top: 64px') && body(':root.ios-app .tool-dock ~ .room-launch').includes('top: 14px'));
+
+const sheet = body(':root.ios-app .sidebar.catalog:has(.catalog-preview)');
+check('a tapped piece: the sheet has room for its button above the home bar, and stops below the toolbar',
+  sheet.includes('490px + env(safe-area-inset-bottom, 0px)') && sheet.includes('100vh - 58px - env(safe-area-inset-top, 0px)'));
+check('its category chips keep their height',
+  body(':root.ios-app .sidebar.catalog:has(.catalog-preview) .cat-chips').includes('flex: none'));
 
 check('only the iOS app gets the class', read('src/main.tsx').includes("if (isIosApp()) document.documentElement.classList.add('ios-app');"));
 const platform = read('src/lib/platform.ts');

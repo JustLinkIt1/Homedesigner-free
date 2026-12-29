@@ -8228,3 +8228,33 @@ div.hs-try { grid-template-columns: 36px 1fr; }
     font-size: 10px;
   }
 }
+/* ---------- The iPhone app: a piece tapped in the Objects list ----------
+   On a short screen "Place item" / "Unlock to place" lay below the edge and the
+   category chips were cut in half. While a piece is shown the sheet is as tall
+   as its contents need (never over the toolbar) and the picture is lower. */
+@media (max-width: 880px) and (max-height: 900px) {
+  :root.ios-app .sidebar.catalog:has(.catalog-preview) {
+    height: max(58vh, min(490px + env(safe-area-inset-bottom, 0px), 100vh - 58px - env(safe-area-inset-top, 0px)));
+  }
+  :root.ios-app .sidebar.catalog:has(.catalog-preview) .cat-chips {
+    flex: none;
+  }
+  :root.ios-app .catalog-preview-visual {
+    height: 100px;
+  }
+  :root.ios-app .catalog-preview .catalog-preview-image {
+    max-height: 84px;
+  }
+}
+/* The narrowest iPhone: the button gets its own line, so the name is not cut. */
+@media (max-width: 350px) and (max-height: 900px) {
+  :root.ios-app .catalog-preview-info {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+/* A small iPhone held sideways: the filters make room until the piece is closed. */
+@media (max-width: 880px) and (max-height: 480px) {
+  :root.ios-app .sidebar.catalog:has(.catalog-preview) :is(.catalog-cloud-status, .cat-browse-toggle, .cat-chips, .catalog-result-count) {
+    display: none;
+  }
+}
