@@ -69,7 +69,7 @@ export interface PlanOp {
   count?: number | null;
 }
 
-export interface OpResult { op: PlanOp; ok: boolean; message: string; /** The piece it placed. */ piece?: string }
+export interface OpResult { op: PlanOp; ok: boolean; message: string; /** The piece it placed. */ piece?: string; /** The table it set chairs around. */ table?: string }
 
 const M2 = (cm2: number) => (cm2 / 10000).toFixed(1);
 const m = (cm: number) => (cm / 100).toFixed(2).replace(/\.?0+$/, '');
@@ -504,6 +504,10 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
   ]);
   // Where the check moved a table, its chairs follow.
   let corrected = tidied.plan;
+  // A new table that found no place takes the chairs set around it along.
+  const gone = new Set(tidied.left.map((f) => f.id));
+  const orphans = new Set(tidied.left.filter(isDiningTable).flatMap((table) => seatsAt(out.plan.furniture, table)).map((s) => s.id).filter((id) => !input.furniture.some((f) => f.id === id)));
+  if (orphans.size) corrected = { ...corrected, furniture: corrected.furniture.filter((f) => !orphans.has(f.id)) };
   for (const table of out.plan.furniture.filter(isDiningTable)) {
     const now = corrected.furniture.find((f) => f.id === table.id);
     if (!now || (Math.hypot(now.position.x - table.position.x, now.position.y - table.position.y) < 1 && now.rotation === table.rotation)) continue;
@@ -511,7 +515,7 @@ export function applyPlanOps(input: FloorPlan, ops: PlanOp[], options: ApplyOpti
     const seats = corrected.furniture.filter((f) => ids.has(f.id));
     if (seats.length) corrected = { ...corrected, furniture: seated(corrected, now.id, seats) };
   }
-  return { plan: corrected, results: out.results.map((r) => (r.piece && refused.has(r.piece) ? { ...r, ok: false, message: refused.get(r.piece)! } : r)) };
+  return { plan: corrected, results: out.results.flatMap((r) => (r.table && gone.has(r.table) ? (r.ok ? [{ ...r, ok: false, message: 'Its chairs were left out too.' }] : []) : [r])).map((r) => (r.piece && refused.has(r.piece) ? { ...r, ok: false, message: refused.get(r.piece)! } : r)) };
 }
 
 /** A table that moved takes its chairs along: the same chairs, set around it again. */
@@ -536,7 +540,7 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
   const origin = planOrigin(input);
   const results: OpResult[] = [];
   const done = (op: PlanOp, message: string, piece?: string) => results.push({ op, ok: true, message, ...(piece ? { piece } : {}) });
-  const refuse = (op: PlanOp, message: string) => results.push({ op, ok: false, message });
+  const refuse = (op: PlanOp, message: string, table?: string) => results.push({ op, ok: false, message, ...(table ? { table } : {}) });
 
   // A re-arrangement moves several existing pieces one after another. Until its
   // own place_furniture runs, a piece that is about to move must not block the
@@ -827,11 +831,12 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
         // A table placed in this same answer has no reference yet: it is the last one.
         const table = byRef && isDiningTable(byRef) ? byRef : tables[tables.length - 1];
         if (!table) { refuse(op, 'There is no table to put chairs around.'); break; }
-        const set = chairsAround(plan, table.id, op.count ?? 4);
+        const set = chairsAround(plan, table.id, op.count ?? 4, undefined, !input.furniture.some((f) => f.id === table.id));
         if (op.count !== 0 && set.placed === 0) { refuse(op, `There is no room for chairs around the ${table.name}.`); break; }
         plan.furniture = set.furniture;
-        done(op, `Set ${set.placed} chairs around the ${table.name}.`);
-        if (set.placed < (op.count ?? 4)) refuse(op, `Only ${set.placed} chairs fit around the ${table.name} here.`);
+        done(op, `Set ${set.placed} chairs around the ${table.name}.${set.atDoor ? ` ${set.atDoor} of them where a door swings open: there is no other place in this room.` : ''}`);
+        results[results.length - 1].table = table.id;
+        if (set.placed < (op.count ?? 4)) refuse(op, `Only ${set.placed} chairs fit around the ${table.name} here.`, table.id);
         break;
       }
       case 'furnish_room': {

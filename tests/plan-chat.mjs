@@ -78,9 +78,13 @@ check('an empty plan says so', describePlan({ walls: [], rooms: [], openings: []
   // Nowhere clear within reach: the piece still goes where it was asked to, as before.
   q = run([{ op: 'place_furniture', item: 'sofa 1', x: 675, y: 250, rotation: 180 }], { ...house(), openings: ['0.1', '0.25', '0.4'].map((o, i) => ({ ...house().openings[1], id: `s${i}`, offset: +o })).concat(['0.6', '0.75', '0.9'].map((o, i) => ({ ...house().openings[1], id: `n${i}`, wallId: 'n', offset: +o }))) });
   check('a room with doors everywhere still takes the piece', okAll(q), why(q));
-  q = run([{ op: 'place_furniture', item: 'side_table', x: 500, y: 150, rotation: 0 }]);
+  q = run([{ op: 'place_furniture', item: 'side_table', x: 560, y: 150, rotation: 0 }]);
   const added = q.plan.furniture.find((f) => f.type === 'side_table');
-  check('place_furniture adds a catalogue piece at a position', okAll(q) && added && Math.abs(added.position.x - 500) <= 1 && Math.abs(added.position.y - 150) <= 1, why(q));
+  check('place_furniture adds a catalogue piece at a position', okAll(q) && added && Math.abs(added.position.x - 560) <= 1 && Math.abs(added.position.y - 150) <= 1, why(q));
+  // At 500 the door from the kitchen would knock against it: a little further along it does not.
+  q = run([{ op: 'place_furniture', item: 'side_table', x: 500, y: 150, rotation: 0 }]);
+  const beside = q.plan.furniture.find((f) => f.type === 'side_table');
+  check('a piece where a door swings open is set just clear of it', okAll(q) && beside.position.x >= 515 && beside.position.x <= 540 && Math.abs(beside.position.y - 150) <= 1, JSON.stringify(beside?.position));
   q = run([{ op: 'place_furniture', item: 'side_table', x: 650, y: 60, rotation: 0 }]);
   const nudged = q.plan.furniture.find((f) => f.type === 'side_table');
   check('a piece asked onto another is nudged to the nearest free spot', okAll(q) && nudged && Math.hypot(nudged.position.x - 650, nudged.position.y - 60) > 40, why(q));

@@ -7,7 +7,7 @@
 import { CATALOG_BY_TYPE } from '../data/furnitureCatalog';
 import type { FurnitureItem, Point, Room, Wall } from '../types';
 import { pointInPolygon } from './geometry';
-import { doorZones, footprint, overlaps, standsInZone, type FloorPlan } from './planCheck';
+import { doorSwings, doorZones, footprint, overlaps, standsInZone, type FloorPlan } from './planCheck';
 import { cutOff } from './walkway';
 
 /** Hung up, flat on the floor or overhead: never in the way of anything. */
@@ -31,6 +31,7 @@ const TUCK = 28; // cm a seat may slide under its table
 const NEAR_WALL = 22; // cm: a back this close was meant to touch the wall
 const FAR = 300; // cm a piece may be slid
 const MAX_TRIES = 40; // places tried to open up a way through
+const ASIDE = 120; // cm a piece may be slid only to let a door swing
 const SEAT_FAR = 60; // a seat further than this no longer belongs to its table
 
 type Spot = Pick<FurnitureItem, 'type' | 'position' | 'rotation' | 'width' | 'depth' | 'elevation'>;
@@ -59,8 +60,9 @@ function inWall(p: Point, w: Wall): number {
 class Floor {
   readonly zones: Point[][];
   readonly solid: Wall[];
-  constructor(readonly plan: FloorPlan) {
-    this.zones = doorZones(plan);
+  /** `swings`: keep out of the way of the door leaves too, not only of the doorways. */
+  constructor(readonly plan: FloorPlan, swings = false) {
+    this.zones = swings ? [...doorZones(plan), ...doorSwings(plan)] : doorZones(plan);
     this.solid = plan.walls.filter((w) => w.kind !== 'fence');
   }
   roomAt(p: Point): Room | undefined { return this.plan.rooms.find((r) => pointInPolygon(p, r.points)); }
@@ -116,9 +118,9 @@ class Floor {
   }
 }
 
-/** Could this piece stand here: in a room, out of the walls and doorways, clear of the rest? */
-export function canStand(plan: FloorPlan, f: FurnitureItem): boolean {
-  const floor = new Floor(plan);
+/** Could this piece stand here: in a room, out of the walls and doorways, clear of the rest? With `swings`, also where no door knocks against it. */
+export function canStand(plan: FloorPlan, f: FurnitureItem, swings = false): boolean {
+  const floor = new Floor(plan, swings);
   const room = floor.roomAt(f.position);
   return !!room && floor.good(f, room, plan.furniture.filter((g) => g.id !== f.id));
 }
@@ -132,7 +134,7 @@ export function tidyPlacement(before: FloorPlan, after: FloorPlan): Tidied {
     const was = old.get(f.id);
     return !was || was.position.x !== f.position.x || was.position.y !== f.position.y || was.rotation !== f.rotation;
   });
-  const floor = new Floor(after);
+  const floor = new Floor(after), roomy = new Floor(after, true);
   const wanted = new Map(touched.map((f) => [f.id, f]));
   const done: FurnitureItem[] = after.furniture.filter((f) => !wanted.has(f.id));
   const final = new Map<string, FurnitureItem | null>(done.map((f) => [f.id, f]));
@@ -154,7 +156,10 @@ export function tidyPlacement(before: FloorPlan, after: FloorPlan): Tidied {
       break;
     }
     const others = done.filter((g) => distance(g.position, start.position) < FAR + 400);
-    let set: FurnitureItem | null = floor.good(start, room, others) ? floor.flush(start, room, others)
+    // Clear of the door leaves where that is possible nearby; a chair stays at its table.
+    let set: FurnitureItem | null = roomy.good(start, room, others) ? roomy.flush(start, room, others)
+      : isSeat(f.type) ? null : roomy.slide(start, room, others, ASIDE);
+    set ??= floor.good(start, room, others) ? floor.flush(start, room, others)
       : floor.slide(start, room, others, isSeat(f.type) ? SEAT_FAR : FAR);
     if (!set) {
       const was = old.get(f.id);

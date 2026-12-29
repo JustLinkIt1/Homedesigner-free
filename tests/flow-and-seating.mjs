@@ -145,6 +145,35 @@ check('fewer chairs than asked for is said, never passed over', () => {
   const { results } = applyPlanOps(plan, [{ op: 'chairs_around', item: 'dining_table 1', count: 12 }], { allowPro: false });
   assert.ok(results.some((r) => r.ok) && results.some((r) => !r.ok && /^Only \d+ chairs fit/.test(r.message)));
 });
+// A living room with an opening in every wall, as in the first home the public chat drew (29 Dec 2026).
+const open = (id, wallId, offset, width = 150) => ({ ...door(id, wallId, offset), width, style: 'passage' });
+const crossing = (...furniture) => ({
+  walls: [wall('n', 0, 0, 430, 0), wall('e', 430, 0, 430, 340), wall('s', 430, 340, 0, 340), wall('w', 0, 340, 0, 0)], rooms: [room('r', 'Living room', 0, 0, 430, 340)],
+  openings: [open('a', 'n', 0.5), open('b', 'e', 0.5), open('c', 'w', 0.5), { ...door('front', 's', 0.5), flipSwing: true }], furniture,
+});
+check('a living room with an opening in every wall still gets a sofa, and you can walk past it', () => {
+  const { plan } = applyPlanOps(crossing(), [{ op: 'furnish_room', room: 'Living room', style: 'living' }], { allowPro: false });
+  assert.ok(plan.furniture.some((f) => /^sofa/.test(f.type)), plan.furniture.map((f) => f.type).join());
+  assert.deepEqual(cutOff(plan), { rooms: [], furniture: [] }); assert.equal(checkPlan(plan).length, 0);
+});
+// The side a door opens to: the south wall runs east to west, so its flipped leaf sweeps north, into the room.
+const knocked = (p) => p.furniture.filter((f) => f.type === 'dining_chair' && Math.abs(f.position.x - 400) < 45 + 20 && f.position.y > 400 - 95 - 20);
+const inward = () => { const p = home(); p.openings[0] = { ...p.openings[0], offset: 500 / 900, flipSwing: true }; p.openings.pop(); return p; };
+check('a new table moves a little so that no chair stands where the front door swings', () => {
+  const { plan, results } = applyPlanOps(inward(), [{ op: 'place_furniture', item: 'dining_table', x: 380, y: 230 }, { op: 'chairs_around', count: 6 }], { allowPro: false });
+  assert.equal(plan.furniture.filter((f) => f.type === 'dining_chair').length, 6); assert.ok(results.every((r) => r.ok));
+  assert.deepEqual(knocked(plan), []);
+});
+check('a table a person placed stays where it is when chairs are set', () => {
+  const p = inward(); p.furniture = [item('dining_table', 380, 230, 0, 't')];
+  const { furniture } = chairsAround(p, 't', 6);
+  assert.deepEqual(furniture.find((f) => f.id === 't').position, { x: 380, y: 230 });
+});
+check('a new table that finds no place leaves no chairs behind, and says so once', () => {
+  const p = home(); p.rooms = [room('r', 'Hall', 0, 0, 120, 400)]; p.walls[4] = wall('m', 120, 0, 120, 400); p.openings = [door('front', 's', 840 / 900)];
+  const { plan, results } = applyPlanOps(p, [{ op: 'place_furniture', item: 'dining_table', x: 60, y: 200 }, { op: 'chairs_around', count: 4 }], { allowPro: false });
+  assert.equal(plan.furniture.length, 0, plan.furniture.map((f) => f.type).join()); assert.ok(results.every((r) => !r.ok));
+});
 check('a dining room and an office are furnished with their chairs', () => {
   const plan = { walls: [wall('n', 0, 0, 400, 0), wall('e', 400, 0, 400, 380), wall('s', 400, 380, 0, 380), wall('o', 0, 380, 0, 0)], rooms: [room('r', 'Room', 0, 0, 400, 380)], openings: [door('d', 's', 0.85)], furniture: [] };
   for (const [style, chair, least] of [['dining', 'dining_chair', 4], ['office', 'office_chair', 1]]) {
