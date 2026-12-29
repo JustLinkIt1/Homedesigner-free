@@ -2,6 +2,7 @@
 //
 //   node tests/hd-events.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -9,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(process.cwd(), 'workers/design-sync/.hd-events-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
@@ -174,7 +176,9 @@ try {
   check((await post({ ...good, install: '3e8b1f0a-6c24-4d79-a5b1-8f2c0d9e4a37', events: [{ event: 'ai_chat_opened' }] }, T)).status !== 202, 'ai_chat_opened without a detail is refused');
   for (const stage of ['signin_click', 'signin_ok', 'checkout_open', 'paid', 'cancel', 'signin_turned_back', 'signin_google_error', 'signin_not_valid',
     // Pay first, sign in after (web, 27 Dec 2026).
-    'keep_click', 'link_ok', 'link_other', 'link_fail', 'double_pro']) {
+    'keep_click', 'link_ok', 'link_other', 'link_fail', 'double_pro',
+    // The web card form (28 Dec 2026).
+    'form_ready', 'form_not_loaded']) {
     const n = count();
     check((await post({ ...good, install: '9a1d4c7e-2b63-4e08-9f5a-6c3b8d0e7f12', events: [{ event: 'pro_checkout', detail: stage }] }, T)).status === 202 && count() === n + 1, `pro_checkout stage ${stage} is stored`);
   }

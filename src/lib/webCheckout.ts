@@ -17,65 +17,22 @@
 import { Capacitor } from '@capacitor/core';
 import { useAuthStore } from '../store/authStore';
 import { useProStore } from '../store/proStore';
+import { clearCheckoutNote, leaveCheckoutNote, takeCheckoutNote } from './checkoutNote';
 import { trackProCheckout } from './events';
 import { takeNoAccountReason } from './googleAuth';
 import { t } from './i18n';
 import { browserClearsSiteData } from './platform';
-import type { ProFeature, ProPlan, ProPlanID, ProTrigger } from './pro';
+import type { ProPlan, ProPlanID } from './pro';
 import { proSeen } from './proSeen';
 import { confirmDialog, toast, useConfirm } from './ui';
 import { canKeepWebPurchase, noteWebPurchase, readWebPurchase } from './webPurchase';
 
-/**
- * The hosted web sign-in is a same-tab redirect to Google (googleAuth.ts), so
- * the code after `await signIn()` below never runs there: the page is gone. The
- * buyer came back to the editor with no sheet and had to find Pro again; 5 of
- * the first 11 never did. This note survives the trip, and `resumeCheckout`
- * picks the purchase up where it stopped. localStorage, not sessionStorage:
- * some mobile browsers return in another tab. Used once, for 10 minutes.
- */
-const RESUME_KEY = 'homedesigner.checkout-resume.v1';
-const RESUME_MAX_AGE_MS = 10 * 60_000;
 /** Longest wait for the account before the buy button is given back. */
 const RESUME_WAIT_MS = 30_000;
-const PLAN_IDS: readonly ProPlanID[] = ['monthly', 'yearly', 'lifetime'];
 
-interface CheckoutNote {
-  /** Null: the plain sign-in button, where no plan had been chosen. */
-  planID: ProPlanID | null;
-  feature: ProFeature | null;
-  trigger: ProTrigger | null;
-  at: number;
-}
-
-function leaveCheckoutNote(planID: ProPlanID | null): void {
-  if (Capacitor.isNativePlatform()) return;
+function noteForGoogle(planID: ProPlanID | null): void {
   const { upsellFeature, upsellTrigger } = useProStore.getState();
-  const note: CheckoutNote = { planID, feature: upsellFeature, trigger: upsellTrigger, at: Date.now() };
-  try { localStorage.setItem(RESUME_KEY, JSON.stringify(note)); } catch { /* storage blocked: as before */ }
-}
-
-function clearCheckoutNote(): void {
-  try { localStorage.removeItem(RESUME_KEY); } catch { /* storage blocked */ }
-}
-
-function takeCheckoutNote(): CheckoutNote | null {
-  try {
-    const raw = localStorage.getItem(RESUME_KEY);
-    if (!raw) return null;
-    localStorage.removeItem(RESUME_KEY);
-    const note = JSON.parse(raw) as Partial<CheckoutNote>;
-    const age = Date.now() - Number(note.at);
-    if (!(age >= 0 && age <= RESUME_MAX_AGE_MS)) return null;
-    return {
-      planID: PLAN_IDS.find((id) => id === note.planID) ?? null,
-      feature: note.feature ?? null,
-      trigger: note.trigger ?? null,
-      at: Number(note.at),
-    };
-  } catch {
-    return null;
-  }
+  leaveCheckoutNote({ planID, feature: upsellFeature, trigger: upsellTrigger });
 }
 
 interface WallPlanInput {
@@ -202,6 +159,20 @@ export function ownPurchaseFound(firstSeen: boolean): void {
   else remindToKeepPro();
 }
 
+/** Pay first: the card form opens now. The store says "thank you" and closes
+ * the sheet; then the one question about keeping Pro. A payment that is booked
+ * only after the checkout has ended gets the same, a little later. */
+async function payInThisBrowser(planID: ProPlanID, resumed: boolean): Promise<void> {
+  await useProStore.getState().purchase(planID, {
+    payFirst: true,
+    resumed,
+    onLatePayment: () => { if (proInThisBrowserOnly()) askOrRemind(); },
+  });
+  // After a reload the start-up look (watchOwnPurchase) can find the same payment
+  // and have asked already: never over a question that is still open.
+  if (proInThisBrowserOnly() && !(resumed && useConfirm.getState().req)) void offerToKeepPro();
+}
+
 /** The signed-out Continue tap. Resolves when checkout (or, on the sign-in
  * first path, sign-in and then checkout) has finished. Never throws. */
 export async function continueWithPlan(planID: ProPlanID): Promise<void> {
@@ -211,20 +182,12 @@ export async function continueWithPlan(planID: ProPlanID): Promise<void> {
   pro.setCheckoutHandoff(true);
   try {
     if (!useAuthStore.getState().account && canPayFirst(planID)) {
-      // Pay first: the card form opens now. The store says "thank you" and
-      // closes the sheet; then the one question about keeping Pro. A payment
-      // that is booked only after the checkout has ended gets the same, a
-      // little later.
-      await useProStore.getState().purchase(planID, {
-        payFirst: true,
-        onLatePayment: () => { if (proInThisBrowserOnly()) askOrRemind(); },
-      });
-      if (proInThisBrowserOnly()) void offerToKeepPro();
+      await payInThisBrowser(planID, false);
       return;
     }
     if (!useAuthStore.getState().account) {
       trackProCheckout('signin_click');
-      leaveCheckoutNote(planID);
+      noteForGoogle(planID);
       await useAuthStore.getState().signIn();
       // Still on this page, so nothing to pick up later.
       clearCheckoutNote();
@@ -251,7 +214,7 @@ export async function continueWithPlan(planID: ProPlanID): Promise<void> {
  * the "Already have Pro? Sign in" line under the plans. */
 export async function signInFromWall(): Promise<void> {
   trackProCheckout('signin_click');
-  leaveCheckoutNote(null);
+  noteForGoogle(null);
   await useAuthStore.getState().signIn();
   clearCheckoutNote();
   if (useAuthStore.getState().account) trackProCheckout('signin_ok');
@@ -273,7 +236,8 @@ function trackNoAccount(otherwise: 'turned_back' | 'not_valid'): void {
  * running). `sessionRestored` settles when that can no longer happen. The same
  * rules as `continueWithPlan`: no checkout for an account that owns Pro,
  * when ownership is unknown, or once the visitor has closed the sheet. Someone
- * who turned back at Google gets the sheet and nothing else. Never throws.
+ * who turned back at Google gets the sheet and nothing else. Also picks up
+ * after "Try again" on a card form that did not load. Never throws.
  */
 export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise<void> {
   if (Capacitor.isNativePlatform()) return;
@@ -285,7 +249,13 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
     pro.setPendingPlan(note.planID);
   };
   showSheet();
-  if (!useAuthStore.getState().account) { trackNoAccount('turned_back'); return; }
+  if (!useAuthStore.getState().account) {
+    if (!note.again) { trackNoAccount('turned_back'); return; }
+    if (!note.planID || !canPayFirst(note.planID)) return;
+    pro.setCheckoutHandoff(true);
+    try { await payInThisBrowser(note.planID, true); } finally { useProStore.getState().setCheckoutHandoff(false); }
+    return;
+  }
   pro.setCheckoutHandoff(true);
   // The price stays on the sheet while the account's own plans load.
   void pro.loadSignedOutPlans();
@@ -296,18 +266,18 @@ export async function resumeCheckout(sessionRestored: Promise<unknown>): Promise
   try {
     await ownershipKnown(sessionRestored);
     if (!useAuthStore.getState().account) {
-      trackNoAccount('not_valid');
+      if (!note.again) trackNoAccount('not_valid');
       // Google's session check failed, which signs out and closes the sheet.
       if (!closedByVisitor) showSheet();
       return;
     }
-    trackProCheckout('signin_ok');
+    if (!note.again) trackProCheckout('signin_ok');
     const now = useProStore.getState();
     if (now.isPro) { now.closeUpsell(); return; }
     // Closing the sheet clears the plan, so another Pro sheet opened since then
     // is not taken for this one.
     if (!note.planID || !useAuthStore.getState().purchasesLinked || !now.upsellOpen || now.pendingPlanID !== note.planID) return;
-    await now.purchase(note.planID);
+    await now.purchase(note.planID, { resumed: note.again });
   } finally {
     watch();
     useProStore.getState().setCheckoutHandoff(false);

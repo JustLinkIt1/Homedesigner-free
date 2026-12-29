@@ -3,6 +3,7 @@
 //
 //   node tests/project-gate.mjs
 import { writeFileSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -11,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdgate-'));
+removeAtExit(dir);
 const entry = join(root, '.gate-entry.tmp.ts');
 writeFileSync(entry, `export * from '${rootImport}/src/lib/projects.ts';
 export * from '${rootImport}/src/lib/sampleContent.ts';`);
@@ -94,8 +96,8 @@ check('deleting an unclaimed sample drops its recorded key', !(gone in JSON.pars
 
 const src = readFileSync(join(root, 'src/components/ProjectsScreen.tsx'), 'utf8');
 check('openSample no longer calls requirePro', !/projects:sample'\)/.test(src) && !/openSample[\s\S]{0,300}requirePro/.test(src));
-const importCard = src.slice(src.indexOf("key: '__import'"), src.indexOf("key: '__import'") + 900); // 900 since 1.23.10: the gate line names the delete exit
-const importGate = importCard.indexOf("if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))) return;");
+const importCard = src.slice(src.indexOf("key: '__import'"), src.indexOf("key: '__import'") + 900);
+const importGate = importCard.indexOf("if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;");
 check('an import is gated like New, before its project is made',
   importGate > 0 && importGate < importCard.indexOf("projects.createProject('Imported plan')"));
 check('new project is gated on the own-project count (lib/keepPlan.ts drawingNeedsPro)', /drawingNeedsPro\(\) && !requirePro\('projects', 'projects:new', replaceExit\('projects:new', 'Untitled home', \(\) => then\?\.\(\)\)\)\)/.test(src));

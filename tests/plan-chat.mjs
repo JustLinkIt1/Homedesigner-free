@@ -3,6 +3,7 @@
 //
 //   node tests/plan-chat.mjs
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -10,6 +11,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hd-planchat-'));
+removeAtExit(dir);
 const sourceRoot = root.replaceAll('\\', '/');
 const entry = join(root, '.planchat-entry.tmp.ts');
 writeFileSync(entry, `
@@ -66,9 +68,16 @@ check('an empty plan says so', describePlan({ walls: [], rooms: [], openings: []
 
 // --- layout: exact placement, references, whole-room furnishing (1.22.66)
 {
-  let q = run([{ op: 'place_furniture', item: 'sofa 1', x: 650, y: 230, rotation: 180 }]);
+  let q = run([{ op: 'place_furniture', item: 'sofa 1', x: 650, y: 190, rotation: 180 }]);
   const sofa = q.plan.furniture.find((f) => f.id === 'f1');
-  check('place_furniture moves a piece by its reference to an exact spot and turn', okAll(q) && Math.abs(sofa.position.y - 230) <= 20 && sofa.rotation === 180, why(q));
+  check('place_furniture moves a piece by its reference to an exact spot and turn', okAll(q) && sofa.position.x === 650 && sofa.position.y === 190 && sofa.rotation === 180, why(q));
+  // 230 would put the sofa in front of the south door: it goes to the nearest spot that leaves the door clear.
+  q = run([{ op: 'place_furniture', item: 'sofa 1', x: 650, y: 230, rotation: 180 }]);
+  const clear = q.plan.furniture.find((f) => f.id === 'f1');
+  check('place_furniture keeps a piece out of the way of a door', okAll(q) && checkPlan(q.plan).length === 0 && Math.hypot(clear.position.x - 650, clear.position.y - 230) <= 60, `${why(q)} ${JSON.stringify(clear.position)}`);
+  // Nowhere clear within reach: the piece still goes where it was asked to, as before.
+  q = run([{ op: 'place_furniture', item: 'sofa 1', x: 675, y: 250, rotation: 180 }], { ...house(), openings: ['0.1', '0.25', '0.4'].map((o, i) => ({ ...house().openings[1], id: `s${i}`, offset: +o })).concat(['0.6', '0.75', '0.9'].map((o, i) => ({ ...house().openings[1], id: `n${i}`, wallId: 'n', offset: +o }))) });
+  check('a room with doors everywhere still takes the piece', okAll(q), why(q));
   q = run([{ op: 'place_furniture', item: 'side_table', x: 500, y: 150, rotation: 0 }]);
   const added = q.plan.furniture.find((f) => f.type === 'side_table');
   check('place_furniture adds a catalogue piece at a position', okAll(q) && added && Math.abs(added.position.x - 500) <= 1 && Math.abs(added.position.y - 150) <= 1, why(q));
@@ -284,6 +293,7 @@ for (const s of SAMPLES) {
 {
   const { readFileSync } = await import('node:fs');
   const dir2 = mkdtempSync(join(tmpdir(), 'hd-planchat-w-'));
+  removeAtExit(dir2);
   const out = join(dir2, 'chat.mjs');
   await build({ entryPoints: [join(root, 'workers/design-sync/src/ai-chat.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'silent' });
   const chat = await import(pathToFileURL(out).href);
@@ -343,7 +353,9 @@ for (const s of SAMPLES) {
   // The instructions as sent, plus every capped input at its cap, plus labels and the Pro line.
   const system = chat.chatPrompt('', '', '', 'en', [], true).system.length;
   const inputTokens = (system + 200 + chat.MAX_CHAT_CAPABILITY_CHARS + chat.MAX_CHAT_PLAN_CHARS + chat.MAX_CHAT_REQUEST_CHARS + chat.MAX_CHAT_HISTORY_CHARS + 6 * 12) / 3.5;
-  const worst = (inputTokens * 4 + chat.CHAT_MAX_TOKENS * 20) / 1e6;
+  const worst = inputTokens * chat.CHAT_USD_PER_TOKEN.input + chat.CHAT_MAX_TOKENS * chat.CHAT_USD_PER_TOKEN.output;
+  check('the chat is priced for the model it runs on', chat.CHAT_MODEL === 'claude-sonnet-5-6' && chat.CHAT_USD_PER_TOKEN.input === 2e-6 && chat.CHAT_USD_PER_TOKEN.output === 10e-6);
+  check('there is room for a re-arrangement of a furnished home (measured 1,700 to 2,500 tokens)', chat.CHAT_MAX_TOKENS >= 2500, `${chat.CHAT_MAX_TOKENS}`);
   check('the chat price covers its worst case', price && Number(price[1]) * usdPerPoint >= Number(price[2]) && Number(price[2]) >= worst - 1e-9, `${price?.[1]} points, max ${price?.[2]}, worst ${worst.toFixed(4)}`);
   const worker = readFileSync(join(root, 'workers/design-sync/src/index.ts'), 'utf-8');
   check('the route is metered and logs what could not be done', worker.includes("url.pathname === '/v1/ai/plan-chat'") && /runMetered\([\s\S]{0,200}'plan_chat'/.test(worker) && worker.includes('logUnmet('));

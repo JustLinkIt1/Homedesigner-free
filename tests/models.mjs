@@ -15,6 +15,7 @@
 //
 //   node tests/models.mjs
 import { readFileSync, readdirSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -25,6 +26,7 @@ const rootImport = root.replaceAll('\\', '/');
 
 // --- catalogue (via esbuild, same trick as tests/geometry.mjs) ---------------
 const dir = mkdtempSync(join(tmpdir(), 'hdmodels-'));
+removeAtExit(dir);
 const entry = join(root, '.models-entry.tmp.ts');
 writeFileSync(entry, `
 export { CATALOG_BY_TYPE } from '${rootImport}/src/data/furnitureCatalog.ts';

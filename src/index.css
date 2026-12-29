@@ -3497,44 +3497,21 @@ button.brand:hover .brand-name {
 .pro-later:hover {
   color: var(--text);
 }
-/* The free way on from the "new project" / "import" walls (1.23.10): the same
-   box as .pro-buy (width, min-height, radius, type size) so it is a real second
-   choice, but outlined and flat so it is never taken for the Pro button. */
-.btn.pro-delete {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  height: auto;
-  min-height: 50px;
-  padding: 10px 16px;
-  font-size: 15px;
-  font-weight: 700;
-  line-height: 1.25;
-  border-radius: 14px;
-  background: var(--surface);
-  border: 1.5px solid var(--border-strong, var(--border));
-  color: var(--text);
-  text-align: center;
-  text-wrap: pretty;
-  white-space: normal;
-  box-shadow: none;
-}
-.btn.pro-delete .icon {
-  flex: none;
-  width: 17px;
-  height: 17px;
+/* The free exit of the "new project" wall: a quiet text button under "Maybe
+   later", set apart by a hairline so it is not read as part of the purchase. */
+.pro-replace {
+  margin-top: 4px;
+  padding: 10px 6px 4px;
+  border-top: 1px solid var(--border);
+  font-size: 12.5px;
+  font-weight: 600;
   color: var(--text-2);
+  text-wrap: balance;
 }
-.btn.pro-delete span {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.pro-replace:hover {
+  color: var(--text);
 }
-.btn.pro-delete:hover:not(:disabled) {
-  background: var(--surface-2, var(--surface));
-  border-color: var(--text-2);
-}
-.btn.pro-delete:disabled {
+.pro-replace:disabled {
   opacity: 0.5;
 }
 .pro-restore .icon {
@@ -8012,3 +7989,15 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 .keep-note { display: block; margin: -4px 0 10px; }
 .hs-cont-head .keep-note { margin: 2px 0 0; }
 .keep-note.is-locked { color: var(--pro-text); }
+
+/* The card form has not loaded after 20 s (cardFormWatch.ts). It lies over RevenueCat's form, which is
+   white in every theme and at z-index 1000001, so it has its own fixed colours. */
+.card-form-slow { position: fixed; z-index: 1000003; left: 16px; right: 16px; top: 50%; max-width: 380px; margin: 0 auto; padding: 18px; border: 1px solid #d5dbe6; border-radius: 14px; background: #fff; color: #131a26; box-shadow: 0 10px 30px rgba(19, 26, 38, 0.16); text-align: center; }
+.card-form-slow p { margin: 0 0 14px; font-size: 15px; line-height: 1.45; text-wrap: balance; word-break: keep-all; overflow-wrap: break-word; }
+.card-form-slow button { width: 100%; min-height: 46px; border: 0; border-radius: 10px; background: #0b63f6; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.card-form-slow button:disabled { opacity: 0.6; cursor: default; }
+.card-form-slow button:focus-visible { outline: 3px solid #131a26; outline-offset: 2px; }
+/* From 768 px the form has two columns and its white part is the right half. */
+@media (min-width: 768px) { .card-form-slow { left: 50%; transform: translateY(-50%); } }
+/* One column on a short screen: at the bottom, clear of the form's price and close button. */
+@media (max-width: 767px) and (max-height: 600px) { .card-form-slow { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); } }

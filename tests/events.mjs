@@ -3,6 +3,7 @@
 //
 //   node tests/events.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
@@ -12,6 +13,7 @@ import { pathToFileURL } from 'node:url';
 const root = process.cwd();
 const rootImport = root.replaceAll('\\', '/');
 const dir = mkdtempSync(join(tmpdir(), 'hdevents-'));
+removeAtExit(dir);
 const entry = join(root, '.events-entry.tmp.ts');
 writeFileSync(entry, `export * from '${rootImport}/src/lib/events.ts';`);
 const out = join(dir, 'bundle.mjs');
@@ -172,7 +174,7 @@ trackEvent('pro_checkout', 'google:12345');
 trackEvent('pro_checkout');
 await flush();
 const funnel = sent.flatMap((r) => r.body.events).filter((e) => e.event === 'pro_checkout');
-check(funnel.map((e) => e.detail).join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid,keep_click,link_ok,link_other,link_fail,double_pro', 'pro_checkout sends the thirteen stages and drops anything else');
+check(funnel.map((e) => e.detail).join() === 'signin_click,signin_ok,checkout_open,paid,cancel,signin_turned_back,signin_google_error,signin_not_valid,keep_click,link_ok,link_other,link_fail,double_pro,form_ready,form_not_loaded', 'pro_checkout sends the fifteen stages and drops anything else');
 check(funnel.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_checkout event is only { event, detail }');
 // Photo mode: one event name, the stage as the detail, nothing else.
 sent.length = 0;

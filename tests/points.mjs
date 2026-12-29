@@ -10,6 +10,7 @@
 //
 //   node tests/points.mjs
 import { writeFileSync, mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import ts from 'typescript';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -24,6 +25,7 @@ const { DatabaseSync } = await import('node:sqlite');
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hdpoints-'));
+removeAtExit(dir);
 const out = join(dir, 'bundle.mjs');
 // These modules have no runtime imports. Transpile them with TypeScript's JS
 // API so the SQLite accounting suite does not require a native build process.

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { accountsAvailable } from '../lib/platform';
 import {
-  Box, Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles, Trash2,
+  Box, Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles,
 } from 'lucide-react';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
@@ -161,8 +161,6 @@ function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldStat
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
-/** A project name short enough for a button label (the confirm shows it whole). */
-const shortName = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
 
 export default function ProUpsellModal() {
   const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
@@ -170,23 +168,25 @@ export default function ProUpsellModal() {
   const authBusy = useAuthStore((s) => s.busy);
   const signIn = useAuthStore((s) => s.signIn);
   const t = useI18n();
-  // The free way out of the "new project" and "import" walls. Their opener sets
-  // it; on every other wall it is null and the exit is not rendered.
+  // The free way out of the "new project" wall. Its opener sets it; on every
+  // other wall it is null and the link is not rendered.
   const upsellReplace = useProStore((s) => s.upsellReplace);
   // True while the replace confirm is up. The confirm sits on top of this sheet,
   // and Escape reaches both dialogs: it must answer the confirm only, so that
   // "Cancel" always lands back on the wall.
   const confirmingReplace = useRef(false);
-  // The wall whose delete choice is showing, or null when it isn't offered.
-  const deleteFrom: ProWallReplaceFrom | null =
-    upsellOpen && upsellReplace && (PRO_WALL_REPLACE_FROM as readonly string[]).includes(upsellTrigger ?? '')
+  // The project wall that is open ("new project" or "import"), or null.
+  const projectWall: ProWallReplaceFrom | null =
+    upsellOpen && (PRO_WALL_REPLACE_FROM as readonly string[]).includes(upsellTrigger ?? '')
       ? (upsellTrigger as ProWallReplaceFrom) : null;
-  // The project the delete button names. Read when the wall opens, not per render.
-  const soleName = useMemo(() => (deleteFrom ? projects.soleOwnProjectName() : null), [deleteFrom]);
-  // Once each time the wall opens with the delete button on it.
+  // The one own project, by the name the confirm uses. Read when the wall opens, not per render.
+  const soleName = useMemo(() => (projectWall ? projects.soleOwnProjectName() : null), [projectWall]);
+  // Once each time a project wall opens for someone with one own project. The name
+  // is from 1.23.10, when a large delete button was on both walls. Since 28 Dec 2026
+  // it counts the wall alone, so the two can be compared (EXEC).
   useEffect(() => {
-    if (deleteFrom) trackProWallDelete('delete_shown', deleteFrom);
-  }, [deleteFrom]);
+    if (projectWall && projects.soleOwnProjectId()) trackProWallDelete('delete_shown', projectWall);
+  }, [projectWall]);
   const closeWall = () => {
     if (confirmingReplace.current) return;
     trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
@@ -197,7 +197,7 @@ export default function ProUpsellModal() {
     const replace = upsellReplace;
     if (!replace || confirmingReplace.current) return;
     confirmingReplace.current = true;
-    if (deleteFrom) trackProWallDelete('delete_tap', deleteFrom);
+    if (projectWall) trackProWallDelete('delete_tap', projectWall);
     // 1.23.10 (the Boss, 15 Dec: "be honest"): the confirm says what happens in
     // plain words, names the project, and offers the free picture export first.
     const name = soleName;
@@ -540,18 +540,6 @@ export default function ProUpsellModal() {
               </p>
             </>
           )}
-          {deleteFrom && (
-            // The free way on, as large as the buy button but plainly not it:
-            // an outlined button, no gradient. It names what it deletes.
-            <button className="btn pro-delete" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
-              <Trash2 className="icon" />
-              <span>
-                {soleName
-                  ? t('Delete "{name}" and start a new one').replace('{name}', shortName(soleName))
-                  : t('Delete my project and start a new one')}
-              </span>
-            </button>
-          )}
           {(native || (webBilling && account)) && (
             <button className="pro-restore" onClick={restore} disabled={actionBusy}>
               {t('Restore purchase')}
@@ -589,7 +577,11 @@ export default function ProUpsellModal() {
           >
             {keepWall ? t(keepWall.close) : t('Maybe later')}
           </button>
-
+          {upsellReplace && (
+            <button className="pro-replace" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
+              {t('Replace my current project')}
+            </button>
+          )}
         </div>
       </>
     </Modal>

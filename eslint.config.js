@@ -17,7 +17,7 @@ export default tseslint.config(
     // and they trip no-unused-vars. It is already gitignored, so the only
     // person who ever saw the failure was whoever had just run the dev server.
     ignores: [
-      'dist/**', 'site-dist/**', 'android/**', 'ios/**', 'native/**', 'node_modules/**', '.claude/**',
+      'dist/**', 'workers/chatgpt/dist/**', 'workers/chatgpt/*.mjs', 'site-dist/**', 'android/**', 'ios/**', 'native/**', 'node_modules/**', '.claude/**',
       '**/.wrangler/**',
       'tools/**', 'scripts/**', 'workers/*/scripts/**', 'tests/**', '*.config.*',
       // Injected into the simulator's Safari by the App Store screenshot workflow.

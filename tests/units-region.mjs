@@ -7,6 +7,7 @@
 //
 //   node tests/units-region.mjs
 import { build } from 'esbuild';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -43,6 +44,7 @@ const setDevice = (languages, timeZone) => {
 
 const SETTINGS = 'homedesigner.settings.v1';
 const dir = mkdtempSync(join(tmpdir(), 'hdunits-'));
+removeAtExit(dir);
 try {
   const unitsOut = join(dir, 'units.mjs');
   const storeOut = join(dir, 'designStore.mjs');

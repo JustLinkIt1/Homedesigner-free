@@ -1,0 +1,30 @@
+html, body, #root { margin: 0; padding: 0; height: auto; min-height: 0; overflow: hidden; background: transparent; }
+.w-frame { --ink: #1c2430; --soft: #5c6675; --paper: #ffffff; --line: #dfe3ea; --main: #1f5fd6;
+  position: relative; display: flex; flex-direction: column; width: 100%; box-sizing: border-box; color: var(--ink); background: var(--paper);
+  font: 14px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; overflow: hidden; }
+:root[data-theme='dark'] .w-frame { --ink: #eef1f6; --soft: #a7b0be; --paper: #1b1f27; --line: #353c48; --main: #6b9dff; }
+.w-wait { align-items: center; justify-content: center; color: var(--soft); }
+.w-head { display: flex; gap: 10px; align-items: baseline; padding: 10px 14px; }
+.w-head strong { font-size: 15px; font-weight: 650; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.w-head span { color: var(--soft); white-space: nowrap; }
+.w-undo { margin: -6px 0 -6px auto; padding: 6px 10px; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.w-stage { position: relative; flex: 1 1 auto; min-height: 0; background: #eef1f4; overflow: hidden; }
+.w-stage .plan2d { position: absolute; inset: 0; width: 100%; height: 100%; background: #fbfaf7; }
+.w-cover { position: absolute; inset: 0; border: 0; padding: 0 0 14px; background: transparent; display: flex; align-items: flex-end; justify-content: center; touch-action: pan-y; }
+.w-cover span { background: #1c2430e6; color: #fff; border-radius: 999px; padding: 8px 16px; font: 600 14px system-ui, sans-serif; }
+.w-bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 10px 12px; }
+.w-group { display: inline-flex; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); }
+.w-btn { font: 600 13px system-ui, sans-serif; min-height: 36px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; }
+.w-group .w-btn { border: 0; border-radius: 0; }
+.w-btn.on { background: var(--ink); color: var(--paper); }
+.w-btn:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+[hidden] { display: none !important; }
+.w-go { display: inline-flex; gap: 8px; margin-left: auto; }
+.w-main { background: #1f5fd6; border-color: #1f5fd6; color: #fff; }
+@media (max-width: 519px) { .w-bar { gap: 6px; padding: 8px; } .w-btn { padding: 0 10px; } .w-go { flex: 1 1 100%; margin: 0; } .w-go .w-btn { flex: 1; min-height: 40px; } }
+
+/* The paint box floats above the tapped wall in the app. This window is too
+   low for that: it stands at the side, or at the bottom of a phone. */
+.paint-pop { inset: 52px 12px 68px auto !important; transform: none; animation: none; display: flex; flex-direction: column; max-height: 420px; }
+.paint-pop .pp-scroll { max-height: none; min-height: 0; overflow-y: auto; }
+@media (max-width: 560px) { .paint-pop { inset: auto 12px 112px 12px !important; width: auto; max-height: 38vh; } }

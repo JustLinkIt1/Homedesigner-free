@@ -1,0 +1,16 @@
+{
+  "name": "homedesigner-chatgpt",
+  "private": true,
+  "type": "module",
+  "version": "1.0.0",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "tsc --noEmit",
+    "deploy": "node build.mjs && node deploy.mjs"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20260729.1",
+    "typescript": "^5.9.3",
+    "wrangler": "^4.140.0"
+  }
+}

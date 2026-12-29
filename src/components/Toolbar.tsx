@@ -85,6 +85,7 @@ function SavedBadge({ tick }: { tick: number }) {
 }
 
 export default function Toolbar({
+  exportAsked = 0,
   onImport,
   onAbout,
   onHelp,
@@ -94,6 +95,8 @@ export default function Toolbar({
   onAiPlan,
   onHome,
 }: {
+  /** Goes up when someone arrives to export: opens the export choices. */
+  exportAsked?: number;
   onImport: () => void;
   onAbout: () => void;
   onHelp: () => void;
@@ -131,6 +134,7 @@ export default function Toolbar({
   const t = useI18n();
   const canPlan = useAiCapabilities((caps) => caps.plan_design === true);
   const [exportOpen, setExportOpen] = useState(false);
+  useEffect(() => { if (exportAsked) setExportOpen(true); }, [exportAsked]);
   const [drawing, setDrawing] = useState(false);
   const exportRef = useRef<HTMLDivElement>(null);
   const [moreOpen, setMoreOpen] = useState(false);

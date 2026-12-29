@@ -8,6 +8,7 @@
 //
 //   node tests/point-pack-counts.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -15,6 +16,7 @@ import ts from 'typescript';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(root, '.point-pack-counts-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (ok, message) => { assert.ok(ok, message); checks++; };
 const load = async (src, name) => {

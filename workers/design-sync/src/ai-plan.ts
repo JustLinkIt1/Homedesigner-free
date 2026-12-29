@@ -30,7 +30,7 @@ export const PLAN_ROOM_TYPES = [
 export type PlanRoomType = (typeof PLAN_ROOM_TYPES)[number];
 
 /** Smallest side a room of each type may have, in centimetres. */
-const MIN_SIDE: Record<PlanRoomType, number> = {
+export const MIN_SIDE: Record<PlanRoomType, number> = {
   living: 280, open_living: 320, kitchen: 200, dining: 240, bedroom: 240, bathroom: 150,
   toilet: 90, hallway: 90, office: 200, utility: 120, storage: 90, garage: 280,
   stairwell: 110, playroom: 240,
@@ -38,7 +38,7 @@ const MIN_SIDE: Record<PlanRoomType, number> = {
 
 /** When a room has to be connected by this file rather than the model, it is
  *  connected through the most public neighbour: earlier in this list wins. */
-const PUBLIC_ORDER: PlanRoomType[] = [
+export const PUBLIC_ORDER: PlanRoomType[] = [
   'hallway', 'stairwell', 'open_living', 'living', 'dining', 'kitchen', 'office',
   'playroom', 'utility', 'bedroom', 'storage', 'bathroom', 'toilet', 'garage',
 ];
@@ -47,7 +47,7 @@ const MAX_FLOORS = 3;
 const MAX_ROOMS_PER_FLOOR = 14;
 const MAX_PARTS = 6;
 const MAX_DEPTH = 4;
-const GRID = 5;
+export const GRID = 5;
 
 export interface PlanBrief {
   storeys: number;
@@ -266,7 +266,7 @@ function place(part: PlanPart, x: number, y: number, w: number, h: number, out: 
 }
 
 /** The stretch of wall two rooms share, if any. */
-function sharedWall(a: BlueprintRoom, b: BlueprintRoom): { vertical: boolean; at: number; from: number; to: number } | null {
+export function sharedWall(a: BlueprintRoom, b: BlueprintRoom): { vertical: boolean; at: number; from: number; to: number } | null {
   if (a.x + a.w === b.x || b.x + b.w === a.x) {
     const from = Math.max(a.y, b.y);
     const to = Math.min(a.y + a.h, b.y + b.h);
@@ -282,9 +282,9 @@ function sharedWall(a: BlueprintRoom, b: BlueprintRoom): { vertical: boolean; at
 
 const SMALL_DOOR = new Set<PlanRoomType>(['bathroom', 'toilet', 'storage', 'utility']);
 /** A door needs this much wall: the leaf plus a little frame either side. */
-const doorRun = (width: number) => width + 30;
+export const doorRun = (width: number) => width + 30;
 
-function doorBetween(a: BlueprintRoom, b: BlueprintRoom, kind: 'door' | 'open'): BlueprintOpening | null {
+export function doorBetween(a: BlueprintRoom, b: BlueprintRoom, kind: 'door' | 'open'): BlueprintOpening | null {
   const wall = sharedWall(a, b);
   if (!wall) return null;
   const run = wall.to - wall.from;
@@ -323,14 +323,14 @@ function onSide(room: BlueprintRoom, side: Side, offset: number, width: number, 
 }
 
 /** Whether a new opening on an outside wall would collide with one already there. */
-function clashes(candidate: BlueprintOpening, existing: BlueprintOpening[]): boolean {
+export function clashes(candidate: BlueprintOpening, existing: BlueprintOpening[]): boolean {
   return existing.some((other) => other.vertical === candidate.vertical
     && (candidate.vertical ? other.x === candidate.x : other.y === candidate.y)
     && Math.abs(candidate.vertical ? other.y - candidate.y : other.x - candidate.x) < (other.width + candidate.width) / 2 + 30);
 }
 
-const NO_WINDOW = new Set<PlanRoomType>(['hallway', 'storage', 'garage', 'stairwell']);
-const SMALL_WINDOW = new Set<PlanRoomType>(['bathroom', 'toilet', 'utility']);
+export const NO_WINDOW = new Set<PlanRoomType>(['hallway', 'storage', 'garage', 'stairwell']);
+export const SMALL_WINDOW = new Set<PlanRoomType>(['bathroom', 'toilet', 'utility']);
 
 function addWindows(room: BlueprintRoom, width: number, depth: number, openings: BlueprintOpening[]): void {
   if (NO_WINDOW.has(room.type)) return;

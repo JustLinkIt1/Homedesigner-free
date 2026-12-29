@@ -3,6 +3,7 @@
 // Actual Worker modules and handlers + real migrations in SQLite; every
 // provider HTTP call is stubbed, never live or paid.
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -11,6 +12,7 @@ import { mock } from 'node:test';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(process.cwd(), 'workers/design-sync/.render-b2-'));
+removeAtExit(dir);
 const originalFetch = globalThis.fetch;
 const originalError = console.error;
 let checks = 0;

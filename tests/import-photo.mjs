@@ -9,6 +9,7 @@
 //    must land in the same places within a small tolerance, which is what keeps
 //    the scale slider, the trace and the preview overlay right after a downscale.
 import { writeFileSync, mkdtempSync, readFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
@@ -16,6 +17,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd().split(String.fromCharCode(92)).join('/');
 const dir = mkdtempSync(join(tmpdir(), 'hdphoto-'));
+removeAtExit(dir);
 writeFileSync(join(dir, 'entry.ts'), `
 export { fitWithin, isHeic, MAX_TRACE_SIDE } from '${root}/src/lib/pdfImport.ts';
 export { traceWallsAuto } from '${root}/src/lib/wallTrace.ts';

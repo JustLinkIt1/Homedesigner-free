@@ -48,7 +48,7 @@ const segDist = (p: Point, a: Point, b: Point): number => {
   return Math.hypot(p.x - (a.x + t * vx), p.y - (a.y + t * vy));
 };
 
-const footprint = (f: FurnitureItem): Point[] => {
+const footprint = (f: Pick<FurnitureItem, 'position' | 'rotation' | 'width' | 'depth'>): Point[] => {
   const r = (f.rotation * Math.PI) / 180;
   const c = Math.cos(r), s = Math.sin(r);
   const hw = f.width / 2, hd = f.depth / 2;
@@ -81,6 +81,37 @@ export interface FloorPlan {
   furniture: FurnitureItem[];
 }
 
+/** The clear floor every door needs, both sides of its wall, as four corners each. */
+export function doorZones(plan: Pick<FloorPlan, 'walls' | 'openings'>): Point[][] {
+  const wallById = new Map(plan.walls.map((w) => [w.id, w]));
+  const zones: Point[][] = [];
+  for (const o of plan.openings) {
+    const w = o.type === 'door' ? wallById.get(o.wallId) : undefined;
+    if (!w) continue;
+    const dx = w.end.x - w.start.x, dy = w.end.y - w.start.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+    const cx = w.start.x + dx * o.offset, cy = w.start.y + dy * o.offset;
+    const hw = o.width / 2, reach = DOOR_CLEARANCE;
+    zones.push([[-hw, -reach], [hw, -reach], [hw, reach], [-hw, reach]].map(([a, c]) => ({
+      x: cx + ux * a + nx * c,
+      y: cy + uy * a + ny * c,
+    })));
+  }
+  return zones;
+}
+
+/** Is this piece in the way of that door? */
+export function standsInZone(zone: Point[], f: Pick<FurnitureItem, 'type' | 'position' | 'rotation' | 'width' | 'depth' | 'elevation'>): boolean {
+  const entry = CATALOG_BY_TYPE[f.type];
+  const shape = (entry?.shape ?? 'box') as Shape3D;
+  // Stairs meet doors by design, and anything hung on a wall is out of the way.
+  if (NOT_AN_OBSTACLE.has(shape) || entry?.mountY != null || String(shape).startsWith('stairs')) return false;
+  // A shape lifted above door height (a roof slab, a canopy) is overhead.
+  if (entry?.category === 'Shapes' && (f.elevation ?? 0) >= 200) return false;
+  return overlaps(zone, footprint(f));
+}
+
 /** Every finding on one storey, in the order a person would fix them. */
 export function checkPlan(plan: FloorPlan): Finding[] {
   const out: Finding[] = [];
@@ -107,31 +138,11 @@ export function checkPlan(plan: FloorPlan): Finding[] {
 
   // --- Furniture standing in the space a door needs.
   const blocking = new Set<string>();
-  for (const o of plan.openings) {
-    if (o.type !== 'door') continue;
-    const w = wallById.get(o.wallId);
-    if (!w) continue;
-    const dx = w.end.x - w.start.x, dy = w.end.y - w.start.y;
-    const len = Math.hypot(dx, dy) || 1;
-    const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
-    const cx = w.start.x + dx * o.offset, cy = w.start.y + dy * o.offset;
-    const hw = o.width / 2, reach = DOOR_CLEARANCE;
-    const zone: Point[] = [[-hw, -reach], [hw, -reach], [hw, reach], [-hw, reach]].map(([a, c]) => ({
-      x: cx + ux * a + nx * c,
-      y: cy + uy * a + ny * c,
-    }));
+  for (const zone of doorZones(plan)) {
     for (const f of plan.furniture) {
-      if (blocking.has(f.id)) continue;
-      const entry = CATALOG_BY_TYPE[f.type];
-      const shape = (entry?.shape ?? 'box') as Shape3D;
-      // Stairs meet doors by design, and anything hung on a wall is out of the way.
-      if (NOT_AN_OBSTACLE.has(shape) || entry?.mountY != null || String(shape).startsWith('stairs')) continue;
-      // A shape lifted above door height (a roof slab, a canopy) is overhead.
-      if (entry?.category === 'Shapes' && (f.elevation ?? 0) >= 200) continue;
-      if (overlaps(zone, footprint(f))) {
-        blocking.add(f.id);
-        out.push({ code: 'door_blocked', target: { kind: 'furniture', id: f.id } });
-      }
+      if (blocking.has(f.id) || !standsInZone(zone, f)) continue;
+      blocking.add(f.id);
+      out.push({ code: 'door_blocked', target: { kind: 'furniture', id: f.id } });
     }
   }
 

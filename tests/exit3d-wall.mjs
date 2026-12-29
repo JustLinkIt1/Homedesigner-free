@@ -4,6 +4,7 @@
 //
 //   node tests/exit3d-wall.mjs
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -18,6 +19,7 @@ globalThis.localStorage = {
 };
 
 const dir = mkdtempSync(join(tmpdir(), 'hdexit3d-'));
+removeAtExit(dir);
 let mod;
 try {
   const out = join(dir, 'exit3dWall.mjs');

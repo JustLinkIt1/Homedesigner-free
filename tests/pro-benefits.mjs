@@ -5,6 +5,7 @@
 //
 //   node tests/pro-benefits.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +14,7 @@ import { build } from 'esbuild';
 
 const root = process.cwd();
 const dir = mkdtempSync(join(tmpdir(), 'hdbenefits-'));
+removeAtExit(dir);
 const out = join(dir, 'b.mjs');
 await build({ entryPoints: [join(root, 'src/lib/proBenefits.ts')], bundle: true, format: 'esm', platform: 'node', outfile: out, logLevel: 'error' });
 const { orderBenefits } = await import(pathToFileURL(out).href);

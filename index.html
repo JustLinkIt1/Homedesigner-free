@@ -25,33 +25,69 @@
     <!-- Plus Jakarta Sans is self-hosted (public/fonts) so the Android bundle
          renders identically offline with no CDN request on first paint. -->
     <title>HomeDesigner — Design your dream home in 2D & 3D</title>
-    <!-- The plain text below shows until the app mounts (EXEC 21 Dec 2026,
-         drafts/hd-llms-txt-2026-12-21.md §2): React's createRoot replaces
-         everything inside #root on its first render, so this is never hidden
-         text, just what a reader or crawler without JavaScript sees. #root is
-         overflow:hidden once the app CSS loads, so the block scrolls itself. -->
+    <link rel="preload" href="./fonts/pjs-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- The loading screen, shown until the app mounts. Everything it needs is in
+         this file, so it is complete on the first paint, before the app's CSS and
+         scripts arrive. Its words are plain text for a reader or crawler without
+         JavaScript (EXEC 21 Dec 2026, drafts/hd-llms-txt-2026-12-21.md §2):
+         visible, never hidden. React's createRoot replaces everything inside
+         #root on its first render. The colours are the app's own: dark unless
+         the visitor chose light (src/lib/theme.ts, which reads the same key). -->
+    <script>
+      try {
+        var t = localStorage.getItem('homedesigner.theme.v1');
+        if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        document.documentElement.setAttribute('data-theme', t === 'light' ? 'light' : 'dark');
+      } catch (e) {}
+    </script>
     <style>
+      body { margin: 0; }
       .boot-copy {
         box-sizing: border-box;
-        height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        height: 100vh;
+        height: 100dvh;
         overflow: auto;
-        padding: 48px 24px;
-        background: #eef0ee;
-        color: #1a1e24;
-        font: 16px/1.6 'Plus Jakarta Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+        padding: 24px;
+        background: #0a0d14;
+        color: #f2f4f8;
+        text-align: center;
+        font: 14px/1.6 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
         user-select: text;
         -webkit-user-select: text;
       }
-      .boot-copy > * { max-width: 640px; margin-left: auto; margin-right: auto; }
-      .boot-copy h1 { font-size: 26px; line-height: 1.25; margin-top: 0; margin-bottom: 12px; }
-      .boot-copy p { color: #59616d; margin-top: 0; margin-bottom: 16px; }
-      .boot-copy ul { padding-left: 20px; margin-top: 0; margin-bottom: 0; }
-      .boot-copy a { color: #1a1e24; }
+      .boot-copy > :first-child { margin-top: auto; }
+      .boot-copy img { flex: none; border-radius: 18px; }
+      .boot-copy h1 { font-size: 24px; line-height: 1.25; font-weight: 700; margin: 16px 0 20px; }
+      .boot-bar { flex: none; width: 160px; height: 4px; border-radius: 4px; overflow: hidden; background: #232a38; }
+      .boot-bar::after {
+        content: '';
+        display: block;
+        width: 40%;
+        height: 100%;
+        border-radius: 4px;
+        background: #4c8dff;
+        animation: boot-bar 1.2s ease-in-out infinite;
+      }
+      @keyframes boot-bar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+      @media (prefers-reduced-motion: reduce) { .boot-bar::after { width: 100%; opacity: 0.6; animation: none; } }
+      .boot-copy p { max-width: 460px; margin: auto 0 12px; padding-top: 32px; color: #99a2b3; }
+      .boot-copy ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; list-style: none; margin: 0; padding: 0; }
+      .boot-copy a { display: inline-block; padding: 6px 0; color: #b9c2d2; }
+      [data-theme='light'] .boot-copy { background: #f6f5f2; color: #1a1e24; }
+      [data-theme='light'] .boot-bar { background: #dfe1e2; }
+      [data-theme='light'] .boot-copy p { color: #59616d; }
+      [data-theme='light'] .boot-copy a { color: #3b434f; }
     </style>
+    <noscript><style>.boot-bar { display: none; }</style></noscript>
   </head>
   <body>
     <div id="root"><main class="boot-copy">
+      <img src="data:image/webp;base64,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" width="80" height="80" alt="" />
       <h1>HomeDesigner</h1>
+      <div class="boot-bar" aria-hidden="true"></div>
       <p>HomeDesigner is a home design app that runs in the browser (homedesignerapp.com/app/), on Android and on iPhone. You import a floor plan (PDF, image or DXF), it traces the walls automatically, and you design in 2D, walk through in 3D and make photo-real renders. It's free to start; Pro keeps more projects and adds floors.</p>
       <ul>
         <li><a href="https://homedesignerapp.com/">HomeDesigner home page</a></li>

@@ -9,6 +9,7 @@
 //
 //   node tests/web-link.mjs
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -16,6 +17,7 @@ import { DatabaseSync } from 'node:sqlite';
 import ts from 'typescript';
 
 const dir = mkdtempSync(join(process.cwd(), 'workers/design-sync/.web-link-'));
+removeAtExit(dir);
 const originalFetch = globalThis.fetch;
 let checks = 0;
 const check = (value, label) => { assert.ok(value, label); checks++; };

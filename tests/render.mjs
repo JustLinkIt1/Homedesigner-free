@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { removeAtExit } from './temp-dir.mjs';
 import ts from 'typescript';
 import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
@@ -8,6 +9,7 @@ import { DatabaseSync } from 'node:sqlite';
 // Keep runtime package resolution under this repo; no native esbuild process
 // is necessary to exercise the real capture and Worker modules.
 const dir = mkdtempSync(join(process.cwd(), '.render-tests-'));
+removeAtExit(dir);
 let checks = 0;
 const check = (condition, message) => { assert.ok(condition, message); checks++; };
 try {

@@ -1,0 +1,193 @@
+// HomeDesigner inside ChatGPT (workers/chatgpt).
+//
+//   * the assistant's rooms become walls that never overlap, and a plan it got
+//     wrong comes back with words it can act on;
+//   * the server speaks the protocol, and never says a word about Pro or price
+//     (OpenAI refuses plugins that sell);
+//   * a design and what was changed by hand survive the trip through the link,
+//     and a link somebody tampered with changes nothing.
+//
+//   node tests/chatgpt.mjs
+import { build } from 'esbuild';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { deflateRawSync } from 'node:zlib';
+import { removeAtExit } from './temp-dir.mjs';
+
+const dir = mkdtempSync(join(tmpdir(), 'hdchatgpt-'));
+removeAtExit(dir);
+const load = async (contents, name) => {
+  const outfile = join(dir, name);
+  await build({
+    stdin: { contents, resolveDir: process.cwd(), loader: 'ts' }, bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'silent',
+    define: { 'import.meta.env.BASE_URL': '"/app/"', 'import.meta.env.VITE_CLOUD_SYNC_URL': '""' },
+  });
+  return import(pathToFileURL(outfile).href);
+};
+let server, app;
+try {
+  [server, app] = await Promise.all([
+    load("export { default as worker } from './workers/chatgpt/src/index.ts'; export * from './workers/chatgpt/src/plan.ts';", 'server.mjs'),
+    load("export * from './src/lib/planLink.ts'; export * from './src/lib/planChanges.ts'; export { parseSharedPlan } from './src/lib/sharedPlan.ts'; export { blueprintToSnapshot } from './src/lib/aiPlan.ts'; export { FURNITURE_CATALOG } from './src/data/furnitureCatalog.ts';", 'app.mjs'),
+  ]);
+} finally { rmSync(dir, { recursive: true, force: true }); }
+
+let checks = 0;
+const check = (name, run) => { try { run(); checks += 1; } catch (error) { console.error(`FAIL ${name}\n${error.message}`); process.exitCode = 1; } };
+const env = { PUBLIC_ORIGIN: 'https://plugin.example.com', WIDGET_VERSION: 'abc123', ASSETS: { fetch: async () => new Response('<html>window</html>') } };
+const send = async (body, init = {}) => server.worker.fetch(new Request('https://plugin.example.com/mcp', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body), ...init }), env);
+const rpc = async (method, params, id = 1) => (await send({ jsonrpc: '2.0', id, method, params })).json();
+
+const room = (id, type, name) => ({ id, type, name });
+const cottage = {
+  title: 'Cottage', width_m: 10.4, depth_m: 7.8, entrance: 'r5',
+  floors: [{ layout: { direction: 'column', parts: [
+    { size: 3.4, split: { direction: 'row', parts: [{ size: 3.9, room: room('r1', 'bedroom', 'Main bedroom') }, { size: 2.5, room: room('r2', 'bathroom', 'Bathroom') }, { size: 4, room: room('r3', 'bedroom', 'Bedroom 2') }] } },
+    { size: 4.4, split: { direction: 'row', parts: [{ size: 7.6, room: room('r4', 'open_living', 'Living') }, { size: 2.8, room: room('r5', 'hallway', 'Entrance') }] } },
+  ] } }],
+  doors: [{ a: 'r4', b: 'r1', kind: 'door' }, { a: 'r4', b: 'r2', kind: 'door' }, { a: 'r5', b: 'r3', kind: 'door' }, { a: 'r4', b: 'r5', kind: 'open' }],
+};
+const box = (id, type, x, y, width, depth) => ({ id, type, name: id, x, y, width, depth });
+// Inside sizes read off a drawing: the walls between rooms show up as gaps.
+const flat = {
+  title: 'Flat', units: 'imperial', entrance: { room: 'hall', side: 'right' },
+  floors: [{
+    rooms: [box('liv', 'living', 0, 0, 4.3, 5.1), box('kit', 'kitchen', 4.45, 0, 2.9, 3), box('hall', 'hallway', 4.45, 3.12, 2.9, 1.98), box('bed', 'bedroom', 0, 5.22, 4.3, 3.4), box('bath', 'bathroom', 4.45, 5.22, 2.1, 2.2)],
+    doors: [{ a: 'hall', b: 'liv', kind: 'door' }, { a: 'hall', b: 'kit', kind: 'door' }, { a: 'hall', b: 'bath', kind: 'door' }, { a: 'liv', b: 'bed', kind: 'door' }],
+    windows: [{ room: 'liv', side: 'left' }, { room: 'kit', side: 'top' }, { room: 'bed', side: 'bottom' }],
+  }],
+};
+const overlaps = (rooms) => rooms.some((a, i) => rooms.slice(i + 1).some((b) => Math.min(a.x + a.w, b.x + b.w) > Math.max(a.x, b.x) && Math.min(a.y + a.h, b.y + b.h) > Math.max(a.y, b.y)));
+
+// ---- plans
+const designed = server.designedPlan(cottage);
+const measured = server.measuredPlan(flat);
+check('a described home fills its rectangle', () => {
+  const { rooms } = designed.plan.floors[0];
+  assert.equal(rooms.reduce((s, r) => s + r.w * r.h, 0), designed.plan.widthCm * designed.plan.depthCm);
+  assert.ok(!overlaps(rooms));
+});
+check('the size asked for is the size drawn', () => { assert.ok(Math.abs(designed.plan.widthCm - 1040) <= 10 && Math.abs(designed.plan.depthCm - 780) <= 10); });
+check('neighbours on a drawing share one wall', () => {
+  const [liv, kit, hall, bed, bath] = measured.plan.floors[0].rooms;
+  assert.equal(liv.x + liv.w, kit.x); assert.equal(kit.x, hall.x); assert.equal(hall.y, kit.y + kit.h); assert.equal(bed.y, liv.y + liv.h); assert.equal(bath.x, liv.w);
+  assert.ok(!overlaps(measured.plan.floors[0].rooms));
+});
+check('doors, windows and front door as the drawing shows them', () => {
+  const kinds = measured.plan.floors[0].openings.map((o) => o.kind);
+  assert.equal(kinds.filter((k) => k === 'door').length, 4); assert.equal(kinds.filter((k) => k === 'entrance').length, 1); assert.ok(kinds.filter((k) => k === 'window').length >= 3);
+  const front = measured.plan.floors[0].openings.find((o) => o.kind === 'entrance');
+  assert.ok(front.vertical && front.x === measured.plan.floors[0].rooms[2].x + measured.plan.floors[0].rooms[2].w);
+  assert.deepEqual(measured.remarks, []);
+});
+check('no window or front door opens into another room', () => {
+  for (const { plan } of [designed, measured]) for (const o of plan.floors[0].openings.filter((x) => x.rooms.length === 1)) {
+    const touching = plan.floors[0].rooms.filter((r) => (o.vertical ? (r.x === o.x || r.x + r.w === o.x) && o.y > r.y && o.y < r.y + r.h : (r.y === o.y || r.y + r.h === o.y) && o.x > r.x && o.x < r.x + r.w));
+    assert.equal(touching.length, 1, `${o.kind} at ${o.x},${o.y}`);
+  }
+});
+check('a room without a door gets one, and that is said', () => {
+  const shut = structuredClone(flat); shut.floors[0].doors.pop();
+  const drawn = server.measuredPlan(shut);
+  assert.ok(drawn.remarks.some((r) => /Added a door/.test(r)));
+});
+const refused = (name, change, words, draw = server.measuredPlan, from = flat) => check(name, () => {
+  const input = structuredClone(from); change(input);
+  assert.throws(() => draw(input), (error) => error instanceof server.PlanProblem && words.test(error.message));
+});
+refused('overlapping rooms are named', (p) => { p.floors[0].rooms[1].x = 3; }, /kit.*overlap|overlap/);
+refused('the same id twice', (p) => { p.floors[0].rooms[1].id = 'liv'; }, /used twice/);
+refused('a room that is no number wide', (p) => { p.floors[0].rooms[0].width = 'wide'; }, /width of liv/);
+refused('an unknown kind of room', (p) => { p.floors[0].rooms[0].type = 'dungeon'; }, /unknown type/);
+refused('no rooms', (p) => { p.floors[0].rooms = []; }, /between 1 and 30/);
+refused('a plan the size of a city', (p) => { p.width_m = 4000; }, /between 3 and 40/, server.designedPlan, cottage);
+refused('a described plan without rooms', (p) => { p.floors[0].layout = {}; }, /does not work/, server.designedPlan, cottage);
+check('no message speaks of points or paying', () => {
+  for (const [draw, input] of [[server.designedPlan, { ...cottage, floors: [{}] }], [server.measuredPlan, { floors: [{}] }]]) {
+    assert.throws(() => draw(input), (error) => !/point|paid|returned/i.test(error.message));
+  }
+});
+
+// ---- the protocol
+const hello = await rpc('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } });
+const tools = (await rpc('tools/list')).result.tools;
+const drawn = (await rpc('tools/call', { name: 'design_floor_plan', arguments: cottage })).result;
+const page = (await rpc('resources/read', { uri: tools[0]._meta.ui.resourceUri })).result.contents[0];
+check('says hello in the version asked for', () => { assert.equal(hello.result.protocolVersion, '2025-06-18'); assert.ok(hello.result.capabilities.tools); });
+check('every tool is marked as harmless and names its window', () => {
+  assert.deepEqual(tools.map((t) => t.name), ['design_floor_plan', 'redraw_floor_plan']);
+  for (const t of tools) assert.deepEqual([t.annotations.readOnlyHint, t.annotations.destructiveHint, t.annotations.openWorldHint, t._meta.ui.resourceUri], [true, false, false, 'ui://homedesigner/plan-abc123.html']);
+});
+check('the window may only talk to its own server', () => {
+  assert.equal(page.mimeType, 'text/html;profile=mcp-app');
+  assert.deepEqual(page._meta.ui.csp, { connectDomains: [env.PUBLIC_ORIGIN], resourceDomains: [env.PUBLIC_ORIGIN] });
+});
+check('the answer matches the schema it promises', () => {
+  const fits = (schema, value, at) => {
+    if (schema.type === 'object') { assert.deepEqual(Object.keys(value).sort(), Object.keys(schema.properties).sort(), at); for (const k in schema.properties) fits(schema.properties[k], value[k], `${at}.${k}`); }
+    else if (schema.type === 'array') value.forEach((v, i) => fits(schema.items, v, `${at}[${i}]`));
+    else assert.equal(typeof value, schema.type, at);
+  };
+  fits(tools[0].outputSchema, drawn.structuredContent, 'plan');
+});
+check('nothing sells anything', () => {
+  const said = JSON.stringify([hello, tools, drawn.content, drawn.structuredContent, page._meta]);
+  // In the window's code `subscribe` is also the name of a function: there only the noun counts.
+  const code = readFileSync('workers/chatgpt/widget/main.tsx', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  assert.equal(/.{0,30}(?:\bpro\b|price|upgrade|subscri|trial|discount|lifetime|[$€]\s?\d).{0,30}/i.exec(said)?.[0], undefined);
+  assert.equal(/.{0,30}(?:\bpro\b|price|upgrade|subscription|trial|discount|lifetime|[$€]\s?\d).{0,30}/i.exec(code)?.[0], undefined);
+});
+const wrong = (await rpc('tools/call', { name: 'design_floor_plan', arguments: {} })).result;
+const unknown = await rpc('tools/call', { name: 'constructor', arguments: {} });
+const nothing = await rpc('nope');
+const statuses = [await send({ jsonrpc: '2.0', method: 'notifications/initialized' }), await send('{'), await send(`"${'x'.repeat(100_001)}"`),
+  await server.worker.fetch(new Request('https://plugin.example.com/mcp'), env), await server.worker.fetch(new Request('https://plugin.example.com/.well-known/openai-apps-challenge'), env)].map((r) => r.status);
+check('mistakes get an answer', () => {
+  assert.equal(wrong.isError, true); assert.equal(unknown.error.code, -32602); assert.equal(nothing.error.code, -32601);
+  assert.deepEqual(statuses, [202, 400, 413, 405, 404]);
+});
+
+// ---- the link into the app
+const open = async (packed) => { const raw = await app.unpackPlan(packed); return { raw, shared: raw && app.parseSharedPlan(raw) }; };
+const plain = await open(drawn._meta.plan);
+const feet = await open(await app.packPlan({ blueprint: measured.plan, units: 'imperial' }));
+check('the plan in the link is the plan that was drawn', () => {
+  assert.equal(plain.shared.units, 'metric'); assert.equal(feet.shared.units, 'imperial');
+  const bare = (p) => [p.title, p.widthCm, p.depthCm, p.floors.map((f) => [f.rooms.map((r) => [r.type, r.name, r.x, r.y, r.w, r.h]), f.openings.map((o) => [o.kind, o.x, o.y, o.vertical, o.width])])];
+  assert.deepEqual(bare(plain.shared.blueprint), bare(designed.plan)); assert.deepEqual(bare(feet.shared.blueprint), bare(measured.plan));
+});
+const rebuild = (blueprint) => app.blueprintToSnapshot(blueprint, { allowPro: false });
+const geoms = (snap) => snap.floors.map((f) => snap.floorGeom[f.id]);
+const before = geoms(rebuild(plain.shared.blueprint));
+const after = structuredClone(before);
+after[0].furniture[0].rotation = 45; after[0].furniture[0].position.x += 12.3; after[0].furniture.pop();
+after[0].rooms[0] = { ...after[0].rooms[0], color: '#123456', floorMaterial: '', texture: { src: '/app/textures/marble_01.webp', scaleCm: 120 } };
+after[0].walls[1] = { ...after[0].walls[1], faceFinishes: [{ start: 0, end: 0.375, side: 1, color: '#abcdef' }] };
+const changes = app.planChanges(before, after.map((g, i) => ({ ...g, rooms: g.rooms.map((r, k) => (k ? before[i].rooms[k] : r)), walls: g.walls.map((w, k) => (k === 1 ? w : before[i].walls[k])) })));
+const edited = await app.packPlan({ blueprint: plain.shared.blueprint, units: 'metric', changes });
+const again = await open(edited);
+const arrived = geoms(app.withPlanChanges(rebuild(again.shared.blueprint), again.raw.changes))[0];
+check('no changes, nothing extra', () => assert.equal(app.planChanges(before, before), null));
+check('moved furniture and paint arrive', () => {
+  assert.equal(arrived.furniture.length, before[0].furniture.length - 1);
+  assert.equal(arrived.furniture[0].rotation, 45); assert.ok(Math.abs(arrived.furniture[0].position.x - after[0].furniture[0].position.x) < 0.06);
+  assert.deepEqual([arrived.rooms[0].color, arrived.rooms[0].texture.src], ['#123456', '/app/textures/marble_01.webp']);
+  assert.deepEqual([arrived.walls[1].faceFinishes[0].end, arrived.walls[1].faceFinishes[0].color], [0.375, '#abcdef']);
+});
+check('the link stays short enough to open anywhere', () => assert.ok(edited.length < 2500, String(edited.length)));
+const proPiece = app.FURNITURE_CATALOG.find((e) => e.pro).type;
+const base = [again.raw.changes[0]];
+const bent = (change) => { const copy = structuredClone(base); change(copy[0]); return copy; };
+for (const [name, set] of Object.entries({
+  'a Pro piece': bent((f) => { f[0][0][0] = proPiece; }), 'a piece that does not exist': bent((f) => { f[0][0][0] = '__proto__'; }), 'a picture from elsewhere': bent((f) => { f[1][0][3] = '../../evil'; }),
+  'a colour that is code': bent((f) => { f[0][0][8] = 'url(x)'; }), 'a piece at infinity': bent((f) => { f[0][0][1] = 1e9; }), 'a wall that is not there': bent((f) => { f[2][0][0] = 999; }),
+  'a thousand pieces': bent((f) => { f[0] = Array(1000).fill(f[0][0]); }), 'another number of floors': [base[0], base[0]], 'plain nonsense': 'x',
+})) check(`a link with ${name} changes nothing`, () => { const snap = rebuild(again.shared.blueprint); assert.equal(app.withPlanChanges(snap, set), snap); });
+const pack = (value) => deflateRawSync(Buffer.from(JSON.stringify(value))).toString('base64url');
+const bad = await Promise.all(['', 'x', '!!!', 'a'.repeat(12_001), pack([2]), pack({}), pack([1, 'T', 1, 1, 0, 0, null]), pack('a'.repeat(5_000_000))].map((p) => app.unpackPlan(p)));
+check('a broken or swollen link is refused', () => assert.deepEqual(bad, bad.map(() => null)));
+
+if (process.exitCode) console.error('chatgpt: failed'); else console.log(`chatgpt: ${checks} checks passed`);
