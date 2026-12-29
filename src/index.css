@@ -1249,6 +1249,33 @@ button.brand:hover .brand-name {
   margin-top: 4px;
 }
 
+/* Wall tiles and splashbacks (WallTiles.tsx) */
+.tile-sides {
+  margin: 10px 0;
+  flex-wrap: wrap;
+}
+.tile-sides button {
+  flex: 1 0 auto;
+  padding: 0 10px;
+}
+.swatch.tile-none {
+  background: linear-gradient(to top right, transparent calc(50% - 1px), var(--text-3, #7d8799) 50%, transparent calc(50% + 1px)), var(--surface-2);
+}
+.tile-swatches .sw-name {
+  font-size: 8.5px;
+  letter-spacing: -0.01em;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+}
+.tile-more {
+  margin-top: 8px;
+}
+.tile-more summary {
+  cursor: pointer;
+  padding: 8px 0;
+  font-weight: 700;
+}
+
 /* Material / color swatches */
 .swatches {
   display: grid;

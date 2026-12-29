@@ -33,6 +33,19 @@ export interface WallFaceFinish extends WallFaceRange {
   texture?: CustomTexture;
 }
 
+export interface WallPanel extends WallFaceRange {
+  finish: import("../lib/wallPanels").FinishKey;
+  width: number;
+  tileHeight: number;
+  color: string;
+  grout: string;
+  joint: number; // mm
+  bottom: number;
+  top: number;
+  auto: boolean;
+  vertical: boolean;
+}
+
 /** How a fence run is built. Ignored unless the wall's `kind` is 'fence'. */
 export type FenceStyle = 'picket' | 'privacy' | 'rail' | 'railing' | 'steel' | 'glass' | 'bars';
 
@@ -50,6 +63,7 @@ export interface Wall {
   /** Per-room/per-side finishes. Older projects omit this and keep using the
    * whole-wall color/texture above. */
   faceFinishes?: WallFaceFinish[];
+  panels?: WallPanel[];
   /** A boundary run (garden fence, deck railing) rather than a building wall.
    * Absent means 'wall', so every existing project is unchanged. A fence never
    * encloses a room, never carries a roof and is never clad as an exterior

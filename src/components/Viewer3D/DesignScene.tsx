@@ -1,3 +1,5 @@
+import { panelMaterial } from './panelMaterial';
+import { clipPanel, panelRects, soundPanels } from '../../lib/wallPanels';
 import { Component, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
 import { useFrame, useThree } from '@react-three/fiber';
@@ -172,8 +174,9 @@ function WallFaceSpan({
   material,
   spanW,
   spanH,
-  side,
+  side, u0 = 0, v0 = 0,
 }: {
+  u0?: number; v0?: number;
   position: [number, number, number];
   material: THREE.MeshStandardMaterial;
   spanW: number;
@@ -183,10 +186,10 @@ function WallFaceSpan({
   const geometry = useMemo(() => {
     const plane = new THREE.PlaneGeometry(spanW, spanH);
     const uv = plane.attributes.uv as THREE.BufferAttribute;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * spanW, uv.getY(i) * spanH);
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * spanW, v0 + uv.getY(i) * spanH);
     uv.needsUpdate = true;
     return plane;
-  }, [spanW, spanH]);
+  }, [spanW, spanH, u0, v0]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return (
     <mesh
@@ -201,6 +204,7 @@ function WallFaceSpan({
 }
 
 function WallMesh({
+  furniture,
   wall,
   rooms,
   openings,
@@ -215,6 +219,7 @@ function WallMesh({
   trim,
   onTap,
 }: {
+  furniture?: FurnitureItem[];
   wall: Wall;
   rooms: Room[];
   openings: Opening[];
@@ -273,10 +278,22 @@ function WallMesh({
     [shade, wall.color, wall.texture?.src, wall.texture?.scaleCm, wall.texture?.roughness, wall.texture?.metalness], // eslint-disable-line react-hooks/exhaustive-deps
   );
   const faceFinishes = wall.faceFinishes ?? NO_FACE_FINISHES;
-  const faceMats = useMemo(
-    () => faceFinishes.map((finish) => wallMaterial(finish.color, finish.texture, shade)),
-    [faceFinishes, shade],
-  );
+  const invalidate = useThree(state => state.invalidate);
+  const panels = useMemo(() => soundPanels({ panels: wall.panels }), [wall.panels]);
+  const parts = useMemo(() => panels.flatMap((panel, layer) =>
+    panelRects(wall, panel, furniture ?? []).map(rect => ({panel, layer, rect}))),
+    [wall, panels, furniture]);
+  // A hood can split one splashback into three spans. Share its texture,
+  // and avoid recreating it when moving an unrelated piece of furniture.
+  const surfaces = [...new Set(parts.map(({layer,rect}) => JSON.stringify([layer,rect.image])))];
+  const surfaceKey = JSON.stringify(surfaces);
+  const faceMats = useMemo(() => [
+    ...faceFinishes.map(finish => wallMaterial(finish.color, finish.texture, shade)),
+    ...(JSON.parse(surfaceKey) as string[]).map(key => {
+      const [layer,image] = JSON.parse(key);
+      return Object.assign(panelMaterial(panels[layer], image, RELIEF, invalidate), shade);
+    }),
+  ], [faceFinishes, shade, panels, surfaceKey, invalidate]);
 
   // Outward-facing horizontal normal (points away from the building centre).
   const normal = useMemo(() => {
@@ -390,6 +407,16 @@ function WallMesh({
           textured={!!wall.texture}
         />
       ))}
+      {parts.flatMap(({panel, layer, rect}, i) => spans.map((span,j) => {
+        const cut = clipPanel(rect,span);
+        if (!cut) return null;
+        const {a,b,y0,y1} = cut;
+        return <WallFaceSpan key={'panel-'+i+'-'+j}
+          position={[(a+b)*M/2,(y0+y1)*M/2,panel.side*(t/2+0.003+layer*0.0005)]}
+          material={faceMats[faceFinishes.length + surfaces.indexOf(JSON.stringify([layer,rect.image]))]} side={panel.side}
+          u0={(panel.side===1 ? a : -b)*M} v0={y0*M}
+          spanW={(b-a)*M} spanH={(y1-y0)*M} />;
+      }))}
       {faceFinishes.flatMap((finish: WallFaceFinish, finishIndex) => {
         // A finish that reaches the wall's end also covers the half-thickness
         // the wall runs on into the corner; otherwise every outside corner
@@ -2221,6 +2248,7 @@ function FloorContent({
           <WallMesh
             key={w.id}
             wall={w}
+            furniture={w.panels?.some(p=>p.auto) ? furniture : undefined}
             rooms={geom.rooms}
             openings={openingsByWall.get(w.id) ?? []}
             center={center}
