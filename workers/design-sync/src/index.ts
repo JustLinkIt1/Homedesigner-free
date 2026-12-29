@@ -25,7 +25,7 @@ import {
   sanitizePlan, type PlanSource,
 } from './ai-plan';
 import {
-  CHAT_MAX_TOKENS, CHAT_SCHEMA, chatCapabilityText, chatHistory, chatLanguage, chatPlanText, chatPrompt, chatRequest,
+  CHAT_MAX_TOKENS, CHAT_MODEL, CHAT_SCHEMA, CHAT_TOO_LONG, CHAT_USD_PER_TOKEN, chatCapabilityText, chatHistory, chatLanguage, chatPlanText, chatPrompt, chatRequest,
   knowsNewChatOps, logUnmet, sanitizeChat,
 } from './ai-chat';
 import { stripeSignatureValid } from './stripe';
@@ -1902,11 +1902,12 @@ async function logAiUsage(
   },
 ): Promise<void> {
   let costUsd: number | null = null;
+  const rate = feature === 'plan_chat' ? CHAT_USD_PER_TOKEN : { input: 4e-6, output: 20e-6 };
   try {
     // claudeJson sets no cache_control, so cache tokens are 0; if caching is ever
     // turned on, price reads and writes at their own rates here.
     costUsd = usage
-      ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * 4e-6 + usage.outputTokens * 20e-6).toFixed(6))
+      ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * rate.input + usage.outputTokens * rate.output).toFixed(6))
       : null;
     const tokens = usage ?? { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, stopReason: null };
     console.log(JSON.stringify({ event: 'ai_usage', feature, ...tokens, costUsd, ...extra }));
@@ -1974,7 +1975,7 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
     `plan_chat:${identity.subject}:${key}`,
     async () => {
       const answer = sanitizeChat(await claudeJson(apiKey, {
-        ...prompt, schema: CHAT_SCHEMA, maxTokens: CHAT_MAX_TOKENS, effort: 'low',
+        ...prompt, schema: CHAT_SCHEMA, model: CHAT_MODEL, maxTokens: CHAT_MAX_TOKENS, effort: 'low', tooLongMessage: CHAT_TOO_LONG,
         onUsage: (u) => { usage = u; },
       }), newOps);
       await logUnmet(env.COMMUNITY, answer.unmet, language, appVersion);

@@ -16,11 +16,16 @@
  * each operation again against the real plan before applying it.
  */
 
-/** Output cap. Operations are one short line each (about 20 tokens), so this
- *  leaves room for a long list of edits plus a little thinking. 880 until 1.22.81;
- *  40 tokens went to the larger capability list below so the worst case stays
- *  inside plan_chat.maxCostUsd (the 9 live calls to 7 Dec used at most 535). */
-export const CHAT_MAX_TOKENS = 840;
+/** The model for this feature. Opus 5.6 until 29 Dec 2026: its price left room for
+ *  840 tokens, and re-arranging a furnished home takes 1,700 to 2,500 with thinking,
+ *  so those requests could never be answered. This one does the same job at half the
+ *  rates ($2 in, $10 out per million), which buys the room without a higher price. */
+export const CHAT_MODEL = 'claude-sonnet-5-6';
+export const CHAT_USD_PER_TOKEN = { input: 2e-6, output: 10e-6 } as const;
+/** Output cap, thinking included. The most plan_chat.maxCostUsd allows. */
+export const CHAT_MAX_TOKENS = 2650;
+/** Trying the same large request again would only fail again, so say what helps. */
+export const CHAT_TOO_LONG = 'That was too much for one go. Your points were returned; please ask for one or two rooms at a time.';
 /** Input caps, in characters. With the instructions below these bound a call;
  *  see the price in points.ts and the worst-case check in tests/plan-chat.mjs. */
 export const MAX_CHAT_PLAN_CHARS = 7000;
@@ -171,8 +176,9 @@ export function chatPrompt(
     'Act, do not ask. The customer wants to see something happen. When a request is vague ("make it nicer", "more',
     'realistic", "do what makes sense", "fix the layout"), decide yourself like a good interior designer and do it, then',
     'say in the reply what you chose. Never answer with only a question. Earlier turns of the chat are given: "do it",',
-    '"your way" and similar refer to them. Do everything the request needs: a re-arrangement may take 10 or 20',
-    'operations, and that is fine.',
+    '"your way" and similar refer to them. Do everything the request needs, in at most 20 operations. When a request',
+    'covers a whole storey, start with the rooms where people sit, eat and sleep, make the changes that matter most,',
+    'and leave alone what already works.',
     '',
     'You get the storey as text (rooms with sizes and positions, what is beside each room, every door and window with a',
     'reference such as "door 2", and every piece of furniture with a reference such as "sofa 1", its size, centre and',
@@ -217,6 +223,8 @@ export function chatPrompt(
     '  request has nothing to do with this plan. "wanted" is that part in a few plain English words, with no names or',
     '  personal details. If the app can do it by hand, say where in the reply.',
     '- If the request is only a question about the app or the plan, answer it in the reply with no operations.',
+    '- Every door needs 90 cm of clear floor in front of it, on both sides. Before you place a piece, compare its',
+    '  position and size with the doors of that room, terrace doors included.',
     '- Think briefly; spend the answer on operations.',
     '',
     `The reply is one or two short sentences in ${LANGUAGE_NAMES[language] ?? 'English'}, saying what you changed in plain words. No`,

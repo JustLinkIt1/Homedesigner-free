@@ -17,6 +17,10 @@ interface ClaudeJsonRequest {
   imageBase64?: string;
   schema: Record<string, unknown>;
   maxTokens: number;
+  /** Defaults to CLAUDE_MODEL. A feature on another model is priced from that model's rates. */
+  model?: string;
+  /** What to say when the answer did not fit. Defaults to "please try again". */
+  tooLongMessage?: string;
   /** Defaults to low: most of these are short writing tasks. Planning a
    *  home is not, and asks for medium. */
   effort?: 'low' | 'medium';
@@ -60,10 +64,10 @@ export async function claudeJson(apiKey: string, request: ClaudeJsonRequest): Pr
   let response: Anthropic.Message;
   try {
     response = await client.messages.create({
-      model: CLAUDE_MODEL,
+      model: request.model ?? CLAUDE_MODEL,
       max_tokens: request.maxTokens,
       system: request.system,
-      // Thinking is always on for this model and is controlled by effort,
+      // Thinking is always on for these models and is controlled by effort,
       // which also decides how much of max_tokens the thinking may use.
       output_config: { effort: request.effort ?? 'low', format: { type: 'json_schema', schema: request.schema } },
       messages: [{ role: 'user', content }],
@@ -99,7 +103,7 @@ export async function claudeJson(apiKey: string, request: ClaudeJsonRequest): Pr
     throw new Error('The AI designer could not review this plan. Your points were returned.');
   }
   if (response.stop_reason === 'max_tokens') {
-    throw new Error('The AI designer ran out of room for its answer. Your points were returned; please try again.');
+    throw new Error(request.tooLongMessage ?? 'The AI designer ran out of room for its answer. Your points were returned; please try again.');
   }
   // Opus 5.6 stops with 'schema_enforcement_failed' (HTTP 200) when its answer would not fit the
   // schema. That answer is thrown away like an unreadable one: the points go back and the customer

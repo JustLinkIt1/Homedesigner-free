@@ -186,6 +186,62 @@ for (const [name, set] of Object.entries({
   'a colour that is code': bent((f) => { f[0][0][8] = 'url(x)'; }), 'a piece at infinity': bent((f) => { f[0][0][1] = 1e9; }), 'a wall that is not there': bent((f) => { f[2][0][0] = 999; }),
   'a thousand pieces': bent((f) => { f[0] = Array(1000).fill(f[0][0]); }), 'another number of floors': [base[0], base[0]], 'plain nonsense': 'x',
 })) check(`a link with ${name} changes nothing`, () => { const snap = rebuild(again.shared.blueprint); assert.equal(app.withPlanChanges(snap, set), snap); });
+
+// ---- beds, sofa, floors, walls
+const asked = async (interior, name = 'design_floor_plan', from = cottage) => (await rpc('tools/call', { name, arguments: { ...from, ...(interior && { interior }) } })).result;
+const inApp = async (result) => { const got = await open(result._meta.plan); const snap = rebuild(got.shared.blueprint); const dressed = app.withPlanChanges(snap, got.raw.changes); return { snap, dressed, geoms: geoms(dressed), packed: result._meta.plan }; };
+const pieces = (home) => home.geoms.flatMap((g) => g.furniture.map((f) => f.type));
+const usual = await inApp(drawn);
+const modern = { beds: 'low_oak', sofa: 'grey_three_seat', floor: 'light_wood', walls: '#f3efe6', rooms: [{ room: 'r2', floor: 'terrazzo' }, { room: 'r3', beds: 'upholstered', walls: '#c9d6cf' }] };
+const restyled = await asked(modern);
+const home = await inApp(restyled);
+const posts = await inApp(await asked({ beds: 'four_poster' }));
+const byId = (result) => Object.fromEntries(result.structuredContent.floors.flatMap((f) => f.rooms).map((r) => [r.id, r]));
+check('nobody gets high-post beds without asking', () => { assert.ok(pieces(usual).some((t) => t.startsWith('bed_'))); assert.ok(!pieces(usual).includes('bed_double')); assert.ok(pieces(posts).includes('bed_double')); });
+check('the choices reach the app through the link', () => {
+  assert.notEqual(home.dressed, home.snap);
+  assert.ok(pieces(home).includes('sofa_three_seat')); assert.ok(pieces(home).includes('bed_platform_oak')); assert.ok(!pieces(home).includes('sofa'));
+  const [r1, r2, r3, r4] = home.geoms[0].rooms;
+  assert.match(r1.texture.src, /laminate_floor_02/); assert.match(r2.texture.src, /terrazzo_tiles/); assert.match(r3.texture.src, /laminate_floor_02/); assert.match(r4.texture.src, /laminate_floor_02/);
+  const colours = new Set(home.geoms[0].walls.flatMap((w) => (w.faceFinishes ?? []).map((f) => f.color)));
+  assert.ok(colours.has('#f3efe6') && colours.has('#c9d6cf'), [...colours].join());
+});
+check('the outside of the house keeps its finish', () => {
+  const outside = (h) => h.geoms[0].walls.flatMap((w) => (w.faceFinishes ?? []).filter((f) => f.color === '#e9e3d6')).length;
+  assert.ok(outside(usual) > 0); assert.equal(outside(home), outside(usual));
+});
+check('the answer lists what stands in each room', () => {
+  const said = byId(restyled);
+  assert.ok(said.r1.furniture.includes('Oak Platform Bed')); assert.deepEqual([said.r1.floor, said.r1.walls, said.r2.floor, said.r3.walls], ['light_wood', '#f3efe6', 'terrazzo', '#c9d6cf']);
+  assert.match(restyled.content[0].text, /In it now: .*low oak platform bed.*three-seat.*light wood.*#f3efe6.*Nothing else about the interior was changed/);
+  assert.deepEqual([byId(drawn).r1.floor, byId(drawn).r1.walls], ['standard', 'standard']);
+});
+const wide = await asked({ sofa: 'tan_leather', rooms: [{ room: 'r9', beds: 'low_oak' }, { room: 'r2', beds: 'upholstered' }] });
+const empty = await asked({ beds: 'upholstered' }, 'design_floor_plan', { ...cottage, furnished: false });
+const bungalow = { title: 'Bungalow', width_m: 11.5, depth_m: 9.6, entrance: 'r6', doors: ['r1', 'r2', 'r3', 'r4', 'r7'].map((a) => ({ a, b: 'r5', kind: a === 'r7' ? 'open' : 'door' })).concat({ a: 'r6', b: 'r5', kind: 'open' }), interior: { sofa: 'grey_three_seat', beds: 'upholstered' },
+  floors: [{ layout: { direction: 'column', parts: [
+    { size: 4.2, split: { direction: 'row', parts: [{ size: 3.7, room: room('r1', 'bedroom', 'Main bedroom') }, { size: 3, room: room('r2', 'bedroom', 'Bedroom 2') }, { size: 3, room: room('r3', 'bedroom', 'Bedroom 3') }, { size: 1.8, room: room('r4', 'bathroom', 'Bathroom') }] } },
+    { size: 1.2, room: room('r5', 'hallway', 'Hallway') },
+    { size: 4.2, split: { direction: 'row', parts: [{ size: 7.5, room: room('r7', 'open_living', 'Living') }, { size: 4, room: room('r6', 'hallway', 'Entrance') }] } },
+  ] } }] };
+const tight = await asked(undefined, 'design_floor_plan', bungalow);
+const tightHome = await inApp(tight);
+check('the answer names the pieces that stand there, not the ones asked for', () => {
+  const said = tight.content[0].text; const has = pieces(tightHome);
+  for (const [type, words] of [['sofa_three_seat', 'grey three-seat sofa'], ['sofa', 'grey two-seat sofa'], ['bed_king_upholstered', 'wide upholstered bed'], ['bed_platform_oak', 'low oak platform bed']]) assert.equal(said.split('Nothing else')[0].includes(words), has.includes(type), words);
+  if (!has.includes('sofa_three_seat')) assert.match(said, /Living got a grey two-seat sofa: the sofa asked for does not fit there/);
+});
+check('what could not be done is said', () => { assert.match(wide.content[0].text, /no room with that id/); assert.match(wide.content[0].text, /Bathroom has no bed/); });
+check('no beds are claimed in a home without furniture', () => { assert.doesNotMatch(empty.content[0].text, /platform bed|upholstered/); assert.match(empty.content[0].text, /without furniture, so/); });
+const measuredLook = await asked({ floor: 'oak' }, 'redraw_floor_plan', flat);
+const refusals = await Promise.all([asked({ beds: 'bunk' }), asked({ walls: 'red' }), asked({ floor: 'constructor' }), asked({ rooms: [{ room: 'r1', sofa: 'x' }] })]);
+check('a choice we do not have is refused, with the ones we have', () => { for (const r of refusals) assert.equal(r.isError, true); assert.match(refusals[0].content[0].text, /low_oak, upholstered, four_poster/); });
+check('a drawing can be restyled too', () => assert.ok(!JSON.stringify(measuredLook.structuredContent).includes('Double Bed') && /Platform|Upholstered/.test(JSON.stringify(measuredLook.structuredContent))));
+check('the assistant is told to say when nothing changed', () => { assert.match(hello.result.instructions, /only changes when a tool is called/); assert.match(hello.result.instructions, /has not changed/); });
+const big = structuredClone(cottage); big.floors = [big.floors[0], structuredClone(big.floors[0])];
+const bigRooms = JSON.parse(JSON.stringify(big.floors[1]).replaceAll('"r', '"u').replaceAll('"uoom"', '"room"').replaceAll('"uow"', '"row"')); big.floors[1] = bigRooms;
+const twoFloors = await asked(modern, 'design_floor_plan', big);
+check('a painted two-storey house still fits in a link', () => { if (twoFloors.isError) throw new Error(twoFloors.content[0].text); assert.ok(twoFloors._meta.plan.length < 6000, String(twoFloors._meta.plan.length)); });
 const pack = (value) => deflateRawSync(Buffer.from(JSON.stringify(value))).toString('base64url');
 const bad = await Promise.all(['', 'x', '!!!', 'a'.repeat(12_001), pack([2]), pack({}), pack([1, 'T', 1, 1, 0, 0, null]), pack('a'.repeat(5_000_000))].map((p) => app.unpackPlan(p)));
 check('a broken or swollen link is refused', () => assert.deepEqual(bad, bad.map(() => null)));

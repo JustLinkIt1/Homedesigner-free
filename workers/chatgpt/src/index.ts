@@ -7,11 +7,12 @@
  * travels in the answer itself, and in the link that opens it in the editor.
  */
 import { packPlan } from '../../../src/lib/planLink';
+import { dress } from './interior';
 import { describe, designedPlan, measuredPlan, PlanProblem, type Drawn } from './plan';
 import { DESIGN_INPUT, MEASURED_INPUT, PLAN_OUTPUT } from './schema';
 
 interface Env {
-  ASSETS: Fetcher;
+  ASSETS: { fetch(request: Request): Promise<Response> };
   /** Where this server is reached, e.g. https://chatgpt.homedesignerapp.com */
   PUBLIC_ORIGIN: string;
   /** Changes with every build of the window, so hosts do not show an old one. */
@@ -38,12 +39,15 @@ const INSTRUCTIONS = [
   'Use design_floor_plan for a home that does not exist yet, planned from a description.',
   'Use redraw_floor_plan when the person already has a plan (a picture, a scan, a sketch or a list of room sizes) and wants it in 3D.',
   'To change a plan, call the same tool again with the complete plan including the change, and keep the ids and names of the rooms that stay.',
+  'Restyling works the same way: when someone wants other beds, another sofa, other floors or wall colours, or a more modern look, call the tool again with the same rooms and an interior. Repeat the interior chosen earlier, or it goes back to the usual one.',
+  'The design on screen only changes when a tool is called and answers. Never word a suggestion as if it had been done. Whenever you give ideas for a drawn plan without calling a tool, include the sentence that nothing on the design has changed yet. If a wish is outside what interior offers (other furniture models, curtains, lamps, decoration), say first and plainly that the design has not changed, then offer what can be changed here, or say that they can place it themselves in the HomeDesigner app.',
+  'After a change, name only what the answer lists as done. Furniture moved or walls painted by hand in the window are not part of a new drawing; say so before redrawing if they mention having done that.',
   'The window shows the plan, so do not list every room again. Mention what matters: how it is arranged, anything in remarks, and one or two things worth changing.',
 ].join(' ');
 
 const DESIGN_HELP = [
-  'Use this when someone wants a floor plan for a home, flat, cabin or extension that does not exist yet, or wants to change one made with this tool. Draws it to scale with walls, doors, windows and furniture, and shows it in 2D and in 3D that can be walked through.',
-  'People ask for this directly ("draw me a floor plan for a 3-bedroom house") or by describing the need: a plot and a budget of square metres, a layout for a cabin or a granny flat, how an extension or a loft could be divided, how rooms could fit on two floors. Do not use it for general advice about building or decorating, for styling ideas, for pictures of houses that need no plan, or for permits and structural questions.',
+  'Use this when someone wants a floor plan for a home, flat, cabin or extension that does not exist yet, or wants to change or restyle one made with this tool (rooms, beds, sofa, floors, wall colours). Draws it to scale with walls, doors, windows and furniture, and shows it in 2D and in 3D that can be walked through.',
+  'People ask for this directly ("draw me a floor plan for a 3-bedroom house") or by describing the need: a plot and a budget of square metres, a layout for a cabin or a granny flat, how an extension or a loft could be divided, how rooms could fit on two floors. Do not use it for general advice about building or decorating when no plan was made here, for pictures of houses that need no plan, or for permits and structural questions.',
   'How to describe the plan: look down on the building with the street at the bottom. Each floor is a rectangle that you divide. A "row" lays its parts side by side from left to right and each size is a width in metres. A "column" stacks its parts from the back (top) to the front (bottom) and each size is a depth. A part is one room, or another row or column that divides it further, up to three levels. Sizes in a row or column should add up to the space they fill; they are rescaled to fit exactly.',
   'Example: a column of [a row of three bedrooms and a bathroom, size 4], [a hallway, size 1.2], [a row of living room, kitchen, entrance hall, size 3.8] gives a hallway that touches every room.',
   'Every room must be reachable from the entrance through a hallway or living space, never through a bedroom or bathroom. Bedrooms, living rooms and kitchens need an outside wall. Typical sizes in square metres: bedroom 9 to 14, main bedroom up to 18, bathroom 4 to 7, toilet 1.5 to 2.5, kitchen 8 to 14, living room 18 to 30; hallways 1.1 to 1.4 m wide; single garage 3 x 6 m.',
@@ -51,7 +55,7 @@ const DESIGN_HELP = [
 ].join('\n\n');
 
 const REDRAW_HELP = [
-  'Use this when someone already has a floor plan, as a picture, scan, listing, hand drawing or list of room sizes, and wants to see it in 3D or as a clean drawing, or wants to change one made with this tool.',
+  'Use this when someone already has a floor plan, as a picture, scan, listing, hand drawing or list of room sizes, and wants to see it in 3D or as a clean drawing, or wants to change or restyle one made with this tool (rooms, beds, sofa, floors, wall colours).',
   'People ask for this directly ("turn this floor plan into 3D") or by describing the need: seeing how a flat from a listing feels, checking a sketch with measurements, walking through a home before buying or renovating. Do not use it for photos of rooms or of the outside of a house, for maps, or for diagrams that are not floor plans. When no plan or sizes exist yet, use design_floor_plan.',
   'Read the plan yourself first, then give every room as a rectangle in metres measured from the top left corner of the building: x and y of its top left corner, width and depth. Include halls, bathrooms and closets, so that no gaps are left between rooms. Convert feet to metres (1 ft = 0.3048 m). Use the written sizes; where some are missing, work them out from the ones that are given.',
   'Rooms may not overlap. Small gaps up to 0.3 m between neighbours are read as the wall between them. Split an L-shaped room into two rooms joined by an "open" door. List the doors, windows and the front door as the plan shows them.',
@@ -86,14 +90,16 @@ async function callTool(params: Json): Promise<Json> {
   const draw = Object.hasOwn(DRAW, String(params.name)) ? DRAW[String(params.name)] : undefined;
   if (!draw) throw new RpcError(-32602, `Unknown tool: ${String(params.name).slice(0, 60)}`);
   try {
-    const drawn = draw((params.arguments ?? {}) as Json);
-    const said = describe(drawn);
-    const packed = await packPlan({ blueprint: drawn.plan, units: drawn.units });
+    const input = (params.arguments ?? {}) as Json;
+    const drawn = draw(input);
+    const look = dress(drawn, input.interior);
+    const said = describe({ ...drawn, remarks: [...drawn.remarks, ...look.remarks] }, look.rooms);
+    const packed = await packPlan({ blueprint: drawn.plan, units: drawn.units, changes: look.changes ?? undefined });
     return {
       structuredContent: said,
       content: [{
         type: 'text',
-        text: `"${said.title}" is drawn and shown to the person in 2D and 3D: ${said.floors.length === 1 ? 'one floor' : `${said.floors.length} floors`}, ${said.total_area} ${said.units.split(' and ')[1]} in total.${said.remarks.length ? ` Check: ${said.remarks.join(' ')}` : ''}`,
+        text: `"${said.title}" is drawn and shown to the person in 2D and 3D: ${said.floors.length === 1 ? 'one floor' : `${said.floors.length} floors`}, ${said.total_area} ${said.units.split(' and ')[1]} in total.${look.done.length ? ` In it now: ${look.done.join('; ')}.` : ''} Nothing else about the interior was changed.${said.remarks.length ? ` Check: ${said.remarks.join(' ')}` : ''}`,
       }],
       // Only the window sees this: the exact plan, packed.
       _meta: { plan: packed },
@@ -193,4 +199,4 @@ export default {
     if (pathname === '/') return Response.redirect(`${APP}/`, 302);
     return new Response('Not found', { status: 404 });
   },
-} satisfies ExportedHandler<Env>;
+};

@@ -305,6 +305,23 @@ try {
   check(/\n\s*if \(!ownerRequested\) initEvents\(\);/.test(boot) && (boot.match(/initEvents\(\)/g) ?? []).length === 1 && boot.indexOf('const ownerRequested') < boot.indexOf('initEvents()'),
     'the event tracking starts on every page but the owner page');
 
+  // iPhone sales our server was not told about come from Apple's daily report.
+  const bucket = (at, ios) => ({ at, sales: { android: 1, web: 0, ios } });
+  const board = (window, buckets, ios) => ({
+    period: { window, buckets, now: { android: { sales: 2 }, ios: { sales: ios } }, before: { android: { sales: 1 }, ios: { sales: 0 } } },
+    snapshot: { asOf: '', data: { apple: { proceeds: [], days: [
+      { date: '2025-03-01', downloads: 1, purchases: 4, refunds: 0 }, { date: '2025-03-03', downloads: 1, purchases: 2, refunds: 0 }, { date: '2025-03-04', downloads: 1, purchases: 1, refunds: 0 }] } } },
+  });
+  const byDay = { unit: 'day', from: '2025-03-03T00:00:00.000Z', to: '2025-03-04T09:00:00.000Z', before: { from: '2025-03-01T00:00:00.000Z', to: '2025-03-02T09:00:00.000Z' } };
+  const filled = od.withAppleReport(board(byDay, [bucket('2025-03-03T00:00:00.000Z', 0), bucket('2025-03-04T00:00:00.000Z', 3)], 3)).period;
+  check(filled.buckets.map((b) => b.sales.ios).join() === '2,3' && filled.now.ios.sales === 5, 'days: the larger of our count and Apple\'s, never both added up');
+  check(filled.before.ios.sales === 4 && filled.now.android.sales === 2 && filled.buckets[0].sales.android === 1, 'days: the time before too, and nothing else changes');
+  const byHour = { unit: 'hour', from: '2025-03-03T10:00:00.000Z', to: '2025-03-04T10:00:00.000Z', before: null };
+  const hourly = od.withAppleReport(board(byHour, [bucket('2025-03-03T10:00:00.000Z', 0)], 0)).period;
+  check(hourly.now.ios.sales === 0 && hourly.appleByDay.map((d) => `${d.date} ${d.purchases}`).join() === '2025-03-03 2,2025-03-04 1', '24 hours: said by day, not put into an hour');
+  const without = { period: { window: byDay }, snapshot: { asOf: '', data: { apple: { error: 'x' } } } };
+  check(od.withAppleReport(without) === without && od.withAppleReport({ snapshot: null }).snapshot === null, 'no report from Apple: nothing changes');
+
   console.log(`owner page: ${checks} checks passed`);
 } finally {
   rmSync(dir, { recursive: true, force: true });
