@@ -372,16 +372,31 @@ function furnish(kit: RoomKit, stairs: boolean): void {
   const order = kit.sides();
   switch (room.type) {
     case 'bedroom': {
-      const double = kit.area >= 10 && Math.min(kit.width, kit.depth) >= 270;
-      const bed = kit.anyWall(double ? 'bed_double' : 'bed_single', order, [0.5, 0.3, 0.7, 0, 1])
-        ?? kit.anyWall('bed_single', order, [0.5, 0, 1]);
-      if (bed?.side) {
+      const roomy = Math.min(kit.width, kit.depth) >= 270;
+      const spots = [0.5, 0.3, 0.7, 0, 1];
+      let bed: Placed | null = null;
+      const nightstands = () => {
+        if (!bed?.side) return;
         const reach = bed.item.width / 2 + 45 / 2 + 4;
         kit.wallAt('nightstand', bed.side, bed.along - reach);
         kit.wallAt('nightstand', bed.side, bed.along + reach);
+      };
+      const closet = (beside: Side[]) => beside.filter((side) => side !== bed?.side);
+      // In a small room a bed in the middle of its wall leaves nobody room to open
+      // the wardrobe: move it along until both can be used.
+      const both = [...(roomy && kit.area >= 9 ? ['bed_double'] : []), ...(kit.area < 10 ? ['bed_single'] : [])]
+        .some((type) => spots.some((t) => order.some((side) => kit.together(() => {
+          bed = kit.tryWalls(type, [side], [t], false);
+          if (!bed) return [null];
+          nightstands();
+          return [kit.tryWalls('wardrobe', closet(order), [0, 1, 0.5], true)];
+        }))));
+      if (!both) {
+        bed = kit.anyWall(roomy && kit.area >= 10 ? 'bed_double' : 'bed_single', order, spots) ?? kit.anyWall('bed_single', order, [0.5, 0, 1]);
+        nightstands();
+        kit.anyWall('wardrobe', closet(order), [0, 1, 0.5], true);
       }
-      kit.anyWall('wardrobe', order.filter((side) => side !== bed?.side), [0, 1, 0.5], true);
-      if (kit.area >= 13) kit.anyWall('dresser', order.filter((side) => side !== bed?.side), [0.5, 0, 1]);
+      if (kit.area >= 13) kit.anyWall('dresser', closet(order), [0.5, 0, 1]);
       break;
     }
     case 'living':

@@ -58,7 +58,7 @@ export function readInput(body: Json): ChatInput | null {
   return { message, turns, design, storey: capabilities ? storey : null, capabilities: storey ? capabilities : null, language: chatLanguage(body.language) };
 }
 
-const REPLY = { type: 'string', description: 'One to three short, plain sentences to the person, in their language: what you made or changed, and one idea they could ask for next. No lists, no colour codes.' };
+const REPLY = { type: 'string', description: 'One to three short, plain sentences to the person, in their language: what you made or changed, and one idea they could ask for next. No lists, no colour codes. Do not claim a kitchen island or say how much room is left: the drawing decides that and adds its own note.' };
 const withReply = (schema: Json): Json => ({ ...schema, properties: { ...(schema.properties as Json), reply: REPLY }, required: [...(schema.required as string[]), 'reply'] });
 
 const TOOLS = [
@@ -77,7 +77,7 @@ const SYSTEM = [
   '',
   'change_furniture: positions and sizes are centimetres from the north-west corner of the storey, x to the east, y to the south. Lines:',
   '- place_furniture item=sofa x=310 y=240 rotation=180. item is a reference from the description ("dining_chair 2") to move that piece, or a catalogue type to add a new one. x and y are its centre. rotation: 0 = back to the north, 90 = back to the east, 180 = back to the south, 270 = back to the west.',
-  '- chairs_around item="dining_table 1" count=6 sets that many chairs around a table, evenly and facing it, in place of the ones there. Leave item out for a table you placed in this answer. Always use this for dining chairs, never place them one by one.',
+  '- chairs_around item="dining_table 1" count=6 sets that many chairs around a table, evenly and facing it, in place of the ones there. Leave item out for a table you placed in this answer. Always use this for dining chairs, never place them one by one. A table you move takes its chairs along.',
   '- remove_furniture item="sofa 1". To swap a piece, remove the old one and place the new one.',
   '- set_floor room="Living room" material=<floor id>',
   'Do not add a second sofa, table or TV when one is there: move it. Keep 90 cm free in front of every door on both sides and for walking, chairs at tables, sofas facing the TV, beds with the head on a wall. Use only the item types and floor ids that are listed.',

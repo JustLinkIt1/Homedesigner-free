@@ -499,17 +499,40 @@ export async function requestIsOwner(request: Request, deps: Pick<OwnerDeps, 'au
   return isOwner(identity, deps.ownerEmails);
 }
 
+/** The design chat (/app/?chat) in the period asked for: how far its visitors came, and what it cost. */
+export async function ownerDesignChat(db: D1Database, now: number, asked: OwnerRange) {
+  const since = now - (asked.hours ? asked.hours * 3_600_000 : (asked.days ?? 7) * DAY_MS);
+  const day = Math.floor(since / DAY_MS);
+  const did = (event: string, details: string) => `COUNT(DISTINCT CASE WHEN e.event = '${event}' AND e.detail IN (${details}) THEN e.install END)`;
+  const [steps, messages] = await Promise.all([
+    // Only what a browser did after it had opened the chat.
+    db.prepare(`WITH chat AS (SELECT install, MIN(created_at) AS at FROM hd_events WHERE event = 'design_chat' AND day >= ? AND created_at >= ? AND ${NOT_DEV_SQL} GROUP BY install)
+      SELECT COUNT(DISTINCT chat.install) AS opened, ${did('design_chat', "'sent'")} AS sent, ${did('design_chat', "'home', 'kitchen'")} AS designed,
+        ${did('design_chat', "'to_app', 'export'")} AS toApp, COUNT(DISTINCT CASE WHEN e.event = 'pro_wall_shown' THEN e.install END) AS wall,
+        ${did('pro_checkout', "'checkout_open'")} AS checkout, ${did('pro_checkout', "'paid'")} AS paid
+      FROM chat LEFT JOIN hd_events e ON e.install = chat.install AND e.day >= ? AND e.created_at >= chat.at`).bind(day, since, day).first<Record<string, number>>(),
+    db.prepare(`SELECT COUNT(*) AS n, COALESCE(SUM(outcome = 'failed'), 0) AS failed, COALESCE(SUM(cost_usd), 0) AS cost FROM design_chat WHERE day >= ? AND created_at >= ?`)
+      .bind(day, since).first<{ n: number; failed: number; cost: number }>(),
+  ]);
+  const count = (key: string) => Number(steps?.[key] ?? 0);
+  return {
+    opened: count('opened'), sent: count('sent'), designed: count('designed'), toApp: count('toApp'), wall: count('wall'), checkout: count('checkout'), paid: count('paid'),
+    messages: Number(messages?.n ?? 0), failed: Number(messages?.failed ?? 0), costUsd: Math.round(Number(messages?.cost ?? 0) * 100) / 100,
+  };
+}
+
 /** The dashboard body: live usage and website visitors from D1 plus the latest PC snapshot. */
 export async function buildOwnerDashboard(deps: Pick<OwnerDeps, 'db' | 'bucket' | 'now' | 'visitorDays' | 'hours'>): Promise<Record<string, unknown>> {
   const now = deps.now ?? Date.now();
-  const [telemetry, period, visitors, snapshot] = await Promise.all([
+  const [telemetry, period, visitors, snapshot, designChat] = await Promise.all([
     ownerTelemetry(deps.db, now),
     // The page still loads without it: it then shows what the server sent before this block existed.
     orNull(() => ownerPeriod(deps.db, now, { hours: deps.hours, days: deps.visitorDays })),
     ownerVisitors(deps.db, now, deps.visitorDays, deps.hours),
     readOwnerSnapshot(deps.bucket),
+    orNull(() => ownerDesignChat(deps.db, now, { hours: deps.hours, days: deps.visitorDays })),
   ]);
-  return { generatedAt: new Date(now).toISOString(), telemetry, ...(period ? { period } : {}), visitors, snapshot };
+  return { generatedAt: new Date(now).toISOString(), telemetry, ...(period ? { period } : {}), ...(designChat ? { designChat } : {}), visitors, snapshot };
 }
 
 /**
