@@ -1,7 +1,8 @@
 import { Capacitor } from '@capacitor/core';
-import { markIntroPlayed, shouldPlayIntro } from './introPref';
+import { introEnabled } from './introPref';
 
-// Whether the logo intro plays on this start, and from where. In the store apps
+// Whether the logo intro plays on this start (only for people who switched it on
+// in Settings), and from where. In the store apps
 // the clip is a file on the device. On the website it has to be downloaded, and
 // it used to be shown while that happened: a black screen with only "Skip" on
 // it, for up to seven seconds on a slow phone. Now the loading screen stays up
@@ -20,7 +21,7 @@ let clip: string | null = null;
 
 function introDue(): boolean {
   if (typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches) return false;
-  if (!shouldPlayIntro()) return false;
+  if (!introEnabled()) return false;
   try {
     return !sessionStorage.getItem(INTRO_SESSION_KEY);
   } catch {
@@ -47,8 +48,6 @@ export async function prepareIntro(): Promise<void> {
       clearTimeout(timer);
     }
   }
-  // Its one automatic play is used up, so no later visit waits for it either.
-  if (!clip) markIntroPlayed();
 }
 
 /** The clip to play now, or null to go straight to the app. */

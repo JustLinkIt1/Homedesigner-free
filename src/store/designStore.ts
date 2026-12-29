@@ -344,7 +344,7 @@ const PRIOR_RUN_KEYS = [
   'homedesigner.activeProject.v1',
   'homedesigner.projects.deleted.v1',
   'homedesigner.lang.v1',
-  'hd-intro-first-played',
+  'hd-intro-first-played', // written until 29 Dec 2026, when the first-open video went
 ];
 const isFirstRun = (): boolean => {
   if (PRIOR_RUN_KEYS.some((k) => localStorage.getItem(k) !== null)) return false;
