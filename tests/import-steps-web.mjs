@@ -2,7 +2,7 @@
 // fixed words the Android app uses. Runs in Chromium on a build of the app (dist/).
 //   * each way through the window sends its steps, in order, once per visit
 //   * nothing on the screen differs, and no file name leaves the browser
-//   * the iPhone app sends none of it
+//   * the iPhone app sends the same steps (tests/import-steps-app.mjs has the rest)
 //
 //   npm run build && node tests/import-steps-web.mjs
 import { createServer } from 'node:http';
@@ -96,7 +96,7 @@ try {
   const v = await visit('ios', { width: 390, height: 844 });
   await v.open(); await v.page.locator('.import-cancel').click();
   const got = await v.steps();
-  check('the iPhone app sends none of it', got === '', got);
+  check('the iPhone app (since 1.23.25) sends the same steps', got === 'open,left:pick', got);
   await v.ctx.close();
 } finally { await browser.close(); server.close(); }
 if (bad) { console.error(`${bad} failed`); process.exit(1); }
