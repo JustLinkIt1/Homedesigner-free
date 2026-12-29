@@ -138,6 +138,8 @@ const MODEL_LAMP: Record<string, { y: number; intensity: number; distance: numbe
 };
 
 let roseGeo: THREE.LatheGeometry | null = null;
+/** Any other hanging lamp from the cloud list, which brings its own ceiling plate. */
+const CLOUD_LAMP = { y: 0.1, intensity: 2.6, distance: 4 };
 /** A ceiling rose: 15 cm across, a stepped rim, a domed face and the cord grip.
  *  Its flat back is at y = 0, so it is placed at the ceiling itself. */
 function roseGeometry(): THREE.LatheGeometry {

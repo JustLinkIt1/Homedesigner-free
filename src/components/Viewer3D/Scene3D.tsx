@@ -1465,7 +1465,8 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
       if (!entry?.opening && tap.position && tap.kind === 'wall' && isWallPlaceable(entry)) {
         const wall = st.walls.find((candidate) => candidate.id === tap.id);
         if (wall) {
-          const preferredBase = tap.elevation != null
+          // A wall panel (mountY 0) stands on the floor wherever the wall was tapped.
+          const preferredBase = tap.elevation != null && entry.mountY !== 0
             ? tap.elevation - entry.height / 2
             : entry.mountY ?? 110;
           const maxBase = Math.max(0, wall.height - entry.height);

@@ -129,13 +129,16 @@ export interface CatalogEntry {
     renderUrl?: string;
     renderBytes?: number;
     renderSha256?: string;
+    /** The model seen from straight above, for the 2D plan. */
+    topUrl?: string;
     /** Lightweight catalogue tile rendered from the real cloud model. */
     thumbnailUrl?: string;
     source?: {
       name: string;
       url: string;
       author?: string;
-      license: 'CC0' | 'AI-generated';
+      /** 'Original' = drawn for HomeDesigner, not taken from any library. */
+      license: 'CC0' | 'AI-generated' | 'Original';
       provider?: 'fal.ai';
       model?: 'fal-ai/hunyuan-3d/v3.1/pro/text-to-3d' | 'fal-ai/hunyuan-3d/v3.1/rapid/text-to-3d';
     };
