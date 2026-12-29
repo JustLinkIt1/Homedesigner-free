@@ -7,6 +7,7 @@ import ErrorBoundary from './components/ErrorBoundary';
 import { useProStore } from './store/proStore';
 import { useDesign } from './store/designStore';
 import { initTheme } from './lib/theme';
+import { isIosApp } from './lib/platform';
 import { toast } from './lib/ui';
 import { finishStrandedGooglePopup } from './lib/googleAuth';
 import { initEvents } from './lib/events';
@@ -58,6 +59,8 @@ const modelStudioRequested =
 // A lightweight shell marker makes production startup observable and ensures
 // each app-shell revision receives a fresh immutable asset fingerprint.
 document.documentElement.dataset.appShell = 'ready';
+// Layout that is for the iPhone and iPad app only (end of index.css).
+if (isIosApp()) document.documentElement.classList.add('ios-app');
 
 /**
  * Recover a tab left behind by a deployment.

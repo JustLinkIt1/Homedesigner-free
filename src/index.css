@@ -8099,3 +8099,132 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 @media (min-width: 768px) { .card-form-slow { left: 50%; transform: translateY(-50%); } }
 /* One column on a short screen: at the bottom, clear of the form's price and close button. */
 @media (max-width: 767px) and (max-height: 600px) { .card-form-slow { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); } }
+
+/* ---------- The iPhone and iPad app held sideways ----------
+   `ios-app` is set in main.tsx, so the website and Android never match. From
+   881px the app shows the desktop layout (300px Properties panel at the right).
+   Upright screens keep what they have. The same limits: lib/platform.ts. */
+@media (min-width: 881px) and (orientation: landscape) {
+  /* The Room planner button at the top, the tools below it: no floor buttons
+     stand there at this width. */
+  :root.ios-app .tool-dock {
+    --dock-top: 64px;
+  }
+  :root.ios-app .tool-dock ~ .room-launch {
+    top: 14px;
+  }
+  /* The actions for what is selected: a small bar over the plan. Without this
+     they were a third column that pushed the plan aside. */
+  :root.ios-app .mobile-selection-dock {
+    position: absolute;
+    top: 64px;
+    right: 312px;
+    z-index: 9;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    max-width: calc(100% - 312px - 170px);
+    padding: 5px;
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    background: var(--surface);
+    box-shadow: var(--shadow-md);
+  }
+  :root.ios-app .mobile-selection-dock button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 5px 12px;
+    border-radius: 11px;
+    color: var(--text-2);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  :root.ios-app .mobile-selection-dock .icon {
+    width: 18px;
+    height: 18px;
+    flex: none;
+  }
+  :root.ios-app .mobile-selection-dock button:active {
+    background: var(--brand-soft);
+    color: var(--brand-600);
+  }
+  :root.ios-app .mobile-selection-dock button.danger {
+    color: var(--danger);
+  }
+  :root.ios-app .mobile-selection-dock button.danger:active {
+    background: color-mix(in srgb, var(--danger) 14%, transparent);
+  }
+  :root.ios-app .mobile-selection-dock .dock-count {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0 8px;
+    color: var(--text-2);
+    font-size: 12.5px;
+  }
+  /* "More" (the button after Delete) is the Properties panel, which is already
+     open here: a press lights it up. */
+  :root.ios-app .sidebar.right {
+    box-shadow: inset 0 0 0 3px transparent;
+    transition: box-shadow 0.9s ease-out;
+  }
+  :root.ios-app .body:has(.mobile-selection-dock .danger + button:active) .sidebar.right {
+    box-shadow: inset 0 0 0 3px var(--brand);
+    transition: none;
+  }
+}
+/* iPad: two columns of tools, so they end above the chips at the bottom. */
+@media (min-width: 881px) and (orientation: landscape) and (min-height: 676px) and (max-height: 900px) {
+  :root.ios-app .body .tool-dock {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    justify-items: center;
+    top: var(--dock-top);
+    transform: none;
+  }
+  :root.ios-app .body .tool-dock .dock-sep {
+    display: block;
+  }
+  :root.ios-app .body .tool-dock .openings-flyout {
+    top: calc((100vh - 58px - var(--keep-bar-h, 0px)) / 2 - var(--dock-top));
+    max-height: calc(100vh - 58px - var(--keep-bar-h, 0px) - 16px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-gutter: stable;
+    width: min-content;
+    min-width: 284px;
+  }
+}
+/* Large iPhone: about 350px of plan. The tools start at the top with the Room
+   planner button beside them, and the bar keeps clear of the zoom buttons. */
+@media (min-width: 881px) and (orientation: landscape) and (max-height: 520px) {
+  :root.ios-app .tool-dock {
+    --dock-top: 14px;
+  }
+  :root.ios-app .tool-dock ~ .room-launch {
+    left: 202px;
+  }
+  :root.ios-app .body .tool-dock.has-plan {
+    grid-template-columns: repeat(4, 1fr);
+  }
+  :root.ios-app .tool-dock.has-plan ~ .room-launch {
+    left: 258px;
+  }
+  :root.ios-app .mobile-selection-dock {
+    right: 374px;
+    max-width: calc(100% - 374px - 202px);
+  }
+  :root.ios-app .mobile-selection-dock button {
+    flex-direction: column;
+    gap: 1px;
+    min-width: 52px;
+    padding: 4px 5px;
+    font-size: 10px;
+  }
+}

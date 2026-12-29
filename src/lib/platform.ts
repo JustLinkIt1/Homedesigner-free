@@ -8,6 +8,12 @@ export const isAndroidApp = (): boolean => Capacitor.getPlatform() === 'android'
 /** The iOS app (App Store). */
 export const isIosApp = (): boolean => Capacitor.getPlatform() === 'ios';
 
+/** The iPhone and iPad app held sideways and wide enough for the desktop
+ *  layout: the Properties panel stands next to the plan all the time. The same
+ *  limits are at the end of index.css (`:root.ios-app`). */
+export const IOS_SIDEWAYS = '(min-width: 881px) and (orientation: landscape)';
+export const propsBesidePlan = (): boolean => isIosApp() && window.matchMedia(IOS_SIDEWAYS).matches;
+
 /**
  * Accounts and everything that needs one (AI tools, AI points, cloud sync,
  * community posting) run on Google sign-in. The first iOS release ships
