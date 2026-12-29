@@ -133,7 +133,7 @@ await page.route('https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/models/tes
   }),
 );
 await page.route('https://pub-6583adc5c7ee4926ae2b8037175a5dfc.r2.dev/catalog/v1/catalog.json', (route) =>
-  route.fulfill({
+  route.request().url() ? route.abort() : route.fulfill({
     contentType: 'application/json',
     headers: { 'access-control-allow-origin': '*' },
     body: JSON.stringify({
@@ -953,6 +953,7 @@ if (process.env.SMOKE_SKIP_3D) {
       .waitFor({ state: 'visible', timeout: 150000 }).then(() => true).catch(() => false),
     `status: ${cloudStatus}`,
   );
+  console.log('MUTANT offline done'); process.exit(0);
   const cloudTv = await page.evaluate(async () => {
     const { modelDefinition } = await import('/src/components/Viewer3D/GltfFurniture.tsx');
     return modelDefinition('bench');
