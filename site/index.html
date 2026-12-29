@@ -406,7 +406,25 @@
     .film.pending { height:auto; }
     .film.pending .stage { display:none; }
     .film.pending .demo-start { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:16px; padding:30px 16px; background:var(--surface); }
+    .ask { margin-top:22px; }
+    .ask label { display:block; margin-bottom:8px; font-weight:600; font-size:15px; }
+    .ask-box { display:flex; gap:8px; align-items:flex-end; padding:8px; background:var(--surface); border:1px solid #3a465c; border-radius:14px; }
+    .ask-box:focus-within { border-color:#3d8bff; box-shadow:0 0 0 3px rgba(61,139,255,.25); }
+    /* 16 px: anything smaller makes an iPhone zoom in. */
+    .ask textarea { flex:1; min-width:0; padding:6px 8px; resize:none; border:0; outline:0; background:none; color:var(--text); font:16px/1.4 inherit; font-family:inherit; }
+    .ask textarea::placeholder { color:#94a0b5; opacity:1; }
+    .intro .ask .btn { font-family:inherit; min-height:44px; padding:0 18px; font-size:15px; flex:none; }
+    .ask-ideas { display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+    .ask-ideas button { min-height:36px; padding:0 13px; border:1px solid var(--border); border-radius:18px; background:none; color:#c2ccdd; font:500 13.5px inherit; font-family:inherit; cursor:pointer; }
+    .ask-ideas button:hover { border-color:#3d8bff; color:white; }
+    .ask-ideas button:focus-visible { outline:2px solid #3d8bff; outline-offset:2px; }
+    .ask-small { margin-top:10px; font-size:13px; color:#94a0b5; }
+    .ask-small a { color:inherit; text-decoration:underline; }
     @media (max-width:940px) {
+      .ask { text-align:left; }
+      .ask label { text-align:center; }
+      .ask-ideas { justify-content:center; }
+      .ask-small { text-align:center; }
       .hero { padding:94px 0 34px; }
       .intro { max-width:620px; grid-template-columns:1fr; gap:28px; text-align:center; }
       .intro h1 { font-size:clamp(30px,8.35vw,46px); }
@@ -492,6 +510,23 @@
           </a>
           <h1>Turn your floor plan<br /> <span class="accent">into a 3D home</span></h1>
           <p class="sub">A home designer that's free to start on the web, iPhone, iPad and Android. Upload a PDF, photo, DXF or DWG file, or <a href="/floor-plan-maker/">draw a floor plan from scratch</a>. Set the scale with one measurement, arrange furniture and walk through your home in 3D. In the browser, 3D is free for 3 minutes; Pro removes the limit.</p>
+          <!-- The design chat (/app/?chat) starts here: the words travel in this tab's storage, never in the address. -->
+          <form class="ask" action="/app/">
+            <input type="hidden" name="chat" value="1" />
+            <input type="hidden" name="utm_source" value="website" />
+            <input type="hidden" name="utm_campaign" value="home-chat" />
+            <label for="ask">Or describe a home and AI designs it in 3D</label>
+            <div class="ask-box">
+              <textarea id="ask" rows="2" maxlength="500" placeholder="A bright 3-bedroom bungalow with an open kitchen"></textarea>
+              <button type="submit" class="btn primary">Design it</button>
+            </div>
+            <div class="ask-ideas" aria-label="Ideas">
+              <button type="button" data-ask="A bright 3-bedroom bungalow, about 110 m², with an open kitchen">3-bedroom bungalow</button>
+              <button type="button" data-ask="A 45 m² flat for two with a home office corner">45 m² flat for two</button>
+              <button type="button" data-ask="A kitchen with an island, 4 by 5 m, sage green fronts and an oak worktop">Kitchen with an island</button>
+            </div>
+            <p class="ask-small">3 free messages, no sign-up. AI can make mistakes. <a href="/privacy.html">Privacy</a></p>
+          </form>
           <div class="ctas">
             <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Start designing free →</a>
             <span class="stores">
@@ -932,6 +967,17 @@
       } else {
         showDemo(false);
       }
+    })();
+  </script>
+  <script>
+    // The design chat's box. The chat page reads the first message from this tab's storage (src/chat/DesignChat.tsx, FIRST).
+    (() => {
+      const form = document.querySelector('.ask'), words = form.querySelector('textarea');
+      form.addEventListener('submit', () => {
+        try { if (words.value.trim()) sessionStorage.setItem('homedesigner.chat.first', words.value.trim()); } catch { /* storage switched off: the chat opens empty */ }
+      });
+      words.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); form.requestSubmit(); } });
+      form.querySelectorAll('[data-ask]').forEach((b) => b.addEventListener('click', () => { words.value = b.dataset.ask; form.requestSubmit(); }));
     })();
   </script>
 </body>

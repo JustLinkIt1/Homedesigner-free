@@ -175,7 +175,7 @@ export default function DesignChat() {
     try {
       const first = sessionStorage.getItem(FIRST);
       sessionStorage.removeItem(FIRST);
-      if (first && now.current.lines.length === 0) void send(first);
+      if (first) void send(first);
     } catch { /* storage switched off */ }
   }, [send]);
 
