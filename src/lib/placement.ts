@@ -39,6 +39,8 @@ const shrunk = (f: Spot, by: number) => footprint({ ...f, width: Math.max(1, f.w
 const distance = (p: Point, q: Point) => Math.hypot(p.x - q.x, p.y - q.y);
 
 function clash(a: Spot, b: Spot): boolean {
+  // Too far apart to touch, whatever way they are turned: most pairs, and the cheapest question.
+  if (distance(a.position, b.position) > (Math.hypot(a.width, a.depth) + Math.hypot(b.width, b.depth)) / 2 + 1) return false;
   if (passThrough(a.type) || passThrough(b.type)) return false;
   const under = (isSeat(a.type) && isTop(b.type)) || (isSeat(b.type) && isTop(a.type));
   if (!under) return overlaps(shrunk(a, TOUCH / 2), shrunk(b, TOUCH / 2));
@@ -125,6 +127,11 @@ export function canStand(plan: FloorPlan, f: FurnitureItem, swings = false): boo
   return !!room && floor.good(f, room, plan.furniture.filter((g) => g.id !== f.id));
 }
 
+/** How long openWays may look for a way through, in ms. It runs on the page itself after an AI
+ * answer, and in a full home it could take seconds on a phone; then the plan stays as far as it got. */
+export const waysBudget = { ms: 150 };
+const clock = () => (typeof performance === 'undefined' ? Date.now() : performance.now());
+
 export interface Tidied { plan: FloorPlan; slid: string[]; returned: FurnitureItem[]; left: FurnitureItem[] }
 
 /** Checks and corrects every piece that is new or was moved since `before`. */
@@ -176,6 +183,8 @@ export function tidyPlacement(before: FloorPlan, after: FloorPlan): Tidied {
 /** Slides (or puts back, or leaves out) what cuts a room or a piece off that
  *  could be reached before. */
 function openWays(before: FloorPlan, out: Tidied, wanted: Map<string, FurnitureItem>, old: Map<string, FurnitureItem>, floor: Floor): void {
+  const end = clock() + waysBudget.ms;
+  const late = () => clock() > end;
   const was = cutOff(before);
   const known = new Set([...was.rooms, ...was.furniture]);
   // A closed-off room is worse than a wardrobe that is hard to open.
@@ -184,19 +193,20 @@ function openWays(before: FloorPlan, out: Tidied, wanted: Map<string, FurnitureI
     return now.rooms.filter((id) => !known.has(id)).length * 10 + now.furniture.filter((id) => !known.has(id)).length;
   };
   let level = trouble(out.plan.furniture);
-  for (let round = 0; round < 6 && level > 0; round++) {
+  for (let round = 0; round < 6 && level > 0 && !late(); round++) {
     const { furniture } = out.plan;
     const without = (id: string) => furniture.filter((f) => f.id !== id);
     // Which of the pieces just placed is in the way? The one whose absence helps most; of equals the smallest.
     const culprit = furniture.filter((f) => wanted.has(f.id) && !passThrough(f.type) && !isSeat(f.type))
-      .map((f) => ({ f, left: trouble(without(f.id)) })).filter(({ left }) => left < level)
+      .map((f) => ({ f, left: late() ? level : trouble(without(f.id)) })).filter(({ left }) => left < level)
       .sort((a, b) => a.left - b.left || a.f.width * a.f.depth - b.f.width * b.f.depth)[0];
-    if (!culprit) return;
+    if (!culprit || late()) return;
     const { f } = culprit;
     const room = floor.roomAt(f.position);
     const rest = without(f.id);
     const swap = (at: FurnitureItem) => furniture.map((g) => (g.id === f.id ? at : g));
-    const moved = room && floor.slide(f, room, rest, FAR, (at) => trouble(swap(at)) < level);
+    const moved = room && floor.slide(f, room, rest, FAR, (at) => !late() && trouble(swap(at)) < level);
+    if (!moved && late()) return; // not looked everywhere: nothing is put back or left out for that
     const back = old.get(f.id);
     if (moved) { out.plan = { ...out.plan, furniture: swap(moved) }; if (!out.slid.includes(f.id)) out.slid.push(f.id); }
     else if (back) {
