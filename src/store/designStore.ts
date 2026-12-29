@@ -202,6 +202,8 @@ interface DesignState extends DesignSnapshot {
   applyKitchenWorktop: (materialId: string) => void;
   applyKitchenColor: (color: string) => void;
   applyKitchenHandles: (handles: 'bar' | 'none') => void;
+  /** Wall tiles and splashbacks, on one wall or several, as one step to undo. */
+  setWallPanels: (changes: { id: string; panels: Wall['panels'] }[]) => void;
   updateFurniture: (id: string, patch: Partial<FurnitureItem>) => void;
   /** Sets this many chairs around a table, in place of the ones there. Returns how many found a place. */
   setChairs: (tableId: string, count: number) => number;
@@ -992,6 +994,12 @@ export const useDesign = create<DesignState>((set, get) => {
     applyKitchenHandles: (handles) =>
       commit((d) => {
         d.furniture = applyHandlesToAll(d.furniture, handles);
+      }),
+
+    setWallPanels: (changes) =>
+      commit((d) => {
+        const next = new Map(changes.map((c) => [c.id, c.panels]));
+        d.walls = d.walls.map((w) => (next.has(w.id) ? { ...w, panels: next.get(w.id) } : w));
       }),
 
     updateFurniture: (id, patch) =>

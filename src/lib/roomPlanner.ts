@@ -1,10 +1,11 @@
 import type { FloorGeom, FurnitureItem, Point, Room, Wall, WallFaceRange } from '../types';
 import { boundsOf, pointInPolygon, polygonArea } from './geometry';
 import { withFaceFinish } from './wallFaces';
+import { cropPanels } from './wallPanels';
 
 // Keep wall coordinates oriented start→end. Winding gives the inside even
 // around a concave corner where the centroid may lie outside the room.
-function spans(w: Wall, room: Room): WallFaceRange[] {
+export function roomFaces(w: Wall, room: Room): WallFaceRange[] {
   const { points } = room;
   const dx = w.end.x - w.start.x, dy = w.end.y - w.start.y;
   const len = Math.hypot(dx, dy);
@@ -33,7 +34,7 @@ function spans(w: Wall, room: Room): WallFaceRange[] {
 
 export function paintRoomFace(wall: Wall, room: Room, color: string) {
   let next = wall;
-  for (const face of spans(wall, room)) next = { ...next, faceFinishes: withFaceFinish(next, face, { color }) };
+  for (const face of roomFaces(wall, room)) next = { ...next, faceFinishes: withFaceFinish(next, face, { color }) };
   return next;
 }
 
@@ -44,12 +45,12 @@ export function isolateRoom(room: Room, source: Pick<FloorGeom, 'walls' | 'openi
       x: wall.start.x + u * (wall.end.x - wall.start.x),
       y: wall.start.y + u * (wall.end.y - wall.start.y),
     });
-    spans(wall, room).forEach(({ start, end, side }, i) => {
+    roomFaces(wall, room).forEach(({ start, end, side }, i) => {
       const id = wall.id + ':' + i;
       const local = (n: number) => Math.max(0, Math.min(1, (n - start) / (end - start)));
       const faceFinishes = wall.faceFinishes?.filter(f => f.side === side && f.end > start && f.start < end)
         .map(f => ({ ...f, start: local(f.start), end: local(f.end) }));
-      walls.push({ ...wall, id, start: at(start), end: at(end), faceFinishes });
+      walls.push({ ...wall, id, start: at(start), end: at(end), faceFinishes, panels: cropPanels(wall, { start, end, side }) });
       for (const o of source.openings) {
         if (o.wallId === wall.id && o.offset >= start && o.offset <= end)
           openings.push({ ...o, wallId: id, offset: local(o.offset) });

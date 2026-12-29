@@ -49,32 +49,52 @@ export function seatsAt(furniture: FurnitureItem[], table: FurnitureItem): Furni
   return furniture.filter((s) => isSeat(s) && off(table, s) <= 55 && !tables.some((t) => t !== table && off(t, s) < off(table, s)));
 }
 
+/** Where a table may be moved to, the nearest first: up to 80 cm, in steps of 10. */
+const SHIFTS = Array.from({ length: 17 * 17 }, (_, i) => [(i % 17 - 8) * 10, (Math.floor(i / 17) - 8) * 10])
+  .filter(([x, y]) => (x || y) && Math.hypot(x, y) <= 80).sort((a, b) => Math.hypot(a[0], a[1]) - Math.hypot(b[0], b[1]));
+
 /**
  * The furniture with exactly `count` chairs set around the table, in place of
  * those that stand there. They keep the kind of chair already there. A place
- * against a wall, in a doorway or inside another piece stays empty.
+ * against a wall, in a doorway or inside another piece stays empty. Places no
+ * door knocks against come first; `atDoor` counts the chairs where one does.
+ * `mayShift` lets the table itself move a little when that seats more of them:
+ * for a table the assistant has just put down, never for one a person placed.
  */
-export function chairsAround(plan: FloorPlan, tableId: string, count: number, type?: string): { furniture: FurnitureItem[]; placed: number } {
+export function chairsAround(plan: FloorPlan, tableId: string, count: number, type?: string, mayShift = false): { furniture: FurnitureItem[]; placed: number; atDoor: number } {
   const table = plan.furniture.find((f) => f.id === tableId);
-  if (!table) return { furniture: plan.furniture, placed: 0 };
+  if (!table) return { furniture: plan.furniture, placed: 0, atDoor: 0 };
   const now = seatsAt(plan.furniture, table);
   const model = type ? undefined : now[0];
   const entry = CATALOG_BY_TYPE[type ?? model?.type ?? 'dining_chair'] ?? CATALOG_BY_TYPE.dining_chair;
-  const rest = plan.furniture.filter((f) => !now.includes(f));
-  const added: FurnitureItem[] = [];
+  const wanted = Math.max(0, Math.min(Math.round(count), seatsFor(table)));
+  const depth = model?.depth ?? entry.depth;
   const make = (spot: { position: Point; rotation: number }): FurnitureItem => ({
     ...(model ?? { type: entry.type, name: entry.name, width: entry.width, depth: entry.depth, height: entry.height, color: entry.color }),
     id: uid(), position: spot.position, rotation: spot.rotation,
   });
-  const wanted = Math.max(0, Math.min(Math.round(count), seatsFor(table)));
-  if (wanted > 0) {
-    // Places that are taken by a wall are made up for elsewhere at the table.
-    for (const spot of [...places(table, wanted, model?.depth ?? entry.depth), ...places(table, seatsFor(table), model?.depth ?? entry.depth)]) {
+  const others = plan.furniture.filter((f) => !now.includes(f) && f !== table);
+  // Places that are taken by a wall are made up for elsewhere at the table.
+  const fill = (at: FurnitureItem, swings: boolean, added: FurnitureItem[]) => {
+    for (const spot of [...places(at, wanted, depth), ...places(at, seatsFor(at), depth)]) {
       if (added.length >= wanted) break;
       const chair = make(spot);
       if (added.some((c) => Math.hypot(c.position.x - spot.position.x, c.position.y - spot.position.y) < chair.width * 0.95)) continue;
-      if (canStand({ ...plan, furniture: [...rest, ...added] }, chair)) added.push(chair);
+      if (canStand({ ...plan, furniture: [...others, at, ...added] }, chair, swings)) added.push(chair);
+    }
+    return added;
+  };
+  let stands = table, added = wanted > 0 ? fill(table, true, []) : [];
+  if (mayShift && added.length < wanted) {
+    for (const [dx, dy] of SHIFTS) {
+      const at = { ...table, position: { x: table.position.x + dx, y: table.position.y + dy } };
+      if (!canStand({ ...plan, furniture: others }, at, true)) continue;
+      const seats = fill(at, true, []);
+      if (seats.length > added.length) { stands = at; added = seats; }
+      if (added.length === wanted) break;
     }
   }
-  return { furniture: [...rest, ...added], placed: added.length };
+  const clear = added.length;
+  if (clear < wanted) fill(stands, false, added);
+  return { furniture: [...plan.furniture.filter((f) => !now.includes(f)).map((f) => (f === table ? stands : f)), ...added], placed: added.length, atDoor: added.length - clear };
 }
