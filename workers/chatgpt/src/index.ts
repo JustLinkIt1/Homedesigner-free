@@ -42,7 +42,8 @@ const INSTRUCTIONS = [
 ].join(' ');
 
 const DESIGN_HELP = [
-  'Use this when someone wants a floor plan for a home, flat, cabin or extension that does not exist yet, or wants to change one made with this tool. Draws it to scale with walls, doors, windows and furniture, and shows it in 2D and 3D.',
+  'Use this when someone wants a floor plan for a home, flat, cabin or extension that does not exist yet, or wants to change one made with this tool. Draws it to scale with walls, doors, windows and furniture, and shows it in 2D and in 3D that can be walked through.',
+  'People ask for this directly ("draw me a floor plan for a 3-bedroom house") or by describing the need: a plot and a budget of square metres, a layout for a cabin or a granny flat, how an extension or a loft could be divided, how rooms could fit on two floors. Do not use it for general advice about building or decorating, for styling ideas, for pictures of houses that need no plan, or for permits and structural questions.',
   'How to describe the plan: look down on the building with the street at the bottom. Each floor is a rectangle that you divide. A "row" lays its parts side by side from left to right and each size is a width in metres. A "column" stacks its parts from the back (top) to the front (bottom) and each size is a depth. A part is one room, or another row or column that divides it further, up to three levels. Sizes in a row or column should add up to the space they fill; they are rescaled to fit exactly.',
   'Example: a column of [a row of three bedrooms and a bathroom, size 4], [a hallway, size 1.2], [a row of living room, kitchen, entrance hall, size 3.8] gives a hallway that touches every room.',
   'Every room must be reachable from the entrance through a hallway or living space, never through a bedroom or bathroom. Bedrooms, living rooms and kitchens need an outside wall. Typical sizes in square metres: bedroom 9 to 14, main bedroom up to 18, bathroom 4 to 7, toilet 1.5 to 2.5, kitchen 8 to 14, living room 18 to 30; hallways 1.1 to 1.4 m wide; single garage 3 x 6 m.',
@@ -51,6 +52,7 @@ const DESIGN_HELP = [
 
 const REDRAW_HELP = [
   'Use this when someone already has a floor plan, as a picture, scan, listing, hand drawing or list of room sizes, and wants to see it in 3D or as a clean drawing, or wants to change one made with this tool.',
+  'People ask for this directly ("turn this floor plan into 3D") or by describing the need: seeing how a flat from a listing feels, checking a sketch with measurements, walking through a home before buying or renovating. Do not use it for photos of rooms or of the outside of a house, for maps, or for diagrams that are not floor plans. When no plan or sizes exist yet, use design_floor_plan.',
   'Read the plan yourself first, then give every room as a rectangle in metres measured from the top left corner of the building: x and y of its top left corner, width and depth. Include halls, bathrooms and closets, so that no gaps are left between rooms. Convert feet to metres (1 ft = 0.3048 m). Use the written sizes; where some are missing, work them out from the ones that are given.',
   'Rooms may not overlap. Small gaps up to 0.3 m between neighbours are read as the wall between them. Split an L-shaped room into two rooms joined by an "open" door. List the doors, windows and the front door as the plan shows them.',
   'If the plan shows no sizes at all, ask for one real measurement before calling this. Say which sizes you estimated.',
