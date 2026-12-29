@@ -156,6 +156,8 @@ const OPPOSITE: Record<Side, Side> = { N: 'S', S: 'N', E: 'W', W: 'E' };
 const ROTATION: Record<Side, number> = { N: 0, E: 90, S: 180, W: 270 };
 const hits = (a: Box, b: Box, gap = 0) => a.x0 < b.x1 + gap && a.x1 > b.x0 - gap && a.y0 < b.y1 + gap && a.y1 > b.y0 - gap;
 
+/** Pieces to try, in order, in place of the furnisher's usual one. */
+export type PieceSwaps = Record<string, readonly string[]>;
 interface Placed { item: FurnitureItem; side?: Side; along: number }
 
 /** One room being furnished: knows its usable floor, where its doors need
@@ -168,7 +170,7 @@ class RoomKit {
   private readonly windowZones: Box[] = [];
   private readonly doorsBySide: Record<Side, number> = { N: 0, E: 0, S: 0, W: 0 };
 
-  constructor(readonly room: BlueprintRoom, openings: BlueprintOpening[], private readonly allowPro: boolean) {
+  constructor(readonly room: BlueprintRoom, openings: BlueprintOpening[], private readonly allowPro: boolean, private readonly swaps: PieceSwaps = {}) {
     const inset = DEFAULT_WALL_THICKNESS / 2 + 2;
     this.inner = { x0: room.x + inset, y0: room.y + inset, x1: room.x + room.w - inset, y1: room.y + room.h - inset };
     for (const o of openings) {
@@ -243,8 +245,8 @@ class RoomKit {
 
   /** First wall and position that works. */
   anyWall(type: string, sides: Side[], ts: number[], tall = false): Placed | null {
-    for (const side of sides) for (const t of ts) {
-      const placed = this.wall(type, side, t, tall);
+    for (const piece of this.swaps[type] ?? [type]) for (const side of sides) for (const t of ts) {
+      const placed = this.wall(piece, side, t, tall);
       if (placed) return placed;
     }
     return null;
@@ -286,10 +288,11 @@ function seating(kit: RoomKit, sides: Side[], t = [0.5, 0.3, 0.7]): void {
   const sofa = kit.anyWall('sofa', sides, t);
   if (!sofa?.side) return;
   const turned = sofa.side === 'E' || sofa.side === 'W' ? 90 : 0;
-  const table = kit.out(sofa.side, sofa.along, 90 + 40 + 30);
+  const table = kit.out(sofa.side, sofa.along, sofa.item.depth + 40 + 30);
   if (kit.free('coffee_table', table.x, table.y, turned)) kit.free('rug', table.x, table.y, turned, true);
   if (kit.length(sofa.side === 'N' || sofa.side === 'S' ? 'E' : 'N') >= 300) kit.wallAt('tv_stand', OPPOSITE[sofa.side], sofa.along);
-  if (!kit.wallAt('floor_lamp', sofa.side, sofa.along + 100 + 24)) kit.wallAt('floor_lamp', sofa.side, sofa.along - 100 - 24);
+  const beside = sofa.item.width / 2 + 24;
+  if (!kit.wallAt('floor_lamp', sofa.side, sofa.along + beside)) kit.wallAt('floor_lamp', sofa.side, sofa.along - beside);
 }
 
 function diningSet(kit: RoomKit, x: number, y: number, turned: boolean): boolean {
@@ -427,9 +430,9 @@ function furnish(kit: RoomKit, stairs: boolean): void {
 
 /** Furniture for one floor of a blueprint. `stairs` says a storey sits above
  *  this one. Exported for tests. */
-export function furnishFloor(floor: BlueprintFloor, allowPro: boolean, stairs = false): FurnitureItem[] {
+export function furnishFloor(floor: BlueprintFloor, allowPro: boolean, stairs = false, swaps?: PieceSwaps): FurnitureItem[] {
   return floor.rooms.flatMap((room) => {
-    const kit = new RoomKit(room, floor.openings, allowPro);
+    const kit = new RoomKit(room, floor.openings, allowPro, swaps);
     furnish(kit, stairs);
     return kit.items;
   });

@@ -1,8 +1,9 @@
 {
   "compilerOptions": {
-    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler",
-    "lib": ["ES2022", "WebWorker"], "types": ["@cloudflare/workers-types"],
+    "target": "ES2022", "module": "ESNext", "moduleResolution": "Bundler", "jsx": "react-jsx",
+    // The furnisher is the app's own code (src/interior.ts), whose types speak of the page.
+    "lib": ["ES2023", "DOM", "DOM.Iterable"], "types": ["vite/client"],
     "strict": true, "noEmit": true, "skipLibCheck": true
   },
-  "include": ["src"]
+  "include": ["src", "../../src/vite-env.d.ts"]
 }
