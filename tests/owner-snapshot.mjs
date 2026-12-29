@@ -105,6 +105,19 @@ out['brokenFile'] = from_file('{ "watch": [ ')
 out['listFile'] = from_file('[1, 2]')
 out['hugeFile'] = from_file(json.dumps({'watch': [{'text': 'z' * 300} for _ in range(20)]}))
 out['goodFile'] = from_file('\ufeff' + json.dumps(good))
+# ---- App Store: the 14th is in both files (the newer one counts), a refund, a day before the window.
+buy = lambda d, n, usd: {'Date': d, 'Purchases': n, 'Proceeds in USD': usd}
+get = lambda d, kind, n: {'Date': d, 'Download Type': kind, 'Counts': n}
+days, proceeds = tool.apple_reduce({
+    'App_Downloads_Standard': {
+        '2026-12-15': [get('2026-12-14', 'First-time download', '3'), get('2026-11-01', 'First-time download', '50')],
+        '2026-12-16': [get('2026-12-14', 'First-time download', '4'), get('2026-12-14', 'Redownload', '9'), get('2026-12-15', 'First-time download', '2')]},
+    'App_Store_Purchases_Standard': {
+        '2026-12-16': [buy('2026-12-15', '2', '10.50'), buy('2026-12-15', '1', '1.25')],
+        '2026-12-17': [buy('2026-12-16', '-1', '-5.25')]},
+}, '2026-12-01')
+out['apple'] = {'days': days, 'proceeds': proceeds}
+
 print(json.dumps(out))
 `;
 
@@ -152,5 +165,9 @@ check(same(out.bare.notes, {}), 'an empty object is fine');
 check(out.noFile.notes === null, 'no notes file: no notes');
 check(/JSONDecodeError/.test(out.brokenFile.error ?? '') && /one JSON object/.test(out.listFile.error ?? '') && /over 4096 bytes/.test(out.hugeFile.error ?? ''), 'a broken, wrong or oversized file is an error for the notes');
 check(same(out.goodFile.notes, out.good.notes), 'a file saved with a byte-order mark is read');
+
+check(JSON.stringify(out.apple.days) === JSON.stringify({ '2026-12-14': { downloads: 4, purchases: 0, refunds: 0 }, '2026-12-15': { downloads: 2, purchases: 3, refunds: 0 }, '2026-12-16': { downloads: 0, purchases: 0, refunds: 1 } }),
+  `App Store: a day sent twice counts once, a refund is not a sale (${JSON.stringify(out.apple.days)})`);
+check(out.apple.proceeds['2026-12-15'] === 11.75 && out.apple.proceeds['2026-12-16'] === -5.25, 'App Store: proceeds per day');
 
 console.log(`owner snapshot: ${checks} checks passed`);

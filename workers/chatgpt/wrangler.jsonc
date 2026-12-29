@@ -9,6 +9,8 @@
   "routes": [{ "pattern": "chatgpt.homedesignerapp.com", "custom_domain": true }],
   // What people ask for is not logged.
   "observability": { "enabled": false },
+  // The furnisher is the app's own code, which names its files through these.
+  "define": { "import.meta.env.BASE_URL": "\"/\"", "import.meta.env.VITE_CLOUD_SYNC_URL": "\"\"" },
   "assets": { "directory": "./dist", "binding": "ASSETS", "html_handling": "none", "not_found_handling": "none" },
   "vars": { "PUBLIC_ORIGIN": "https://chatgpt.homedesignerapp.com", "WIDGET_VERSION": "1" }
 }

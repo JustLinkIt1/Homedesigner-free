@@ -1,4 +1,5 @@
 import { PLAN_ROOM_TYPES } from '../../design-sync/src/ai-plan';
+import { CHOICES } from './interior';
 
 type Json = Record<string, unknown>;
 const text = (description: string, maxLength?: number): Json => ({ type: 'string', description, ...(maxLength ? { maxLength } : {}) });
@@ -14,6 +15,17 @@ const DOORS = list(
   object({ a: text('Room id'), b: text('Room id'), kind: { type: 'string', enum: ['door', 'open'], description: 'open is a wide opening without a door.' } }),
   'Pairs of rooms that connect. Two rooms can only connect where they share at least 1.2 m of wall.',
 );
+
+const LOOK: Json = {
+  beds: { type: 'string', enum: CHOICES.beds, description: 'low_oak: low modern platform bed (the usual one). upholstered: soft headboard. four_poster: classic bed with high posts.' },
+  sofa: { type: 'string', enum: CHOICES.sofa },
+  floor: { type: 'string', enum: CHOICES.floor },
+  walls: text('Wall colour as a hex code, for example #f3efe6', 7),
+};
+const INTERIOR = object({
+  ...LOOK,
+  rooms: list(object({ room: text('Room id', 12), ...LOOK }, ['room']), 'Rooms that differ from the rest of the home'),
+}, [], 'Beds, sofa, floors and wall colours, for the whole home and for single rooms. This is all that can be chosen; leave out what should stay as it is usually done. A floor given for the whole home goes into living rooms, bedrooms and halls; name kitchens and bathrooms under rooms.');
 
 const roomPart = object({
   size: metres('Width in a row, depth in a column, in metres'),
@@ -32,6 +44,7 @@ export const DESIGN_INPUT = object({
   floors: list(object({ layout: splitOf(outerPart) }), 'Ground floor first. Every floor uses the same outside size.', { minItems: 1, maxItems: 3 }),
   doors: DOORS,
   entrance: text('Id of the ground-floor room the front door opens into. It needs an outside wall.', 12),
+  interior: INTERIOR,
 }, ['title', 'width_m', 'depth_m', 'floors', 'doors', 'entrance']);
 
 export const MEASURED_INPUT = object({
@@ -49,11 +62,13 @@ export const MEASURED_INPUT = object({
       'Outside walls that have windows on the plan. Leave empty if the plan does not show them.'),
   }, ['rooms', 'doors']), 'Ground floor first. All floors measured from the same corner.', { minItems: 1, maxItems: 3 }),
   entrance: object({ room: text('Room id'), side: { type: 'string', enum: ['top', 'bottom', 'left', 'right'] } }, ['room'], 'Where the front door is'),
+  interior: INTERIOR,
 }, ['title', 'floors']);
 
 const roomOut = object({
   id: text('Room id'), name: text('Room name'), type: text('Room type'),
   width: { type: 'number' }, depth: { type: 'number' }, area: { type: 'number' },
+  furniture: list({ type: 'string' }, 'What really stands in the room'), floor: text('The floor chosen, or standard'), walls: text('The wall colour chosen, or standard'),
 });
 export const PLAN_OUTPUT = object({
   title: text('Name of the home'), units: text('Units of every size here'),

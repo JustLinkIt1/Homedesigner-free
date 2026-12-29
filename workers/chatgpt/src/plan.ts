@@ -290,7 +290,7 @@ export function measuredPlan(input: Record<string, unknown>): Drawn {
 const round = (value: number, digits = 1) => Number(value.toFixed(digits));
 
 /** What the assistant needs to talk about the plan and to change it later. */
-export function describe({ plan, units, remarks }: Drawn) {
+export function describe({ plan, units, remarks }: Drawn, looks: ReadonlyMap<string, { furniture: string[]; floor: string; walls: string }>) {
   const metric = units === 'metric';
   const area = (cm2: number) => (metric ? round(cm2 / 10_000) : Math.round(cm2 / 929.0304));
   const length = (cm: number) => (metric ? round(cm / 100, 2) : round(cm / 30.48));
@@ -301,7 +301,7 @@ export function describe({ plan, units, remarks }: Drawn) {
     outside_depth: length(plan.depthCm),
     total_area: area(plan.floors.reduce((sum, f) => sum + f.rooms.reduce((s, r) => s + r.w * r.h, 0), 0)),
     floors: plan.floors.map((floor) => ({
-      rooms: floor.rooms.map((r) => ({ id: r.id, name: r.name, type: r.type, width: length(r.w), depth: length(r.h), area: area(r.w * r.h) })),
+      rooms: floor.rooms.map((r) => ({ id: r.id, name: r.name, type: r.type, width: length(r.w), depth: length(r.h), area: area(r.w * r.h), ...looks.get(r.id)! })),
     })),
     remarks,
   };

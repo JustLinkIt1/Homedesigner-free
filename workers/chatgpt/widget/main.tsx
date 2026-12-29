@@ -9,7 +9,7 @@ import './sandbox';
 import '../../../src/index.css';
 import './widget.css';
 import { blueprintToSnapshot, type Blueprint } from '../../../src/lib/aiPlan';
-import { planChanges } from '../../../src/lib/planChanges';
+import { planChanges, withPlanChanges } from '../../../src/lib/planChanges';
 import { packPlan, unpackPlan } from '../../../src/lib/planLink';
 import { parseSharedPlan } from '../../../src/lib/sharedPlan';
 import { useDesign } from '../../../src/store/designStore';
@@ -23,12 +23,16 @@ const APP = 'https://homedesignerapp.com/app/?ref=chatgpt-plugin';
 
 interface Opened { plan: Blueprint; imperial: boolean; floors: { id: string; name: string }[]; drawn: FloorGeom[] }
 
-/** Puts a plan into the scene. */
-function show(plan: Blueprint, imperial: boolean): Opened {
-  useDesign.getState().loadSnapshot(blueprintToSnapshot(plan, { allowPro: false }));
+/** Puts a plan into the scene, with the beds, floors and colours chosen in the conversation. */
+function show(plan: Blueprint, imperial: boolean, chosen: unknown): Opened {
+  const snap = blueprintToSnapshot(plan, { allowPro: false });
+  useDesign.getState().loadSnapshot(snap);
+  // What the app rebuilds from the bare plan: the link carries everything that differs from it.
+  const bare = useDesign.getState().floorGeom;
+  useDesign.getState().loadSnapshot(withPlanChanges(snap, chosen));
   useDesign.setState({ units: imperial ? 'imperial' : 'metric', view: '3d', dollhouse: true, walkMode: false, exploded: false, sunTime: 15, tool: 'select' });
-  const { floors, floorGeom } = useDesign.getState();
-  return { plan, imperial, floors: floors.map(({ id, name }) => ({ id, name })), drawn: floors.map((f) => floorGeom[f.id]) };
+  const { floors } = useDesign.getState();
+  return { plan, imperial, floors: floors.map(({ id, name }) => ({ id, name })), drawn: floors.map((f) => bare[f.id]) };
 }
 
 /** Opens the design, with everything changed here, in the app. */
@@ -65,7 +69,7 @@ function Window() {
       if (stale) return;
       const shared = parseSharedPlan(raw);
       setBroken(!shared);
-      if (shared) setOpened(show(shared.blueprint, shared.units === 'imperial'));
+      if (shared) setOpened(show(shared.blueprint, shared.units === 'imperial', raw?.changes));
     });
     return () => { stale = true; };
   }, [host.packed]);

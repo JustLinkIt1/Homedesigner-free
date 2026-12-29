@@ -22,7 +22,7 @@
 // HomeDesigner's own implementation over its own plan model.
 import { FURNITURE_CATALOG as CATALOG, CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, OUTDOOR_MATERIALS } from '../data/furnitureCatalog';
 import { boundsOf, pointInPolygon, polygonArea, uid } from './geometry';
-import { checkPlan, FINDING_TEXT, type FloorPlan } from './planCheck';
+import { checkPlan, doorZones, FINDING_TEXT, standsInZone, type FloorPlan } from './planCheck';
 import { furnishFloor, type BlueprintOpening, type BlueprintRoom, type PlanRoomType } from './aiPlan';
 import type { FurnitureItem, Opening, OpeningStyle, Point, Room, Wall } from '../types';
 
@@ -387,6 +387,8 @@ const a = (name: string) => (/^[aeiou]/i.test(name) ? `an ${name}` : `a ${name}`
 /**
  * The free spot nearest to `want` for a piece in `room`, within 80 cm. Pieces
  * may touch or tuck in by up to 10 cm (a chair under a table edge), not more.
+ * A spot that leaves every door clear wins over a nearer one that does not: the
+ * model is told to keep doors free and still misses some (29 Dec: 5 of 6 homes).
  */
 function nearestFree(plan: FloorPlan, room: Room, piece: { type: string; width: number; depth: number }, want: Point, rotation: number, skipId?: string, lifted?: ReadonlySet<string>): Point | null {
   const others = passThrough(piece.type) ? []
@@ -396,14 +398,18 @@ function nearestFree(plan: FloorPlan, room: Room, piece: { type: string; width: 
     const corners: Point[] = [{ x: fp[0] + 2, y: fp[1] + 2 }, { x: fp[2] - 2, y: fp[1] + 2 }, { x: fp[2] - 2, y: fp[3] - 2 }, { x: fp[0] + 2, y: fp[3] - 2 }];
     return corners.every((c) => pointInPolygon(c, room.points)) && !others.some((o) => overlap(fp, o, 10));
   };
+  const zones = doorZones(plan);
+  let blocksADoor: Point | null = null;
   for (let ring = 0; ring <= 8; ring++) {
     const steps = ring === 0 ? [[0, 0]] : [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
     for (const [dx, dy] of steps) {
       const position = { x: want.x + dx * ring * 10, y: want.y + dy * ring * 10 };
-      if (fits(position)) return position;
+      if (!fits(position)) continue;
+      if (!zones.some((z) => standsInZone(z, { ...piece, position, rotation }))) return position;
+      blocksADoor ??= position;
     }
   }
-  return null;
+  return blocksADoor;
 }
 
 /** A piece by its reference ("sofa 2") or, failing that, the first of a type in a room. */
