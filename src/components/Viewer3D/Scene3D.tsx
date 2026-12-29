@@ -1222,7 +1222,10 @@ function FreezeWatch() {
  */
 function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: () => void; composited: boolean }) {
   const { gl, scene, camera, invalidate } = useThree();
+  // A view that was compiled before is drawn at once.
+  const [known] = useState(ready);
   useEffect(() => {
+    if (known) return;
     let live = true;
     const done = () => { if (live) onReady(); };
     const t0 = performance.now();
@@ -1245,8 +1248,36 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
       job.catch(() => { /* fall back to a normal first render */ }).finally(() => { clearTimeout(timer); done(); });
     }, 100);
     return () => { live = false; clearTimeout(timer); clearInterval(poll); };
-  }, [gl, scene, camera, onReady, composited]);
+  }, [gl, scene, camera, onReady, composited, known]);
   useEffect(() => { if (ready) invalidate(); }, [ready, invalidate]);
+  return null;
+}
+
+/** What decides how many lamps the chat's window draws. */
+function viewOf(s: { dollhouse: boolean; activeFloorId: string; floors: { id: string }[] }, canvasKey: number): string {
+  return `${canvasKey}|${s.dollhouse}|${s.dollhouse ? s.activeFloorId : ''}|${s.floors.map((f) => f.id).join()}`;
+}
+
+/** Stops drawing in the same moment the view changes. Waiting for the canvas's
+ *  own property let one frame through, and so did the frames already asked for,
+ *  which are drawn even at 'never'; that one frame compiled everything.
+ *  Compiling also empties the canvas, so a still of the old view covers it. */
+function HoldNewView({ known, canvasKey, still }: { known: ReadonlySet<string>; canvasKey: number; still: React.RefObject<HTMLCanvasElement> }) {
+  const get = useThree((s) => s.get);
+  useEffect(() => useDesign.subscribe((s) => {
+    if (s.walkMode || known.has(viewOf(s, canvasKey))) return;
+    const { gl, frameloop, setFrameloop, internal, advance } = get();
+    if (frameloop === 'never') return; // held already: the still is the last view that was drawn
+    setFrameloop('never');
+    internal.frames = 0;
+    const el = still.current;
+    if (!el) return;
+    // The store has changed but the scene has not yet, so this draws the old view.
+    advance(0);
+    el.width = gl.domElement.width;
+    el.height = gl.domElement.height;
+    el.getContext('2d')?.drawImage(gl.domElement, 0, 0);
+  }), [known, canvasKey, still, get]);
   return null;
 }
 
@@ -1346,8 +1377,20 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
   const [canvasKey, setCanvasKey] = useState(0);
   // The canvas key whose shaders are compiled (-1: none). Holds the first draw back.
   const [compiledKey, setCompiledKey] = useState(-1);
-  const compiled = compiledKey === canvasKey;
-  const markCompiled = useCallback(() => setCompiledKey(canvasKey), [canvasKey]);
+  // Another storey, the roof or another home brings its own lamps, and a new
+  // number of lights gives every material a new shader. Drawn at once, that held
+  // the page still for 11 to 15 s on a weak PC. In the chat's window the picture
+  // before stays up until the new view is compiled. Never during a walk.
+  const viewKey = useDesign((s) => embedded ? viewOf(s, canvasKey) : '');
+  const [knownViews, setKnownViews] = useState<ReadonlySet<string>>(() => new Set());
+  const stillRef = useRef<HTMLCanvasElement>(null);
+  const opened = compiledKey === canvasKey;
+  const holding = embedded && opened && !walkMode && !knownViews.has(viewKey);
+  const compiled = opened && !holding;
+  const markCompiled = useCallback(() => {
+    setCompiledKey(canvasKey);
+    if (viewKey) setKnownViews((was) => new Set(was).add(viewKey));
+  }, [canvasKey, viewKey]);
   // Graded device capability (+ user override) instead of a bare touch check, so
   // capable phones keep shadows instead of losing every effect at once.
   const caps = useMemo(() => tierCaps(activeTier(), IS_TOUCH || CAP_CONTINUOUS_FPS), []);
@@ -1796,7 +1839,8 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
         </PostFXBoundary>
       )}
 
-      <CompileGate ready={compiled} onReady={markCompiled} composited={!noPost} />
+      {embedded && opened && <HoldNewView known={knownViews} canvasKey={canvasKey} still={stillRef} />}
+      <CompileGate key={viewKey} ready={compiled} onReady={markCompiled} composited={!noPost} />
       <CaptureBridge composerRef={composerRef} buildFinish={buildFinish} />
       <RenderedBeacon />
       {!walkMode && <ZoomBridge />}
@@ -1832,7 +1876,11 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
     </Canvas>
     )}
 
-    {!contextLost && !compiled && (
+    {embedded && <canvas ref={stillRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', display: holding && !contextLost ? 'block' : 'none' }} />}
+    {holding && !contextLost && (
+      <div role="status" className="stage-holding" style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, alignItems: 'center', padding: '8px 14px', borderRadius: 999, background: 'rgba(17,20,27,0.86)', color: '#fff', fontSize: 14, pointerEvents: 'none', zIndex: 5 }}><span className="spin" /> {t3('Loading 3D…')}</div>
+    )}
+    {!contextLost && !opened && (
       <div className="stage-loading" style={{ background: 'var(--bg, #fff)' }}><span className="spin" /> {t3('Loading 3D…')}</div>
     )}
 
