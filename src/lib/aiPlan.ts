@@ -209,12 +209,13 @@ class RoomKit {
     return entry && (this.allowPro || !entry.pro) ? entry : null;
   }
 
-  private fits(box: Box, tall: boolean, gap = 4): boolean {
+  /** `light`: a chair, which is pushed aside to get at the cupboard or desk behind it. */
+  private fits(box: Box, tall: boolean, gap = 4, light = false): boolean {
     const { inner } = this;
     if (box.x0 < inner.x0 - 0.5 || box.y0 < inner.y0 - 0.5 || box.x1 > inner.x1 + 0.5 || box.y1 > inner.y1 + 0.5) return false;
     if (this.doorZones.some((zone) => hits(box, zone))) return false;
     if (tall && this.windowZones.some((zone) => hits(box, zone))) return false;
-    if (this.fronts.some((zone) => hits(box, zone))) return false;
+    if (!light && this.fronts.some((zone) => hits(box, zone))) return false;
     return !this.solids.some((solid) => hits(box, solid, gap));
   }
 
@@ -288,7 +289,7 @@ class RoomKit {
     const { inner } = this;
     if (overlay) {
       if (box.x0 < inner.x0 || box.y0 < inner.y0 || box.x1 > inner.x1 || box.y1 > inner.y1) return null;
-    } else if (!this.fits(box, false)) return null;
+    } else if (!this.fits(box, false, 4, /chair/.test(type))) return null;
     const item = this.make(type, x, y, rotation);
     this.items.push(item);
     if (!overlay) this.solids.push(box);
@@ -430,7 +431,7 @@ function furnish(kit: RoomKit, stairs: boolean): void {
       diningSet(kit, centre.x, centre.y, !wide);
       kit.anyWall('cabinets', order, [0.5, 0, 1]);
       break;
-    case 'bathroom':
+    case 'bathroom': {
       // A bath only where you can still stand at the toilet and the basin;
       // turn it to another wall first, then take a shower instead.
       const washing = [...(kit.area >= 6 ? ['bathtub'] : []), 'shower'].flatMap((type) => order.flatMap((side) => [0, 1].map((corner) => ({ type, side, corner }))));
@@ -444,6 +445,7 @@ function furnish(kit: RoomKit, stairs: boolean): void {
       kit.anyWall('toilet', order, [1, 0, 0.5]);
       kit.anyWall('sink', order, [0.5, 0, 1]);
       break;
+    }
     case 'toilet':
       kit.anyWall('toilet', order, [0.5, 0, 1]);
       kit.anyWall('sink', order, [0, 1, 0.5]);
