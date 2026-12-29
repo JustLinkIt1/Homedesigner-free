@@ -65,6 +65,23 @@ young['pilot'].update(installs=300, retention=[{'day': 1, 'cohort': 200, 'return
 out['gameThirdDay'] = tool.bc_reduce(young)['test']
 out['gameEmpty'] = tool.bc_reduce({'today': T, 'generatedAt': 0})['test']
 
+# ---- The publisher's phases: day rows kept past the report's 14 days, then added up per phase.
+phase_day = lambda date, players, final, came, minutes: {'date': date, 'players': players, 'br': players - 1, 'us': 1, 'day1Cohort': players if final else 0, 'day1Returned': came,
+    'day1Final': final, 'finished1': players // 2, 'finished2': players // 4, 'minutesAvg': minutes, 'adsAvg': None}
+with tempfile.TemporaryDirectory() as tmp:
+    kept = os.path.join(tmp, 'days.json')
+    tool.bc_keep_days([phase_day('2024-12-01', 100, True, 10, 4), phase_day('2024-12-02', 300, False, 0, 1)], kept)
+    rows = tool.bc_keep_days([phase_day('2024-12-02', 300, True, 60, 8), phase_day('2024-12-09', 40, True, 20, 5), phase_day('2024-12-10', 80, False, 7, 2)], kept)
+    out['keptDays'] = [[d['date'], d['day1Returned']] for d in rows]
+    with open(kept, 'w') as f:
+        f.write('[{')
+    with contextlib.redirect_stderr(io.StringIO()):
+        out['keptAfterBroken'] = [len(tool.bc_keep_days(rows[:1], kept)), sorted(os.listdir(tmp))]
+PHASES = [{'name': 'Second', 'from': '2024-12-09'}, {'name': 'First', 'from': '2024-12-01', 'until': '2024-12-05'}, {'name': 'Later', 'from': '2025-02-01'}]
+out['phases'] = tool.bc_phases(rows, PHASES, '2024-12-10')
+out['phasesNoEnd'] = tool.bc_phases(rows, [{'name': 'A', 'from': '2024-12-01'}, {'name': 'B', 'from': '2024-12-09'}], '2024-12-10')
+out['phasesNone'] = tool.bc_phases(rows, None, '2024-12-10')
+
 # ---- The notes file.
 def notes(value):
     said = io.StringIO()
@@ -82,6 +99,7 @@ out['slips'] = notes({
     'watch': [{'text': 'Kept.', 'level': 'urgent', 'email': 'a@example.com', 'date': 20261127}, 'just a line', {'text': '   '}, {'level': 'warn'}, {'text': 'y' * 900, 'level': 'warn'}],
     'publisherTest': {'name': 7, 'portal': 'javascript:alert(1)', 'orderNumber': 3, 'targets': {'day1': '35%', 'minutesMedian': 15, 'costPerInstall': 0.4, 'done': True}},
 })
+out['phaseNotes'] = notes({'publisherTest': {'name': 'P', 'phases': [{'name': 'One', 'from': '2024-12-01', 'until': '2024-12-05', 'installs': 3}, {'name': 'Two', 'from': '2024-12-09'}, {'name': 'Bad', 'from': 'soon'}, {'from': '2024-12-01'}, {'name': 'Backwards', 'from': '2024-12-09', 'until': '2024-12-01'}, 'a line']}})
 out['many'] = notes({'watch': [{'text': 'note %d' % i} for i in range(25)]})
 out['watchNotAList'] = notes({'watch': {'date': '2026-11-27', 'level': 'warn', 'text': 'one note, not in a list'}})
 out['testNotAnObject'] = notes({'publisherTest': 'A publisher'})
@@ -127,6 +145,15 @@ const out = JSON.parse(ran.stdout);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 // ---- Battle Crew ----------------------------------------------------------
+check(same(out.keptDays, [['2024-12-01', 10], ['2024-12-02', 60], ['2024-12-09', 20], ['2024-12-10', 7]]), 'a day the report no longer lists is kept, and the newest reading of a day wins');
+check(same(out.keptAfterBroken, [1, ['days.json', 'days.json.broken']]), 'a broken file of kept days is put aside, not written over');
+check(out.phases.length === 2 && out.phases[0].name === 'First' && out.phases[1].name === 'Second', 'phases in the order of their dates; one that has not begun is left out');
+check(same(out.phases[0], { name: 'First', from: '2024-12-01', players: 400, br: 398, us: 2, day1: { cohort: 400, returned: 70 }, finished1: 200, finished2: 100, minutesAvg: 7, adsAvg: null, until: '2024-12-05' }),
+  `a finished phase adds up its days, minutes by the number of players (got ${JSON.stringify(out.phases[0])})`);
+check(out.phases[1].players === 120 && same(out.phases[1].day1, { cohort: 40, returned: 20 }) && !('until' in out.phases[1]), "a running phase: today's players count, their next day does not yet");
+check(out.phasesNoEnd[0].until === '2024-12-08' && out.phasesNoEnd[0].players === 400 && same(out.phasesNone, []), 'a phase without an end runs to the day before the next one; no phases, no rows');
+check(same(out.phaseNotes.notes.publisherTest.phases, [{ name: 'One', from: '2024-12-01', until: '2024-12-05' }, { name: 'Two', from: '2024-12-09' }]) && out.phaseNotes.refused.length === 0 && out.phaseNotes.said.includes('publisherTest.phases[2]'),
+  'the notes file: only phases with a name and real dates get through, the others are named');
 const test = out.game.test;
 // 20 first days; today's and yesterday's players have no finished next day: 18 days * 100 players, 18 * 10 came back.
 check(same(test.day1, { cohort: 1800, returned: 180 }), `the whole test's next-day return, also past the 14 days the server lists (got ${JSON.stringify(test.day1)})`);

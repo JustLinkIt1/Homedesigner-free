@@ -129,6 +129,10 @@ try {
           minutesMedian: 6.5, minutesAvg: 9.5, sessionsAvgFirstDay: 1.5, sawAd: 50, sawAdFirstDay: 30, adsShown: 200, adsRewarded: 10, wonABattle: 300,
           levels: [{ level: 1, started: 450, finished: 350 }, { level: 2, started: 300, finished: 200 }, { level: 3, started: 0, finished: 0 }],
           days: days(9, (date, i) => ({ date: day(18 + i), players: i === 3 ? 12 : 60, day1Cohort: i === 3 ? 12 : 60, day1Returned: 9, day1Final: i < 8, minutesAvg: 8.5, finished1: 40, finished2: 22, adsAvg: 0.5, br: 40, us: 8 })),
+          phases: [
+            { name: 'Phase 1', from: day(18), until: day(22), players: 252, br: 200, us: 30, day1: { cohort: 252, returned: 45 }, finished1: 168, finished2: 92, minutesAvg: 8.5, adsAvg: 0.5 },
+            { name: 'Phase 2', from: day(26), players: 90, br: 80, us: 8, day1: { cohort: 0, returned: 0 }, finished1: 60, finished2: 33, minutesAvg: null, adsAvg: null },
+          ],
           countries: [{ country: 'BR', players: 300, day1Cohort: 250, day1Returned: 60, minutesAvg: 7.5 }, { country: 'US', players: 40, day1Cohort: 0, day1Returned: 0, minutesAvg: 3.5 }],
           active: days(9, (date, i) => ({ date: day(18 + i), active: 40 + i, minutesAvg: 3.5, adsAvg: 0.5 })),
         },
@@ -183,6 +187,8 @@ try {
     'both apps failed in the vitals, the game numbers failed': withData((d) => { d.vitals.apps.homedesigner = failed; d.vitals.apps.battlecrew = failed; d.battlecrew.game = failed; }),
     "one app missing in the vitals, the game's store report failed": withData((d) => { delete d.vitals.apps.battlecrew; delete d.vitals.limits; d.battlecrew.play = failed; }),
     'notes without a publisher test, and a test without targets': withData((d) => { d.notes = { watch: [] }; }),
+    "an upload without the publisher's phases": withData((d) => { delete d.battlecrew.game.test.phases; }),
+    'one phase, just begun': withData((d) => { d.battlecrew.game.test.phases = [{ name: 'Phase 1', from: day(27), players: 0, br: 0, us: 0, day1: { cohort: 0, returned: 0 }, finished1: 0, finished2: 0 }]; }),
     'a publisher test without targets': withData((d) => { d.notes.publisherTest = { name: 'A publisher' }; }),
     // The notes file is written by hand on the PC. Whatever is in it, the page stays.
     'a notes file with one note outside a list': withData((d) => { d.notes = { updated: 7, watch: { level: 'warn', text: 'A note that is not in a list.' }, publisherTest: 'A publisher' }; }),
@@ -281,6 +287,10 @@ try {
   for (const name of ['everything there', 'ads that paused for some days']) {
     check(/Google Ads, newest 7 days with spend €10\.50 14 installs · €0\.75 each/.test(said(name, 'sales')), `Sales & ads, ${name}: the ads tile adds up the newest seven days that have spend (${/Google Ads, newest 7 days with spend.{0,60}/.exec(said(name, 'sales'))?.[0]})`);
   }
+  const phased = said('everything there', 'battlecrew');
+  check(phased.includes('New players in Phase 2 90') && phased.includes('No next day is over yet · Phase 1: 17.9%') && phased.includes('60 of 90 · Phase 1: 67%') && phased.includes('Phase by phase') && phased.includes('The whole test, all phases'),
+    `Battle Crew: the newest phase by itself, beside the one before (${/New players in Phase 2.{0,420}/.exec(phased)?.[0]})`);
+  check(!said("an upload without the publisher's phases", 'battlecrew').includes('Phase') && said("an upload without the publisher's phases", 'battlecrew').includes('New players per day'), 'Battle Crew: an older upload without phases is drawn as before');
   const rest = said('the game report names one country and leaves the rest in one row', 'battlecrew');
   check(/Other countries 40 (?!·)/.test(rest) && rest.includes('how many of them came back is not in it'), `Battle Crew: the row for everybody else has players only (${/Other countries.{0,30}/.exec(rest)?.[0]})`);
   check(said('everything there', 'visitors').includes('Who uses the web app') && said('everything there', 'visitors').includes('new or returning'), 'Visitors: the who-tables say whom they count');

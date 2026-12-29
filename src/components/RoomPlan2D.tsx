@@ -1,6 +1,6 @@
 import { useRef, useState, type PointerEvent } from 'react';
 import { FLOOR_BY_ID } from '../data/furnitureCatalog';
-import { FURNITURE_SPRITES, spriteUrl } from '../data/furnitureSprites';
+import { topPicture } from '../lib/topPicture';
 import { MATERIAL_BY_ID, materialUrl } from '../data/materials';
 import { boundsOf } from '../lib/geometry';
 import { snapPiece } from '../lib/roomPlanner';
@@ -103,7 +103,7 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       const socket = f.type === 'elec_socket' || f.type === 'elec_socket_double';
       const corner = f.type === 'kitchen_upper_corner';
       const upper = corner || f.type === 'wall_cabinet' || f.type === 'kitchen_wall_microwave';
-      const sprite = !socket && !upper && FURNITURE_SPRITES.has(f.type);
+      const sprite = socket || upper ? undefined : topPicture(f.type);
       return <g key={f.id} data-piece={f.id} transform={`translate(${p.x} ${p.y}) rotate(${f.rotation})`}>
         {corner ? <polygon points={cornerFootprint(f.width,f.depth,35,f.mirrored).map(p=>p.x+','+p.y).join(' ')}
           fill={f.color} fillOpacity={0.25} stroke={f.underLight?'#cb7c11':'#145e65'} strokeWidth={unit} strokeDasharray="5 3" /> :
@@ -115,7 +115,7 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
           <rect x={-10} y={-6} width={20} height={12} rx={2} fill="white" />
           {(f.type==='elec_socket_double'?[-4.5,4.5]:[0]).map(x=><path key={x} d={`M${x-1.6} -2.5 v5 m3.2 -5 v5`} />)}
         </g>}
-        {sprite && <image href={spriteUrl(f.type)} x={-f.width / 2} y={-f.depth / 2}
+        {sprite && <image href={sprite} x={-f.width / 2} y={-f.depth / 2}
           width={f.width} height={f.depth} preserveAspectRatio="none" />}
         {sprite && f.tinted && <rect x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth}
           rx={4 * unit} fill={f.color} fillOpacity={0.65} />}

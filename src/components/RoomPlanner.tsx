@@ -11,7 +11,7 @@ import { catalogEntryMatches } from '../lib/catalogSearch';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../lib/furniturePlacement';
 import { selectionTick, tapMedium } from '../lib/haptics';
 import { CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, type CatalogEntry } from '../data/furnitureCatalog';
-import { FURNITURE_SPRITES, spriteUrl } from '../data/furnitureSprites';
+import { topPicture } from '../lib/topPicture';
 import { materialUrl } from '../data/materials';
 import { ROOM_STYLES } from '../data/roomStyles';
 import type { FurnitureItem, Point, Room } from '../types';
@@ -193,7 +193,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
             {matches.map(e => <button key={e.type} data-type={e.type} aria-pressed={pending === e} onClick={() => {
               arm(pending === e ? undefined : e); setNotice(''); selectionTick();
             }}>
-              {FURNITURE_SPRITES.has(e.type) ? <img loading="lazy" src={spriteUrl(e.type)} alt="" /> : <span>{e.icon}</span>}
+              {topPicture(e.type) ? <img loading="lazy" src={e.model?.thumbnailUrl ?? topPicture(e.type)} alt="" /> : <span>{e.icon}</span>}
               {t(e.name)}
             </button>)}
           </div>
