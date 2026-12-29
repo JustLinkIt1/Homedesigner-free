@@ -93,9 +93,13 @@ function wallSpans(wall: Wall, openings: Opening[], height = wall.height): Span[
   return spans;
 }
 
+const isPaper = (texture?: { src: string }) => !!texture?.src.includes('/paper_');
+
 /** Per-wall fade data shared with the single dollhouse useFrame loop. */
 export interface WallFade {
   mat: THREE.MeshStandardMaterial;
+  /** Wallpaper goes away completely: even a faint print lies over the whole room. */
+  print?: boolean;
   nx: number;
   nz: number;
   mx: number;
@@ -129,7 +133,7 @@ function wallMaterial(color: string, texture?: CustomTexture, shade?: Partial<Ro
     // Synthesised relief (see textures.ts) — brick/plaster/stone gain real depth
     // for zero APK bytes. Skipped on the low tier, where the Sobel pass isn't
     // worth the CPU.
-    if (RELIEF) {
+    if (RELIEF && !texture.src.includes('/paper_')) {
       const nrm = derivedNormalTexture(texture.src, 1);
       nrm.repeat.copy(map.repeat);
       material.normalMap = nrm;
@@ -151,7 +155,9 @@ function WallSpan({
   spanH,
   thickness,
   textured,
+  paper = false,
 }: {
+  paper?: boolean;
   position: [number, number, number];
   material: THREE.MeshStandardMaterial;
   spanW: number;
@@ -159,10 +165,21 @@ function WallSpan({
   thickness: number;
   textured: boolean;
 }) {
-  const geometry = useMemo(
-    () => (textured ? paintedBoxGeometry(spanW, spanH, thickness) : new THREE.BoxGeometry(spanW, spanH, thickness)),
-    [textured, spanW, spanH, thickness],
-  );
+  // Keep the print registered above and below openings on either side.
+  const x = paper ? position[0] : 0;
+  const y = paper ? position[1] : 0;
+  const geometry = useMemo(() => {
+    if (!textured) return new THREE.BoxGeometry(spanW, spanH, thickness);
+    const geo = paintedBoxGeometry(spanW, spanH, thickness);
+    if (paper) {
+      const uv = geo.attributes.uv;
+      for (let i=16; i<24; i++) {
+        const start = (i<20 ? x : -x) - spanW/2;
+        uv.setXY(i, uv.getX(i)+start, uv.getY(i)+y-spanH/2);
+      }
+    }
+    return geo;
+  }, [textured, spanW, spanH, thickness, paper, x, y]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   return <mesh position={position} geometry={geometry} material={material} castShadow receiveShadow />;
 }
@@ -346,10 +363,10 @@ function WallMesh({
   // Register fade data with the parent's single loop.
   useEffect(() => {
     if (fadeable) {
-      register(wall.id, { mat, nx: normal.nx, nz: normal.nz, mx, mz });
+      register(wall.id, { mat, print: isPaper(wall.texture), nx: normal.nx, nz: normal.nz, mx, mz });
       register(`${wall.id}:cap`, { mat: capMat, nx: normal.nx, nz: normal.nz, mx, mz });
       faceMats.forEach((finishMat, i) => {
-        register(`${wall.id}:face:${i}`, { mat: finishMat, nx: normal.nx, nz: normal.nz, mx, mz });
+        register(`${wall.id}:face:${i}`, { mat: finishMat, print: isPaper(faceFinishes[i]?.texture), nx: normal.nx, nz: normal.nz, mx, mz });
       });
     }
     return () => {
@@ -361,7 +378,7 @@ function WallMesh({
         if (fadeable) unregister(`${wall.id}:face:${i}`);
       });
     };
-  }, [wall.id, mat, capMat, faceMats, normal, mx, mz, fadeable, register, unregister]);
+  }, [wall.id, wall.texture, faceFinishes, mat, capMat, faceMats, normal, mx, mz, fadeable, register, unregister]);
   // Let go of a material only when it is replaced. Every edit moves the centre
   // of the plan by a new array, and disposing here with the effect above threw
   // the walls' shader away and compiled it again each time a chair moved.
@@ -405,6 +422,7 @@ function WallMesh({
           spanH={(s.y1 - s.y0) * M}
           thickness={t}
           textured={!!wall.texture}
+          paper={isPaper(wall.texture)}
         />
       ))}
       {parts.flatMap(({panel, layer, rect}, i) => spans.map((span,j) => {
@@ -439,6 +457,8 @@ function WallMesh({
               spanW={(b - a) * M}
               spanH={(span.y1 - span.y0) * M}
               side={finish.side}
+              u0={isPaper(finish.texture) ? (finish.side===1 ? a : -b)*M : 0}
+              v0={isPaper(finish.texture) ? span.y0*M : 0}
             />,
           ];
         });
@@ -2384,7 +2404,7 @@ export default function DesignScene({
         return;
       }
       const camDot = w.nx * (camera.position.x - w.mx) + w.nz * (camera.position.z - w.mz);
-      const target = camDot > 0.25 ? 0.18 : 1;
+      const target = camDot > 0.25 ? (w.print ? 0 : 0.18) : 1;
       if (dollhouseInstant || Math.abs(m.opacity - target) < 0.01) {
         m.opacity = target;
       } else {

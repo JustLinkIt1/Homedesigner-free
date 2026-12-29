@@ -5,7 +5,7 @@
 // so nothing new is needed to render them.
 
 export type MaterialGroup =
-  | 'Wood' | 'Tile' | 'Marble & Stone' | 'Concrete' | 'Brick' | 'Plaster' | 'Metal';
+  | 'Wood' | 'Tile' | 'Marble & Stone' | 'Concrete' | 'Brick' | 'Plaster' | 'Metal' | 'Wallpaper';
 
 export interface Material {
   id: string; // basename in public/textures (no extension)
@@ -93,9 +93,23 @@ export const MATERIALS: Material[] = [
   { id: 'plaster_grey_04', name: 'Concrete Plaster', group: 'Plaster', target: 'wall', scaleCm: 250, roughness: 0.92, metalness: 0, color: '#c3bfb7' },
   // Metal
   { id: 'steel_brushed', name: 'Brushed Steel', group: 'Metal', target: 'both', scaleCm: 100, roughness: 0.35, metalness: 0.85, color: '#b9bcc0', worktop: true },
+  // Wallpaper: prints drawn for HomeDesigner, one full repeat per image. The id starts
+  // with paper_, which DesignScene uses to keep the print lined up around openings.
+  { id: 'paper_olive', name: 'Olive Branch', group: 'Wallpaper', target: 'wall', scaleCm: 106, roughness: 0.89, metalness: 0, color: '#eee5d3' },
+  { id: 'paper_fan', name: 'Green Art Deco Fans', group: 'Wallpaper', target: 'wall', scaleCm: 90, roughness: 0.89, metalness: 0, color: '#183c3c' },
+  { id: 'paper_arch', name: 'Terracotta Arches', group: 'Wallpaper', target: 'wall', scaleCm: 155, roughness: 0.89, metalness: 0, color: '#e6c6ab' },
+  { id: 'paper_linen', name: 'Grasscloth', group: 'Wallpaper', target: 'wall', scaleCm: 104, roughness: 0.89, metalness: 0, color: '#ceba9b' },
+  { id: 'paper_riviera', name: 'Blue Stripes', group: 'Wallpaper', target: 'wall', scaleCm: 70, roughness: 0.89, metalness: 0, color: '#f1e8d8' },
+  { id: 'paper_plaid', name: 'Rose Check', group: 'Wallpaper', target: 'wall', scaleCm: 86, roughness: 0.89, metalness: 0, color: '#eee3d7' },
+  { id: 'paper_hills', name: 'Blue Hills', group: 'Wallpaper', target: 'wall', scaleCm: 310, roughness: 0.89, metalness: 0, color: '#e6dec9' },
+  { id: 'paper_meadow', name: 'Little Flowers', group: 'Wallpaper', target: 'wall', scaleCm: 106, roughness: 0.89, metalness: 0, color: '#f4e9d8' },
+  { id: 'paper_ink', name: 'Indigo Flowers', group: 'Wallpaper', target: 'wall', scaleCm: 81, roughness: 0.89, metalness: 0, color: '#24394d' },
+  { id: 'paper_ripple', name: 'Pale Green Waves', group: 'Wallpaper', target: 'wall', scaleCm: 125, roughness: 0.89, metalness: 0, color: '#cee0d9' },
+  { id: 'paper_reed', name: 'Fine Reed Stripes', group: 'Wallpaper', target: 'wall', scaleCm: 97, roughness: 0.89, metalness: 0, color: '#e5daca' },
+  { id: 'paper_orchard', name: 'Fig Garden', group: 'Wallpaper', target: 'wall', scaleCm: 131, roughness: 0.89, metalness: 0, color: '#4c323c' },
 ];
 
-export const MATERIAL_GROUPS: MaterialGroup[] = ['Wood', 'Tile', 'Marble & Stone', 'Concrete', 'Brick', 'Plaster', 'Metal'];
+export const MATERIAL_GROUPS: MaterialGroup[] = ['Wood', 'Tile', 'Marble & Stone', 'Concrete', 'Brick', 'Plaster', 'Metal', 'Wallpaper'];
 
 export const MATERIAL_BY_ID: Record<string, Material> =
   Object.fromEntries(MATERIALS.map((m) => [m.id, m]));

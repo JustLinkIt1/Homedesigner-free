@@ -67,7 +67,7 @@ const BACK_TYPES = new Set([
   'filing_cabinet', 'outdoor_bin',
 ]);
 const ISLANDS = new Set(['island', 'shaker_island']);
-const hasBack = (f: Piece) => !ISLANDS.has(f.type) && (BACK_TYPES.has(f.type) || BACK_SHAPES.has(shapeOf(f)));
+const hasBack = (f: Piece) => !ISLANDS.has(f.type) && (!!CATALOG_BY_TYPE[f.type]?.back || BACK_TYPES.has(f.type) || BACK_SHAPES.has(shapeOf(f)));
 
 /** Dining, desk and garden chairs and stools. Armchairs are not pulled to tables. */
 export const isSeat = (f: Pick<Piece, 'type' | 'width'>) =>
