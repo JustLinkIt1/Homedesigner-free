@@ -615,8 +615,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const wfile = join(dir, 'worker-hd-events-shown.mjs');
   writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
   const worker = await import(pathToFileURL(wfile).href);
-  check(worker.HD_EVENT_NAMES.size === 19 && worker.HD_EVENT_NAMES.has('pro_shown_after_purchase')
-    && [...worker.HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...PRO_SHOWN_DETAILS].sort().join(), 'the worker allows exactly the client pro_shown_after_purchase details (17 names)');
+  check(worker.HD_EVENT_NAMES.size === 22 && worker.HD_EVENT_NAMES.has('pro_shown_after_purchase')
+    && [...worker.HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...PRO_SHOWN_DETAILS].sort().join(), 'the worker allows exactly the client pro_shown_after_purchase details (22 names)');
 
   // src/lib/proShown.ts, each scenario on a fresh copy (one event per app session).
   const shownEntry = join(root, '.proshown-entry.tmp.ts');
