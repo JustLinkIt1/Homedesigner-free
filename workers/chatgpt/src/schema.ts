@@ -1,5 +1,6 @@
 import { PLAN_ROOM_TYPES } from '../../design-sync/src/ai-plan';
 import { CHOICES } from './interior';
+import { KITCHEN_CHOICES } from './kitchen';
 
 type Json = Record<string, unknown>;
 const text = (description: string, maxLength?: number): Json => ({ type: 'string', description, ...(maxLength ? { maxLength } : {}) });
@@ -27,6 +28,26 @@ const INTERIOR = object({
   rooms: list(object({ room: text('Room id', 12), ...LOOK }, ['room']), 'Rooms that differ from the rest of the home'),
 }, [], 'Beds, sofa, floors and wall colours, for the whole home and for single rooms. This is all that can be chosen; leave out what should stay as it is usually done. A floor given for the whole home goes into living rooms, bedrooms and halls; name kitchens and bathrooms under rooms.');
 
+const pick = (key: keyof typeof KITCHEN_CHOICES, description: string): Json => ({ type: 'string', enum: KITCHEN_CHOICES[key], description });
+const FITTINGS: Json = {
+  layout: pick('layout', 'Shape of the kitchen. straight: one wall. galley: two facing walls. l_shape: two walls that meet. u_shape: three walls. Leave out to let the room decide.'),
+  middle: pick('middle', 'island with bar stools, a dining table, or nothing. An island needs a room of about 3.6 x 3.6 m or more.'),
+  fronts: text('Colour of the doors and drawers as a hex code, for example #526e66', 7),
+  upper_fronts: text('Colour of the wall cabinets, when they differ', 7),
+  island_fronts: text('Colour of the island, when it differs', 7),
+  worktop: pick('worktop', 'Worktop material. butcher_block_oak, walnut_slab and dark_wooden_planks are wood.'),
+  handles: pick('handles', 'bar handles, or none for handleless fronts'),
+  wall_units: pick('wall_units', 'What hangs above the worktop'),
+  lights: { type: 'boolean', description: 'Light strips under the wall cabinets. Default true.' },
+  hob: pick('hob', 'Kind of cooker top'),
+  oven: pick('oven', 'under_hob, or tower for an oven and microwave at eye level'),
+  fridge: pick('fridge', 'Behind a kitchen front, or freestanding'),
+  dishwasher: { type: 'boolean', description: 'Default true' },
+  larder: { type: 'boolean', description: 'A tall cupboard for food. Default false.' },
+};
+const KITCHEN = object({ room: text('Room id. Default: the kitchen, or the open living room.', 12), ...FITTINGS }, [],
+  'A fitted kitchen in this home: units along the walls, appliances, worktop and colours. Send it when the person talks about how the kitchen looks or works, even with only one of these set.');
+
 const roomPart = object({
   size: metres('Width in a row, depth in a column, in metres'),
   room: object({ id: text('Unique across all floors: r1, r2, ...', 12), type: ROOM_TYPE, name: text('Short name in the person\'s language', 30) }),
@@ -45,6 +66,7 @@ export const DESIGN_INPUT = object({
   doors: DOORS,
   entrance: text('Id of the ground-floor room the front door opens into. It needs an outside wall.', 12),
   interior: INTERIOR,
+  kitchen: KITCHEN,
 }, ['title', 'width_m', 'depth_m', 'floors', 'doors', 'entrance']);
 
 export const MEASURED_INPUT = object({
@@ -63,7 +85,25 @@ export const MEASURED_INPUT = object({
   }, ['rooms', 'doors']), 'Ground floor first. All floors measured from the same corner.', { minItems: 1, maxItems: 3 }),
   entrance: object({ room: text('Room id'), side: { type: 'string', enum: ['top', 'bottom', 'left', 'right'] } }, ['room'], 'Where the front door is'),
   interior: INTERIOR,
+  kitchen: KITCHEN,
 }, ['title', 'floors']);
+
+const SIDE: Json = { type: 'string', enum: ['top', 'bottom', 'left', 'right'] };
+const gap = (extra: Json = {}) => object({
+  side: SIDE, middle_m: metres('Middle of it, in metres from the left end of a top or bottom wall, or from the top end of a left or right wall. Default: the middle of the wall.'),
+  width_m: metres('Its width in metres'), ...extra,
+}, ['side']);
+export const KITCHEN_INPUT = object({
+  title: text('Short name for the kitchen', 50),
+  units: UNITS,
+  width_m: metres('Inside width of the room, left to right, 1.6 to 12'),
+  depth_m: metres('Inside depth of the room, top to bottom, 1.6 to 12'),
+  doors: list(gap({ kind: { type: 'string', enum: ['door', 'open'], description: 'open is an opening without a door' } }), 'Every door and opening of the room'),
+  windows: list(gap(), 'Every window. An empty list means the room has none.'),
+  kitchen: object(FITTINGS, [], 'How the kitchen should be. Leave out what the person did not say.'),
+  floor: { type: 'string', enum: CHOICES.floor },
+  walls: text('Wall colour as a hex code', 7),
+}, ['title', 'width_m', 'depth_m']);
 
 const roomOut = object({
   id: text('Room id'), name: text('Room name'), type: text('Room type'),
@@ -74,5 +114,10 @@ export const PLAN_OUTPUT = object({
   title: text('Name of the home'), units: text('Units of every size here'),
   outside_width: { type: 'number' }, outside_depth: { type: 'number' }, total_area: { type: 'number' },
   floors: list(object({ rooms: list(roomOut) })),
+  kitchen: object({
+    room: text('Room id'), layout: text('The shape that was fitted'), worktop_length_m: { type: 'number' },
+    units: list(object({ place: text('Wall, seen from above'), items: list({ type: 'string' }, 'Units from left to right, or from top to bottom') })),
+    worktop: text('Worktop'), fronts: text('Colour of the fronts'), handles: text('Handles'), wall_units: text('What hangs on the wall'), extras: list({ type: 'string' }),
+  }, undefined, 'The fitted kitchen, when one was asked for'),
   remarks: list({ type: 'string' }, 'Things that were changed or need checking'),
-});
+}, ['title', 'units', 'outside_width', 'outside_depth', 'total_area', 'floors', 'remarks']);

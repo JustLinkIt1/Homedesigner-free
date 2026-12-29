@@ -8,8 +8,9 @@
  */
 import { packPlan } from '../../../src/lib/planLink';
 import { dress } from './interior';
+import { kitchenPlan } from './kitchen';
 import { describe, designedPlan, measuredPlan, PlanProblem, type Drawn } from './plan';
-import { DESIGN_INPUT, MEASURED_INPUT, PLAN_OUTPUT } from './schema';
+import { DESIGN_INPUT, KITCHEN_INPUT, MEASURED_INPUT, PLAN_OUTPUT } from './schema';
 
 interface Env {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -35,11 +36,12 @@ const CORS = {
 };
 
 const INSTRUCTIONS = [
-  'HomeDesigner draws floor plans that people can look at in 2D, turn around in 3D and walk through. In the window they can also move furniture and paint walls and floors. Saving and exporting happen in the HomeDesigner app, which the window opens with the design in it.',
+  'HomeDesigner draws floor plans that people can look at in 2D, turn around in 3D and walk through. In the window they can also move furniture, paint walls and floors, and change a kitchen: its shape, fronts, worktop, handles, appliances and island. Saving and exporting happen in the HomeDesigner app, which the window opens with the design in it.',
   'Use design_floor_plan for a home that does not exist yet, planned from a description.',
   'Use redraw_floor_plan when the person already has a plan (a picture, a scan, a sketch or a list of room sizes) and wants it in 3D.',
+  'Use design_kitchen for a kitchen on its own. For the kitchen of a home drawn here, send kitchen with the home instead, so that the home stays.',
   'To change a plan, call the same tool again with the complete plan including the change, and keep the ids and names of the rooms that stay.',
-  'Restyling works the same way: when someone wants other beds, another sofa, other floors or wall colours, or a more modern look, call the tool again with the same rooms and an interior. Repeat the interior chosen earlier, or it goes back to the usual one.',
+  'Restyling works the same way: when someone wants other beds, another sofa, other floors or wall colours, or a more modern look, call the tool again with the same rooms and an interior. Repeat the interior and the kitchen chosen earlier, or they go back to the usual ones. If the window reports the kitchen as the person changed it there, start from that one.',
   'The design on screen only changes when a tool is called and answers. Never word a suggestion as if it had been done. Whenever you give ideas for a drawn plan without calling a tool, include the sentence that nothing on the design has changed yet. If a wish is outside what interior offers (other furniture models, curtains, lamps, decoration), say first and plainly that the design has not changed, then offer what can be changed here, or say that they can place it themselves in the HomeDesigner app.',
   'After a change, name only what the answer lists as done. Furniture moved or walls painted by hand in the window are not part of a new drawing; say so before redrawing if they mention having done that.',
   'The window shows the plan, so do not list every room again. Mention what matters: how it is arranged, anything in remarks, and one or two things worth changing.',
@@ -62,6 +64,13 @@ const REDRAW_HELP = [
   'If the plan shows no sizes at all, ask for one real measurement before calling this. Say which sizes you estimated.',
 ].join('\n\n');
 
+const KITCHEN_HELP = [
+  'Use this when someone wants to plan, redo or compare a kitchen as a room of its own, or wants to change one made with this tool. Fits real units into the room to scale: base and wall cabinets, corner units, sink, hob, oven, fridge, dishwasher, worktop, island or table. Shows it in 2D and 3D, where the person can change it further.',
+  'People ask for this directly ("design an L-shaped kitchen for 3.6 by 3 metres") or by describing the need: whether an island fits, how to get more worktop in a narrow kitchen, how green fronts with an oak worktop would look in their room. Do not use it for recipes, for choosing or repairing appliances, for what a kitchen costs, or for general kitchen advice when no room is being planned. When the kitchen belongs to a home drawn here, use the tool that drew the home and send kitchen.',
+  'Look down on the room: width runs left to right, depth from top to bottom. Give the inside size in metres (1 ft = 0.3048 m) and every door and window that is known. If the person gave no size at all, ask for the width and depth. The units are placed for you: the sink under a window where it can be, the hob away from it, the fridge at an outer end, doors and windows kept clear.',
+  'To change the kitchen, call this again with the same room and everything chosen so far plus the change. The answer lists what was really fitted and, in remarks, what had no room.',
+].join('\n\n');
+
 const widgetUri = (env: Env) => `ui://homedesigner/plan-${env.WIDGET_VERSION}.html`;
 
 function tools(env: Env): Json[] {
@@ -81,10 +90,11 @@ function tools(env: Env): Json[] {
   return [
     { name: 'design_floor_plan', title: 'Design a floor plan', description: DESIGN_HELP, inputSchema: DESIGN_INPUT, ...shared, _meta: meta('Drawing the plan…', 'Plan ready') },
     { name: 'redraw_floor_plan', title: 'Turn an existing floor plan into 3D', description: REDRAW_HELP, inputSchema: MEASURED_INPUT, ...shared, _meta: meta('Building the plan in 3D…', 'Plan ready') },
+    { name: 'design_kitchen', title: 'Design a kitchen', description: KITCHEN_HELP, inputSchema: KITCHEN_INPUT, ...shared, _meta: meta('Fitting the kitchen…', 'Kitchen ready') },
   ];
 }
 
-const DRAW: Record<string, (input: Json) => Drawn> = { design_floor_plan: designedPlan, redraw_floor_plan: measuredPlan };
+const DRAW: Record<string, (input: Json) => Drawn> = { design_floor_plan: designedPlan, redraw_floor_plan: measuredPlan, design_kitchen: kitchenPlan };
 
 async function callTool(params: Json): Promise<Json> {
   const draw = Object.hasOwn(DRAW, String(params.name)) ? DRAW[String(params.name)] : undefined;
@@ -92,8 +102,9 @@ async function callTool(params: Json): Promise<Json> {
   try {
     const input = (params.arguments ?? {}) as Json;
     const drawn = draw(input);
-    const look = dress(drawn, input.interior);
-    const said = describe({ ...drawn, remarks: [...drawn.remarks, ...look.remarks] }, look.rooms);
+    const alone = params.name === 'design_kitchen';
+    const look = dress(drawn, alone ? { rooms: [{ room: 'kitchen', floor: input.floor, walls: input.walls }] } : input.interior, alone ? input.kitchen ?? {} : input.kitchen);
+    const said = describe({ ...drawn, remarks: [...drawn.remarks, ...look.remarks] }, look.rooms, look.kitchen);
     const packed = await packPlan({ blueprint: drawn.plan, units: drawn.units, changes: look.changes ?? undefined });
     return {
       structuredContent: said,
@@ -127,7 +138,7 @@ const widgetMeta = (env: Env): Json => ({
     csp: { connectDomains: [env.PUBLIC_ORIGIN], resourceDomains: [env.PUBLIC_ORIGIN] },
   },
   'openai/ui': { availableDisplayModes: ['inline', 'fullscreen'] },
-  'openai/widgetDescription': 'Shows the floor plan in 2D and 3D. The person can turn it, walk through it, move furniture, paint walls and floors, and open it in the HomeDesigner app to save or export it.',
+  'openai/widgetDescription': 'Shows the floor plan in 2D and 3D. The person can turn it, walk through it, move furniture, paint walls and floors, choose the shape, fronts and worktop of the kitchen, and open it in the HomeDesigner app to save or export it.',
   'openai/widgetPrefersBorder': true,
   'openai/widgetDomain': env.PUBLIC_ORIGIN,
   'openai/widgetCSP': { connect_domains: [env.PUBLIC_ORIGIN], resource_domains: [env.PUBLIC_ORIGIN], redirect_domains: [APP] },
