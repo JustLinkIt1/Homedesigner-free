@@ -1,0 +1,1984 @@
+{
+  "status": "Local design review only. Unsupported provenance. No price tier assigned.",
+  "entries": [
+    {
+      "type": "orbit_mobile",
+      "name": "Balancing table mobile",
+      "width": 45,
+      "depth": 20,
+      "height": 48,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/orbit_mobile.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/orbit_mobile.glb",
+          "bytes": 23328,
+          "triangles": 1632,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "055ecd6490d5d36f7787fcecb6702970e1fed256f17f02891c7824cfe7e6449b"
+        },
+        "render1": {
+          "file": "render1/orbit_mobile.glb",
+          "bytes": 114148,
+          "triangles": 3648,
+          "materials": 7,
+          "textures": 3,
+          "sha256": "04b8c6ca0d76e67f479a6eda7ac2c2543df18ab806e74b655f0874720d709756"
+        }
+      },
+      "thumbnail": "thumbs/orbit_mobile.png",
+      "color": "#2b3130",
+      "style": "Mid-century",
+      "group": "Accessories",
+      "rule": {
+        "style": "Mid-century",
+        "group": "Accessories",
+        "color": "#2b3130",
+        "mode": "surface",
+        "use": "display front",
+        "gap": 0,
+        "z": 0,
+        "productType": "kinetic-sculpture",
+        "rooms": [
+          "living",
+          "office",
+          "entry"
+        ]
+      },
+      "placement": "surface",
+      "id": "orbit_mobile",
+      "productType": "kinetic-sculpture",
+      "rooms": [
+        "living",
+        "office",
+        "entry"
+      ],
+      "tags": [
+        "type:kinetic-sculpture",
+        "room:living",
+        "room:office",
+        "room:entry",
+        "style:mid-century"
+      ]
+    },
+    {
+      "type": "arch_clock",
+      "name": "Arched mantel clock",
+      "width": 24,
+      "depth": 10,
+      "height": 29,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/arch_clock.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/arch_clock.glb",
+          "bytes": 24284,
+          "triangles": 944,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "a908989169d52ea68e49f0adcf2c041eb47dbcefe1cd10113f34dad47d6358cf"
+        },
+        "render1": {
+          "file": "render1/arch_clock.glb",
+          "bytes": 80400,
+          "triangles": 1200,
+          "materials": 5,
+          "textures": 2,
+          "sha256": "ca629fcdd61c91d0783bfe4a181f15dd59d0b647399ef53f000931fa773e50ea"
+        }
+      },
+      "thumbnail": "thumbs/arch_clock.png",
+      "color": "#985334",
+      "style": "Art Deco",
+      "group": "Accessories",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Accessories",
+        "color": "#985334",
+        "mode": "surface",
+        "use": "display front",
+        "gap": 0,
+        "z": 0,
+        "productType": "clock",
+        "rooms": [
+          "living",
+          "bedroom",
+          "office"
+        ]
+      },
+      "placement": "surface",
+      "id": "arch_clock",
+      "productType": "clock",
+      "rooms": [
+        "living",
+        "bedroom",
+        "office"
+      ],
+      "tags": [
+        "type:clock",
+        "room:living",
+        "room:bedroom",
+        "room:office",
+        "style:art-deco"
+      ]
+    },
+    {
+      "type": "vanity_ritual",
+      "name": "Perfume and fluted tray",
+      "width": 32,
+      "depth": 19,
+      "height": 18,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/vanity_ritual.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/vanity_ritual.glb",
+          "bytes": 38104,
+          "triangles": 3596,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "ec05ee90b7826959b7c41d46928c796d2892c793f155c76395333a89f8f54e51"
+        },
+        "render1": {
+          "file": "render1/vanity_ritual.glb",
+          "bytes": 139316,
+          "triangles": 6412,
+          "materials": 7,
+          "textures": 1,
+          "sha256": "a24f8826d0526f6c19ff233ddf9dcdb2379639d3347a516063d7685fa0ce63a9"
+        }
+      },
+      "thumbnail": "thumbs/vanity_ritual.png",
+      "color": "#c68174",
+      "style": "Boutique hotel",
+      "group": "Accessories",
+      "rule": {
+        "style": "Boutique hotel",
+        "group": "Accessories",
+        "color": "#c68174",
+        "mode": "surface",
+        "use": "display front",
+        "gap": 0,
+        "z": 0,
+        "productType": "vanity-tray",
+        "rooms": [
+          "bedroom",
+          "dressing-room",
+          "bathroom"
+        ]
+      },
+      "placement": "surface",
+      "id": "vanity_ritual",
+      "productType": "vanity-tray",
+      "rooms": [
+        "bedroom",
+        "dressing-room",
+        "bathroom"
+      ],
+      "tags": [
+        "type:vanity-tray",
+        "room:bedroom",
+        "room:dressing-room",
+        "room:bathroom",
+        "style:boutique-hotel"
+      ]
+    },
+    {
+      "type": "iris_bowl",
+      "name": "Iris footed bowl",
+      "width": 38,
+      "depth": 38,
+      "height": 16,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/iris_bowl.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/iris_bowl.glb",
+          "bytes": 14764,
+          "triangles": 1210,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "21607fe760ffd0a6a6d3e739932f071e5db56c543bd771c83a8196fc2b43bdb8"
+        },
+        "render1": {
+          "file": "render1/iris_bowl.glb",
+          "bytes": 40504,
+          "triangles": 2186,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "3ffc9e2ccc5fab50b491a6f211b3765ded8a3f4607e1ea86809f42eef989ae18"
+        }
+      },
+      "thumbnail": "thumbs/iris_bowl.png",
+      "color": "#f5eede",
+      "style": "Organic modern",
+      "group": "Accessories",
+      "rule": {
+        "style": "Organic modern",
+        "group": "Accessories",
+        "color": "#f5eede",
+        "mode": "surface",
+        "use": "radial centrepiece",
+        "gap": 0,
+        "z": 0,
+        "productType": "centrepiece",
+        "rooms": [
+          "dining",
+          "entry",
+          "living"
+        ]
+      },
+      "placement": "surface",
+      "id": "iris_bowl",
+      "productType": "centrepiece",
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tags": [
+        "type:centrepiece",
+        "room:dining",
+        "room:entry",
+        "room:living",
+        "style:organic-modern"
+      ]
+    },
+    {
+      "type": "lacquer_catchall",
+      "name": "Lacquer valet tray and keys",
+      "width": 25,
+      "depth": 20,
+      "height": 5,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/lacquer_catchall.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/lacquer_catchall.glb",
+          "bytes": 22936,
+          "triangles": 1552,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "4f3d9910949cd05c967c99845d2e156992b63b7c3d51e0422f8218cf5d6409fc"
+        },
+        "render1": {
+          "file": "render1/lacquer_catchall.glb",
+          "bytes": 89308,
+          "triangles": 3304,
+          "materials": 5,
+          "textures": 2,
+          "sha256": "bc3bd64d8ea6eaf09b8ef962504d6760c4d80b04d2660d96f90cccd8ac4b8790"
+        }
+      },
+      "thumbnail": "thumbs/lacquer_catchall.png",
+      "color": "#6b3035",
+      "style": "Collected",
+      "group": "Accessories",
+      "rule": {
+        "style": "Collected",
+        "group": "Accessories",
+        "color": "#6b3035",
+        "mode": "surface",
+        "use": "display front",
+        "gap": 0,
+        "z": 0,
+        "productType": "catchall",
+        "rooms": [
+          "entry",
+          "bedroom",
+          "office"
+        ]
+      },
+      "placement": "surface",
+      "id": "lacquer_catchall",
+      "productType": "catchall",
+      "rooms": [
+        "entry",
+        "bedroom",
+        "office"
+      ],
+      "tags": [
+        "type:catchall",
+        "room:entry",
+        "room:bedroom",
+        "room:office",
+        "style:collected"
+      ]
+    },
+    {
+      "type": "woven_magazines",
+      "name": "Rush magazine sling",
+      "width": 44,
+      "depth": 28,
+      "height": 40,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/woven_magazines.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/woven_magazines.glb",
+          "bytes": 41588,
+          "triangles": 1660,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "27586a4ef607cc6960321e81f7b55fe51177974cbd104ec961c89372a03aca15"
+        },
+        "render1": {
+          "file": "render1/woven_magazines.glb",
+          "bytes": 161412,
+          "triangles": 2108,
+          "materials": 8,
+          "textures": 6,
+          "sha256": "6f222c413b0f486279d56275cc21eb2934f11868cc3240b7619cc90d0e7d703d"
+        }
+      },
+      "thumbnail": "thumbs/woven_magazines.png",
+      "color": "#be8757",
+      "style": "Warm modern",
+      "group": "Accessories",
+      "rule": {
+        "style": "Warm modern",
+        "group": "Accessories",
+        "color": "#be8757",
+        "mode": "free",
+        "use": "open top",
+        "gap": 0,
+        "z": 0,
+        "productType": "magazine-holder",
+        "rooms": [
+          "living",
+          "bedroom",
+          "office"
+        ]
+      },
+      "id": "woven_magazines",
+      "productType": "magazine-holder",
+      "rooms": [
+        "living",
+        "bedroom",
+        "office"
+      ],
+      "tags": [
+        "type:magazine-holder",
+        "room:living",
+        "room:bedroom",
+        "room:office",
+        "style:warm-modern"
+      ]
+    },
+    {
+      "type": "pothos_cascade",
+      "name": "Pothos hanging garden",
+      "width": 60,
+      "depth": 58,
+      "height": 116,
+      "category": "Decor",
+      "shape": "hung",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pothos_cascade.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pothos_cascade.glb",
+          "bytes": 60924,
+          "triangles": 3412,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "c7a28fb23c81400b2b90487cc5578b958d1face33c02f7c88966396718c2fff9"
+        },
+        "render1": {
+          "file": "render1/pothos_cascade.glb",
+          "bytes": 266120,
+          "triangles": 10236,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "859a773a295a5e9c8c3f8294eac76f42c738c46686d8d54221c866ef2a143a37"
+        }
+      },
+      "thumbnail": "thumbs/pothos_cascade.png",
+      "color": "#617943",
+      "style": "Biophilic",
+      "group": "Plants",
+      "rule": {
+        "style": "Biophilic",
+        "group": "Plants",
+        "color": "#617943",
+        "mode": "ceiling",
+        "use": "trailing vines",
+        "gap": 0,
+        "z": 0,
+        "productType": "hanging-plant",
+        "rooms": [
+          "living",
+          "kitchen",
+          "bathroom"
+        ]
+      },
+      "id": "pothos_cascade",
+      "productType": "hanging-plant",
+      "rooms": [
+        "living",
+        "kitchen",
+        "bathroom"
+      ],
+      "tags": [
+        "type:hanging-plant",
+        "room:living",
+        "room:kitchen",
+        "room:bathroom",
+        "style:biophilic"
+      ]
+    },
+    {
+      "type": "broad_strelitzia",
+      "name": "Fan of paradise",
+      "width": 124,
+      "depth": 98,
+      "height": 204,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/broad_strelitzia.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/broad_strelitzia.glb",
+          "bytes": 25140,
+          "triangles": 1356,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "a3234f8ba3a5e23f823b90d8019dfa94144448beb96cc402109275a399081ae0"
+        },
+        "render1": {
+          "file": "render1/broad_strelitzia.glb",
+          "bytes": 306320,
+          "triangles": 11080,
+          "materials": 6,
+          "textures": 1,
+          "sha256": "8075ccaf643fb6df061bb838f996c71dd8f6012971e083065b6a65f74062cccf"
+        }
+      },
+      "thumbnail": "thumbs/broad_strelitzia.png",
+      "color": "#285141",
+      "style": "Tropical modern",
+      "group": "Plants",
+      "rule": {
+        "style": "Tropical modern",
+        "group": "Plants",
+        "color": "#285141",
+        "mode": "free",
+        "use": "wide leaf fan",
+        "gap": 0,
+        "z": 0,
+        "productType": "floor-plant",
+        "rooms": [
+          "living",
+          "dining",
+          "wellness"
+        ]
+      },
+      "id": "broad_strelitzia",
+      "productType": "floor-plant",
+      "rooms": [
+        "living",
+        "dining",
+        "wellness"
+      ],
+      "tags": [
+        "type:floor-plant",
+        "room:living",
+        "room:dining",
+        "room:wellness",
+        "style:tropical-modern"
+      ]
+    },
+    {
+      "type": "opal_orchid",
+      "name": "Moth orchid in crackle pot",
+      "width": 51,
+      "depth": 38,
+      "height": 66,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/opal_orchid.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/opal_orchid.glb",
+          "bytes": 73888,
+          "triangles": 6224,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "2976e6bc93a919734e204de5967c073c5c0cb4121c20ec8eb89701bfdca3b820"
+        },
+        "render1": {
+          "file": "render1/opal_orchid.glb",
+          "bytes": 296628,
+          "triangles": 17800,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "b8f59e46284bd175d407e9e77d30022b67b24e2e562d64650822cada54c4607e"
+        }
+      },
+      "thumbnail": "thumbs/opal_orchid.png",
+      "color": "#f6e8ed",
+      "style": "Minimal",
+      "group": "Plants",
+      "rule": {
+        "style": "Minimal",
+        "group": "Plants",
+        "color": "#f6e8ed",
+        "mode": "surface",
+        "use": "blooms facing room",
+        "gap": 0,
+        "z": 0,
+        "productType": "flowering-plant",
+        "rooms": [
+          "bathroom",
+          "entry",
+          "dining"
+        ]
+      },
+      "placement": "surface",
+      "id": "opal_orchid",
+      "productType": "flowering-plant",
+      "rooms": [
+        "bathroom",
+        "entry",
+        "dining"
+      ],
+      "tags": [
+        "type:flowering-plant",
+        "room:bathroom",
+        "room:entry",
+        "room:dining",
+        "style:minimal"
+      ]
+    },
+    {
+      "type": "desert_pads",
+      "name": "Prickly pear in ribbed clay",
+      "width": 62,
+      "depth": 43,
+      "height": 117,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/desert_pads.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/desert_pads.glb",
+          "bytes": 58680,
+          "triangles": 4732,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "48fca29d971b38ecb3b628dde231349a0dd033e42174e37f297ea996ca1f6c27"
+        },
+        "render1": {
+          "file": "render1/desert_pads.glb",
+          "bytes": 163544,
+          "triangles": 9220,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "d9fd6af720382512fd170801dd7e57bbd2a9ac1d69bd5cd464624c7ee03a124a"
+        }
+      },
+      "thumbnail": "thumbs/desert_pads.png",
+      "color": "#79867b",
+      "style": "Mediterranean",
+      "group": "Plants",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Plants",
+        "color": "#79867b",
+        "mode": "free",
+        "use": "broad side",
+        "gap": 0,
+        "z": 0,
+        "productType": "cactus",
+        "rooms": [
+          "entry",
+          "living",
+          "terrace"
+        ]
+      },
+      "id": "desert_pads",
+      "productType": "cactus",
+      "rooms": [
+        "entry",
+        "living",
+        "terrace"
+      ],
+      "tags": [
+        "type:cactus",
+        "room:entry",
+        "room:living",
+        "room:terrace",
+        "style:mediterranean"
+      ]
+    },
+    {
+      "type": "bonsai_cloud",
+      "name": "Cloud pruned tabletop pine",
+      "width": 65,
+      "depth": 39,
+      "height": 47,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bonsai_cloud.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bonsai_cloud.glb",
+          "bytes": 41772,
+          "triangles": 4348,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "a4ed2d4b767296c4ba014de9009c9cf6ebe382a1f08f43c4678df05596f887c3"
+        },
+        "render1": {
+          "file": "render1/bonsai_cloud.glb",
+          "bytes": 193980,
+          "triangles": 13020,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "6c2fe6cc10828e0f2fb9d52a9a645c0fe404f02034b252fd12c70354ea4d10d3"
+        }
+      },
+      "thumbnail": "thumbs/bonsai_cloud.png",
+      "color": "#193f34",
+      "style": "Japanese",
+      "group": "Plants",
+      "rule": {
+        "style": "Japanese",
+        "group": "Plants",
+        "color": "#193f34",
+        "mode": "surface",
+        "use": "trunk silhouette",
+        "gap": 0,
+        "z": 0,
+        "productType": "bonsai",
+        "rooms": [
+          "office",
+          "living",
+          "entry"
+        ]
+      },
+      "placement": "surface",
+      "id": "bonsai_cloud",
+      "productType": "bonsai",
+      "rooms": [
+        "office",
+        "living",
+        "entry"
+      ],
+      "tags": [
+        "type:bonsai",
+        "room:office",
+        "room:living",
+        "room:entry",
+        "style:japanese"
+      ]
+    },
+    {
+      "type": "ribbon_blades",
+      "name": "Striped snake plant",
+      "width": 51,
+      "depth": 51,
+      "height": 108,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ribbon_blades.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ribbon_blades.glb",
+          "bytes": 33448,
+          "triangles": 2088,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "5a7db2778de6d72283904b03ab1bf6e3ba0c6349f9ed71f44a2d5236ff605f3e"
+        },
+        "render1": {
+          "file": "render1/ribbon_blades.glb",
+          "bytes": 66448,
+          "triangles": 2904,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "7d4c8bbd269698c5e4b12798551c578fa07444fdb1220e7ad688c64383be267a"
+        }
+      },
+      "thumbnail": "thumbs/ribbon_blades.png",
+      "color": "#617943",
+      "style": "Desert modern",
+      "group": "Plants",
+      "rule": {
+        "style": "Desert modern",
+        "group": "Plants",
+        "color": "#617943",
+        "mode": "free",
+        "use": "radial foliage",
+        "gap": 0,
+        "z": 0,
+        "productType": "floor-plant",
+        "rooms": [
+          "office",
+          "living",
+          "bedroom"
+        ]
+      },
+      "id": "ribbon_blades",
+      "productType": "floor-plant",
+      "rooms": [
+        "office",
+        "living",
+        "bedroom"
+      ],
+      "tags": [
+        "type:floor-plant",
+        "room:office",
+        "room:living",
+        "room:bedroom",
+        "style:desert-modern"
+      ]
+    },
+    {
+      "type": "art_vessels",
+      "name": "Pears and lapis",
+      "width": 72,
+      "depth": 4,
+      "height": 91,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/art_vessels.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/art_vessels.glb",
+          "bytes": 22100,
+          "triangles": 398,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "eb81303691a5400e4b8dadeb736cb814588aee8945f36df67418e8c428c9209c"
+        },
+        "render1": {
+          "file": "render1/art_vessels.glb",
+          "bytes": 101368,
+          "triangles": 974,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "26db330614dd7ff7ca189f6a87e691072c74c24725ecb356a1a771cbfcc3f2be"
+        }
+      },
+      "thumbnail": "thumbs/art_vessels.png",
+      "color": "#284775",
+      "style": "Modern still life",
+      "group": "Artwork",
+      "rule": {
+        "style": "Modern still life",
+        "group": "Artwork",
+        "color": "#284775",
+        "mode": "wall",
+        "use": "portrait print",
+        "gap": 0,
+        "z": 105,
+        "productType": "framed-print",
+        "rooms": [
+          "kitchen",
+          "dining",
+          "living"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 105,
+      "id": "art_vessels",
+      "productType": "framed-print",
+      "rooms": [
+        "kitchen",
+        "dining",
+        "living"
+      ],
+      "tags": [
+        "type:framed-print",
+        "room:kitchen",
+        "room:dining",
+        "room:living",
+        "style:modern-still-life"
+      ]
+    },
+    {
+      "type": "art_estuary",
+      "name": "Last light on the inlet",
+      "width": 164,
+      "depth": 4,
+      "height": 84,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/art_estuary.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/art_estuary.glb",
+          "bytes": 20152,
+          "triangles": 398,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "926432361ca64fadc2801cfbf10abc676b090d50198069736da098716cf7e31a"
+        },
+        "render1": {
+          "file": "render1/art_estuary.glb",
+          "bytes": 103476,
+          "triangles": 974,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "b387254a4923c2172f3ca705548160c24541d1cbdcc1b7c892b05c301e5e655b"
+        }
+      },
+      "thumbnail": "thumbs/art_estuary.png",
+      "color": "#79867b",
+      "style": "Japandi",
+      "group": "Artwork",
+      "rule": {
+        "style": "Japandi",
+        "group": "Artwork",
+        "color": "#79867b",
+        "mode": "wall",
+        "use": "panoramic scene",
+        "gap": 0,
+        "z": 118,
+        "productType": "landscape",
+        "rooms": [
+          "bedroom",
+          "living",
+          "office"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 118,
+      "id": "art_estuary",
+      "productType": "landscape",
+      "rooms": [
+        "bedroom",
+        "living",
+        "office"
+      ],
+      "tags": [
+        "type:landscape",
+        "room:bedroom",
+        "room:living",
+        "room:office",
+        "style:japandi"
+      ]
+    },
+    {
+      "type": "art_frond",
+      "name": "Indigo herbarium",
+      "width": 68,
+      "depth": 4,
+      "height": 103,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/art_frond.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/art_frond.glb",
+          "bytes": 23008,
+          "triangles": 398,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "50283aea295d7d0b9c3bb37ae39e26d94d1b742f4ef9100ae9ea927b6893a175"
+        },
+        "render1": {
+          "file": "render1/art_frond.glb",
+          "bytes": 125148,
+          "triangles": 974,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "db4595b9dbb9fc832a61430dca0beb5a304657ce5e66365c343ca16c6ec48b32"
+        }
+      },
+      "thumbnail": "thumbs/art_frond.png",
+      "color": "#233952",
+      "style": "Botanical",
+      "group": "Artwork",
+      "rule": {
+        "style": "Botanical",
+        "group": "Artwork",
+        "color": "#233952",
+        "mode": "wall",
+        "use": "upright frond",
+        "gap": 0,
+        "z": 98,
+        "productType": "botanical-print",
+        "rooms": [
+          "bathroom",
+          "office",
+          "bedroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 98,
+      "id": "art_frond",
+      "productType": "botanical-print",
+      "rooms": [
+        "bathroom",
+        "office",
+        "bedroom"
+      ],
+      "tags": [
+        "type:botanical-print",
+        "room:bathroom",
+        "room:office",
+        "room:bedroom",
+        "style:botanical"
+      ]
+    },
+    {
+      "type": "art_tapestry",
+      "name": "Woven archways",
+      "width": 112,
+      "depth": 5,
+      "height": 129,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/art_tapestry.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/art_tapestry.glb",
+          "bytes": 52628,
+          "triangles": 1970,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "a7a0bee856de70dbf13fbcf3d9c039390b49c4ccf828d6d6aca86ba14610b1bb"
+        },
+        "render1": {
+          "file": "render1/art_tapestry.glb",
+          "bytes": 207888,
+          "triangles": 2610,
+          "materials": 4,
+          "textures": 4,
+          "sha256": "d511eef82525c39e6d5d4ecbe703c3f8c9be16009a45c260231070dbcfd42769"
+        }
+      },
+      "thumbnail": "thumbs/art_tapestry.png",
+      "color": "#b35939",
+      "style": "Folk modern",
+      "group": "Artwork",
+      "rule": {
+        "style": "Folk modern",
+        "group": "Artwork",
+        "color": "#b35939",
+        "mode": "wall",
+        "use": "tassels below",
+        "gap": 0,
+        "z": 91,
+        "productType": "wall-hanging",
+        "rooms": [
+          "living",
+          "entry",
+          "bedroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 91,
+      "id": "art_tapestry",
+      "productType": "wall-hanging",
+      "rooms": [
+        "living",
+        "entry",
+        "bedroom"
+      ],
+      "tags": [
+        "type:wall-hanging",
+        "room:living",
+        "room:entry",
+        "room:bedroom",
+        "style:folk-modern"
+      ]
+    },
+    {
+      "type": "art_folds",
+      "name": "Porcelain tide relief",
+      "width": 128,
+      "depth": 10,
+      "height": 89,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/art_folds.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/art_folds.glb",
+          "bytes": 87092,
+          "triangles": 4060,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "72a748f78b2495c5dcb165ae70f4dd07ab96730b1ea15497a07b61d50cb9d28c"
+        },
+        "render1": {
+          "file": "render1/art_folds.glb",
+          "bytes": 239360,
+          "triangles": 6684,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "e2f6d344f9630c0d7cf5d0b8ffc575621650b7312a713b40724323a61fe4d89e"
+        }
+      },
+      "thumbnail": "thumbs/art_folds.png",
+      "color": "#f5eede",
+      "style": "Sculptural minimal",
+      "group": "Artwork",
+      "rule": {
+        "style": "Sculptural minimal",
+        "group": "Artwork",
+        "color": "#f5eede",
+        "mode": "wall",
+        "use": "convex fins out",
+        "gap": 0,
+        "z": 112,
+        "productType": "relief-panel",
+        "rooms": [
+          "entry",
+          "dining",
+          "office"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 112,
+      "id": "art_folds",
+      "productType": "relief-panel",
+      "rooms": [
+        "entry",
+        "dining",
+        "office"
+      ],
+      "tags": [
+        "type:relief-panel",
+        "room:entry",
+        "room:dining",
+        "room:office",
+        "style:sculptural-minimal"
+      ]
+    },
+    {
+      "type": "art_eclipse",
+      "name": "Eclipse wall assemblage",
+      "width": 147,
+      "depth": 9,
+      "height": 92,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/art_eclipse.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/art_eclipse.glb",
+          "bytes": 109872,
+          "triangles": 10552,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "f843d94ddf79975c81273b2d5cb6c8f40515af3cc83d01773556d66a744ea659"
+        },
+        "render1": {
+          "file": "render1/art_eclipse.glb",
+          "bytes": 404852,
+          "triangles": 22072,
+          "materials": 6,
+          "textures": 4,
+          "sha256": "2425f4f5561324757b08dffb15acb27b58b041687355c8d6b77a9b9b16e93206"
+        }
+      },
+      "thumbnail": "thumbs/art_eclipse.png",
+      "color": "#bc9252",
+      "style": "Mid-century",
+      "group": "Artwork",
+      "rule": {
+        "style": "Mid-century",
+        "group": "Artwork",
+        "color": "#bc9252",
+        "mode": "wall",
+        "use": "patinated discs out",
+        "gap": 0,
+        "z": 107,
+        "productType": "wall-sculpture",
+        "rooms": [
+          "dining",
+          "entry",
+          "living"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 107,
+      "id": "art_eclipse",
+      "productType": "wall-sculpture",
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tags": [
+        "type:wall-sculpture",
+        "room:dining",
+        "room:entry",
+        "room:living",
+        "style:mid-century"
+      ]
+    },
+    {
+      "type": "drape_suite",
+      "name": "Velvet and voile pair",
+      "width": 268,
+      "depth": 22,
+      "height": 248,
+      "category": "Decor",
+      "shape": "curtains",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/drape_suite.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/drape_suite.glb",
+          "bytes": 55268,
+          "triangles": 5484,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "139b09d973967421ee9b98479aaa84331dcb30b07f4a4850cd83b691a9eb74fb"
+        },
+        "render1": {
+          "file": "render1/drape_suite.glb",
+          "bytes": 301792,
+          "triangles": 15724,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "adc03999469c117399ea0ad709fb80e9cb301493f4f49068989c1e46fe0e8b7e"
+        }
+      },
+      "thumbnail": "thumbs/drape_suite.png",
+      "color": "#633e35",
+      "style": "Hotel contemporary",
+      "group": "Curtains",
+      "rule": {
+        "style": "Hotel contemporary",
+        "group": "Curtains",
+        "color": "#633e35",
+        "mode": "wall",
+        "use": "sheer behind open panels",
+        "gap": 0,
+        "z": 2,
+        "productType": "layered-curtain",
+        "rooms": [
+          "living",
+          "bedroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 2,
+      "id": "drape_suite",
+      "productType": "layered-curtain",
+      "rooms": [
+        "living",
+        "bedroom"
+      ],
+      "tags": [
+        "type:layered-curtain",
+        "room:living",
+        "room:bedroom",
+        "style:hotel-contemporary"
+      ]
+    },
+    {
+      "type": "drape_cafe",
+      "name": "Ticking cafe curtain",
+      "width": 138,
+      "depth": 10,
+      "height": 78,
+      "category": "Decor",
+      "shape": "curtains",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/drape_cafe.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/drape_cafe.glb",
+          "bytes": 33872,
+          "triangles": 2284,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "4fb4b2b15840d3728697388cd2a053383966aa61f70577de35b63360adee581c"
+        },
+        "render1": {
+          "file": "render1/drape_cafe.glb",
+          "bytes": 153864,
+          "triangles": 6124,
+          "materials": 3,
+          "textures": 2,
+          "sha256": "9f52aadb1fbeb5997cdf7320516930c2ce9b58822aa2b1867eaa12e68a880730"
+        }
+      },
+      "thumbnail": "thumbs/drape_cafe.png",
+      "color": "#415d74",
+      "style": "Country cottage",
+      "group": "Curtains",
+      "rule": {
+        "style": "Country cottage",
+        "group": "Curtains",
+        "color": "#415d74",
+        "mode": "wall",
+        "use": "lower window privacy",
+        "gap": 0,
+        "z": 97,
+        "productType": "cafe-curtain",
+        "rooms": [
+          "kitchen",
+          "bathroom",
+          "utility"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 97,
+      "id": "drape_cafe",
+      "productType": "cafe-curtain",
+      "rooms": [
+        "kitchen",
+        "bathroom",
+        "utility"
+      ],
+      "tags": [
+        "type:cafe-curtain",
+        "room:kitchen",
+        "room:bathroom",
+        "room:utility",
+        "style:country-cottage"
+      ]
+    },
+    {
+      "type": "drape_portiere",
+      "name": "Tassel door portiere",
+      "width": 126,
+      "depth": 17,
+      "height": 232,
+      "category": "Decor",
+      "shape": "curtains",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/drape_portiere.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/drape_portiere.glb",
+          "bytes": 24164,
+          "triangles": 1888,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "4fade1b840bcb8193829aebedd976abf090614da1a884b61e0647eb09d8499ed"
+        },
+        "render1": {
+          "file": "render1/drape_portiere.glb",
+          "bytes": 89924,
+          "triangles": 4468,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "50d6b84d1addf532f5915bf3ec40b596c4af66b0dee4e8aa4f3d5c4b5283f2f5"
+        }
+      },
+      "thumbnail": "thumbs/drape_portiere.png",
+      "color": "#6b3035",
+      "style": "English country",
+      "group": "Curtains",
+      "rule": {
+        "style": "English country",
+        "group": "Curtains",
+        "color": "#6b3035",
+        "mode": "wall",
+        "use": "stacked to left",
+        "gap": 0,
+        "z": 2,
+        "productType": "door-curtain",
+        "rooms": [
+          "entry",
+          "living",
+          "dining"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 2,
+      "id": "drape_portiere",
+      "productType": "door-curtain",
+      "rooms": [
+        "entry",
+        "living",
+        "dining"
+      ],
+      "tags": [
+        "type:door-curtain",
+        "room:entry",
+        "room:living",
+        "room:dining",
+        "style:english-country"
+      ]
+    },
+    {
+      "type": "drape_roman",
+      "name": "Bound Roman shade",
+      "width": 148,
+      "depth": 10,
+      "height": 119,
+      "category": "Decor",
+      "shape": "curtains",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/drape_roman.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/drape_roman.glb",
+          "bytes": 10548,
+          "triangles": 424,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "7dbac1f0d0c7b6b46e6bc2e1bd4d4a9d804bb5a4965c5c3eca0853366eeb2936"
+        },
+        "render1": {
+          "file": "render1/drape_roman.glb",
+          "bytes": 64572,
+          "triangles": 488,
+          "materials": 3,
+          "textures": 3,
+          "sha256": "60fd0bb0972f3af3ced4db1defd481903a47fc561e80f195a7d3e93e2600020f"
+        }
+      },
+      "thumbnail": "thumbs/drape_roman.png",
+      "color": "#cfb999",
+      "style": "Tailored",
+      "group": "Curtains",
+      "rule": {
+        "style": "Tailored",
+        "group": "Curtains",
+        "color": "#cfb999",
+        "mode": "wall",
+        "use": "folded lower edge",
+        "gap": 0,
+        "z": 116,
+        "productType": "roman-shade",
+        "rooms": [
+          "office",
+          "kitchen",
+          "bedroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 116,
+      "id": "drape_roman",
+      "productType": "roman-shade",
+      "rooms": [
+        "office",
+        "kitchen",
+        "bedroom"
+      ],
+      "tags": [
+        "type:roman-shade",
+        "room:office",
+        "room:kitchen",
+        "room:bedroom",
+        "style:tailored"
+      ]
+    },
+    {
+      "type": "drape_sage",
+      "name": "Sage gathered drapery",
+      "width": 234,
+      "depth": 19,
+      "height": 244,
+      "category": "Decor",
+      "shape": "curtains",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/drape_sage.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/drape_sage.glb",
+          "bytes": 39804,
+          "triangles": 3412,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "215be17345c50f35d12f44c14da5ac11267fc34235a5b1170549b02a0a7a5340"
+        },
+        "render1": {
+          "file": "render1/drape_sage.glb",
+          "bytes": 189868,
+          "triangles": 8572,
+          "materials": 3,
+          "textures": 2,
+          "sha256": "452e921e9dd541d2eaf87f7023e1b22af61a15c76150d95fe3e0ab59c3343185"
+        }
+      },
+      "thumbnail": "thumbs/drape_sage.png",
+      "color": "#67765c",
+      "style": "Modern classic",
+      "group": "Curtains",
+      "rule": {
+        "style": "Modern classic",
+        "group": "Curtains",
+        "color": "#67765c",
+        "mode": "wall",
+        "use": "paired tiebacks",
+        "gap": 0,
+        "z": 2,
+        "productType": "tieback-curtain",
+        "rooms": [
+          "living",
+          "dining",
+          "bedroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 2,
+      "id": "drape_sage",
+      "productType": "tieback-curtain",
+      "rooms": [
+        "living",
+        "dining",
+        "bedroom"
+      ],
+      "tags": [
+        "type:tieback-curtain",
+        "room:living",
+        "room:dining",
+        "room:bedroom",
+        "style:modern-classic"
+      ]
+    },
+    {
+      "type": "drape_pelmet",
+      "name": "Shell valance and linen",
+      "width": 188,
+      "depth": 22,
+      "height": 218,
+      "category": "Decor",
+      "shape": "curtains",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/drape_pelmet.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/drape_pelmet.glb",
+          "bytes": 37324,
+          "triangles": 3244,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "62d96fa982004ed4a0e5e9a438153aaec15cc74b83e4a40eb18f950441ad3af4"
+        },
+        "render1": {
+          "file": "render1/drape_pelmet.glb",
+          "bytes": 211472,
+          "triangles": 9708,
+          "materials": 3,
+          "textures": 3,
+          "sha256": "f24738d17b8fc872bfe0f056f87a6048b077f73b5c058be5dad6b4b3903676e9"
+        }
+      },
+      "thumbnail": "thumbs/drape_pelmet.png",
+      "color": "#c68174",
+      "style": "Coastal",
+      "group": "Curtains",
+      "rule": {
+        "style": "Coastal",
+        "group": "Curtains",
+        "color": "#c68174",
+        "mode": "wall",
+        "use": "open with scalloped pelmet",
+        "gap": 0,
+        "z": 3,
+        "productType": "valance-curtain",
+        "rooms": [
+          "nursery",
+          "bedroom",
+          "playroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 3,
+      "id": "drape_pelmet",
+      "productType": "valance-curtain",
+      "rooms": [
+        "nursery",
+        "bedroom",
+        "playroom"
+      ],
+      "tags": [
+        "type:valance-curtain",
+        "room:nursery",
+        "room:bedroom",
+        "room:playroom",
+        "style:coastal"
+      ]
+    },
+    {
+      "type": "rug_kilim",
+      "name": "Ember fringe kilim",
+      "width": 264,
+      "depth": 168,
+      "height": 1,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rug_kilim.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rug_kilim.glb",
+          "bytes": 55932,
+          "triangles": 2252,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "2de762e384766eb9aba611303c309afc5cd55ead2ea1e28898815887cbe8a44a"
+        },
+        "render1": {
+          "file": "render1/rug_kilim.glb",
+          "bytes": 196100,
+          "triangles": 2332,
+          "materials": 3,
+          "textures": 3,
+          "sha256": "1f4004cf646019e4731d410f4d10b2f1ab6de81349726bb60ca8a8f267182841"
+        }
+      },
+      "thumbnail": "thumbs/rug_kilim.png",
+      "color": "#b35939",
+      "style": "Folk modern",
+      "group": "Rugs",
+      "rule": {
+        "style": "Folk modern",
+        "group": "Rugs",
+        "color": "#b35939",
+        "mode": "free",
+        "use": "diamonds along width",
+        "gap": 0,
+        "z": 0,
+        "productType": "flatweave-rug",
+        "rooms": [
+          "living",
+          "dining",
+          "bedroom"
+        ]
+      },
+      "id": "rug_kilim",
+      "productType": "flatweave-rug",
+      "rooms": [
+        "living",
+        "dining",
+        "bedroom"
+      ],
+      "tags": [
+        "type:flatweave-rug",
+        "room:living",
+        "room:dining",
+        "room:bedroom",
+        "style:folk-modern"
+      ]
+    },
+    {
+      "type": "rug_strand",
+      "name": "Scalloped cabana stripe",
+      "width": 216,
+      "depth": 148,
+      "height": 1,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rug_strand.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rug_strand.glb",
+          "bytes": 23172,
+          "triangles": 724,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "5ae6a787ca33d66062342bc03a400c2c920e7c68734f41e6eebc5a9dec98eb25"
+        },
+        "render1": {
+          "file": "render1/rug_strand.glb",
+          "bytes": 121900,
+          "triangles": 1444,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "7538847e70ddace6095b30531aa1fe3c5a92765f2fb85d348980cb5d4d0a6e11"
+        }
+      },
+      "thumbnail": "thumbs/rug_strand.png",
+      "color": "#284775",
+      "style": "Coastal",
+      "group": "Rugs",
+      "rule": {
+        "style": "Coastal",
+        "group": "Rugs",
+        "color": "#284775",
+        "mode": "free",
+        "use": "striped length",
+        "gap": 0,
+        "z": 0,
+        "productType": "scalloped-rug",
+        "rooms": [
+          "bedroom",
+          "nursery",
+          "living"
+        ]
+      },
+      "id": "rug_strand",
+      "productType": "scalloped-rug",
+      "rooms": [
+        "bedroom",
+        "nursery",
+        "living"
+      ],
+      "tags": [
+        "type:scalloped-rug",
+        "room:bedroom",
+        "room:nursery",
+        "room:living",
+        "style:coastal"
+      ]
+    },
+    {
+      "type": "rug_relay",
+      "name": "Mulberry lozenge runner",
+      "width": 85,
+      "depth": 285,
+      "height": 1,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rug_relay.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rug_relay.glb",
+          "bytes": 15744,
+          "triangles": 92,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "d9536654555aed856733f1b34cb8690d656efb7bb19b49eaf85426eeac3871c0"
+        },
+        "render1": {
+          "file": "render1/rug_relay.glb",
+          "bytes": 111500,
+          "triangles": 172,
+          "materials": 2,
+          "textures": 2,
+          "sha256": "d62cb7d55c6d5c4f39ab0fd7ab80faacfbddc09fed60ba1df4caeb8a8913e068"
+        }
+      },
+      "thumbnail": "thumbs/rug_relay.png",
+      "color": "#6b3035",
+      "style": "Heritage",
+      "group": "Rugs",
+      "rule": {
+        "style": "Heritage",
+        "group": "Rugs",
+        "color": "#6b3035",
+        "mode": "free",
+        "use": "long axis along passage",
+        "gap": 0,
+        "z": 0,
+        "productType": "runner",
+        "rooms": [
+          "entry",
+          "hallway",
+          "kitchen"
+        ]
+      },
+      "id": "rug_relay",
+      "productType": "runner",
+      "rooms": [
+        "entry",
+        "hallway",
+        "kitchen"
+      ],
+      "tags": [
+        "type:runner",
+        "room:entry",
+        "room:hallway",
+        "room:kitchen",
+        "style:heritage"
+      ]
+    },
+    {
+      "type": "rug_solstice",
+      "name": "Solstice medallion",
+      "width": 190,
+      "depth": 190,
+      "height": 2,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rug_solstice.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rug_solstice.glb",
+          "bytes": 18844,
+          "triangles": 252,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "5274137932a117f67054e4367ac795887f07c3bbe7c264369f18c382d4bef83d"
+        },
+        "render1": {
+          "file": "render1/rug_solstice.glb",
+          "bytes": 108172,
+          "triangles": 476,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "cdbfe1d618121f8b61bb5e7269c5bb4a5bee0f0f88e6bdcd47fe01e754286865"
+        }
+      },
+      "thumbnail": "thumbs/rug_solstice.png",
+      "color": "#233952",
+      "style": "Art Deco",
+      "group": "Rugs",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Rugs",
+        "color": "#233952",
+        "mode": "free",
+        "use": "radial star",
+        "gap": 0,
+        "z": 0,
+        "productType": "round-rug",
+        "rooms": [
+          "dining",
+          "entry",
+          "bedroom"
+        ]
+      },
+      "id": "rug_solstice",
+      "productType": "round-rug",
+      "rooms": [
+        "dining",
+        "entry",
+        "bedroom"
+      ],
+      "tags": [
+        "type:round-rug",
+        "room:dining",
+        "room:entry",
+        "room:bedroom",
+        "style:art-deco"
+      ]
+    },
+    {
+      "type": "rug_arcade",
+      "name": "Chromatic arcades",
+      "width": 276,
+      "depth": 194,
+      "height": 2,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rug_arcade.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rug_arcade.glb",
+          "bytes": 13588,
+          "triangles": 92,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "b32383d8811407c4403eb5a1e185b8445fbcd148d8ef49a75599515595dc9307"
+        },
+        "render1": {
+          "file": "render1/rug_arcade.glb",
+          "bytes": 79256,
+          "triangles": 172,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "7820fd54716bfa261ef6303af1319fedaaf32ce4193a33d3f29a5a32f4a90294"
+        }
+      },
+      "thumbnail": "thumbs/rug_arcade.png",
+      "color": "#c4893b",
+      "style": "Bauhaus",
+      "group": "Rugs",
+      "rule": {
+        "style": "Bauhaus",
+        "group": "Rugs",
+        "color": "#c4893b",
+        "mode": "free",
+        "use": "arched pattern",
+        "gap": 0,
+        "z": 0,
+        "productType": "area-rug",
+        "rooms": [
+          "living",
+          "playroom",
+          "office"
+        ]
+      },
+      "id": "rug_arcade",
+      "productType": "area-rug",
+      "rooms": [
+        "living",
+        "playroom",
+        "office"
+      ],
+      "tags": [
+        "type:area-rug",
+        "room:living",
+        "room:playroom",
+        "room:office",
+        "style:bauhaus"
+      ]
+    },
+    {
+      "type": "rug_shoal",
+      "name": "Wool shoal",
+      "width": 296,
+      "depth": 212,
+      "height": 2,
+      "category": "Decor",
+      "shape": "rug",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rug_shoal.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rug_shoal.glb",
+          "bytes": 17336,
+          "triangles": 332,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "4e9c7ebf9475747629f665d9081116e07ae434895b9d57f4581743d34b3c89e0"
+        },
+        "render1": {
+          "file": "render1/rug_shoal.glb",
+          "bytes": 106652,
+          "triangles": 636,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "43de3168f9e9e66b2e7cdda3652efafd46d0a673676bbb8d56460908a7207f43"
+        }
+      },
+      "thumbnail": "thumbs/rug_shoal.png",
+      "color": "#cdbfa3",
+      "style": "Organic modern",
+      "group": "Rugs",
+      "rule": {
+        "style": "Organic modern",
+        "group": "Rugs",
+        "color": "#cdbfa3",
+        "mode": "free",
+        "use": "offset lobes",
+        "gap": 0,
+        "z": 0,
+        "productType": "organic-rug",
+        "rooms": [
+          "bedroom",
+          "living",
+          "nursery"
+        ]
+      },
+      "id": "rug_shoal",
+      "productType": "organic-rug",
+      "rooms": [
+        "bedroom",
+        "living",
+        "nursery"
+      ],
+      "tags": [
+        "type:organic-rug",
+        "room:bedroom",
+        "room:living",
+        "room:nursery",
+        "style:organic-modern"
+      ]
+    }
+  ],
+  "overrides": []
+}

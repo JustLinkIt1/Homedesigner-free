@@ -11,7 +11,7 @@ for(const paper of papers){
  if(createHash('sha256').update(readFileSync(src)).digest('hex')!==paper.sha256)throw Error(path);
  assets.push([src,'/textures/'+paper.id+'.webp']);
 }
-for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06'].entries()){
+for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06','/Collection-07'].entries()){
  const base='furniture-study'+folder;
  const cat=JSON.parse(readFileSync(base+'/catalog.json'));
  for(const item of [...cat.entries,...cat.overrides]){
@@ -30,7 +30,7 @@ for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','
   entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||'',byId.get(type).productType,...byId.get(type).rooms,byId.get(type).style],override:cat.overrides.includes(item)});
  }
 }
-if(new Set(entries.map(e=>e.type)).size!==148)throw Error('Missing or duplicate model');
+if(new Set(entries.map(e=>e.type)).size!==178)throw Error('Missing or duplicate model');
 const fallback=!existsSync('node_modules/polygon-clipping/package.json');
 function edit(code,from,to){
  if(!code.includes(from))throw Error('Unexpected app source near '+from);
@@ -51,6 +51,46 @@ await build({
    if(id.endsWith('/src/data/samples.ts')){
     const marker='export const SAMPLES: SampleDef[] = [';
     return "import {newPanel} from '../lib/wallPanels';\n"+edit(code,marker,marker+`
+      ...[
+        {id:'textile-salon',name:'Textile salon',paint:'#dbc8b2',
+          blurb:'Collection 07 / a woven wall hanging, two rugs and gathered sage linen',
+          cuts:[[0,'window',460,166,160,70],[3,'door',340,86,210,0]],
+          pieces:[
+            ['drape_sage',460,16],['drape_portiere',15,340,270],['art_tapestry',190,9],['art_eclipse',595,173,90],
+            ['rug_kilim',194,171],['rug_solstice',480,335],['arc_settee',190,77],['tripod_nog',190,192],
+            ['marquetry_chest',574,166,90],['pear_swivel',461,300,58],['broad_strelitzia',227,376,305],
+            ['woven_magazines',538,366,0],['orbit_mobile',574,219,90,80],['arch_clock',574,105,90,80]
+          ]},
+        {id:'garden-studio',name:'Garden studio',paint:'#eae0cb',
+          blurb:'Collection 07 / ceramic relief, bold stripes and suspended vines',
+          cuts:[[0,'window',125,120,143,84],[1,'window',298,130,142,88],[2,'door',88,90,210,0]],
+          pieces:[
+            ['drape_cafe',125,12],['drape_roman',598,298,90],['art_vessels',253,9],['art_folds',442,12],
+            ['rug_arcade',214,250],['rug_strand',485,275,90],['keel_dining',213,252],
+            ['rattan_medallion',158,169],['rattan_medallion',268,169],['rattan_medallion',158,337,180],['rattan_medallion',268,337,180],
+            ['marquetry_chest',438,33],['iris_bowl',213,252,0,75],['bonsai_cloud',387,33,0,80],
+            ['lacquer_catchall',488,33,0,80],['pothos_cascade',55,50],['loop_sling',493,235,48]
+          ]},
+        {id:'linen-retreat',name:'Linen retreat',paint:'#e6d9cd',
+          blurb:'Collection 07 / bedroom with a wool island, botanical prints and layered curtains',
+          cuts:[[0,'window',457,206,173,64],[3,'window',274,128,134,74],[2,'door',400,89,210,0]],
+          pieces:[
+            ['drape_suite',457,18],['drape_pelmet',18,274,270],['art_estuary',175,9],['art_frond',601,217,90],
+            ['rug_shoal',185,206],['rug_relay',497,237],['tatami_island',177,128],['boucle_end',180,286],
+            ['marquetry_chest',574,216,90],['vanity_ritual',574,229,90,80],['opal_orchid',574,150,90,80],
+            ['desert_pads',74,401,315],['ribbon_blades',551,376,110],['boudoir_shell',382,94,45]
+          ]}
+      ].map(({id,name,paint,blurb,cuts,pieces})=>({id,name,blurb,build:()=>{
+        const walls=[wall([0,0],[610,0],paint),wall([610,0],[610,465],paint),wall([610,465],[0,465],paint),wall([0,465],[0,0],paint)];
+        const rooms=[room(name,[[0,0],[610,0],[610,465],[0,465]],'oak','#cbad87')];
+        const furniture=pieces.map(([type,x,y,a=0,z])=>{
+          const item=fur(type,x,y,a);
+          if(z!==undefined)item.elevation=z;
+          return item;
+        });
+        const openings=cuts.map(([i,kind,at,w,h,sill])=>opening(walls[i].id,kind,i<2?at/(i===0?610:465):1-at/(i===2?610:465),w,h,sill));
+        return {walls,rooms,furniture,openings,background:null,projectName:name};
+      }})),
       {id:'paper-study',name:'Paper and objects',blurb:'Collection 06 / patterned walls and tabletop styling',build:()=>{
         const walls=[wall([0,0],[575,0]),wall([575,0],[575,464]),wall([575,464],[0,464]),wall([0,464],[0,0])];
         const rooms=[room('Drawing room',[[0,0],[575,0],[575,464],[0,464]],'oak','#ccaa80')];
