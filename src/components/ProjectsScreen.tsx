@@ -159,7 +159,7 @@ export default function ProjectsScreen({
       if (!replaceSoleProject(id, name)) return;
       // Android only. Sent here, not by the sheet's button: one event per confirm.
       trackProWallReplace(from);
-      // Web and Android: the confirm was answered and the project emptied.
+      // 1.23.10, web and Android: the delete choice was confirmed and the project emptied.
       trackProWallDelete('delete_confirm', from);
       onOpenEditor();
       after();
@@ -286,7 +286,8 @@ export default function ProjectsScreen({
         // An import starts a project of your own, so it is gated like New: the
         // first one is free from any card, a second asks for Pro (EXEC cycle 46).
         if (!reuseEmptyProject('Imported plan', { underlayOk: true })) { // retry: reuse the empty or image-only project (662, 1.23.3)
-          if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
+          // 1.23.10: the free delete choice here too, only after its confirm (Boss, 15 Dec).
+          if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))) return;
           projects.createProject('Imported plan');
           newProjectAction();
           // Keep the import's name: the store's default would rename the card

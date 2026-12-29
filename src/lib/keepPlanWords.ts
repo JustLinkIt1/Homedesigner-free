@@ -75,6 +75,7 @@ export const KEEP_PLAN_WORDS = {
   newProject: 'Free keeps one design you draw yourself. Pro keeps every design, imported plans included, and you can switch between them any time.',
   /** With such a plan in the list. */
   yourHomes: 'Your homes on this device.',
+  oneProject: 'Free has room for one project. Delete it to start a new one, or get Pro for more.',
   crash: 'Your latest changes are still on this device',
   signedOut: 'Signed out. Your designs are still on this device.',
   accountDeleted: 'Account deleted. Plans on this device are still here.',

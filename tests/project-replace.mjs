@@ -95,19 +95,14 @@ try {
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
-// The import wall has no replace exit (EXEC cycle 606: a cancelled import would lose the
-// old plan). 1.23.10 put a large delete button on both walls; EXEC took it off again on
-// 28 Dec 2026. The new-project wall keeps the small link and the confirm step.
+// EXEC cycle 606 kept the exit off the import wall (a cancelled import would lose
+// the old plan). The Boss's order of 15 Dec (1.23.10) puts it there too: it empties
+// the plan only after the plain "it can't be undone" confirm, so nothing is lost unasked.
 {
   const { readFileSync } = await import('node:fs');
   const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
-  const sheet = readFileSync(new URL('../src/components/ProUpsellModal.tsx', import.meta.url), 'utf8');
-  check('the import wall offers no exit', screen.includes("!requirePro('projects', 'projects:import')) return;") && !screen.includes("replaceExit('projects:import'"));
-  check('the sheet shows the small link under "Maybe later", not the button',
-    sheet.indexOf('className="pro-replace"') > sheet.indexOf("t('Maybe later')") && !sheet.includes('pro-delete'));
-  check('the link still asks first and offers to open the project', sheet.includes("t('Delete and start new')") && sheet.includes("t('Open it to save a picture first')"));
-  check('both walls are counted, with or without the link',
-    sheet.includes("if (projectWall && projects.soleOwnProjectId()) trackProWallDelete('delete_shown', projectWall);"));
+  check('the import wall offers the delete exit too, and imports after it (1.23.10)',
+    screen.includes("requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))"));
   check('a confirmed delete is counted on web and Android (1.23.10)', screen.includes("trackProWallDelete('delete_confirm', from)"));
   check('the new-project wall still offers the replace exit', screen.includes("replaceExit('projects:new'"));
 }

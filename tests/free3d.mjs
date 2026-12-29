@@ -68,16 +68,16 @@ assert.ok(modal.includes('limited3D ? FREE_LINE_WEB : FREE_LINE'), 'the web wall
 {
   const line = modal.match(/const FREE_LINE_IMPORT = '([^']+)';/)[1];
   assert.ok(!/import/i.test(line), 'the import wall does not say import stays free');
-  assert.ok(modal.includes("trigger === 'projects:import' || keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE"),
-    'only the import wall has that line, unless keeping an imported plan needs Pro (lib/keepPlan.ts, off)');
+  assert.ok(modal.includes("keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE"),
+    'the iPhone app keeps the line of 1.23.25; the website has another where keeping an imported plan needs Pro');
   assert.equal(modal.split('FREE_LINE_IMPORT').length, 3, 'defined once, used once');
-  const [, title, blurb] = modal.match(/'projects:import': \{ title: '([^']+)', blurb: '([^']+)' \}/);
+  assert.ok(modal.includes("'projects:import': { title: 'Start a second design'"), 'the iPhone app keeps the import wall of 1.23.25');
   assert.ok(modal.includes("'projects:new': { title: 'Start a second design'"), 'the New wall keeps its words');
   const locales = readdirSync('src/locales').filter((f) => f.endsWith('.ts') && f !== 'index.ts');
   assert.equal(locales.length, 12);
   for (const file of locales) {
     const src = readFileSync(`src/locales/${file}`, 'utf8');
-    for (const key of [title, blurb, line]) {
+    for (const key of [line]) {
       const found = src.split(/\r?\n/).filter((l) => l.startsWith(`  '${key}': '`));
       assert.equal(found.length, 1, `${file} has "${key}" once`);
       assert.ok(found[0].split("': '")[1].replace(/',$/, '') !== key, `${file} translates "${key}"`);

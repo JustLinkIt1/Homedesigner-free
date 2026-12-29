@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { accountsAvailable } from '../lib/platform';
 import {
-  Box, Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles,
+  Box, Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles, Trash2,
 } from 'lucide-react';
 import { useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
@@ -72,8 +72,8 @@ const FEATURE_COPY: Record<ProFeature, { icon: typeof Crown; title: string; blur
  * English string as the key, English shown where a locale has no entry. */
 export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: string }>> = {
   'projects:new': { title: 'Start a second design', blurb: 'Free keeps one project. Pro keeps every design you start on this device, and you can switch between them any time.' },
-  // Importing needs a project of its own: say that the one they have is safe (25 Dec 2026).
-  'projects:import': { title: 'Keep your project, import another plan', blurb: 'Your project stays as it is, and the new plan gets its own. Free keeps one project. Pro keeps them all on this device.' },
+  // The iPhone app keeps the words and walls of 1.23.25 (EXEC, 29 Dec 2026). The website has others.
+  'projects:import': { title: 'Start a second design', blurb: 'Free keeps one project. Pro keeps every design you start on this device, and you can switch between them any time.' },
   'projects:sample': { title: 'Keep this design and your own', blurb: 'Your change is saved. Free keeps one project. Pro keeps every design, samples included.' },
   'projects:duplicate': { title: 'Duplicate this design', blurb: 'Try a second layout without touching the first. Pro keeps as many copies as you like.' },
   'multiFloor:add': { title: 'Add another floor', blurb: 'Add upper floors or a basement, switch between them, and see the whole home stacked in 3D.' },
@@ -161,6 +161,8 @@ function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldStat
 
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
+/** A project name short enough for a button label (the confirm shows it whole). */
+const shortName = (name: string) => (name.length > 32 ? `${name.slice(0, 30).trimEnd()}…` : name);
 
 export default function ProUpsellModal() {
   const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
@@ -168,25 +170,23 @@ export default function ProUpsellModal() {
   const authBusy = useAuthStore((s) => s.busy);
   const signIn = useAuthStore((s) => s.signIn);
   const t = useI18n();
-  // The free way out of the "new project" wall. Its opener sets it; on every
-  // other wall it is null and the link is not rendered.
+  // The free way out of the "new project" and "import" walls. Their opener sets
+  // it; on every other wall it is null and the exit is not rendered.
   const upsellReplace = useProStore((s) => s.upsellReplace);
   // True while the replace confirm is up. The confirm sits on top of this sheet,
   // and Escape reaches both dialogs: it must answer the confirm only, so that
   // "Cancel" always lands back on the wall.
   const confirmingReplace = useRef(false);
-  // The project wall that is open ("new project" or "import"), or null.
-  const projectWall: ProWallReplaceFrom | null =
-    upsellOpen && (PRO_WALL_REPLACE_FROM as readonly string[]).includes(upsellTrigger ?? '')
+  // The wall whose delete choice is showing, or null when it isn't offered.
+  const deleteFrom: ProWallReplaceFrom | null =
+    upsellOpen && upsellReplace && (PRO_WALL_REPLACE_FROM as readonly string[]).includes(upsellTrigger ?? '')
       ? (upsellTrigger as ProWallReplaceFrom) : null;
-  // The one own project, by the name the confirm uses. Read when the wall opens, not per render.
-  const soleName = useMemo(() => (projectWall ? projects.soleOwnProjectName() : null), [projectWall]);
-  // Once each time a project wall opens for someone with one own project. The name
-  // is from 1.23.10, when a large delete button was on both walls. Since 28 Dec 2026
-  // it counts the wall alone, so the two can be compared (EXEC).
+  // The project the delete button names. Read when the wall opens, not per render.
+  const soleName = useMemo(() => (deleteFrom ? projects.soleOwnProjectName() : null), [deleteFrom]);
+  // Once each time the wall opens with the delete button on it.
   useEffect(() => {
-    if (projectWall && projects.soleOwnProjectId()) trackProWallDelete('delete_shown', projectWall);
-  }, [projectWall]);
+    if (deleteFrom) trackProWallDelete('delete_shown', deleteFrom);
+  }, [deleteFrom]);
   const closeWall = () => {
     if (confirmingReplace.current) return;
     trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
@@ -197,7 +197,7 @@ export default function ProUpsellModal() {
     const replace = upsellReplace;
     if (!replace || confirmingReplace.current) return;
     confirmingReplace.current = true;
-    if (projectWall) trackProWallDelete('delete_tap', projectWall);
+    if (deleteFrom) trackProWallDelete('delete_tap', deleteFrom);
     // 1.23.10 (the Boss, 15 Dec: "be honest"): the confirm says what happens in
     // plain words, names the project, and offers the free picture export first.
     const name = soleName;
@@ -352,7 +352,7 @@ export default function ProUpsellModal() {
     : baseCopy;
   const keepWall = keepPlanWall(trigger);
   const freeLine = keepWall || (keepCopy && trigger !== 'projects:new') ? KEEP_PLAN_WORDS.freeLine
-    : trigger === 'projects:import' || keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
+    : keepPlanOn() ? FREE_LINE_IMPORT : limited3D ? FREE_LINE_WEB : FREE_LINE;
   const Icon = copy?.icon;
   const buyLabel = needsAccount
     ? t('Sign in with Google')
@@ -543,6 +543,18 @@ export default function ProUpsellModal() {
               </p>
             </>
           )}
+          {deleteFrom && (
+            // The free way on, as large as the buy button but plainly not it:
+            // an outlined button, no gradient. It names what it deletes.
+            <button className="btn pro-delete" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
+              <Trash2 className="icon" />
+              <span>
+                {soleName
+                  ? t('Delete "{name}" and start a new one').replace('{name}', shortName(soleName))
+                  : t('Delete my project and start a new one')}
+              </span>
+            </button>
+          )}
           {(native || (webBilling && account)) && (
             <button className="pro-restore" onClick={restore} disabled={actionBusy}>
               {t('Restore purchase')}
@@ -580,11 +592,7 @@ export default function ProUpsellModal() {
           >
             {keepWall ? t(keepWall.close) : t('Maybe later')}
           </button>
-          {upsellReplace && (
-            <button className="pro-replace" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
-              {t('Replace my current project')}
-            </button>
-          )}
+
         </div>
       </>
     </Modal>
