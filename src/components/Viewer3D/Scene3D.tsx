@@ -3,7 +3,8 @@ import { RoomScope } from '../RoomScope';
 import { createPortal } from 'react-dom';
 import { canCompileAsync, compileAsync, setComposited } from './compileAsync';
 import { Canvas, useFrame, useThree, type ThreeEvent } from '@react-three/fiber';
-import { AdaptiveDpr, OrbitControls, Grid, ContactShadows, Stars, Html, useProgress } from '@react-three/drei';
+import { AdaptiveDpr, OrbitControls, Grid, Stars, Html, useProgress } from '@react-three/drei';
+import FreshContactShadows from './FreshContactShadows';
 import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { setReflectionDaylight } from './reflections';
 import { daylightRig, INDOOR_SKY, StudioEnvironment, useSiteLawn, LAWN_GEOMETRY, useCameraInside, CameraInsideProbe } from './daylightRig';
@@ -1640,7 +1641,7 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
       {/* ContactShadows renders the scene and four blur passes outside
           AndroidDraw. Keep the sun map on capable Android devices instead. */}
       {caps.contactShadows && !CAP_CONTINUOUS_FPS && (
-        <ContactShadows
+        <FreshContactShadows
           position={[center[0], 0.015, center[2]]}
           // Sized to the plan, not twice past it: the same 1024 px now covers
           // half the width, so a chair leg is a few texels instead of one and
