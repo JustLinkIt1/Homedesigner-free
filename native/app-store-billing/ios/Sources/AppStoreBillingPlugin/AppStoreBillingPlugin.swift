@@ -241,6 +241,8 @@ public class AppStoreBillingPlugin: CAPPlugin, CAPBridgedPlugin {
             case .userCancelled: return "CANCELLED"
             case .notAvailableInStorefront: return "NOT_AVAILABLE"
             case .notEntitled: return "NOT_ENTITLED"
+            case .systemError: return "SYSTEM_ERROR"
+            case .unknown: return "UNKNOWN"
             default: return "STORE_ERROR"
             }
         }

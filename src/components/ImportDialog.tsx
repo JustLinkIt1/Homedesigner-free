@@ -342,7 +342,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     importStep('result'); finished.current = true;
     noteFirstImport(isSample.current);
     noteImportToHold(keepNeedsPro, isSample.current);
-    noteImportDone();
+    if (!isSample.current) noteImportDone();
     offerScaleCheck();
     onClose();
   };

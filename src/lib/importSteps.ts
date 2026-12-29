@@ -1,5 +1,5 @@
 // Where people drop out of an import (EXEC, 26 Dec 2026: the Android
-// app; 28 Dec 2026: the website too, which changes nothing on the screen).
+// app; 28 Dec 2026: the website and the iPhone app too, which changes nothing on the screen).
 //
 // `import_step` says which fixed step of the import window was reached, and for a
 // failure one fixed reason. Never the file, its name, its size, an error's own
@@ -26,10 +26,9 @@ function sentBefore(detail: string): boolean {
   return false;
 }
 
-/** Android and the website. The iPhone app does not send it. */
+/** Android, iPhone and the website; `source` keeps them apart. */
 export function importStep(detail: string): void {
-  const on = Capacitor.getPlatform();
-  if (on === 'ios' || (on === 'web' && sentBefore(detail))) return;
+  if (Capacitor.getPlatform() === 'web' && sentBefore(detail)) return;
   trackEvent('import_step', detail, { once: 'detail' });
 }
 

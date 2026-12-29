@@ -354,8 +354,8 @@ export const TR: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Üst katlar ve bodrumlar ekleyin, aralarında geçiş yapın ve tüm evi 3B üst üste görün.',
   'Export print-ready PDFs': 'Baskıya hazır PDF’ler dışa aktarın',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Planınızı başlıklı bir PDF belgesine dönüştürün — ustalar, ev sahipleri ve ruhsatlar için ideal.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Planınızı başlıklı bir PDF belgesine dönüştürün — ustalar ve ev sahipleri için ideal.',
   'Unlock the full catalog': 'Tüm kataloğun kilidini açın',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Premium 3B modeller dahil tüm mobilya ve donanımlar.',
@@ -389,8 +389,8 @@ export const TR: Record<string, string> = {
     'Pro ile yapay zekâ planı her katı yerleştirir. Şimdiye kadarki yanıtlarınız kaydedildi.',
   'Export this plan as a PDF':
     'Bu planı PDF olarak dışa aktarın',
-  'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.':
-    'Usta, ev sahibi veya ruhsat için başlıklı, baskıya hazır bir PDF. PNG dışa aktarma ücretsiz kalır.',
+  'A titled, print-ready PDF for builders and landlords. PNG export stays free.':
+    'Usta veya ev sahibi için başlıklı, baskıya hazır bir PDF. PNG dışa aktarma ücretsiz kalır.',
   'Export this plan as DXF':
     'Bu planı DXF olarak dışa aktarın',
   'Open your plan in CAD software. PNG export stays free.':
@@ -1340,8 +1340,16 @@ export const TR: Record<string, string> = {
   'Same as fascia': 'Alın tahtasıyla aynı',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'Çevrimdışısınız. İnternete bağlanın, Google Play ödeme ekranı kendiliğinden açılacak.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'Google Play’e ulaşılamadı. Bağlantınızı kontrol edip tekrar dokunun. Sizden ücret alınmadı.',
+  'Connecting to Google Play…': 'Google Play’e bağlanılıyor…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play şu anda bu cihazda satın alma işlemi yapamıyor. Play Store’u açın, oturum açtığınızı ve güncel olduğunu kontrol edin, sonra tekrar deneyin.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Play Store uygulamanız bu satın alma için çok eski. Play Store’u güncelleyip tekrar deneyin.',
+  'Update the Play Store to buy Pro': 'Pro’yu satın almak için Play Store’u güncelleyin',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Play Store uygulamanız büyük olasılıkla bu satın alma için çok eski. Sizden ücret alınmadı.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Play Store’u açın ve sağ üstteki profil resminize dokunun.',
+  'Tap Settings → About → Update Play Store.': 'Sırayla Ayarlar → Hakkında → Play Store’u güncelle seçeneklerine dokunun.',
+  'Once it has updated, come back here and try again.': 'Güncelleme bitince buraya dönüp tekrar deneyin.',
+  'Open Play Store': 'Play Store’u aç',
+  'Couldn’t open the Play Store. Please open it yourself.': 'Play Store açılamadı. Lütfen kendiniz açın.',
   'Pro includes {plans} AI plans': 'Pro’ya {plans} yapay zekâ planı dahildir',
   '{plans} AI plans included': '{plans} yapay zekâ planı dahil',
   'Plus every project, every floor and plan export.': 'Ayrıca tüm projeler, tüm katlar ve plan dışa aktarma.',

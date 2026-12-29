@@ -9,6 +9,7 @@ import {
   type Blueprint, type BlueprintFloor, type PlanBrief,
 } from '../lib/aiPlan';
 import { isNative } from '../lib/native';
+import { noteAiPlanApplied } from '../lib/appReview';
 import { useI18n, useLang } from '../lib/i18n';
 import { requirePro } from '../lib/pro';
 import * as projects from '../lib/projects';
@@ -295,6 +296,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
       }
     }
     useDesign.getState().loadSnapshot(snapshot);
+    noteAiPlanApplied(); // the user's own plan: may ask for a rating once seen in 3D
     useDesign.getState().setView('2d');
     // The plan has just landed: offer the follow-up edit while it is one tap
     // away, but only to someone who can run it with the points they have left.

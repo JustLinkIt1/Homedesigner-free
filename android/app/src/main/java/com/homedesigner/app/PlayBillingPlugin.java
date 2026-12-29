@@ -1,5 +1,11 @@
 package com.homedesigner.app;
 
+import android.content.ActivityNotFoundException;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.util.Log;
 
 import androidx.annotation.NonNull;
@@ -23,7 +29,9 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Deliberately small Google Play Billing bridge. HomeDesigner sells Pro as a
@@ -35,20 +43,72 @@ import java.util.List;
 public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListener {
     private static final String TAG = "HomeDesignerBilling";
 
-    private BillingClient billingClient;
+    /** Volatile: reconnect() (1.23.13) swaps in a fresh client while Play
+     * callbacks read this field on other threads. */
+    private volatile BillingClient billingClient;
     private boolean connecting = false;
     private final List<ConnectionWaiter> connectionWaiters = new ArrayList<>();
     private PluginCall pendingPurchaseCall;
     private String pendingProductId;
     private long purchaseGeneration = 0;
 
+    /** 1.23.11: the ProductDetails of each product's last successful query, so
+     * a Buy tap opens the sheet without a network lookup of its own (the Pro
+     * wall already looked the plans up for their prices). Every network-type
+     * Play error before 1.23.11 came in the 2 s after the tap, before any sheet. */
+    private static final long DETAILS_MAX_AGE_MS = 30L * 60L * 1000L;
+    private final Map<String, CachedDetails> detailsCache = new HashMap<>();
+
+    private static class CachedDetails {
+        final ProductDetails details;
+        final long fetchedAt;
+
+        CachedDetails(ProductDetails details, long fetchedAt) {
+            this.details = details;
+            this.fetchedAt = fetchedAt;
+        }
+    }
+
     @Override
     public void load() {
-        billingClient = BillingClient.newBuilder(getContext())
+        billingClient = newClient();
+    }
+
+    /** Auto reconnection (billing 8+, 1.23.11): a call made while the service
+     * is disconnected reconnects first instead of failing with
+     * SERVICE_DISCONNECTED. withReady still connects before each call. */
+    private BillingClient newClient() {
+        return BillingClient.newBuilder(getContext())
             .setListener(this)
             .enablePendingPurchases(
                 PendingPurchasesParams.newBuilder().enableOneTimeProducts().build())
+            .enableAutoServiceReconnection()
             .build();
+    }
+
+    private static String cacheKey(String productId, String productType) {
+        return billingType(productType) + ":" + productId;
+    }
+
+    /** The cached details for this product, or null when none or older than
+     * DETAILS_MAX_AGE_MS. */
+    private synchronized ProductDetails cachedDetails(String key) {
+        CachedDetails entry = detailsCache.get(key);
+        if (entry == null) return null;
+        if (SystemClock.elapsedRealtime() - entry.fetchedAt > DETAILS_MAX_AGE_MS) {
+            detailsCache.remove(key);
+            return null;
+        }
+        return entry.details;
+    }
+
+    private synchronized void cacheDetails(String key, ProductDetails details) {
+        if (details == null) detailsCache.remove(key);
+        else detailsCache.put(key, new CachedDetails(details, SystemClock.elapsedRealtime()));
+    }
+
+    private synchronized void forgetDetails(String key) {
+        detailsCache.remove(key);
     }
 
     private interface FailureCallback {
@@ -124,6 +184,41 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             result -> reject(call, "Store connection", result));
     }
 
+    /**
+     * 1.23.13: replace the BillingClient with a fresh one and connect it. On
+     * 1.23.11 a Buy tap still ended in SERVICE_DISCONNECTED at the product
+     * query after every JS retry: the old client kept reporting isReady(), so
+     * withReady never reconnected and each retry hit the same dead service.
+     * The JS buy tap calls this between its tries, only after a try failed
+     * before any Play sheet existed. Refused while a purchase call is open, so
+     * a sheet on screen is never cut off; a connection already under way is
+     * joined instead of replaced.
+     */
+    @PluginMethod
+    public void reconnect(PluginCall call) {
+        BillingClient stale = null;
+        synchronized (this) {
+            if (pendingPurchaseCall != null) {
+                call.reject("Another purchase is already in progress", "PURCHASE_IN_PROGRESS");
+                return;
+            }
+            if (!connecting) {
+                stale = billingClient;
+                billingClient = newClient();
+            }
+        }
+        if (stale != null) {
+            Log.i(TAG, "Reconnecting to Google Play Billing with a fresh client");
+            try {
+                stale.endConnection();
+            } catch (RuntimeException e) {
+                Log.w(TAG, "endConnection on the old client failed", e);
+            }
+        }
+        withReady(() -> call.resolve(new JSObject().put("ready", true)),
+            result -> reject(call, "Store connection", result));
+    }
+
     /** The JS side says "subs" for a subscription; anything else, including a
      * call from before the option existed, is a one-time product. */
     private static String billingType(String productType) {
@@ -138,6 +233,7 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
         QueryProductDetailsParams params = QueryProductDetailsParams.newBuilder()
             .setProductList(Collections.singletonList(product))
             .build();
+        String key = cacheKey(productId, productType);
         billingClient.queryProductDetailsAsync(params, (result, detailsResult) -> {
             Log.i(TAG, "Product query " + productId + ": " + describe(result));
             if (result.getResponseCode() != BillingClient.BillingResponseCode.OK) {
@@ -146,9 +242,12 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             }
             List<ProductDetails> products = detailsResult.getProductDetailsList();
             if (products == null || products.isEmpty()) {
+                // Play no longer returns it: nothing stale may be bought later.
+                cacheDetails(key, null);
                 callback.complete(null);
                 return;
             }
+            cacheDetails(key, products.get(0));
             callback.complete(products.get(0));
         });
     }
@@ -256,6 +355,15 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             return;
         }
         String productType = call.getString("productType");
+        // 1.23.11: the Buy tap's own lookup asks for the cached details; the
+        // wall's price lookup (preferCache absent) always asks Play.
+        if (Boolean.TRUE.equals(call.getBoolean("preferCache", false))) {
+            ProductDetails cached = cachedDetails(cacheKey(productId, productType));
+            if (cached != null) {
+                call.resolve(new JSObject().put("product", productJson(cached)));
+                return;
+            }
+        }
         withReady(() -> queryProduct(productId, productType, details -> {
             JSObject result = new JSObject();
             result.put("product", details == null ? null : productJson(details));
@@ -299,57 +407,132 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             generation = ++purchaseGeneration;
         }
 
-        withReady(() -> queryProduct(productId, productType, details -> {
+        String key = cacheKey(productId, productType);
+        withReady(() -> {
             if (!isCurrentPurchase(call, generation)) return;
-            if (details == null) {
-                if (clearCurrentPurchase(call, generation)) {
-                    call.reject("Google Play did not return " + productId + " for this account and country.",
-                        "PRODUCT_NOT_FOUND");
-                }
+            // 1.23.11: straight to the sheet with the details the wall's own
+            // price lookup cached; Play is asked only when there are none.
+            ProductDetails cached = cachedDetails(key);
+            if (cached != null) {
+                Log.i(TAG, "Purchase " + productId + " with cached details");
+                launchPurchase(call, generation, productId, productType, obfuscatedAccountId, cached, true);
                 return;
             }
-            // A subscription is bought through its base plan's offer token, a
-            // one-time product through its purchase option's.
-            final String offerToken;
-            if (BillingClient.ProductType.SUBS.equals(details.getProductType())) {
-                ProductDetails.SubscriptionOfferDetails plan = chooseSubscriptionOffer(details);
-                offerToken = plan == null ? null : plan.getOfferToken();
-            } else {
-                ProductDetails.OneTimePurchaseOfferDetails offer = chooseOffer(details);
-                offerToken = offer == null ? null : offer.getOfferToken();
-            }
-            if (offerToken == null) {
-                if (clearCurrentPurchase(call, generation)) {
-                    call.reject("Google Play returned the product without a purchasable offer.",
-                        "OFFER_NOT_FOUND");
-                }
-                return;
-            }
-            BillingFlowParams.ProductDetailsParams productParams =
-                BillingFlowParams.ProductDetailsParams.newBuilder()
-                    .setProductDetails(details)
-                    .setOfferToken(offerToken)
-                    .build();
-            BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
-                .setProductDetailsParamsList(Collections.singletonList(productParams));
-            if (obfuscatedAccountId != null) flowBuilder.setObfuscatedAccountId(obfuscatedAccountId);
-            BillingFlowParams flow = flowBuilder.build();
-
-            getActivity().runOnUiThread(() -> {
-                if (!isCurrentPurchase(call, generation)) return;
-                BillingResult launch = billingClient.launchBillingFlow(getActivity(), flow);
-                Log.i(TAG, "launchBillingFlow " + productId + ": " + describe(launch));
-                if (launch.getResponseCode() == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
-                    if (clearCurrentPurchase(call, generation)) queryOwnedForCall(call, productId);
-                } else if (launch.getResponseCode() != BillingClient.BillingResponseCode.OK) {
-                    if (clearCurrentPurchase(call, generation)) reject(call, "Purchase launch", launch);
-                }
-            });
+            queryAndLaunch(call, generation, productId, productType, obfuscatedAccountId);
         }, result -> {
-            if (clearCurrentPurchase(call, generation)) reject(call, "Product query", result);
-        }), result -> {
             if (clearCurrentPurchase(call, generation)) reject(call, "Store connection", result);
         });
+    }
+
+    /** Look the product up at Play, then open the sheet with what came back. */
+    private void queryAndLaunch(PluginCall call, long generation, String productId, String productType,
+                                String obfuscatedAccountId) {
+        queryProduct(productId, productType,
+            details -> launchPurchase(call, generation, productId, productType, obfuscatedAccountId, details, false),
+            result -> {
+                if (clearCurrentPurchase(call, generation)) reject(call, "Product query", result);
+            });
+    }
+
+    /** launchBillingFlow codes that can mean the cached details or their offer
+     * token went stale (a price or offer changed in Play Console since): worth
+     * one fresh lookup. A network-type code is not: the JS side retries those. */
+    private static boolean mayBeStaleDetails(int code) {
+        return code == BillingClient.BillingResponseCode.ITEM_UNAVAILABLE
+            || code == BillingClient.BillingResponseCode.DEVELOPER_ERROR
+            || code == BillingClient.BillingResponseCode.ERROR;
+    }
+
+    /** Open the Play sheet for `details`. `fromCache`: they came from
+     * detailsCache, so a launch that fails as if they were stale is looked up
+     * again once (fromCache is false on that second launch). */
+    private void launchPurchase(PluginCall call, long generation, String productId, String productType,
+                                String obfuscatedAccountId, ProductDetails details, boolean fromCache) {
+        if (!isCurrentPurchase(call, generation)) return;
+        String key = cacheKey(productId, productType);
+        if (details == null) {
+            if (clearCurrentPurchase(call, generation)) {
+                call.reject("Google Play did not return " + productId + " for this account and country.",
+                    "PRODUCT_NOT_FOUND");
+            }
+            return;
+        }
+        // A subscription is bought through its base plan's offer token, a
+        // one-time product through its purchase option's.
+        final String offerToken;
+        if (BillingClient.ProductType.SUBS.equals(details.getProductType())) {
+            ProductDetails.SubscriptionOfferDetails plan = chooseSubscriptionOffer(details);
+            offerToken = plan == null ? null : plan.getOfferToken();
+        } else {
+            ProductDetails.OneTimePurchaseOfferDetails offer = chooseOffer(details);
+            offerToken = offer == null ? null : offer.getOfferToken();
+        }
+        if (offerToken == null) {
+            if (fromCache) {
+                // Nothing was launched yet: just ask Play again.
+                forgetDetails(key);
+                queryAndLaunch(call, generation, productId, productType, obfuscatedAccountId);
+                return;
+            }
+            if (clearCurrentPurchase(call, generation)) {
+                call.reject("Google Play returned the product without a purchasable offer.",
+                    "OFFER_NOT_FOUND");
+            }
+            return;
+        }
+        BillingFlowParams.ProductDetailsParams productParams =
+            BillingFlowParams.ProductDetailsParams.newBuilder()
+                .setProductDetails(details)
+                .setOfferToken(offerToken)
+                .build();
+        BillingFlowParams.Builder flowBuilder = BillingFlowParams.newBuilder()
+            .setProductDetailsParamsList(Collections.singletonList(productParams));
+        if (obfuscatedAccountId != null) flowBuilder.setObfuscatedAccountId(obfuscatedAccountId);
+        BillingFlowParams flow = flowBuilder.build();
+
+        getActivity().runOnUiThread(() -> {
+            if (!isCurrentPurchase(call, generation)) return;
+            BillingResult launch = billingClient.launchBillingFlow(getActivity(), flow);
+            Log.i(TAG, "launchBillingFlow " + productId + (fromCache ? " (cached)" : "") + ": " + describe(launch));
+            int code = launch.getResponseCode();
+            if (code == BillingClient.BillingResponseCode.OK) return;
+            if (code == BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED) {
+                if (clearCurrentPurchase(call, generation)) queryOwnedForCall(call, productId);
+            } else if (fromCache && mayBeStaleDetails(code)) {
+                forgetDetails(key);
+                // The billing library also posts this failed launch to
+                // onPurchasesUpdated on the main looper. Free the call first so
+                // that callback finds nothing to reject, and claim it again in
+                // a post behind it: the fresh lookup and launch then run as
+                // this same purchase.
+                if (!clearCurrentPurchase(call, generation)) return;
+                Log.i(TAG, "Cached details for " + productId + " may be stale; looking them up again");
+                new Handler(Looper.getMainLooper()).post(() ->
+                    relaunchWithFreshDetails(call, productId, productType, obfuscatedAccountId));
+            } else {
+                if (clearCurrentPurchase(call, generation)) reject(call, "Purchase launch", launch);
+            }
+        });
+    }
+
+    /** The one fresh lookup after a launch with cached details failed. Runs
+     * after the billing library's own onPurchasesUpdated for that failure. */
+    private void relaunchWithFreshDetails(PluginCall call, String productId, String productType,
+                                          String obfuscatedAccountId) {
+        final long generation;
+        synchronized (this) {
+            if (pendingPurchaseCall != null) {
+                call.reject("Another purchase is already in progress", "PURCHASE_IN_PROGRESS");
+                return;
+            }
+            pendingPurchaseCall = call;
+            pendingProductId = productId;
+            generation = ++purchaseGeneration;
+        }
+        withReady(() -> queryAndLaunch(call, generation, productId, productType, obfuscatedAccountId),
+            result -> {
+                if (clearCurrentPurchase(call, generation)) reject(call, "Store connection", result);
+            });
     }
 
     @Override
@@ -447,6 +630,35 @@ public class PlayBillingPlugin extends Plugin implements PurchasesUpdatedListene
             pendingProductId = null;
         }
         call.resolve();
+    }
+
+    /**
+     * 1.23.15: opens the Play Store app itself, for a buyer whose Play Store is
+     * too old (code -2). Its own update sits in its settings and has no link:
+     * the page of com.android.vending is a "not found". Without a launcher
+     * entry it opens HomeDesigner's page there. {opened: false}: neither works.
+     */
+    @PluginMethod
+    public void openPlayStore(PluginCall call) {
+        Intent store = null;
+        try {
+            store = getContext().getPackageManager().getLaunchIntentForPackage("com.android.vending");
+        } catch (RuntimeException unreadable) {
+            Log.w(TAG, "Play Store launcher not readable", unreadable);
+        }
+        Intent page = new Intent(Intent.ACTION_VIEW,
+            Uri.parse("market://details?id=" + getContext().getPackageName())).setPackage("com.android.vending");
+        boolean opened = (store != null && start(store)) || start(page);
+        call.resolve(new JSObject().put("opened", opened));
+    }
+
+    private boolean start(Intent intent) {
+        try {
+            getContext().startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            return true;
+        } catch (ActivityNotFoundException | SecurityException refused) {
+            return false;
+        }
     }
 
     @Override

@@ -353,8 +353,8 @@ export const ES: Record<string, string> = {
   'Add upper floors and basements, switch between them, and see the whole home stacked in 3D.':
     'Añade plantas superiores y sótanos, cambia entre ellos y ve toda la casa apilada en 3D.',
   'Export print-ready PDFs': 'Exporta PDF listos para imprimir',
-  'Turn your plan into a titled PDF document — ideal for builders, landlords and permits.':
-    'Convierte tu plano en un documento PDF con título — ideal para constructores, propietarios y permisos.',
+  'Turn your plan into a titled PDF document — ideal for builders and landlords.':
+    'Convierte tu plano en un documento PDF con título — ideal para constructores y propietarios.',
   'Unlock the full catalog': 'Desbloquea todo el catálogo',
   'Every furniture piece and fixture, including the premium 3D models.':
     'Todos los muebles y accesorios, incluidos los modelos 3D premium.',
@@ -388,8 +388,8 @@ export const ES: Record<string, string> = {
     'Con Pro, el plano con IA distribuye todas las plantas. Tus respuestas están guardadas.',
   'Export this plan as a PDF':
     'Exporta este plano en PDF',
-  'A titled, print-ready PDF for builders, landlords and permits. PNG export stays free.':
-    'Un PDF con título, listo para imprimir, para la obra, el alquiler o los permisos. Exportar en PNG sigue siendo gratis.',
+  'A titled, print-ready PDF for builders and landlords. PNG export stays free.':
+    'Un PDF con título, listo para imprimir, para la obra o el alquiler. Exportar en PNG sigue siendo gratis.',
   'Export this plan as DXF':
     'Exporta este plano en DXF',
   'Open your plan in CAD software. PNG export stays free.':
@@ -1338,8 +1338,16 @@ export const ES: Record<string, string> = {
   'Same as fascia': 'Igual que el frente',
   'You’re offline. Connect to the internet and the Google Play checkout will open by itself.': 'No tienes conexión. Conéctate a internet y el pago de Google Play se abrirá solo.',
   'Couldn’t reach Google Play. Check your connection and tap again. You were not charged.': 'No se pudo conectar con Google Play. Comprueba tu conexión y vuelve a tocar. No se te ha cobrado nada.',
+  'Connecting to Google Play…': 'Conectando con Google Play…',
   'Google Play can’t take purchases on this device right now. Open the Play Store, check that you’re signed in and that it’s up to date, then try again.': 'Google Play no puede procesar compras en este dispositivo ahora mismo. Abre Play Store, comprueba que has iniciado sesión y que está actualizada, y vuelve a intentarlo.',
   'Your Play Store app is too old for this purchase. Update the Play Store, then try again.': 'Tu aplicación Play Store es demasiado antigua para esta compra. Actualiza Play Store y vuelve a intentarlo.',
+  'Update the Play Store to buy Pro': 'Actualiza Play Store para comprar Pro',
+  'Your Play Store app is probably too old for this purchase. You were not charged.': 'Es probable que tu aplicación Play Store sea demasiado antigua para esta compra. No se te ha cobrado nada.',
+  'Open the Play Store and tap your profile picture at the top right.': 'Abre Play Store y toca tu imagen de perfil, arriba a la derecha.',
+  'Tap Settings → About → Update Play Store.': 'Toca Ajustes → Información → Actualizar Play Store.',
+  'Once it has updated, come back here and try again.': 'Cuando se haya actualizado, vuelve aquí e inténtalo de nuevo.',
+  'Open Play Store': 'Abrir Play Store',
+  'Couldn’t open the Play Store. Please open it yourself.': 'No se pudo abrir Play Store. Ábrela manualmente.',
   'Pro includes {plans} AI plans': 'Pro incluye {plans} planos con IA',
   '{plans} AI plans included': '{plans} planos con IA incluidos',
   'Plus every project, every floor and plan export.': 'Además, todos tus proyectos, todas las plantas y la exportación de planos.',

@@ -63,6 +63,7 @@ import { hangOnWall, snapFurniture, snapGroup, type SnapGuide } from '../../lib/
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
+import { noteWallsDrawn } from '../../lib/appReview';
 import Loupe from './Loupe';
 import type { FurnitureItem, Point, Selection, Wall } from '../../types';
 import {
@@ -1093,7 +1094,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     }
     const end = applySnaps(rawEnd);
     if (Math.abs(end.x - start.x) >= 40 && Math.abs(end.y - start.y) >= 40) {
-      s.addRoomWithWalls(roomRectangle(start, end));
+      noteWallsDrawn(() => s.addRoomWithWalls(roomRectangle(start, end)));
     }
     setDraft([]);
     setCursor(null);
@@ -1819,7 +1820,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     }
     if ((tool === 'wall' || tool === 'halfWall' || tool === 'fence') && d.length >= 2) {
       const kind = tool === 'fence' ? 'fence' : tool === 'halfWall' ? 'half' : 'wall';
-      for (let i = 0; i < d.length - 1; i++) s.addWall(d[i], d[i + 1], kind);
+      noteWallsDrawn(() => { for (let i = 0; i < d.length - 1; i++) s.addWall(d[i], d[i + 1], kind); });
       if (tool === 'wall') s.detectRoomsFromWalls();
     } else if (tool === 'kitchen' && d.length >= 1 && cursor) {
       s.addKitchenRun(d[0], cursor);

@@ -143,6 +143,17 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'billing_error:in_progress', 'billing_error:no_product', 'billing_error:no_offer',
     'billing_error:no_purchase', 'billing_error:timeout', 'billing_error:store_timeout',
     'billing_error:other',
+    // The App Store's own error, by fixed name (iPhone, 25 Dec 2026): never Apple's text.
+    'billing_error:apple_network',
+    'billing_error:apple_unavailable',
+    'billing_error:apple_not_found',
+    'billing_error:apple_not_entitled',
+    'billing_error:apple_not_allowed',
+    'billing_error:apple_unverified',
+    'billing_error:apple_system',
+    'billing_error:apple_store',
+    'billing_error:apple_rejected',
+    'billing_error:apple_unknown',
     // Code 3 (BILLING_UNAVAILABLE) with the reason picked on the phone (1.22.86): never Play's text.
     'billing_error:3:blocked', 'billing_error:3:api_v3', // 1.22.95+ (R15, EXEC cycle 664)
     'billing_error:3:store_old', 'billing_error:3:signed_out', 'billing_error:3:country', 'billing_error:3:no_service',
@@ -203,6 +214,8 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'sheet:keepplan:edits', 'sheet:keepplan:shown', 'sheet:keepplan:bar', 'sheet:keepplan:locked',
     'sheet:multifloor', 'sheet:pdfexport', 'sheet:catalog', 'sheet:projects', 'sheet:airender', 'sheet:cleanexport',
     'sheet:voicetour', 'sheet:aiplans', 'sheet:direct', 'sheet:other',
+    // 1.23.15: "Open Play Store" tapped on the "Play Store is too old" message (after billing_error:-2).
+    'open_play_store',
   ]),
 };
 /**
