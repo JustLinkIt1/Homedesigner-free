@@ -1,5 +1,5 @@
 import type { WallPanel } from '../types';
-import { finishes, patternTypes, type FinishKey } from './wallPanels';
+import { finishes, jointOf, patternTypes, type FinishKey } from './wallPanels';
 
 // The ceramic patterns are drawn, not downloaded: once for the 3D wall
 // (Viewer3D/panelMaterial.ts) and small for the pictures you tap in the app.
@@ -69,7 +69,7 @@ export function tileSwatch(finish: FinishKey): string | null {
   if (!patternTypes.includes(kind)) return null;
   const known = swatches.get(finish);
   if (known) return known;
-  const { canvas, widthCm, heightCm } = drawCeramic({ finish, width, tileHeight, color, grout: '#c4bcb0', joint: kind === 'grid' ? 8 : 4 }, false, 256);
+  const { canvas, widthCm, heightCm } = drawCeramic({ finish, width, tileHeight, color, grout: jointOf(finish).grout, joint: kind === 'grid' ? 8 : 4 }, false, 256);
   const out = document.createElement('canvas');
   out.width = out.height = 96;
   const ctx = out.getContext('2d');

@@ -21,9 +21,12 @@ export const finishes = {
 } as const;
 export type FinishKey = keyof typeof finishes;
 export const patternTypes = ['grid','handmade','brick','flute','herringbone'];
+/** The joints. On a pale tile they are darker and a little wider, or from across
+ *  the room the wall looks merely painted. */
+export const jointOf = (finish: FinishKey) => (finish === 'subway' ? { grout: '#8c877f', joint: 3 } : finish === 'herringbone' ? { grout: '#76827d', joint: 3 } : { grout: '#c4bcb0', joint: 2 });
 export function newPanel(finish: FinishKey, face: WallFaceRange, height: number, auto = false): WallPanel {
   const [, , width, tileHeight, color] = finishes[finish];
-  return { ...face, finish, width, tileHeight, color, grout: '#c4bcb0', joint: 2,
+  return { ...face, finish, width, tileHeight, color, ...jointOf(finish),
     bottom: 0, top: height, auto, vertical: false };
 }
 
