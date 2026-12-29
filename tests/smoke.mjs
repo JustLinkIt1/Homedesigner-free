@@ -1533,8 +1533,9 @@ browser.close().catch(() => {});
   await md.getByRole('button', { name: 'Objects' }).click();
   const catalogSearch = md.locator('.cat-search input');
   await catalogSearch.fill('bedside tables');
+  // By its exact name: this page reads the live catalogue, which also has a "Floating Nightstand".
   check('catalog aliases find the expected object',
-    await md.locator('.cat-item', { hasText: 'Nightstand' }).isVisible().catch(() => false));
+    await md.locator('.cat-item').filter({ has: md.getByText('Nightstand', { exact: true }) }).isVisible().catch(() => false));
   check('catalog reports the filtered result count',
     !/^0\s/.test(await md.locator('.catalog-result-count').innerText().catch(() => '0')));
   await catalogSearch.fill('definitely-no-such-furniture');
