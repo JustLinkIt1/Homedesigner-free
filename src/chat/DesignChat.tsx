@@ -24,7 +24,7 @@ const FIRST = 'homedesigner.chat.first';
 const APP = `${location.origin}${location.pathname}`;
 const IDEAS = [
   'A bright 3-bedroom bungalow, about 110 m², with an open kitchen',
-  'A 45 m² flat for two with a home office corner',
+  'A 45 m² flat for two with an open kitchen in sage green',
   'A two-storey family house with 4 bedrooms and 2 bathrooms',
   'A kitchen with an island, 4 by 5 m, sage green fronts and an oak worktop',
 ];
