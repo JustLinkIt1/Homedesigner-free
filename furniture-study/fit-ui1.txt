@@ -1,0 +1,24 @@
+bed_double                 override contain  catalogue 160x210x 50  draws  160x 210x  50  height  100%
+bathtub                    override contain  catalogue 170x75x 55  draws  170x  75x  55  height  100%
+sink                       override contain  catalogue 60x45x 85  draws   60x  45x  85  height  100%
+toilet                     override contain  catalogue 40x65x 75  draws   40x  65x  75  height  100%
+table_lamp                 override contain  catalogue 28x28x 55  draws   28x  28x  55  height  100%
+arc_settee                 entry    contain  catalogue 248x121x 84  draws  248x 121x  84  height  100%
+reading_chaise             entry    contain  catalogue 77x158x 99  draws   77x 158x  99  height  100%
+nesting_ovals              entry    contain  catalogue 138x75x 44  draws  138x  75x  44  height  100%
+vinyl_console              entry    contain  catalogue 154x47x 72  draws  154x  47x  72  height  100%
+cheval_mirror              entry    contain  catalogue 74x48x173  draws   74x  48x 173  height  100%
+hall_bench                 entry    contain  catalogue 124x42x 51  draws  124x  42x  51  height  100%
+drinks_cart                entry    contain  catalogue 72x48x 85  draws   72x  48x  85  height  100%
+suit_valet                 entry    contain  catalogue 52x34x115  draws   52x  34x 115  height  100%
+letter_bureau              entry    contain  catalogue 116x62x103  draws  116x  62x 103  height  100%
+folding_screen             entry    contain  catalogue 129x26x174  draws  129x  26x 174  height  100%
+channel_banquette          entry    contain  catalogue 174x62x 92  draws  174x  62x  92  height  100%
+salon_panel                entry    contain  catalogue 100x5x240  draws  100x   5x 240  height  100%
+reed_panel                 entry    contain  catalogue 90x5x240  draws   90x   5x 240  height  100%
+dressing_wall              entry    contain  catalogue 240x63x240  draws  240x  63x 240  height  100%
+gallery_cupboard           entry    contain  catalogue 108x42x230  draws  108x  42x 230  height  100%
+concealed_wc               entry    contain  catalogue 60x70x119  draws   60x  70x 119  height  100%
+opal_sconce                entry    contain  catalogue 14x13x 54  draws   14x  13x  54  height  100%
+orbit_pendant              entry    contain  catalogue 86x86x 75  draws   86x  86x  75  height  100%
+floating_vanity            entry    contain  catalogue 120x55x 68  draws  120x  55x  68  height  100%

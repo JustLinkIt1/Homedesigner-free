@@ -1,0 +1,474 @@
+{
+  "units": "cm",
+  "origin": "footprint centre at base",
+  "up": "+Y",
+  "front": "+Z",
+  "back": "-Z",
+  "planAxes": [
+    "east",
+    "south"
+  ],
+  "clockwiseDegrees": {
+    "0": "S",
+    "90": "W",
+    "180": "N",
+    "270": "E"
+  },
+  "items": {
+    "constellation_drop": {
+      "type": "constellation_drop",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "ceiling",
+      "frontUse": "long axis follows dining table",
+      "frontClearCm": 0,
+      "widthCm": 104,
+      "depthCm": 38,
+      "heightCm": 86,
+      "baseCm": null,
+      "topAnchor": "ceiling"
+    },
+    "washi_beacon": {
+      "type": "washi_beacon",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "radial floor lantern",
+      "frontClearCm": 0,
+      "widthCm": 44,
+      "depthCm": 44,
+      "heightCm": 124,
+      "baseCm": 0,
+      "rotationInvariant": true
+    },
+    "shell_uplight": {
+      "type": "shell_uplight",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "open bowl throws light up",
+      "frontClearCm": 0,
+      "widthCm": 38,
+      "depthCm": 17,
+      "heightCm": 22,
+      "baseCm": 164,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -8.5
+      ]
+    },
+    "gallery_beam": {
+      "type": "gallery_beam",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "aim down over framed artwork",
+      "frontClearCm": 0,
+      "widthCm": 74,
+      "depthCm": 23,
+      "heightCm": 15,
+      "baseCm": 192,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -11.5
+      ]
+    },
+    "tiered_fan": {
+      "type": "tiered_fan",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "fan opens upward into room",
+      "frontClearCm": 0,
+      "widthCm": 36,
+      "depthCm": 12,
+      "heightCm": 51,
+      "baseCm": 136,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -6.0
+      ]
+    },
+    "travertine_mushroom": {
+      "type": "travertine_mushroom",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "radial bedside lamp",
+      "frontClearCm": 0,
+      "widthCm": 40,
+      "depthCm": 40,
+      "heightCm": 47,
+      "baseCm": null,
+      "rotationInvariant": true
+    },
+    "cascade_pendant": {
+      "type": "cascade_pendant",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "ceiling",
+      "frontUse": "radial tiered chandelier",
+      "frontClearCm": 0,
+      "widthCm": 65,
+      "depthCm": 65,
+      "heightCm": 99,
+      "baseCm": null,
+      "topAnchor": "ceiling",
+      "rotationInvariant": true
+    },
+    "cantilever_reader": {
+      "type": "cantilever_reader",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "shade extends over reading seat",
+      "frontClearCm": 30,
+      "widthCm": 34,
+      "depthCm": 96,
+      "heightCm": 152,
+      "baseCm": 0
+    },
+    "shoji_inset": {
+      "type": "shoji_inset",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "paper grid toward room",
+      "frontClearCm": 0,
+      "widthCm": 96,
+      "depthCm": 5,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -2.5
+      ]
+    },
+    "dune_arch": {
+      "type": "dune_arch",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "layered arch toward room",
+      "frontClearCm": 0,
+      "widthCm": 120,
+      "depthCm": 10,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -5.0
+      ]
+    },
+    "chevron_marquetry": {
+      "type": "chevron_marquetry",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "chevrons point up",
+      "frontClearCm": 0,
+      "widthCm": 100,
+      "depthCm": 4,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -2.0
+      ]
+    },
+    "padded_headwall": {
+      "type": "padded_headwall",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "centre behind mattress",
+      "frontClearCm": 0,
+      "widthCm": 280,
+      "depthCm": 14,
+      "heightCm": 148,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -7.0
+      ]
+    },
+    "bookmatch_stone": {
+      "type": "bookmatch_stone",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "veined stone faces room",
+      "frontClearCm": 0,
+      "widthCm": 160,
+      "depthCm": 6,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -3.0
+      ]
+    },
+    "library_dado": {
+      "type": "library_dado",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "cap rail toward room",
+      "frontClearCm": 0,
+      "widthCm": 150,
+      "depthCm": 7,
+      "heightCm": 106,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -3.5
+      ]
+    },
+    "sunburst_inlay": {
+      "type": "sunburst_inlay",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "brass rays face room",
+      "frontClearCm": 0,
+      "widthCm": 140,
+      "depthCm": 6,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -3.0
+      ]
+    },
+    "peg_rail": {
+      "type": "peg_rail",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "pegs and shelf toward room",
+      "frontClearCm": 45,
+      "widthCm": 120,
+      "depthCm": 21,
+      "heightCm": 116,
+      "baseCm": 78,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -10.5
+      ]
+    },
+    "coffee_alcove": {
+      "type": "coffee_alcove",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "coffee station and doors",
+      "frontClearCm": 110,
+      "widthCm": 136,
+      "depthCm": 59,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -29.5
+      ]
+    },
+    "ladder_library": {
+      "type": "ladder_library",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "ladder projects toward reader",
+      "frontClearCm": 90,
+      "widthCm": 222,
+      "depthCm": 78,
+      "heightCm": 252,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -39.0
+      ]
+    },
+    "mudroom_lockers": {
+      "type": "mudroom_lockers",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "shoe cubbies open into entry",
+      "frontClearCm": 95,
+      "widthCm": 196,
+      "depthCm": 56,
+      "heightCm": 232,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -28.0
+      ]
+    },
+    "hideaway_study": {
+      "type": "hideaway_study",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "chair space under desk",
+      "frontClearCm": 110,
+      "widthCm": 170,
+      "depthCm": 65,
+      "heightCm": 238,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -32.5
+      ]
+    },
+    "hearth_wall": {
+      "type": "hearth_wall",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "screen faces seating",
+      "frontClearCm": 100,
+      "widthCm": 280,
+      "depthCm": 40,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -20.0
+      ]
+    },
+    "tea_tansu": {
+      "type": "tea_tansu",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "low sliding doors facing room",
+      "frontClearCm": 85,
+      "widthCm": 180,
+      "depthCm": 43,
+      "heightCm": 162,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -21.5
+      ]
+    },
+    "curve_end": {
+      "type": "curve_end",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "curved right end, join on left",
+      "frontClearCm": 85,
+      "widthCm": 90,
+      "depthCm": 48,
+      "heightCm": 224,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -24.0
+      ]
+    },
+    "window_drawers": {
+      "type": "window_drawers",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "seat toward room below sill",
+      "frontClearCm": 85,
+      "widthCm": 210,
+      "depthCm": 60,
+      "heightCm": 52,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -30.0
+      ]
+    }
+  }
+}

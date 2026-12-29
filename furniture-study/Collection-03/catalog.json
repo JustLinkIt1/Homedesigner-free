@@ -1,0 +1,1108 @@
+{
+  "status": "Local design review only. Unsupported provenance. No price tier assigned.",
+  "entries": [
+    {
+      "type": "cedar_soak",
+      "name": "Deep cedar soaking bath",
+      "width": 126,
+      "depth": 126,
+      "height": 74,
+      "category": "Bathroom",
+      "shape": "bathtub",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cedar_soak.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cedar_soak.glb",
+          "bytes": 29228,
+          "triangles": 1820,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "3111f972ae16a64802526c718e5340d2d32bac1d1d93bc9e5ce9abb6d58f81ee"
+        },
+        "render1": {
+          "file": "render1/cedar_soak.glb",
+          "bytes": 105272,
+          "triangles": 3996,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "cd4d0db74a347eace6de1be09fc9b5f168e30955c9d0ee0baee3de3b64c8159a"
+        }
+      },
+      "thumbnail": "thumbs/cedar_soak.png",
+      "color": "#be8757",
+      "style": "Japanese",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Japanese",
+        "group": "Bathroom",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "integrated step faces aisle",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "copper_slipper",
+      "name": "Rolled copper slipper bath",
+      "width": 179,
+      "depth": 78,
+      "height": 79,
+      "category": "Bathroom",
+      "shape": "bathtub",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/copper_slipper.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/copper_slipper.glb",
+          "bytes": 33560,
+          "triangles": 3256,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "18f5301bd737523ea7973fe5257bb7084ecd4952862a9bbd2ff709cfe21e4d62"
+        },
+        "render1": {
+          "file": "render1/copper_slipper.glb",
+          "bytes": 130592,
+          "triangles": 9432,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "8ed6f847faf1907f6411fdc930d587d6efa60bfe1e1520dafdee29d0a4d58e33"
+        }
+      },
+      "thumbnail": "thumbs/copper_slipper.png",
+      "color": "#9b5039",
+      "style": "Victorian",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Victorian",
+        "group": "Bathroom",
+        "color": "#9b5039",
+        "mode": "free",
+        "use": "entry along long side, raised end left",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "rain_walkin",
+      "name": "Low-curb rain shower",
+      "width": 160,
+      "depth": 91,
+      "height": 225,
+      "category": "Bathroom",
+      "shape": "shower",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rain_walkin.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rain_walkin.glb",
+          "bytes": 20968,
+          "triangles": 1316,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "bc8f17e637b5e3741301473ae5f0adff84d2e4b03072342a92f00695b71dbfca"
+        },
+        "render1": {
+          "file": "render1/rain_walkin.glb",
+          "bytes": 70680,
+          "triangles": 2724,
+          "materials": 5,
+          "textures": 2,
+          "sha256": "384f15ba3f6041b6913c2cc012d67ed715f9767dc4a9bbf76b787e0b6f422feb"
+        }
+      },
+      "thumbnail": "thumbs/rain_walkin.png",
+      "color": "#d6c6b0",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#d6c6b0",
+        "mode": "wall",
+        "use": "enter from front right",
+        "gap": 90,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "twin_trough",
+      "name": "Twin stone washstand",
+      "width": 184,
+      "depth": 57,
+      "height": 102,
+      "category": "Bathroom",
+      "shape": "vanity",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/twin_trough.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/twin_trough.glb",
+          "bytes": 48560,
+          "triangles": 3288,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "5269c1e5147c5b7e97d32cfd074613e914b8645581443fb861c7800bf9442f3a"
+        },
+        "render1": {
+          "file": "render1/twin_trough.glb",
+          "bytes": 162604,
+          "triangles": 6872,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "4c154048b90724a558dccec272fd54717d850b925ca43a06cbe00bccd3480c01"
+        }
+      },
+      "thumbnail": "thumbs/twin_trough.png",
+      "color": "#78452f",
+      "style": "Hotel contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Hotel contemporary",
+        "group": "Bathroom",
+        "color": "#78452f",
+        "mode": "wall",
+        "use": "two users at the basin fronts",
+        "gap": 110,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "suite_mirror",
+      "name": "Paired illuminated mirrors",
+      "width": 178,
+      "depth": 8,
+      "height": 90,
+      "category": "Bathroom",
+      "shape": "mirror",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/suite_mirror.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/suite_mirror.glb",
+          "bytes": 14040,
+          "triangles": 936,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "7aac75a57b689194be583d6531cb6b39921c79e36d26e27d4e9f82ba39dde9e3"
+        },
+        "render1": {
+          "file": "render1/suite_mirror.glb",
+          "bytes": 44324,
+          "triangles": 1896,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "ace46c8d2669a22a730847630f6d3944fcedec8ad7dd602ff90cc0f450ad2f4d"
+        }
+      },
+      "thumbnail": "thumbs/suite_mirror.png",
+      "color": "#bc9252",
+      "style": "Hotel contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Hotel contemporary",
+        "group": "Bathroom",
+        "color": "#bc9252",
+        "mode": "wall",
+        "use": "align with twin washstand",
+        "gap": 0,
+        "z": 112
+      },
+      "placement": "wall",
+      "mountY": 112
+    },
+    {
+      "type": "onyx_column",
+      "name": "Fluted monolith basin",
+      "width": 54,
+      "depth": 51,
+      "height": 107,
+      "category": "Bathroom",
+      "shape": "sink",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/onyx_column.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/onyx_column.glb",
+          "bytes": 32976,
+          "triangles": 2596,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "87895028882064abb632385e4f32a5a96fd6d03631e56ece3788705149cddbd9"
+        },
+        "render1": {
+          "file": "render1/onyx_column.glb",
+          "bytes": 94148,
+          "triangles": 4388,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "2b0a87500f167d4d31ea05e0e034c3de99360e9a33c1f5c33b8a7fee18244200"
+        }
+      },
+      "thumbnail": "thumbs/onyx_column.png",
+      "color": "#20544d",
+      "style": "Art Deco",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Bathroom",
+        "color": "#20544d",
+        "mode": "wall",
+        "use": "faucet and supply at rear",
+        "gap": 80,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "smart_bidette",
+      "name": "Tankless bidet toilet",
+      "width": 41,
+      "depth": 69,
+      "height": 49,
+      "category": "Bathroom",
+      "shape": "toilet",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/smart_bidette.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/smart_bidette.glb",
+          "bytes": 17920,
+          "triangles": 1332,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "c2fef544d6d3626897f6a932b84ffdce7d989ecd73d1732bddecd2c573941dbb"
+        },
+        "render1": {
+          "file": "render1/smart_bidette.glb",
+          "bytes": 54716,
+          "triangles": 2740,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "843031f66d285b3018d4f740f2ad4db6c4fc1421cf1f8981af8b3bd7c2b5c292"
+        }
+      },
+      "thumbnail": "thumbs/smart_bidette.png",
+      "color": "#f4f4ef",
+      "style": "Japanese modern",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Japanese modern",
+        "group": "Bathroom",
+        "color": "#f4f4ef",
+        "mode": "wall",
+        "use": "lid hinge and power at rear",
+        "gap": 85,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "brass_warmer",
+      "name": "Heated towel rail",
+      "width": 63,
+      "depth": 20,
+      "height": 117,
+      "category": "Bathroom",
+      "shape": "radiator",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/brass_warmer.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/brass_warmer.glb",
+          "bytes": 31376,
+          "triangles": 1488,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "f4c7a55f4c1d31ef03112c58ebf7135519ed7a9ed5f16b9d74918564c3effb69"
+        },
+        "render1": {
+          "file": "render1/brass_warmer.glb",
+          "bytes": 116204,
+          "triangles": 2384,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "1aef067d00c4fe78003a18df37a64fad766d1ee5a467b68ab2ea92856095454b"
+        }
+      },
+      "thumbnail": "thumbs/brass_warmer.png",
+      "color": "#bc9252",
+      "style": "Traditional",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Traditional",
+        "group": "Bathroom",
+        "color": "#bc9252",
+        "mode": "wall",
+        "use": "towel hangs into room",
+        "gap": 35,
+        "z": 43
+      },
+      "placement": "wall",
+      "mountY": 43
+    },
+    {
+      "type": "spa_linen",
+      "name": "Spa linen tower",
+      "width": 62,
+      "depth": 43,
+      "height": 198,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/spa_linen.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/spa_linen.glb",
+          "bytes": 57636,
+          "triangles": 4232,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "44661b25c78fa57a6cafa966c1e6d7dac157f5b6fca22388cdf94e29ba19b2b0"
+        },
+        "render1": {
+          "file": "render1/spa_linen.glb",
+          "bytes": 270604,
+          "triangles": 13448,
+          "materials": 7,
+          "textures": 4,
+          "sha256": "d1be76e601eb4bdf2e856511229b785c6518b0118002165d234df8e4e7516334"
+        }
+      },
+      "thumbnail": "thumbs/spa_linen.png",
+      "color": "#be8757",
+      "style": "Scandinavian",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Scandinavian",
+        "group": "Bathroom",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "pulls and open towels toward room",
+        "gap": 85,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "hammam_bench",
+      "name": "Arched hammam bench",
+      "width": 114,
+      "depth": 43,
+      "height": 68,
+      "category": "Bathroom",
+      "shape": "ottoman",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/hammam_bench.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/hammam_bench.glb",
+          "bytes": 25596,
+          "triangles": 1868,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "6d404cf36d65378146243a0cd344875a37c9e4952c9c003c8ac8b27dde7502f4"
+        },
+        "render1": {
+          "file": "render1/hammam_bench.glb",
+          "bytes": 141040,
+          "triangles": 6156,
+          "materials": 4,
+          "textures": 4,
+          "sha256": "6abb13790d0b7106bdc380fd0d47324590c55d27bc6f7868e13f3de5c7b561a0"
+        }
+      },
+      "thumbnail": "thumbs/hammam_bench.png",
+      "color": "#d6c6b0",
+      "style": "Mediterranean",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Bathroom",
+        "color": "#d6c6b0",
+        "mode": "prefer-wall",
+        "use": "seat opens toward bathing area",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "bath_butler",
+      "name": "Bathside towel stand",
+      "width": 51,
+      "depth": 37,
+      "height": 86,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bath_butler.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bath_butler.glb",
+          "bytes": 16912,
+          "triangles": 732,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "f86e5e2410517b5c6cc64170e7a03f4b097dfd28cdb0de39fcdd6b80f650a2c5"
+        },
+        "render1": {
+          "file": "render1/bath_butler.glb",
+          "bytes": 78032,
+          "triangles": 1372,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "188794e3866412513e11a568dc5aacafc0f96a04547fcd1ec879faca9110bf14"
+        }
+      },
+      "thumbnail": "thumbs/bath_butler.png",
+      "color": "#bc9252",
+      "style": "Italian modern",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Italian modern",
+        "group": "Bathroom",
+        "color": "#bc9252",
+        "mode": "free",
+        "use": "tiered arms toward bath",
+        "gap": 35,
+        "z": 0
+      }
+    },
+    {
+      "type": "tile_niche",
+      "name": "Glazed tile bath niche",
+      "width": 84,
+      "depth": 18,
+      "height": 75,
+      "category": "Bathroom",
+      "shape": "shelf",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tile_niche.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tile_niche.glb",
+          "bytes": 101812,
+          "triangles": 4908,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "149e428c46f40993e19c116425b17dea9fae3cf537de12137580be618ba3ff9e"
+        },
+        "render1": {
+          "file": "render1/tile_niche.glb",
+          "bytes": 389304,
+          "triangles": 11628,
+          "materials": 9,
+          "textures": 4,
+          "sha256": "4435e85e4d5357c7a742a9b19aba99fc36020bfe19067a3040c2f7fe2d511f13"
+        }
+      },
+      "thumbnail": "thumbs/tile_niche.png",
+      "color": "#315552",
+      "style": "Moroccan inspired",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Moroccan inspired",
+        "group": "Bathroom",
+        "color": "#315552",
+        "mode": "wall",
+        "use": "open shelves toward bath",
+        "gap": 0,
+        "z": 106
+      },
+      "placement": "wall",
+      "mountY": 106
+    },
+    {
+      "type": "cocoon_wing",
+      "name": "Winged upholstered king",
+      "width": 215,
+      "depth": 232,
+      "height": 114,
+      "category": "Bedroom",
+      "shape": "bed",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cocoon_wing.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cocoon_wing.glb",
+          "bytes": 52896,
+          "triangles": 5568,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "ddb3891f637f9c98e80471f160a89314e1cedebb2fa9db8a00e4a12012d53d8d"
+        },
+        "render1": {
+          "file": "render1/cocoon_wing.glb",
+          "bytes": 327620,
+          "triangles": 20544,
+          "materials": 5,
+          "textures": 4,
+          "sha256": "adddbeb8ce587e5861c04144b790460dd3bc13d621cf8a37f725199fa3725f4a"
+        }
+      },
+      "thumbnail": "thumbs/cocoon_wing.png",
+      "color": "#315552",
+      "style": "Contemporary",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bedroom",
+        "color": "#315552",
+        "mode": "prefer-wall",
+        "use": "foot faces room, wings enclose pillows",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "bronze_canopy",
+      "name": "Bronze canopy queen",
+      "width": 178,
+      "depth": 222,
+      "height": 215,
+      "category": "Bedroom",
+      "shape": "bed",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bronze_canopy.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bronze_canopy.glb",
+          "bytes": 57952,
+          "triangles": 4984,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "d7c5186cf68a1d0650fe8e31b6c8efcbb8f2410389eb19ab8c95226d3341e79d"
+        },
+        "render1": {
+          "file": "render1/bronze_canopy.glb",
+          "bytes": 314104,
+          "triangles": 17400,
+          "materials": 5,
+          "textures": 4,
+          "sha256": "9ba6ffa4aaebddbdb6b61e224ac5608c48b32147e88a2ddcdce0bb5e52ab5aa2"
+        }
+      },
+      "thumbnail": "thumbs/bronze_canopy.png",
+      "color": "#78452f",
+      "style": "Modern classic",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Modern classic",
+        "group": "Bedroom",
+        "color": "#78452f",
+        "mode": "prefer-wall",
+        "use": "open foot rail toward room",
+        "gap": 80,
+        "z": 0
+      }
+    },
+    {
+      "type": "tatami_island",
+      "name": "Tatami sleep platform",
+      "width": 254,
+      "depth": 228,
+      "height": 82,
+      "category": "Bedroom",
+      "shape": "bed",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tatami_island.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tatami_island.glb",
+          "bytes": 64092,
+          "triangles": 6192,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "b7d3e7e3dce1e9bc11fd261d1540e346543ec1bcdb9a9ef1606c18c99736ca1e"
+        },
+        "render1": {
+          "file": "render1/tatami_island.glb",
+          "bytes": 352028,
+          "triangles": 20144,
+          "materials": 7,
+          "textures": 5,
+          "sha256": "c495da29792bd43fcd7f8ed80d0fcafc45661f5b9734d09d9deef26084eedff7"
+        }
+      },
+      "thumbnail": "thumbs/tatami_island.png",
+      "color": "#be8757",
+      "style": "Japanese",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Japanese",
+        "group": "Bedroom",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "open foot, integral side ledges",
+        "gap": 75,
+        "z": 0
+      }
+    },
+    {
+      "type": "bedside_cantilever",
+      "name": "Cantilever bedside shelf",
+      "width": 49,
+      "depth": 39,
+      "height": 57,
+      "category": "Bedroom",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bedside_cantilever.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bedside_cantilever.glb",
+          "bytes": 12708,
+          "triangles": 620,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "a10c00eddc09254a32f2f33bb6e566a5804cc64ca3ee3859e767c26aea9e7836"
+        },
+        "render1": {
+          "file": "render1/bedside_cantilever.glb",
+          "bytes": 31288,
+          "triangles": 1068,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "3ddb4d803741dd34452f46b032bc489bae308f34ef02a5224828fba7e12ef396"
+        }
+      },
+      "thumbnail": "thumbs/bedside_cantilever.png",
+      "color": "#78452f",
+      "style": "Bauhaus",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Bauhaus",
+        "group": "Bedroom",
+        "color": "#78452f",
+        "mode": "free",
+        "use": "open side slides over mattress edge",
+        "gap": 30,
+        "z": 0
+      }
+    },
+    {
+      "type": "floating_bedbox",
+      "name": "Suspended bedside drawer",
+      "width": 58,
+      "depth": 37,
+      "height": 31,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/floating_bedbox.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/floating_bedbox.glb",
+          "bytes": 16488,
+          "triangles": 436,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "f95d6988e0571b87be55f842ba58b7334560ff493d1d161fe5a1abcee0614bf8"
+        },
+        "render1": {
+          "file": "render1/floating_bedbox.glb",
+          "bytes": 66684,
+          "triangles": 1076,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "78217c92a380d382da0875266e9bbdd6b9ecdbe7a8d0c9906bdba74ab4eab5c3"
+        }
+      },
+      "thumbnail": "thumbs/floating_bedbox.png",
+      "color": "#be8757",
+      "style": "Scandinavian",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Scandinavian",
+        "group": "Bedroom",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "drawer opens toward room",
+        "gap": 55,
+        "z": 31
+      },
+      "placement": "wall",
+      "mountY": 31
+    },
+    {
+      "type": "deco_powder",
+      "name": "Triptych dressing desk",
+      "width": 136,
+      "depth": 54,
+      "height": 151,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/deco_powder.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/deco_powder.glb",
+          "bytes": 43164,
+          "triangles": 3504,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "937fb273ef07cd9a5ecc184dff8ec017d16cf1268412a3d6b1fd27f4103088c5"
+        },
+        "render1": {
+          "file": "render1/deco_powder.glb",
+          "bytes": 135288,
+          "triangles": 6672,
+          "materials": 5,
+          "textures": 1,
+          "sha256": "cade4658cb2e556394a251512e41a6a0a1ce4d7b0e6f7c543e8d212e300bcf65"
+        }
+      },
+      "thumbnail": "thumbs/deco_powder.png",
+      "color": "#6b3035",
+      "style": "Art Deco",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Bedroom",
+        "color": "#6b3035",
+        "mode": "wall",
+        "use": "chair under centre mirror",
+        "gap": 100,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "linen_chiffonier",
+      "name": "Bow-front chiffonier",
+      "width": 73,
+      "depth": 49,
+      "height": 137,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/linen_chiffonier.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/linen_chiffonier.glb",
+          "bytes": 81864,
+          "triangles": 8420,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "35a4340815b97d9a9bfe4644cc19eb5f7418809764e026df9f5085905a66389d"
+        },
+        "render1": {
+          "file": "render1/linen_chiffonier.glb",
+          "bytes": 342388,
+          "triangles": 25380,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "0a5db8d977ceacdd5e655bb4e3cfc68559dcf930483bc2993a368bd502d41d1c"
+        }
+      },
+      "thumbnail": "thumbs/linen_chiffonier.png",
+      "color": "#78452f",
+      "style": "French traditional",
+      "group": "Bedroom",
+      "rule": {
+        "style": "French traditional",
+        "group": "Bedroom",
+        "color": "#78452f",
+        "mode": "prefer-wall",
+        "use": "six drawers open toward aisle",
+        "gap": 85,
+        "z": 0
+      }
+    },
+    {
+      "type": "campaign_trunk",
+      "name": "Campaign blanket trunk",
+      "width": 136,
+      "depth": 50,
+      "height": 51,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/campaign_trunk.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/campaign_trunk.glb",
+          "bytes": 33864,
+          "triangles": 1052,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "3385d297da37b090d191bcc239e0394b9a5b1c436a8da35543c695ce0511c47c"
+        },
+        "render1": {
+          "file": "render1/campaign_trunk.glb",
+          "bytes": 98976,
+          "triangles": 2652,
+          "materials": 5,
+          "textures": 1,
+          "sha256": "6159c98856cabf51d3044f124bffd288de823372029ff3046feb61051b3935f5"
+        }
+      },
+      "thumbnail": "thumbs/campaign_trunk.png",
+      "color": "#9b5039",
+      "style": "Heritage",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Heritage",
+        "group": "Bedroom",
+        "color": "#9b5039",
+        "mode": "free",
+        "use": "latches face away from bed",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "luggage_sling",
+      "name": "Folding suitcase stand",
+      "width": 72,
+      "depth": 45,
+      "height": 56,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/luggage_sling.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/luggage_sling.glb",
+          "bytes": 17028,
+          "triangles": 660,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "d1c5c004f17b4ebd7e9898fd4dfaa1673d755104b399bbaa2efccaf6135c6f92"
+        },
+        "render1": {
+          "file": "render1/luggage_sling.glb",
+          "bytes": 38044,
+          "triangles": 980,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "c17509b3e0c5f753642555d41d2036fd9d3b4f44fc8f8bdc1a5f225daf28b202"
+        }
+      },
+      "thumbnail": "thumbs/luggage_sling.png",
+      "color": "#78452f",
+      "style": "Boutique hotel",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Boutique hotel",
+        "group": "Bedroom",
+        "color": "#78452f",
+        "mode": "free",
+        "use": "long side toward aisle",
+        "gap": 70,
+        "z": 0
+      }
+    },
+    {
+      "type": "boudoir_shell",
+      "name": "Scalloped slipper chair",
+      "width": 76,
+      "depth": 73,
+      "height": 84,
+      "category": "Bedroom",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/boudoir_shell.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/boudoir_shell.glb",
+          "bytes": 41772,
+          "triangles": 4156,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "7dbc66199c91c7bbaba16c96ff9b48a1cbc23960f90dbd8b0cfec5c3533f7448"
+        },
+        "render1": {
+          "file": "render1/boudoir_shell.glb",
+          "bytes": 217004,
+          "triangles": 14140,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "17c3b736458ad1c5ffb52daa1275e5b60c638ea519cef24942c5903e18741148"
+        }
+      },
+      "thumbnail": "thumbs/boudoir_shell.png",
+      "color": "#b35939",
+      "style": "Art Deco",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Bedroom",
+        "color": "#b35939",
+        "mode": "free",
+        "use": "seat opens toward dressing area",
+        "gap": 65,
+        "z": 0
+      }
+    },
+    {
+      "type": "cane_armoire",
+      "name": "Cane inset armoire",
+      "width": 124,
+      "depth": 62,
+      "height": 212,
+      "category": "Bedroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cane_armoire.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cane_armoire.glb",
+          "bytes": 81332,
+          "triangles": 3828,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "1f462328731b6db0b9b7bb154c3d7879285af3f8f15cda6e0a9e0ed9325cfe51"
+        },
+        "render1": {
+          "file": "render1/cane_armoire.glb",
+          "bytes": 295032,
+          "triangles": 9012,
+          "materials": 6,
+          "textures": 3,
+          "sha256": "6db992350f86d92801abab9b7778d8fecc9101995f4605616bad0995272115c4"
+        }
+      },
+      "thumbnail": "thumbs/cane_armoire.png",
+      "color": "#be8757",
+      "style": "Tropical modern",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Tropical modern",
+        "group": "Bedroom",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "hinged doors face open floor",
+        "gap": 110,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "boucle_end",
+      "name": "Bolster end bench",
+      "width": 148,
+      "depth": 48,
+      "height": 62,
+      "category": "Bedroom",
+      "shape": "ottoman",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/boucle_end.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/boucle_end.glb",
+          "bytes": 30396,
+          "triangles": 2304,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "e74b15f7974cb0182598b10201033b0cf19e2633b5013296b0177a1874c73fac"
+        },
+        "render1": {
+          "file": "render1/boucle_end.glb",
+          "bytes": 120088,
+          "triangles": 4736,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "d8539e41dfb00e9b65678bdabc7da40466b1200e003cc232dec244e969aef0b9"
+        }
+      },
+      "thumbnail": "thumbs/boucle_end.png",
+      "color": "#f2e7d0",
+      "style": "Parisian",
+      "group": "Bedroom",
+      "rule": {
+        "style": "Parisian",
+        "group": "Bedroom",
+        "color": "#f2e7d0",
+        "mode": "free",
+        "use": "centre at bed foot, long side out",
+        "gap": 65,
+        "z": 0
+      }
+    }
+  ],
+  "overrides": []
+}

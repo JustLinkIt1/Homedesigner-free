@@ -1,0 +1,24 @@
+constellation_drop         entry    contain  catalogue 104x38x 86  draws  104x  38x  86  height  100%
+washi_beacon               entry    contain  catalogue 44x44x124  draws   44x  44x 124  height  100%
+shell_uplight              entry    contain  catalogue 38x17x 22  draws   38x  17x  22  height  100%
+gallery_beam               entry    contain  catalogue 74x23x 15  draws   74x  23x  15  height  100%
+tiered_fan                 entry    contain  catalogue 36x12x 51  draws   36x  12x  51  height  100%
+travertine_mushroom        entry    contain  catalogue 40x40x 47  draws   40x  40x  47  height  100%
+cascade_pendant            entry    contain  catalogue 65x65x 99  draws   65x  65x  99  height  100%
+cantilever_reader          entry    contain  catalogue 34x96x152  draws   34x  96x 152  height  100%
+shoji_inset                entry    contain  catalogue 96x5x240  draws   96x   5x 240  height  100%
+dune_arch                  entry    contain  catalogue 120x10x240  draws  120x  10x 240  height  100%
+chevron_marquetry          entry    contain  catalogue 100x4x240  draws  100x   4x 240  height  100%
+padded_headwall            entry    contain  catalogue 280x14x148  draws  280x  14x 148  height  100%
+bookmatch_stone            entry    contain  catalogue 160x6x240  draws  160x   6x 240  height  100%
+library_dado               entry    contain  catalogue 150x7x106  draws  150x   7x 106  height  100%
+sunburst_inlay             entry    contain  catalogue 140x6x240  draws  140x   6x 240  height  100%
+peg_rail                   entry    contain  catalogue 120x21x116  draws  120x  21x 116  height  100%
+coffee_alcove              entry    contain  catalogue 136x59x240  draws  136x  59x 240  height  100%
+ladder_library             entry    contain  catalogue 222x78x252  draws  222x  78x 252  height  100%
+mudroom_lockers            entry    contain  catalogue 196x56x232  draws  196x  56x 232  height  100%
+hideaway_study             entry    contain  catalogue 170x65x238  draws  170x  65x 238  height  100%
+hearth_wall                entry    contain  catalogue 280x40x240  draws  280x  40x 240  height  100%
+tea_tansu                  entry    contain  catalogue 180x43x162  draws  180x  43x 162  height  100%
+curve_end                  entry    contain  catalogue 90x48x224  draws   90x  48x 224  height  100%
+window_drawers             entry    contain  catalogue 210x60x 52  draws  210x  60x  52  height  100%

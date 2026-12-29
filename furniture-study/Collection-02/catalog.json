@@ -1,0 +1,1125 @@
+{
+  "status": "Local design review only. Unsupported provenance. No price tier assigned.",
+  "entries": [
+    {
+      "type": "constellation_drop",
+      "name": "Constellation drop",
+      "width": 104,
+      "depth": 38,
+      "height": 86,
+      "category": "Lighting",
+      "shape": "pendant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/constellation_drop.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/constellation_drop.glb",
+          "bytes": 31064,
+          "triangles": 3656,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "fb64410c5898bbde40d453b44c968a897f4250579f960d8a2f3615977de96d52"
+        },
+        "render1": {
+          "file": "render1/constellation_drop.glb",
+          "bytes": 146280,
+          "triangles": 12360,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "03174fa21c50f5dffb2136d1b42af8119028596e44a3d166cf314d6907f3ae79"
+        }
+      },
+      "thumbnail": "thumbs/constellation_drop.png",
+      "color": "#bc9252",
+      "style": "Mid-century",
+      "group": "Lights",
+      "rule": {
+        "style": "Mid-century",
+        "group": "Lights",
+        "color": "#bc9252",
+        "mode": "ceiling",
+        "use": "long axis follows dining table",
+        "gap": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "washi_beacon",
+      "name": "Ribbed paper beacon",
+      "width": 44,
+      "depth": 44,
+      "height": 124,
+      "category": "Lighting",
+      "shape": "lamp",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/washi_beacon.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/washi_beacon.glb",
+          "bytes": 44148,
+          "triangles": 6428,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "e8067d591f46b0f79c4b5148c64d31751677f74bd0a0fa791e76a10c1ab96879"
+        },
+        "render1": {
+          "file": "render1/washi_beacon.glb",
+          "bytes": 224296,
+          "triangles": 12828,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "bb929aac07a1b820572ca1c28564a2b8b468e0ac6d1414f7f91e542945e558c6"
+        }
+      },
+      "thumbnail": "thumbs/washi_beacon.png",
+      "color": "#e6d9c5",
+      "style": "Japanese",
+      "group": "Lights",
+      "rule": {
+        "style": "Japanese",
+        "group": "Lights",
+        "color": "#e6d9c5",
+        "mode": "free",
+        "use": "radial floor lantern",
+        "gap": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "shell_uplight",
+      "name": "Plaster shell uplight",
+      "width": 38,
+      "depth": 17,
+      "height": 22,
+      "category": "Lighting",
+      "shape": "sconce",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/shell_uplight.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/shell_uplight.glb",
+          "bytes": 12348,
+          "triangles": 1056,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "a110d2ff4fce5981ddf14bede9ab6cc69aef14855891803cf8330f305b53b12c"
+        },
+        "render1": {
+          "file": "render1/shell_uplight.glb",
+          "bytes": 39236,
+          "triangles": 2208,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "e06a3db7b99688497d352b7d523c16f81e62a410ca39039665ea7155a4f0e8be"
+        }
+      },
+      "thumbnail": "thumbs/shell_uplight.png",
+      "color": "#e6d9c5",
+      "style": "Mediterranean",
+      "group": "Lights",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Lights",
+        "color": "#e6d9c5",
+        "mode": "wall",
+        "use": "open bowl throws light up",
+        "gap": 0,
+        "z": 164
+      },
+      "placement": "wall",
+      "mountY": 164
+    },
+    {
+      "type": "gallery_beam",
+      "name": "Library picture light",
+      "width": 74,
+      "depth": 23,
+      "height": 15,
+      "category": "Lighting",
+      "shape": "sconce",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/gallery_beam.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/gallery_beam.glb",
+          "bytes": 14084,
+          "triangles": 644,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "1f8ddedb59d43260c8a1aed919b4f914f3f4db75451682b475fc04cd86c2b880"
+        },
+        "render1": {
+          "file": "render1/gallery_beam.glb",
+          "bytes": 27580,
+          "triangles": 900,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "e37730ac6d56997966f9d5d893a882c4475ba1bf9b04a9d7163fcce46ddcfad2"
+        }
+      },
+      "thumbnail": "thumbs/gallery_beam.png",
+      "color": "#bc9252",
+      "style": "Traditional",
+      "group": "Lights",
+      "rule": {
+        "style": "Traditional",
+        "group": "Lights",
+        "color": "#bc9252",
+        "mode": "wall",
+        "use": "aim down over framed artwork",
+        "gap": 0,
+        "z": 192
+      },
+      "placement": "wall",
+      "mountY": 192
+    },
+    {
+      "type": "tiered_fan",
+      "name": "Stepped fan sconce",
+      "width": 36,
+      "depth": 12,
+      "height": 51,
+      "category": "Lighting",
+      "shape": "sconce",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tiered_fan.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tiered_fan.glb",
+          "bytes": 20500,
+          "triangles": 1080,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "45478ce18f92295d099c3754d9c47412364d005422d09485fba69f3df9ad23e0"
+        },
+        "render1": {
+          "file": "render1/tiered_fan.glb",
+          "bytes": 41336,
+          "triangles": 1464,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "2b78f68ea2d97bd595a3cfe522182403aed757d9f8c7571ff9bdda0491bd7142"
+        }
+      },
+      "thumbnail": "thumbs/tiered_fan.png",
+      "color": "#bc9252",
+      "style": "Art Deco",
+      "group": "Lights",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Lights",
+        "color": "#bc9252",
+        "mode": "wall",
+        "use": "fan opens upward into room",
+        "gap": 0,
+        "z": 136
+      },
+      "placement": "wall",
+      "mountY": 136
+    },
+    {
+      "type": "travertine_mushroom",
+      "name": "Travertine dome lamp",
+      "width": 40,
+      "depth": 40,
+      "height": 47,
+      "category": "Lighting",
+      "shape": "desk_lamp",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/travertine_mushroom.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/travertine_mushroom.glb",
+          "bytes": 19636,
+          "triangles": 2092,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "cf6c3864e55043e4b20a5f82c2ff7780bb20aa65c9495f9fe2e6f10550a6a0e8"
+        },
+        "render1": {
+          "file": "render1/travertine_mushroom.glb",
+          "bytes": 77256,
+          "triangles": 4972,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "eba3b4599d53a64f3c97dc960c4b91e5af8469973599c84429de7f9e20637cab"
+        }
+      },
+      "thumbnail": "thumbs/travertine_mushroom.png",
+      "color": "#d6c6b0",
+      "style": "Italian modern",
+      "group": "Lights",
+      "rule": {
+        "style": "Italian modern",
+        "group": "Lights",
+        "color": "#d6c6b0",
+        "mode": "surface",
+        "use": "radial bedside lamp",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "surface"
+    },
+    {
+      "type": "cascade_pendant",
+      "name": "Cascade chandelier",
+      "width": 65,
+      "depth": 65,
+      "height": 99,
+      "category": "Lighting",
+      "shape": "pendant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cascade_pendant.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cascade_pendant.glb",
+          "bytes": 41940,
+          "triangles": 3500,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "67663a4c956b8d14c7f65d80fc4b9bfac9b748d173162989cef48476ee4e83e1"
+        },
+        "render1": {
+          "file": "render1/cascade_pendant.glb",
+          "bytes": 97524,
+          "triangles": 4620,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "7377a13331e510d0b057fead36f90f20a3c4d5142a1909e68fb0aa6bece19d37"
+        }
+      },
+      "thumbnail": "thumbs/cascade_pendant.png",
+      "color": "#bc9252",
+      "style": "Art Deco",
+      "group": "Lights",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Lights",
+        "color": "#bc9252",
+        "mode": "ceiling",
+        "use": "radial tiered chandelier",
+        "gap": 0,
+        "z": 0
+      }
+    },
+    {
+      "type": "cantilever_reader",
+      "name": "Counterweight reading lamp",
+      "width": 34,
+      "depth": 96,
+      "height": 152,
+      "category": "Lighting",
+      "shape": "lamp",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cantilever_reader.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cantilever_reader.glb",
+          "bytes": 12828,
+          "triangles": 1040,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "a400b451871f89584e5cb9b8f020ef2faf263917a33b86070a43ad548b411c62"
+        },
+        "render1": {
+          "file": "render1/cantilever_reader.glb",
+          "bytes": 33028,
+          "triangles": 1872,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "07a3d0052dbf4cbe0e42e8c0e2eba73fd28cf7fad3d4aa211786472694a09879"
+        }
+      },
+      "thumbnail": "thumbs/cantilever_reader.png",
+      "color": "#2b3130",
+      "style": "Bauhaus",
+      "group": "Lights",
+      "rule": {
+        "style": "Bauhaus",
+        "group": "Lights",
+        "color": "#2b3130",
+        "mode": "free",
+        "use": "shade extends over reading seat",
+        "gap": 30,
+        "z": 0
+      }
+    },
+    {
+      "type": "shoji_inset",
+      "name": "Paper lattice inset",
+      "width": 96,
+      "depth": 5,
+      "height": 240,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/shoji_inset.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/shoji_inset.glb",
+          "bytes": 71400,
+          "triangles": 3036,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "aec24a81c0e9db2ff966800860c66a5594c0b909781d37a8f213f17b08d4461c"
+        },
+        "render1": {
+          "file": "render1/shoji_inset.glb",
+          "bytes": 252844,
+          "triangles": 7452,
+          "materials": 3,
+          "textures": 3,
+          "sha256": "c550832ca099b57eff95729e9a3570bc9428a37b5f6003933af8772727c87ff0"
+        }
+      },
+      "thumbnail": "thumbs/shoji_inset.png",
+      "color": "#be8757",
+      "style": "Japanese",
+      "group": "Walls",
+      "rule": {
+        "style": "Japanese",
+        "group": "Walls",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "paper grid toward room",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "dune_arch",
+      "name": "Stepped plaster arch",
+      "width": 120,
+      "depth": 10,
+      "height": 240,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/dune_arch.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/dune_arch.glb",
+          "bytes": 15936,
+          "triangles": 680,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "241d9e7881e130016abd8115039b58b90e100d6ced27755d6d3c3eccd6a227c6"
+        },
+        "render1": {
+          "file": "render1/dune_arch.glb",
+          "bytes": 60392,
+          "triangles": 1320,
+          "materials": 3,
+          "textures": 2,
+          "sha256": "7222d5b321932eee5a364cdb515a6489626c27be635a346da7ce328553cd0f76"
+        }
+      },
+      "thumbnail": "thumbs/dune_arch.png",
+      "color": "#e6d9c5",
+      "style": "Mediterranean",
+      "group": "Walls",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Walls",
+        "color": "#e6d9c5",
+        "mode": "wall",
+        "use": "layered arch toward room",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "chevron_marquetry",
+      "name": "Chevron marquetry",
+      "width": 100,
+      "depth": 4,
+      "height": 240,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/chevron_marquetry.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/chevron_marquetry.glb",
+          "bytes": 27172,
+          "triangles": 888,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "f34c3c7f2a3798749014475f2ca3440e950f69d1062971be8d3ea16cdf70c03a"
+        },
+        "render1": {
+          "file": "render1/chevron_marquetry.glb",
+          "bytes": 60292,
+          "triangles": 1272,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "a3cde62eb59a33b06d2b2429c5ce26d02e3f653d84ed659533365ed5f09cd193"
+        }
+      },
+      "thumbnail": "thumbs/chevron_marquetry.png",
+      "color": "#78452f",
+      "style": "French modern",
+      "group": "Walls",
+      "rule": {
+        "style": "French modern",
+        "group": "Walls",
+        "color": "#78452f",
+        "mode": "wall",
+        "use": "chevrons point up",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "padded_headwall",
+      "name": "Upholstered headwall",
+      "width": 280,
+      "depth": 14,
+      "height": 148,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/padded_headwall.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/padded_headwall.glb",
+          "bytes": 32916,
+          "triangles": 3240,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "dbb364b483bbcba777814b4a0bcb3bf73cd9d734ab53d695ad19e92b9a8556d7"
+        },
+        "render1": {
+          "file": "render1/padded_headwall.glb",
+          "bytes": 181076,
+          "triangles": 11944,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "712af5e50a9867fa66d2df1dd3c8350a2e326318f3ea98a9298e274640bf7c22"
+        }
+      },
+      "thumbnail": "thumbs/padded_headwall.png",
+      "color": "#cfb999",
+      "style": "Hotel contemporary",
+      "group": "Walls",
+      "rule": {
+        "style": "Hotel contemporary",
+        "group": "Walls",
+        "color": "#cfb999",
+        "mode": "wall",
+        "use": "centre behind mattress",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "bookmatch_stone",
+      "name": "Inlaid stone wall",
+      "width": 160,
+      "depth": 6,
+      "height": 240,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/bookmatch_stone.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/bookmatch_stone.glb",
+          "bytes": 40624,
+          "triangles": 1408,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "de4eeae82f662037aeeecaf4228397d59e227d590b662a722202603321b7dfd7"
+        },
+        "render1": {
+          "file": "render1/bookmatch_stone.glb",
+          "bytes": 124156,
+          "triangles": 3456,
+          "materials": 5,
+          "textures": 1,
+          "sha256": "3d8b3550934e443b0abd0d06e63d2ca8168b0be1a8a43cb25dbd27434dc0b9e1"
+        }
+      },
+      "thumbnail": "thumbs/bookmatch_stone.png",
+      "color": "#d6c6b0",
+      "style": "Italian modern",
+      "group": "Walls",
+      "rule": {
+        "style": "Italian modern",
+        "group": "Walls",
+        "color": "#d6c6b0",
+        "mode": "wall",
+        "use": "veined stone faces room",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "library_dado",
+      "name": "Library wainscot",
+      "width": 150,
+      "depth": 7,
+      "height": 106,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/library_dado.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/library_dado.glb",
+          "bytes": 25204,
+          "triangles": 924,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "52b859adb609804ce8d116264d33aec28aad42178e4e95cdf77a67ff0b7c1c39"
+        },
+        "render1": {
+          "file": "render1/library_dado.glb",
+          "bytes": 79528,
+          "triangles": 2268,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "7f898e36b9dec95c9cc69e1313dca0701fcb68f63c6bab22db7fd39cd9806e73"
+        }
+      },
+      "thumbnail": "thumbs/library_dado.png",
+      "color": "#254659",
+      "style": "English traditional",
+      "group": "Walls",
+      "rule": {
+        "style": "English traditional",
+        "group": "Walls",
+        "color": "#254659",
+        "mode": "wall",
+        "use": "cap rail toward room",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "sunburst_inlay",
+      "name": "Sunburst relief",
+      "width": 140,
+      "depth": 6,
+      "height": 240,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/sunburst_inlay.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/sunburst_inlay.glb",
+          "bytes": 31212,
+          "triangles": 1796,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "6aa7e92ea64fbd1960af1a50d2fac2e5be0eb5b3f67eeb264a3ba27a5ed77ad2"
+        },
+        "render1": {
+          "file": "render1/sunburst_inlay.glb",
+          "bytes": 91224,
+          "triangles": 3588,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "1cd5c60b1379cb9aea9019108df3dacf3af5d74c31c8aee7fc1713ed767b69f0"
+        }
+      },
+      "thumbnail": "thumbs/sunburst_inlay.png",
+      "color": "#672c37",
+      "style": "Art Deco",
+      "group": "Walls",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Walls",
+        "color": "#672c37",
+        "mode": "wall",
+        "use": "brass rays face room",
+        "gap": 0,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "peg_rail",
+      "name": "Oak peg and display rail",
+      "width": 120,
+      "depth": 21,
+      "height": 116,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/peg_rail.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/peg_rail.glb",
+          "bytes": 27552,
+          "triangles": 1540,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "9a294ea09617e10e64f96a73297699a9ba83710f82e015a7093e3d6702bc08a5"
+        },
+        "render1": {
+          "file": "render1/peg_rail.glb",
+          "bytes": 61204,
+          "triangles": 1860,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "2886c78e4cad04af101b1e5f4a85ea288f9706902ffdd9b0d6ecaf8153ac37b9"
+        }
+      },
+      "thumbnail": "thumbs/peg_rail.png",
+      "color": "#be8757",
+      "style": "Scandinavian",
+      "group": "Walls",
+      "rule": {
+        "style": "Scandinavian",
+        "group": "Walls",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "pegs and shelf toward room",
+        "gap": 45,
+        "z": 78
+      },
+      "placement": "wall",
+      "mountY": 78
+    },
+    {
+      "type": "coffee_alcove",
+      "name": "Arched coffee alcove",
+      "width": 136,
+      "depth": 59,
+      "height": 240,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/coffee_alcove.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/coffee_alcove.glb",
+          "bytes": 70320,
+          "triangles": 3920,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "456a5ac23604e6bafb19546404249c1fc7713a3c45b4a78b51e4e7f55042618e"
+        },
+        "render1": {
+          "file": "render1/coffee_alcove.glb",
+          "bytes": 243736,
+          "triangles": 8016,
+          "materials": 9,
+          "textures": 3,
+          "sha256": "0267b3c32342ce7bd6f6bc69b0be96b102a1e9804718a1f7f2d160952c8dd9ca"
+        }
+      },
+      "thumbnail": "thumbs/coffee_alcove.png",
+      "color": "#e6d9c5",
+      "style": "Mediterranean",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Cabinetry",
+        "color": "#e6d9c5",
+        "mode": "wall",
+        "use": "coffee station and doors",
+        "gap": 110,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "ladder_library",
+      "name": "Library with sliding ladder",
+      "width": 222,
+      "depth": 78,
+      "height": 252,
+      "category": "Living",
+      "shape": "bookshelf",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ladder_library.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ladder_library.glb",
+          "bytes": 120772,
+          "triangles": 7200,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "3efaac18b73be412955d9a4e904859dded697b5713bff59b31b5f52e5af62f95"
+        },
+        "render1": {
+          "file": "render1/ladder_library.glb",
+          "bytes": 408540,
+          "triangles": 13088,
+          "materials": 9,
+          "textures": 5,
+          "sha256": "2a32ffc71f52d547fab4672961fa826bf9f13ae6ed5a9e9f146e8d78b4e0a2b7"
+        }
+      },
+      "thumbnail": "thumbs/ladder_library.png",
+      "color": "#254659",
+      "style": "English traditional",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "English traditional",
+        "group": "Cabinetry",
+        "color": "#254659",
+        "mode": "wall",
+        "use": "ladder projects toward reader",
+        "gap": 90,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "mudroom_lockers",
+      "name": "Entry lockers and bench",
+      "width": 196,
+      "depth": 56,
+      "height": 232,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/mudroom_lockers.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/mudroom_lockers.glb",
+          "bytes": 53312,
+          "triangles": 3488,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "8ec6eada378a6d8515cad53422931578fd6cc368f23d94faa7a74f677c2767c5"
+        },
+        "render1": {
+          "file": "render1/mudroom_lockers.glb",
+          "bytes": 202388,
+          "triangles": 8928,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "6a18e39a3681f5ea591901edcae3af579a8c4e03bd9ae1f00da71d7fb506337f"
+        }
+      },
+      "thumbnail": "thumbs/mudroom_lockers.png",
+      "color": "#79867b",
+      "style": "Shaker",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Shaker",
+        "group": "Cabinetry",
+        "color": "#79867b",
+        "mode": "wall",
+        "use": "shoe cubbies open into entry",
+        "gap": 95,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "hideaway_study",
+      "name": "Fitted writing nook",
+      "width": 170,
+      "depth": 65,
+      "height": 238,
+      "category": "Living",
+      "shape": "table",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/hideaway_study.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/hideaway_study.glb",
+          "bytes": 60116,
+          "triangles": 2516,
+          "materials": 13,
+          "textures": 0,
+          "sha256": "e71c3f4ac2a12ce9323cb7ba44d95648996f50bffcd6bb55824b9c1ef4575315"
+        },
+        "render1": {
+          "file": "render1/hideaway_study.glb",
+          "bytes": 229644,
+          "triangles": 5588,
+          "materials": 13,
+          "textures": 6,
+          "sha256": "423c00428c231389bcd962c9d795a12eca0256276e771b528ef978b844ec5283"
+        }
+      },
+      "thumbnail": "thumbs/hideaway_study.png",
+      "color": "#be8757",
+      "style": "Scandinavian",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Scandinavian",
+        "group": "Cabinetry",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "chair space under desk",
+        "gap": 110,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "hearth_wall",
+      "name": "Stone hearth and media wall",
+      "width": 280,
+      "depth": 40,
+      "height": 240,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/hearth_wall.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/hearth_wall.glb",
+          "bytes": 78320,
+          "triangles": 4140,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "e9daa0dbc86d10387b6ecf85825502979de9d6ad2600ce6aa8b448366ff6f90a"
+        },
+        "render1": {
+          "file": "render1/hearth_wall.glb",
+          "bytes": 230696,
+          "triangles": 8044,
+          "materials": 8,
+          "textures": 2,
+          "sha256": "d7f3efffb9cad3fd6bafc84f5e3109bbe27bc70ce6ec43523998955f7dac01b0"
+        }
+      },
+      "thumbnail": "thumbs/hearth_wall.png",
+      "color": "#d6c6b0",
+      "style": "Hotel contemporary",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Hotel contemporary",
+        "group": "Cabinetry",
+        "color": "#d6c6b0",
+        "mode": "wall",
+        "use": "screen faces seating",
+        "gap": 100,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "tea_tansu",
+      "name": "Sliding tea cupboard",
+      "width": 180,
+      "depth": 43,
+      "height": 162,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/tea_tansu.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/tea_tansu.glb",
+          "bytes": 36968,
+          "triangles": 2880,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "ecdf973ff054dc86d77b2f420392b45cabab39c66416866e977797f8a046c2e2"
+        },
+        "render1": {
+          "file": "render1/tea_tansu.glb",
+          "bytes": 176728,
+          "triangles": 6368,
+          "materials": 8,
+          "textures": 5,
+          "sha256": "c9990ae93cc83c9ff07bc8911bc5d734dab236ed2374890f0ea15a93f31e95cc"
+        }
+      },
+      "thumbnail": "thumbs/tea_tansu.png",
+      "color": "#78452f",
+      "style": "Japanese",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Japanese",
+        "group": "Cabinetry",
+        "color": "#78452f",
+        "mode": "wall",
+        "use": "low sliding doors facing room",
+        "gap": 85,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "curve_end",
+      "name": "Rounded end cupboard",
+      "width": 90,
+      "depth": 48,
+      "height": 224,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/curve_end.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/curve_end.glb",
+          "bytes": 36416,
+          "triangles": 2772,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "c1bd6f87a55e3be361af8de022c90003f30efeaf5fde3d1beef4fd0a1be38766"
+        },
+        "render1": {
+          "file": "render1/curve_end.glb",
+          "bytes": 131476,
+          "triangles": 5332,
+          "materials": 5,
+          "textures": 4,
+          "sha256": "650995fe6801583b6163dd9496486d7ff982ec59fa6f3a42c3900f8e1099164f"
+        }
+      },
+      "thumbnail": "thumbs/curve_end.png",
+      "color": "#78452f",
+      "style": "Italian modern",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Italian modern",
+        "group": "Cabinetry",
+        "color": "#78452f",
+        "mode": "wall",
+        "use": "curved right end, join on left",
+        "gap": 85,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    },
+    {
+      "type": "window_drawers",
+      "name": "Window seat with drawers",
+      "width": 210,
+      "depth": 60,
+      "height": 52,
+      "category": "Living",
+      "shape": "sofa",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/window_drawers.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/window_drawers.glb",
+          "bytes": 31620,
+          "triangles": 1924,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "f226c3d8ebde8e045326c0322b21b090682f94f4500f2e0addf42470294fac00"
+        },
+        "render1": {
+          "file": "render1/window_drawers.glb",
+          "bytes": 135264,
+          "triangles": 6276,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "a39237034977a9115aaf4736a5432a008665c968fc1f37a3733302d285a5a4f6"
+        }
+      },
+      "thumbnail": "thumbs/window_drawers.png",
+      "color": "#254659",
+      "style": "Coastal",
+      "group": "Cabinetry",
+      "rule": {
+        "style": "Coastal",
+        "group": "Cabinetry",
+        "color": "#254659",
+        "mode": "wall",
+        "use": "seat toward room below sill",
+        "gap": 85,
+        "z": 0
+      },
+      "placement": "wall",
+      "mountY": 0
+    }
+  ],
+  "overrides": []
+}

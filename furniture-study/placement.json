@@ -1,0 +1,461 @@
+{
+  "units": "cm",
+  "origin": "footprint centre at base",
+  "up": "+Y",
+  "front": "+Z",
+  "back": "-Z",
+  "planAxes": [
+    "east",
+    "south"
+  ],
+  "clockwiseDegrees": {
+    "0": "S",
+    "90": "W",
+    "180": "N",
+    "270": "E"
+  },
+  "items": {
+    "bed_double": {
+      "type": "bed_double",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "foot end, pillows at back",
+      "frontClearCm": 75,
+      "widthCm": 160,
+      "depthCm": 210,
+      "heightCm": 50,
+      "baseCm": 0,
+      "leftClearCm": 60,
+      "rightClearCm": 60,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -105.0
+      ]
+    },
+    "bathtub": {
+      "type": "bathtub",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "long entry edge",
+      "frontClearCm": 75,
+      "widthCm": 170,
+      "depthCm": 75,
+      "heightCm": 55,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -37.5
+      ]
+    },
+    "sink": {
+      "type": "sink",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "basin access, tap at back",
+      "frontClearCm": 80,
+      "widthCm": 60,
+      "depthCm": 45,
+      "heightCm": 85,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -22.5
+      ]
+    },
+    "toilet": {
+      "type": "toilet",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "seat access, tank at back",
+      "frontClearCm": 80,
+      "widthCm": 40,
+      "depthCm": 65,
+      "heightCm": 75,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -32.5
+      ]
+    },
+    "table_lamp": {
+      "type": "table_lamp",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "surface",
+      "frontUse": "radial",
+      "frontClearCm": 0,
+      "widthCm": 28,
+      "depthCm": 28,
+      "heightCm": 55,
+      "baseCm": null,
+      "rotationInvariant": true
+    },
+    "arc_settee": {
+      "type": "arc_settee",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "open seating arc toward focal point",
+      "frontClearCm": 45,
+      "widthCm": 248,
+      "depthCm": 121,
+      "heightCm": 84,
+      "baseCm": 0
+    },
+    "reading_chaise": {
+      "type": "reading_chaise",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "foot end toward view",
+      "frontClearCm": 60,
+      "widthCm": 77,
+      "depthCm": 158,
+      "heightCm": 99,
+      "baseCm": 0
+    },
+    "nesting_ovals": {
+      "type": "nesting_ovals",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "long edge toward seating",
+      "frontClearCm": 40,
+      "widthCm": 138,
+      "depthCm": 75,
+      "heightCm": 44,
+      "baseCm": 0
+    },
+    "vinyl_console": {
+      "type": "vinyl_console",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "record access and cabinet fronts",
+      "frontClearCm": 90,
+      "widthCm": 154,
+      "depthCm": 47,
+      "heightCm": 72,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -23.5
+      ]
+    },
+    "cheval_mirror": {
+      "type": "cheval_mirror",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "reflective face",
+      "frontClearCm": 100,
+      "widthCm": 74,
+      "depthCm": 48,
+      "heightCm": 173,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -24.0
+      ]
+    },
+    "hall_bench": {
+      "type": "hall_bench",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "shoe access",
+      "frontClearCm": 80,
+      "widthCm": 124,
+      "depthCm": 42,
+      "heightCm": 51,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -21.0
+      ]
+    },
+    "drinks_cart": {
+      "type": "drinks_cart",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "serving side",
+      "frontClearCm": 60,
+      "widthCm": 72,
+      "depthCm": 48,
+      "heightCm": 85,
+      "baseCm": 0
+    },
+    "suit_valet": {
+      "type": "suit_valet",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "trouser rail",
+      "frontClearCm": 60,
+      "widthCm": 52,
+      "depthCm": 34,
+      "heightCm": 115,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -17.0
+      ]
+    },
+    "letter_bureau": {
+      "type": "letter_bureau",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "chair and drawer side",
+      "frontClearCm": 100,
+      "widthCm": 116,
+      "depthCm": 62,
+      "heightCm": 103,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -31.0
+      ]
+    },
+    "folding_screen": {
+      "type": "folding_screen",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "free",
+      "frontUse": "decorative face, usable either side",
+      "frontClearCm": 0,
+      "widthCm": 129,
+      "depthCm": 26,
+      "heightCm": 174,
+      "baseCm": 0
+    },
+    "channel_banquette": {
+      "type": "channel_banquette",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "prefer-wall",
+      "frontUse": "seat and drawer side",
+      "frontClearCm": 60,
+      "widthCm": 174,
+      "depthCm": 62,
+      "heightCm": 92,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -31.0
+      ]
+    },
+    "salon_panel": {
+      "type": "salon_panel",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "mouldings into room",
+      "frontClearCm": 0,
+      "widthCm": 100,
+      "depthCm": 5,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -2.5
+      ]
+    },
+    "reed_panel": {
+      "type": "reed_panel",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "slats and light channels into room",
+      "frontClearCm": 0,
+      "widthCm": 90,
+      "depthCm": 5,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -2.5
+      ]
+    },
+    "dressing_wall": {
+      "type": "dressing_wall",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "doors and illuminated niche",
+      "frontClearCm": 110,
+      "widthCm": 240,
+      "depthCm": 63,
+      "heightCm": 240,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -31.5
+      ]
+    },
+    "gallery_cupboard": {
+      "type": "gallery_cupboard",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "display and doors",
+      "frontClearCm": 90,
+      "widthCm": 108,
+      "depthCm": 42,
+      "heightCm": 230,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -21.0
+      ]
+    },
+    "concealed_wc": {
+      "type": "concealed_wc",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "bowl faces room, cistern against wall",
+      "frontClearCm": 80,
+      "widthCm": 60,
+      "depthCm": 70,
+      "heightCm": 119,
+      "baseCm": 0,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -35.0
+      ]
+    },
+    "opal_sconce": {
+      "type": "opal_sconce",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "diffuser faces room",
+      "frontClearCm": 0,
+      "widthCm": 14,
+      "depthCm": 13,
+      "heightCm": 54,
+      "baseCm": 135,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -6.5
+      ]
+    },
+    "orbit_pendant": {
+      "type": "orbit_pendant",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "ceiling",
+      "frontUse": "radial, centre above table",
+      "frontClearCm": 0,
+      "widthCm": 86,
+      "depthCm": 86,
+      "heightCm": 75,
+      "baseCm": null,
+      "rotationInvariant": true
+    },
+    "floating_vanity": {
+      "type": "floating_vanity",
+      "front": "+Z",
+      "back": "-Z",
+      "up": "+Y",
+      "yawCorrectionDeg": 0,
+      "mode": "wall",
+      "frontUse": "basin and drawer access",
+      "frontClearCm": 90,
+      "widthCm": 120,
+      "depthCm": 55,
+      "heightCm": 68,
+      "baseCm": 28,
+      "wallSide": "back",
+      "backAnchorCm": [
+        0,
+        0,
+        -27.5
+      ]
+    }
+  }
+}

@@ -1,0 +1,24 @@
+cedar_soak                 entry    contain  catalogue 126x126x 74  draws  126x 126x  74  height  100%
+copper_slipper             entry    contain  catalogue 179x78x 79  draws  179x  78x  79  height  100%
+rain_walkin                entry    contain  catalogue 160x91x225  draws  160x  91x 225  height  100%
+twin_trough                entry    contain  catalogue 184x57x102  draws  184x  57x 102  height  100%
+suite_mirror               entry    contain  catalogue 178x8x 90  draws  178x   8x  90  height  100%
+onyx_column                entry    contain  catalogue 54x51x107  draws   54x  51x 107  height  100%
+smart_bidette              entry    contain  catalogue 41x69x 49  draws   41x  69x  49  height  100%
+brass_warmer               entry    contain  catalogue 63x20x117  draws   63x  20x 117  height  100%
+spa_linen                  entry    contain  catalogue 62x43x198  draws   62x  43x 198  height  100%
+hammam_bench               entry    contain  catalogue 114x43x 68  draws  114x  43x  68  height  100%
+bath_butler                entry    contain  catalogue 51x37x 86  draws   51x  37x  86  height  100%
+tile_niche                 entry    contain  catalogue 84x18x 75  draws   84x  18x  75  height  100%
+cocoon_wing                entry    contain  catalogue 215x232x114  draws  215x 232x 114  height  100%
+bronze_canopy              entry    contain  catalogue 178x222x215  draws  178x 222x 215  height  100%
+tatami_island              entry    contain  catalogue 254x228x 82  draws  254x 228x  82  height  100%
+bedside_cantilever         entry    contain  catalogue 49x39x 57  draws   49x  39x  57  height  100%
+floating_bedbox            entry    contain  catalogue 58x37x 31  draws   58x  37x  31  height  100%
+deco_powder                entry    contain  catalogue 136x54x151  draws  136x  54x 151  height  100%
+linen_chiffonier           entry    contain  catalogue 73x49x137  draws   73x  49x 137  height  100%
+campaign_trunk             entry    contain  catalogue 136x50x 51  draws  136x  50x  51  height  100%
+luggage_sling              entry    contain  catalogue 72x45x 56  draws   72x  45x  56  height  100%
+boudoir_shell              entry    contain  catalogue 76x73x 84  draws   76x  73x  84  height  100%
+cane_armoire               entry    contain  catalogue 124x62x212  draws  124x  62x 212  height  100%
+boucle_end                 entry    contain  catalogue 148x48x 62  draws  148x  48x  62  height  100%
