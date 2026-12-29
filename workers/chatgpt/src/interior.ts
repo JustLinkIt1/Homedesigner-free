@@ -14,6 +14,7 @@ import { planChanges, type FloorChanges } from '../../../src/lib/planChanges';
 import { paintRoomFace } from '../../../src/lib/roomPlanner';
 import type { FloorGeom } from '../../../src/types';
 import type { PlanRoomType } from '../../design-sync/src/ai-plan';
+import { kitchenLine, readSpec, withKitchen, type KitchenSaid } from './kitchen';
 import { PlanProblem, type Drawn } from './plan';
 
 /** For each choice, the pieces to try in order. Where the first does not fit, the
@@ -59,14 +60,17 @@ function readLook(value: unknown, where: string): Look {
 }
 
 export interface RoomLook { furniture: string[]; floor: string; walls: string }
-export interface Dressed { changes: FloorChanges[] | null; rooms: Map<string, RoomLook>; done: string[]; remarks: string[] }
+export interface Dressed { changes: FloorChanges[] | null; rooms: Map<string, RoomLook>; done: string[]; remarks: string[]; kitchen?: KitchenSaid }
 
 const counted = (names: string[]) => [...new Set(names)].map((name) => {
   const n = names.filter((other) => other === name).length;
   return n > 1 ? `${n} x ${name}` : name;
 });
 
-export function dress({ plan }: Drawn, wanted: unknown): Dressed {
+const listed = (furniture: { type: string }[]) => counted(furniture.filter((f) => f.type !== 'ceiling_light').map((f) => CATALOG_BY_TYPE[f.type].name));
+
+/** `kitchen` is what was asked for a fitted kitchen; nothing means none was asked for. */
+export function dress({ plan }: Drawn, wanted: unknown, kitchen?: unknown): Dressed {
   const input = (wanted && typeof wanted === 'object' ? wanted : {}) as Record<string, unknown>;
   const whole = readLook(input, 'interior');
   const remarks: string[] = [];
@@ -102,7 +106,7 @@ export function dress({ plan }: Drawn, wanted: unknown): Dressed {
       placed.set(id, perRoom[i].map((f) => f.type).filter((type) => type in PIECE));
       if (look.walls) walls = walls.map((wall) => paintRoomFace(wall, room, look.walls!));
       rooms.set(id, {
-        furniture: counted(perRoom[i].filter((f) => f.type !== 'ceiling_light').map((f) => CATALOG_BY_TYPE[f.type].name)),
+        furniture: listed(perRoom[i]),
         floor: look.floor ?? 'standard', walls: look.walls ?? 'standard',
       });
       if (!look.floor) return room;
@@ -129,5 +133,23 @@ export function dress({ plan }: Drawn, wanted: unknown): Dressed {
   const colours = [...new Set([...looks.values()].flatMap((l) => (l.walls ? [l.walls] : [])))];
   if (floors.length) done.push(`new floors (${floors.join(', ')})`);
   if (colours.length) done.push(`walls painted ${colours.join(', ')}`);
-  return { changes: planChanges(drawn, now), rooms, done, remarks };
+  let said: KitchenSaid | undefined;
+  if (kitchen && typeof kitchen === 'object') {
+    const asked = readSpec(kitchen);
+    const wish = (kitchen as Record<string, unknown>).room;
+    const every = plan.floors.flatMap((f, level) => f.rooms.map((room) => ({ room, level })));
+    const at = wish === undefined || wish === '' ? every.find((r) => r.room.type === 'kitchen') ?? every.find((r) => r.room.type === 'open_living') : every.find((r) => r.room.id === wish);
+    if (!at) remarks.push('No kitchen was fitted: there is no kitchen or open living room with that id.');
+    else if (!plan.furnished) remarks.push('No kitchen was fitted: the home is drawn without furniture.');
+    else {
+      const fitted = withKitchen(plan, at.level, at.room.id, now[at.level].furniture, asked);
+      now[at.level] = { ...now[at.level], furniture: fitted.furniture };
+      const { x, y, w, h } = at.room;
+      rooms.get(at.room.id)!.furniture = listed(fitted.furniture.filter((f) => f.position.x > x && f.position.x < x + w && f.position.y > y && f.position.y < y + h));
+      said = fitted.said;
+      done.push(kitchenLine(said));
+      remarks.push(...fitted.remarks);
+    }
+  }
+  return { changes: planChanges(drawn, now), rooms, done, remarks, kitchen: said };
 }
