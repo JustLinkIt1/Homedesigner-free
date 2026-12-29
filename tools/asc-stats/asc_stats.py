@@ -28,6 +28,7 @@ REPORTS = [
     'App Downloads Standard',  # first-time downloads, redownloads
     'App Store Installation and Deletion Standard',
     'App Sessions Standard',
+    'App Store Purchases Standard',  # paid in-app purchases and proceeds
 ]
 OUT = Path('out')
 
@@ -113,14 +114,22 @@ def main():
 def summarise():
     days = defaultdict(lambda: defaultdict(float))
     terr = defaultdict(lambda: defaultdict(float))
-    for p in sorted((OUT / 'raw').glob('*/*.tsv')) if (OUT / 'raw').exists() else []:
-        rows = list(csv.DictReader(io.StringIO(p.read_text('utf-8', 'replace')), delimiter='\t'))
+    # Apple sends a date again in later files, corrected: per report, only the newest file counts for a date.
+    files = {p: list(csv.DictReader(io.StringIO(p.read_text('utf-8', 'replace')), delimiter='\t'))
+             for p in (sorted((OUT / 'raw').glob('*/*.tsv')) if (OUT / 'raw').exists() else [])}
+    newest = {}
+    for p, rows in files.items():
+        for r in rows:
+            key = (p.parent.name, r.get('Date'))
+            newest[key] = max(newest.get(key, ''), p.name[:10])
+    for p, rows in files.items():
+        rows = [r for r in rows if newest[(p.parent.name, r.get('Date'))] == p.name[:10]]
         if not rows:
             continue
         cols = {c.lower(): c for c in rows[0]}
         print(p.parent.name, 'columns:', list(rows[0]), 'rows:', len(rows))
         date_c = cols.get('date')
-        count_c = cols.get('counts') or cols.get('count')
+        count_c = cols.get('counts') or cols.get('count') or cols.get('purchases')
         terr_c = cols.get('territory')
         if not date_c or not count_c:
             continue
@@ -135,6 +144,8 @@ def summarise():
             elif p.parent.name.startswith('App_Store_Installation'):
                 ev = (r.get(cols.get('event', ''), '') or 'event').strip()
                 metric = {'Install': 'installs', 'Delete': 'deletions'}.get(ev, ev.lower().replace(' ', '_'))
+            elif p.parent.name.startswith('App_Store_Purchases'):
+                metric = 'purchases'
             else:
                 metric = 'sessions'
             days[d][metric] += c
