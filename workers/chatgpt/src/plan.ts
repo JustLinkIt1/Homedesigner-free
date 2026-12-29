@@ -24,7 +24,7 @@ export interface Drawn { plan: AnyPlan; units: Units; remarks: string[] }
 export class PlanProblem extends Error {}
 const problem = (message: string) => new PlanProblem(message);
 
-const unitsOf = (value: unknown): Units => (value === 'imperial' ? 'imperial' : 'metric');
+export const unitsOf = (value: unknown): Units => (value === 'imperial' ? 'imperial' : 'metric');
 
 // ------------------------------------------------------------ a plan from an idea
 
@@ -75,7 +75,7 @@ function straighten(values: number[]): (value: number) => number {
   return (value) => at.get(value)!;
 }
 
-const finite = (value: unknown, name: string, low: number, high: number): number => {
+export const finite = (value: unknown, name: string, low: number, high: number): number => {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < low || value > high) {
     throw problem(`${name} must be a number of metres between ${low} and ${high}.`);
   }
@@ -290,7 +290,7 @@ export function measuredPlan(input: Record<string, unknown>): Drawn {
 const round = (value: number, digits = 1) => Number(value.toFixed(digits));
 
 /** What the assistant needs to talk about the plan and to change it later. */
-export function describe({ plan, units, remarks }: Drawn, looks: ReadonlyMap<string, { furniture: string[]; floor: string; walls: string }>) {
+export function describe({ plan, units, remarks }: Drawn, looks: ReadonlyMap<string, { furniture: string[]; floor: string; walls: string }>, kitchen?: object) {
   const metric = units === 'metric';
   const area = (cm2: number) => (metric ? round(cm2 / 10_000) : Math.round(cm2 / 929.0304));
   const length = (cm: number) => (metric ? round(cm / 100, 2) : round(cm / 30.48));
@@ -303,6 +303,7 @@ export function describe({ plan, units, remarks }: Drawn, looks: ReadonlyMap<str
     floors: plan.floors.map((floor) => ({
       rooms: floor.rooms.map((r) => ({ id: r.id, name: r.name, type: r.type, width: length(r.w), depth: length(r.h), area: area(r.w * r.h), ...looks.get(r.id)! })),
     })),
+    ...(kitchen ? { kitchen } : {}),
     remarks,
   };
 }

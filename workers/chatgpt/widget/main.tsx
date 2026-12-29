@@ -13,9 +13,12 @@ import { planChanges, withPlanChanges } from '../../../src/lib/planChanges';
 import { packPlan, unpackPlan } from '../../../src/lib/planLink';
 import { parseSharedPlan } from '../../../src/lib/sharedPlan';
 import { useDesign } from '../../../src/store/designStore';
-import type { FloorGeom } from '../../../src/types';
+import type { FloorGeom, Point } from '../../../src/types';
+import { RoomScope } from '../../../src/components/RoomScope';
+import { isolateRoom, snapPiece } from '../../../src/lib/roomPlanner';
 import ErrorBoundary from './ErrorBoundary';
 import { connect, display, hostState, openLink, reportHeight, subscribe } from './host';
+import KitchenPanel, { kitchenPlace } from './KitchenPanel';
 import Plan2D from './Plan2D';
 
 const Scene3D = lazy(() => import('../../../src/components/Viewer3D/Scene3D'));
@@ -43,9 +46,34 @@ async function goToApp({ plan, imperial, floors, drawn }: Opened, toExport: bool
   await openLink(`${APP}${toExport ? '&do=export' : ''}#plan=${packed}`);
 }
 
+/** The kitchen by itself, as the app's room planner shows a room. */
+function useKitchenScope(at: number | undefined) {
+  const floor = useDesign((s) => s.activeFloorId);
+  const room = useDesign((s) => (at === undefined ? undefined : s.rooms[at]));
+  const walls = useDesign((s) => s.walls);
+  const openings = useDesign((s) => s.openings);
+  const furniture = useDesign((s) => s.furniture);
+  return useMemo(() => {
+    if (!room) return null;
+    const geom = isolateRoom(room, { walls, openings, furniture });
+    return {
+      geom, floors: [{ id: floor, elevation: 0, name: room.name }], floorGeom: { [floor]: geom }, placing: () => false,
+      // Tapping the floor puts the selected piece there, where it fits.
+      place: (point: Point) => {
+        const { selection, updateFurniture } = useDesign.getState();
+        const piece = selection.kind === 'furniture' ? geom.furniture.find((f) => f.id === selection.id) : undefined;
+        const position = piece && snapPiece(geom, piece, point);
+        if (piece && position) updateFurniture(piece.id, { position });
+      },
+    };
+  }, [floor, room, walls, openings, furniture]);
+}
+
 function Button({ on, onClick, children, label }: { on?: boolean; onClick: () => void; children: ReactNode; label?: string }) {
   return <button type="button" className={`w-btn${on ? ' on' : ''}`} aria-pressed={on} aria-label={label} onClick={onClick}>{children}</button>;
 }
+
+const onlyKitchen = (plan: Blueprint) => plan.floors.length === 1 && plan.floors[0].rooms.length === 1 && plan.floors[0].rooms[0].type === 'kitchen';
 
 function Window() {
   const host = useSyncExternalStore(subscribe, hostState);
@@ -53,6 +81,7 @@ function Window() {
   const [broken, setBroken] = useState(false);
   const [view, setView] = useState<'3d' | '2d'>('3d');
   const [touched, setTouched] = useState(false);
+  const [fitting, setFitting] = useState(false);
   const dollhouse = useDesign((s) => s.dollhouse);
   const walking = useDesign((s) => s.walkMode);
   const evening = useDesign((s) => s.sunTime) > 18;
@@ -69,7 +98,10 @@ function Window() {
       if (stale) return;
       const shared = parseSharedPlan(raw);
       setBroken(!shared);
-      if (shared) setOpened(show(shared.blueprint, shared.units === 'imperial', raw?.changes));
+      if (!shared) return;
+      setOpened(show(shared.blueprint, shared.units === 'imperial', raw?.changes));
+      // A kitchen on its own opens with its controls, where there is room for them.
+      setFitting(onlyKitchen(shared.blueprint) && window.innerWidth >= 640);
     });
     return () => { stale = true; };
   }, [host.packed]);
@@ -77,6 +109,11 @@ function Window() {
   useEffect(() => { document.documentElement.dataset.theme = host.theme; }, [host.theme]);
   const height = full ? null : Math.min(host.maxHeight ?? 520, window.innerWidth < 520 ? 440 : 520);
   useEffect(() => { if (height) reportHeight(height); }, [height]);
+
+  const place = opened && kitchenPlace(opened.plan);
+  const alone = !!opened && onlyKitchen(opened.plan);
+  const close = !walking && !!place && (fitting || alone) && opened.floors[place.level].id === active;
+  const scope = useKitchenScope(close ? place.at : undefined);
 
   if (!opened) {
     return (
@@ -99,10 +136,11 @@ function Window() {
         <span>{imperial ? `${Math.round(total / 929.0304)} ft²` : `${Math.round(total / 10_000)} m²`}</span>
         {canUndo && <button type="button" className="w-undo" onClick={() => useDesign.getState().undo()}>Undo</button>}
       </header>
+      <div className={`w-body${fitting && !walking ? ' split' : ''}`}>
       <div className="w-stage">
         {view === '2d' ? drawing : (
           <ErrorBoundary fallback={drawing}>
-            <Suspense fallback={drawing}><Scene3D embedded /></Suspense>
+            <RoomScope.Provider value={scope}><Suspense fallback={drawing}><Scene3D key={scope ? 'room' : 'home'} embedded /></Suspense></RoomScope.Provider>
           </ErrorBoundary>
         )}
         {covered && (
@@ -110,6 +148,8 @@ function Window() {
             <span>Tap to look around</span>
           </button>
         )}
+      </div>
+      {place && fitting && !walking && <KitchenPanel plan={plan} place={place} close={() => setFitting(false)} />}
       </div>
       <footer className="w-bar" hidden={walking}>
         <div className="w-group" role="group" aria-label="View">
@@ -121,10 +161,20 @@ function Window() {
             {floors.map((f, i) => <Button key={f.id} on={i === level} label={f.name} onClick={() => useDesign.getState().setActiveFloor(f.id)}>{i === 0 ? 'Ground' : i + 1}</Button>)}
           </div>
         )}
+        {place && (
+          <Button on={fitting} onClick={() => {
+            if (!fitting) {
+              useDesign.getState().setActiveFloor(floors[place.level].id);
+              // On a small screen the controls and the picture need the whole of it.
+              if (touch && !full) { setTouched(true); void display('fullscreen'); }
+            }
+            setFitting(!fitting);
+          }}>Kitchen</Button>
+        )}
         {view === '3d' && (
           <>
             <Button onClick={() => { setTouched(true); if (!full) void display('fullscreen'); useDesign.getState().setWalkMode(true); }}>Walk inside</Button>
-            <Button on={!dollhouse} onClick={() => useDesign.setState({ dollhouse: !dollhouse })}>Roof</Button>
+            {!scope && <Button on={!dollhouse} onClick={() => useDesign.setState({ dollhouse: !dollhouse })}>Roof</Button>}
             <Button on={evening} onClick={() => useDesign.setState({ sunTime: evening ? 15 : 20.5 })}>Evening</Button>
           </>
         )}

@@ -30,7 +30,7 @@ const load = async (contents, name) => {
 let server, app;
 try {
   [server, app] = await Promise.all([
-    load("export { default as worker } from './workers/chatgpt/src/index.ts'; export * from './workers/chatgpt/src/plan.ts';", 'server.mjs'),
+    load("export { default as worker } from './workers/chatgpt/src/index.ts'; export * from './workers/chatgpt/src/plan.ts'; export * from './src/lib/kitchenFit.ts';", 'server.mjs'),
     load("export * from './src/lib/planLink.ts'; export * from './src/lib/planChanges.ts'; export { parseSharedPlan } from './src/lib/sharedPlan.ts'; export { blueprintToSnapshot } from './src/lib/aiPlan.ts'; export { FURNITURE_CATALOG } from './src/data/furnitureCatalog.ts';", 'app.mjs'),
   ]);
 } finally { rmSync(dir, { recursive: true, force: true }); }
@@ -118,7 +118,7 @@ const drawn = (await rpc('tools/call', { name: 'design_floor_plan', arguments: c
 const page = (await rpc('resources/read', { uri: tools[0]._meta.ui.resourceUri })).result.contents[0];
 check('says hello in the version asked for', () => { assert.equal(hello.result.protocolVersion, '2025-06-18'); assert.ok(hello.result.capabilities.tools); });
 check('every tool is marked as harmless and names its window', () => {
-  assert.deepEqual(tools.map((t) => t.name), ['design_floor_plan', 'redraw_floor_plan']);
+  assert.deepEqual(tools.map((t) => t.name), ['design_floor_plan', 'redraw_floor_plan', 'design_kitchen']);
   for (const t of tools) assert.deepEqual([t.annotations.readOnlyHint, t.annotations.destructiveHint, t.annotations.openWorldHint, t._meta.ui.resourceUri], [true, false, false, 'ui://homedesigner/plan-abc123.html']);
 });
 check('the window may only talk to its own server', () => {
@@ -127,7 +127,7 @@ check('the window may only talk to its own server', () => {
 });
 check('the answer matches the schema it promises', () => {
   const fits = (schema, value, at) => {
-    if (schema.type === 'object') { assert.deepEqual(Object.keys(value).sort(), Object.keys(schema.properties).sort(), at); for (const k in schema.properties) fits(schema.properties[k], value[k], `${at}.${k}`); }
+    if (schema.type === 'object') { assert.deepEqual(Object.keys(value).filter((k) => !schema.properties[k]), [], at); for (const k of schema.required) assert.ok(k in value, `${at}.${k}`); for (const k in value) fits(schema.properties[k], value[k], `${at}.${k}`); }
     else if (schema.type === 'array') value.forEach((v, i) => fits(schema.items, v, `${at}[${i}]`));
     else assert.equal(typeof value, schema.type, at);
   };
@@ -136,7 +136,7 @@ check('the answer matches the schema it promises', () => {
 check('nothing sells anything', () => {
   const said = JSON.stringify([hello, tools, drawn.content, drawn.structuredContent, page._meta]);
   // In the window's code `subscribe` is also the name of a function: there only the noun counts.
-  const code = readFileSync('workers/chatgpt/widget/main.tsx', 'utf8').replace(/^\s*\/\/.*$/gm, '');
+  const code = ['main', 'KitchenPanel'].map((f) => readFileSync(`workers/chatgpt/widget/${f}.tsx`, 'utf8')).join('\n').replace(/^\s*\/\/.*$/gm, '');
   assert.equal(/.{0,30}(?:\bpro\b|price|upgrade|subscri|trial|discount|lifetime|[$€]\s?\d).{0,30}/i.exec(said)?.[0], undefined);
   assert.equal(/.{0,30}(?:\bpro\b|price|upgrade|subscription|trial|discount|lifetime|[$€]\s?\d).{0,30}/i.exec(code)?.[0], undefined);
 });
@@ -242,6 +242,59 @@ const big = structuredClone(cottage); big.floors = [big.floors[0], structuredClo
 const bigRooms = JSON.parse(JSON.stringify(big.floors[1]).replaceAll('"r', '"u').replaceAll('"uoom"', '"room"').replaceAll('"uow"', '"row"')); big.floors[1] = bigRooms;
 const twoFloors = await asked(modern, 'design_floor_plan', big);
 check('a painted two-storey house still fits in a link', () => { if (twoFloors.isError) throw new Error(twoFloors.content[0].text); assert.ok(twoFloors._meta.plan.length < 6000, String(twoFloors._meta.plan.length)); });
+// ---- the kitchen designer
+const cook = async (args) => (await rpc('tools/call', { name: 'design_kitchen', arguments: args })).result;
+const wish = { title: 'Kitchen', width_m: 5, depth_m: 4.4, windows: [{ side: 'top', middle_m: 2.5, width_m: 1.2 }], doors: [{ side: 'bottom', middle_m: 4 }],
+  kitchen: { layout: 'l_shape', middle: 'island', fronts: '#2f4a5f', island_fronts: '#b98d5b', worktop: 'marble_calacatta', handles: 'none', oven: 'tower' } };
+const cooked = await cook(wish);
+const kitchenHome = await inApp(cooked);
+const units = kitchenHome.geoms[0].furniture;
+const kitchenRoom = (await open(cooked._meta.plan)).shared.blueprint.floors[0].rooms[0];
+check('a kitchen is drawn with what was asked for', () => {
+  const { kitchen, floors } = cooked.structuredContent;
+  assert.equal(floors[0].rooms.length, 1); assert.equal(kitchen.layout, 'l_shape');
+  const types = units.map((f) => f.type);
+  for (const t of ['kitchen_sink', 'kitchen_hob_induction', 'dishwasher', 'kitchen_oven_tower', 'kitchen_fridge_tall', 'island', 'bar_stool']) assert.ok(types.includes(t), `${t}: ${types}`);
+  assert.match(cooked.content[0].text, /Oven Tower/); assert.match(cooked.content[0].text, /Calacatta/);
+});
+check('fronts, worktop, handles and lights arrive in the app', () => {
+  const base = units.find((f) => f.type === 'kitchen_sink');
+  assert.deepEqual([base.color, base.worktop, base.handles], ['#2f4a5f', 'marble_calacatta', 'none']);
+  assert.equal(units.find((f) => f.type === 'island').color, '#b98d5b');
+  assert.ok(units.some((f) => f.underLight)); assert.ok(units.some((f) => f.integratedHood || f.type === 'range_hood'));
+  assert.ok(cooked._meta.plan.length < 2500, String(cooked._meta.plan.length));
+});
+check('the window reads back the kitchen that was asked for', () => {
+  const read = server.readKitchen(units, kitchenRoom);
+  assert.deepEqual([read.layout, read.middle, read.fronts, read.island_fronts, read.worktop, read.handles, read.oven], ['l_shape', 'island', '#2f4a5f', '#b98d5b', 'marble_calacatta', 'none', 'tower']);
+});
+const kitchenLink = (await open(cooked._meta.plan)).raw.changes;
+const kitchenSnap = kitchenHome.snap;
+for (const [name, change] of Object.entries({
+  'another Pro piece among the units': (f) => { f[0][0][0] = app.FURNITURE_CATALOG.find((e) => e.pro && !/kitchen|cabinet|counter|bar_stool|island|oven|hob|fridge|hood|dish|larder|drawer|washer|wall/.test(e.type)).type; },
+  'a worktop we do not have': (f) => { f[0].find((p) => p[10])[10] = '../evil'; }, 'a mark that does not exist': (f) => { f[0][0][9] = 64; },
+  'a hundred units': (f) => { const u = f[0].find((p) => p[0] === 'kitchen_oven_tower'); f[0] = Array(100).fill(u); },
+})) check(`a kitchen link with ${name} changes nothing`, () => { const set = structuredClone(kitchenLink); change(set[0]); assert.equal(app.withPlanChanges(kitchenSnap, set), kitchenSnap); });
+const inHome = await rpc('tools/call', { name: 'design_floor_plan', arguments: { ...cottage, kitchen: { fronts: '#3d4246', middle: 'island' } } });
+check('a home can come with its kitchen', () => { if (inHome.result.isError) throw new Error(inHome.result.content[0].text); assert.ok(inHome.result.structuredContent.kitchen); assert.match(inHome.result.content[0].text, /kitchen \(/); });
+check('a home without a kitchen wish says nothing about one', () => assert.equal(drawn.structuredContent.kitchen, undefined));
+const spoilt = await Promise.all([{}, { ...wish, width_m: 0.5 }, { ...wish, kitchen: { layout: 'round' } }, { ...wish, kitchen: { fronts: 'url(x)' } }, { ...wish, kitchen: { worktop: 'constructor' } },
+  { ...wish, doors: [{ side: 'top', middle_m: 2.5 }] }, { ...wish, windows: [{ side: 'roof' }] }].map(cook));
+check('a kitchen that cannot be is refused in words', () => spoilt.forEach((r, i) => { assert.equal(r.isError, true, String(i)); assert.ok(r.content[0].text.length > 20); }));
+const box2 = (f) => { const [w, d] = Math.round(f.rotation / 90) % 2 ? [f.depth, f.width] : [f.width, f.depth]; return [f.position.x - w / 2, f.position.y - d / 2, f.position.x + w / 2, f.position.y + d / 2]; };
+check('units stay inside the room and out of each other, in every shape and size', () => {
+  let fitted = 0;
+  for (const [w, d] of [[200, 240], [240, 400], [300, 240], [360, 300], [500, 380], [900, 600]]) for (const layout of server.KITCHEN_LAYOUTS) for (const more of [{}, { middle: 'island', oven: 'tower', larder: true }, { middle: 'table', wall_units: 'shelves', fridge: 'freestanding', hob: 'gas' }]) {
+    const at = `${w}x${d} ${layout} ${JSON.stringify(more)}`; let made;
+    const openings = [{ kind: 'entrance', x: w - 66, y: d, vertical: false, width: 90, rooms: ['k'] }, { kind: 'window', x: w / 2, y: 0, vertical: false, width: 100, rooms: ['k'] }];
+    try { made = server.fitKitchen({ rooms: [], openings }, { id: 'k', type: 'kitchen', name: 'K', x: 0, y: 0, w, h: d }, { ...server.DEFAULT_KITCHEN, layout, ...more }); } catch (error) { if (error instanceof server.KitchenProblem) continue; throw error; }
+    fitted += 1;
+    const floor = made.items.filter((f) => !f.elevation && f.type !== 'ceiling_light' && !/wall_cabinet|upper|shelf|hood/.test(f.type));
+    for (const f of floor) { const b = box2(f); assert.ok(b[0] > 5.9 && b[1] > 5.9 && b[2] < w - 5.9 && b[3] < d - 5.9, `${at}: ${f.type} is in the wall`); }
+    floor.forEach((f, i) => floor.slice(i + 1).forEach((g) => { if (/bar_stool|dining_chair/.test(f.type + g.type)) return; const a = box2(f), b = box2(g); assert.ok(Math.min(a[2], b[2]) - Math.max(a[0], b[0]) <= 1 || Math.min(a[3], b[3]) - Math.max(a[1], b[1]) <= 1, `${at}: ${f.type} in ${g.type}`); }));
+  }
+  assert.ok(fitted >= 60, String(fitted));
+});
 const pack = (value) => deflateRawSync(Buffer.from(JSON.stringify(value))).toString('base64url');
 const bad = await Promise.all(['', 'x', '!!!', 'a'.repeat(12_001), pack([2]), pack({}), pack([1, 'T', 1, 1, 0, 0, null]), pack('a'.repeat(5_000_000))].map((p) => app.unpackPlan(p)));
 check('a broken or swollen link is refused', () => assert.deepEqual(bad, bad.map(() => null)));

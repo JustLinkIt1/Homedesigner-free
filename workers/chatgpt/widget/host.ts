@@ -103,6 +103,11 @@ export async function display(mode: 'inline' | 'fullscreen'): Promise<string> {
   } catch { return state.mode; }
 }
 
+/** Lets the assistant know what was changed here, for when it draws again. */
+export function tellAssistant(text: string): void {
+  void request('ui/update-model-context', { content: [{ type: 'text', text }] }).catch(() => { /* a host without it */ });
+}
+
 export function reportHeight(height: number): void {
   openai()?.notifyIntrinsicHeight?.(height);
   post({ method: 'ui/notifications/size-changed', params: { height } });
