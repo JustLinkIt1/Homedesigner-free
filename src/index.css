@@ -7078,6 +7078,11 @@ input[type='checkbox']:disabled {
   pointer-events: none;
 }
 
+/* The AI's answer after a plan edit (AiChatDialog): on phones it stands clear
+   above the Build / Objects / Edit bar (.mobile-tabs). */
+.ai-chat-peek { bottom: calc(16px + var(--safe-bottom)); }
+@media (max-width: 880px) { .ai-chat-peek { bottom: calc(80px + var(--safe-bottom)); } }
+
 /* Product-email opt-in (spec hd-email-optin, 28 Nov 2026).
    The card after sign-in is not a dialog: no scrim, nothing behind it blocked.
    It sits above dialogs (sign-in often starts inside Settings) and below toasts.
