@@ -1,0 +1,18 @@
+name: Squid white form gate
+on: { push: { branches: ['ci/hd-suite-*'] } }
+permissions: { contents: read }
+jobs:
+  suite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm ci --prefix workers/design-sync
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npx playwright install --with-deps --only-shell chromium
+      - run: npm run test:ci
+      - run: ls -d /tmp/hd*-?????? | wc -l || true
