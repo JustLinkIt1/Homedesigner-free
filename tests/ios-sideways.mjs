@@ -1,4 +1,4 @@
-// The iPhone and iPad app held sideways (end of index.css): the selection bar
+// The iPhone and iPad app on wide screens (end of index.css): the selection bar
 // floats over the plan, the Room planner button stands clear of the tools, and
 // none of it can reach the website or Android.
 //   node tests/ios-sideways.mjs
@@ -18,8 +18,8 @@ for (const line of css.split('\n')) {
 }
 check('there are iPhone and iPad rules', rules.length > 10);
 check('each one starts at :root.ios-app', rules.every((r) => r.line.startsWith(':root.ios-app ')));
-check('each one is for sideways screens from 881px only',
-  rules.every((r) => r.media.includes('(min-width: 881px) and (orientation: landscape)')));
+check('each one is for screens from 881px only, held either way',
+  rules.every((r) => r.media.includes('(min-width: 881px)') && !r.media.includes('orientation')));
 const body = (sel) => { const i = css.indexOf(`${sel} {`); return i < 0 ? '' : css.slice(i, css.indexOf('}', i)); };
 const bar = body(':root.ios-app .mobile-selection-dock');
 check('the selection bar floats, so it takes no width from the plan', bar.includes('position: absolute'));
@@ -32,6 +32,6 @@ check('Room planner ends above the first tool (14 + 42 < 64)',
 
 check('only the iOS app gets the class', read('src/main.tsx').includes("if (isIosApp()) document.documentElement.classList.add('ios-app');"));
 const platform = read('src/lib/platform.ts');
-check('the code uses the same limits as the stylesheet', platform.includes("'(min-width: 881px) and (orientation: landscape)'"));
+check('the code uses the same limits as the stylesheet', platform.includes("'(min-width: 881px)'"));
 check('and only on iOS', platform.includes('propsBesidePlan = (): boolean => isIosApp() &&'));
 process.exit(failures ? 1 : 0);

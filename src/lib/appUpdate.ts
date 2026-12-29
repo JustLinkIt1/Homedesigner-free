@@ -40,6 +40,9 @@ interface UpdateStore extends UpdateState {
   dismiss: () => void;
 }
 
+/** HomeDesigner in the App Store: https://apps.apple.com/app/id6845379900 */
+const APP_STORE_ID = '6845379900';
+
 const DISMISS_KEY = 'homedesigner.update.dismissed';
 
 export const useAppUpdate = create<UpdateStore>((set, get) => ({
@@ -167,7 +170,8 @@ export async function applyUpdate(): Promise<void> {
 export async function openStoreListing(): Promise<void> {
   try {
     const { AppUpdate } = await import('@capawesome/capacitor-app-update');
-    await AppUpdate.openAppStore();
+    // On iOS the plugin needs our App Store number and does nothing without it.
+    await AppUpdate.openAppStore(isIosApp() ? { appId: APP_STORE_ID } : undefined);
   } catch {
     /* nothing sensible to do */
   }

@@ -8,11 +8,11 @@ export const isAndroidApp = (): boolean => Capacitor.getPlatform() === 'android'
 /** The iOS app (App Store). */
 export const isIosApp = (): boolean => Capacitor.getPlatform() === 'ios';
 
-/** The iPhone and iPad app held sideways and wide enough for the desktop
- *  layout: the Properties panel stands next to the plan all the time. The same
+/** The iPhone and iPad app on a screen wide enough for the desktop layout
+ *  (sideways, or the 13-inch iPad upright): the Properties panel stands next to the plan all the time. The same
  *  limits are at the end of index.css (`:root.ios-app`). */
-export const IOS_SIDEWAYS = '(min-width: 881px) and (orientation: landscape)';
-export const propsBesidePlan = (): boolean => isIosApp() && window.matchMedia(IOS_SIDEWAYS).matches;
+export const IOS_WIDE = '(min-width: 881px)';
+export const propsBesidePlan = (): boolean => isIosApp() && window.matchMedia(IOS_WIDE).matches;
 
 /**
  * Accounts and everything that needs one (AI tools, AI points, cloud sync,

@@ -60,7 +60,7 @@ import { trackEvent, trackHomeCompetition, trackProWallClose } from './lib/event
 import { explodedFloorsDetail } from './lib/explodedView';
 import { useCompetition } from './components/home/Competition';
 import { competitionEntryUrl, competitionProjectId, competitionStage, openForumPage } from './lib/competition';
-import { accountsAvailable, IOS_SIDEWAYS, isIosApp, propsBesidePlan } from './lib/platform';
+import { accountsAvailable, IOS_WIDE, isIosApp, propsBesidePlan } from './lib/platform';
 
 // Heavy modules loaded on demand to keep the 2D-first experience light:
 //  - Scene3D pulls in three + drei + postprocessing
@@ -188,16 +188,16 @@ export default function App() {
   };
   const viewRef = useRef<HTMLDivElement>(null);
   const [drawer, setDrawer] = useState<null | 'catalog' | 'props' | 'build'>(null);
-  // iPhone and iPad held sideways: Properties is already open beside the plan and
+  // iPhone and iPad on a wide screen (lib/platform.ts): Properties is already open beside the plan and
   // there is no Build sheet. Neither may count as an open drawer there, because
   // an open drawer hides the selection bar.
   const openProps = () => { if (!propsBesidePlan()) setDrawer('props'); };
   useEffect(() => {
     if (!isIosApp()) return;
-    const sideways = window.matchMedia(IOS_SIDEWAYS);
-    const onTurn = () => { if (sideways.matches) setDrawer((d) => (d === 'catalog' ? d : null)); };
-    sideways.addEventListener('change', onTurn);
-    return () => sideways.removeEventListener('change', onTurn);
+    const wide = window.matchMedia(IOS_WIDE);
+    const onTurn = () => { if (wide.matches) setDrawer((d) => (d === 'catalog' ? d : null)); };
+    wide.addEventListener('change', onTurn);
+    return () => wide.removeEventListener('change', onTurn);
   }, []);
   // Re-probed on demand. isWebGLAvailable() caches only SUCCESS, so it will
   // happily succeed later — but nothing re-renders on its own after a GPU

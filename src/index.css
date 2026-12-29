@@ -8100,11 +8100,11 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 /* One column on a short screen: at the bottom, clear of the form's price and close button. */
 @media (max-width: 767px) and (max-height: 600px) { .card-form-slow { top: auto; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); } }
 
-/* ---------- The iPhone and iPad app held sideways ----------
+/* ---------- The iPhone and iPad app on wide screens ----------
    `ios-app` is set in main.tsx, so the website and Android never match. From
-   881px the app shows the desktop layout (300px Properties panel at the right).
-   Upright screens keep what they have. The same limits: lib/platform.ts. */
-@media (min-width: 881px) and (orientation: landscape) {
+   881px the app shows the desktop layout (300px Properties panel at the right):
+   held sideways, and the 13-inch iPad upright too. Narrower screens never match. The same limits: lib/platform.ts. */
+@media (min-width: 881px) {
   /* The Room planner button at the top, the tools below it: no floor buttons
      stand there at this width. */
   :root.ios-app .tool-dock {
@@ -8180,7 +8180,7 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   }
 }
 /* iPad: two columns of tools, so they end above the chips at the bottom. */
-@media (min-width: 881px) and (orientation: landscape) and (min-height: 676px) and (max-height: 900px) {
+@media (min-width: 881px) and (min-height: 676px) and (max-height: 900px) {
   :root.ios-app .body .tool-dock {
     display: grid;
     grid-template-columns: repeat(2, 1fr);
@@ -8203,7 +8203,7 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 }
 /* Large iPhone: about 350px of plan. The tools start at the top with the Room
    planner button beside them, and the bar keeps clear of the zoom buttons. */
-@media (min-width: 881px) and (orientation: landscape) and (max-height: 520px) {
+@media (min-width: 881px) and (max-height: 520px) {
   :root.ios-app .tool-dock {
     --dock-top: 14px;
   }
