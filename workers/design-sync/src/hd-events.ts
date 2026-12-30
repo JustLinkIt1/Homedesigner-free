@@ -7,7 +7,8 @@
 // whole request is validated first and either stored or refused: a partial
 // write would skew the funnel. One exception: session_time, the web app's
 // time-on-screen steps, is kept beside the site's page events and may be
-// dropped on its own, so it can never cost another event.
+// dropped on its own, so it can never cost another event. The other: past the
+// 60 events of a day only a request's payment steps are stored (isPaymentEvent).
 export const HD_EVENT_NAMES = new Set([
   'app_first_open',
   'template_chosen',
@@ -395,7 +396,7 @@ interface Parsed {
  * `parse` not JSON, or a bad shape / install / app_version / source / event entry;
  * `name` an event name the route does not accept; `detail` a detail failing
  * the DETAIL pattern, the 64-char limit or the event's allowlist;
- * `cap` the per-install daily cap.
+ * `cap` the per-install daily cap (also when only a batch's payment steps were stored).
  */
 export type HdEventRefusal = 'parse' | 'name' | 'detail' | 'cap' | 'size';
 
@@ -556,11 +557,11 @@ export async function recordHdEvents(
       const full = before + others.length > HD_EVENTS_PER_INSTALL_PER_DAY;
       const keep = full ? others.filter((e) => isPaymentEvent(e.event, e.detail)) : others;
       if (full && (keep.length === 0 || before + keep.length > HD_EVENTS_WITH_PAYMENT_PER_INSTALL_PER_DAY)) return tooMany();
-      if (keep.length < others.length) await countRefusal(db, day, 'cap');
       await db.batch(keep.map((e) => db.prepare(
         'INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       ).bind(parsed.install, e.event, e.detail, parsed.appVersion, parsed.source, day, now, e.landingPath)));
       stored = keep.length;
+      if (keep.length < others.length) await countRefusal(db, day, 'cap');
     }
     if (website && steps.length > 0) stored += await recordSessionTime(db, parsed.install, steps, day, now);
   }
