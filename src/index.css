@@ -8215,13 +8215,11 @@ div.hs-try { grid-template-columns: 36px 1fr; }
     display: none;
   }
 }
-/* The Google Play note on Android's Pro screen: ProUpsellModal scrolls it into
-   view, and this margin takes the buy button below it along. */
-.pro-classic .pro-wait {
-  scroll-margin: 10px 0 84px;
-}
-.pro-classic .pro-wait:has(+ .pro-plan-grid) {
-  scroll-margin-bottom: 306px;
+/* The Google Play note on Android's Pro screen: ProUpsellModal scrolls it and the
+   buy button below it into view, this far from the edge. */
+.pro-classic .pro-wait,
+.pro-classic .pro-wait ~ .pro-buy {
+  scroll-margin: 10px 0;
 }
 /* The size asked for above; the app's own tick box rule wins without these. */
 .pro-classic .pro-wait input[type='checkbox'] {

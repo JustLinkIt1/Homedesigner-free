@@ -163,8 +163,12 @@ function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldStat
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
 
-/** The note sits above the plans: on a short phone the buyer, at the button, would miss it. */
-const scrollToNote = (note: HTMLElement | null): void => note?.scrollIntoView?.({ block: 'nearest' });
+/** The note sits above the plans: on a short phone the buyer, at the button, would miss it.
+ * The button goes last: where the two do not fit together, the button is the one in view. */
+const showNoteAndButton = (note: HTMLElement): void => {
+  note.scrollIntoView?.({ block: 'nearest' });
+  note.parentElement?.querySelector('.pro-buy')?.scrollIntoView?.({ block: 'nearest' });
+};
 
 export default function ProUpsellModal() {
   const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
@@ -326,6 +330,22 @@ export default function ProUpsellModal() {
     setBuyWaitPlan(planID);
   };
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
+  // Android: the note and the buy button stay in view when the note or the plans under it
+  // change. Never on a scroll or a plan tap: the observer only reports a change of size.
+  const noteRef = useRef<HTMLDivElement>(null);
+  const noteShown = !!buyWait && (!buyWait.earlier || buyWait.back) && !actionBusy;
+  const hasContinue = showContinue && !!selectedPlan;
+  useEffect(() => {
+    const note = noteRef.current;
+    if (!open || !noteShown || !note) return;
+    showNoteAndButton(note);
+    if (typeof ResizeObserver === 'undefined') return;
+    const sizes = new ResizeObserver(() => showNoteAndButton(note));
+    sizes.observe(note);
+    const grid = note.parentElement?.querySelector('.pro-plan-grid');
+    if (grid) sizes.observe(grid);
+    return () => sizes.disconnect();
+  }, [open, noteShown, buyWait?.back, shownPlans.length, hasContinue]);
   // "Best value" has to be true at the prices the store actually returns.
   // Lifetime wins once it costs no more than two years of Yearly — at the
   // current Play prices (€7.99 a year, €14.99 lifetime, 28 Nov) it pays for itself in
@@ -487,8 +507,8 @@ export default function ProUpsellModal() {
           </p>
         )}
         <div className="pro-actions">
-          {buyWait && (!buyWait.earlier || buyWait.back) && !actionBusy && (
-            <div className="pro-wait" role="status" ref={scrollToNote}>
+          {buyWait && noteShown && (
+            <div className="pro-wait" role="status" ref={noteRef}>
               <p>{buyWait.back
                 ? t('Google Play is back. You can finish your purchase now.')
                 : t('Google Play can’t be reached right now. You were not charged.')}</p>
