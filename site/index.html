@@ -1017,11 +1017,11 @@
       let turn = 0; // the latest file chosen; an earlier one that arrives late is dropped
       const take = async (file) => {
         if (!file) return;
-        const mine = ++turn, wanted = () => mine === turn;
         if (!/^image\//.test(file.type) && !/\.(pdf|dxf|dwg|png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name)) {
           note.textContent = 'That file type does not work here. Use a PDF, a photo, DXF or DWG.';
           return;
         }
+        const mine = ++turn, wanted = () => mine === turn;
         note.textContent = '';
         box.classList.add('busy');
         pick.textContent = 'Opening your plan…';
@@ -1033,7 +1033,7 @@
           if (!wanted()) return;
           box.classList.remove('busy');
           pick.textContent = 'Choose another file';
-          note.textContent = 'Still waiting for your file. If it is in iCloud or Google Drive, it opens here once it has downloaded.';
+          note.textContent = 'Still waiting for your file. It will open here once it has downloaded from iCloud or Google Drive.';
         }, 10000);
         const kept = await keep(file, wanted).then(() => true, () => false);
         clearTimeout(slow);
@@ -1048,7 +1048,16 @@
       box.addEventListener('dragover', (e) => e.preventDefault());
       box.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; box.classList.remove('over'); take(e.dataTransfer.files[0]); });
       // Back from the app: the button is itself again.
-      addEventListener('pageshow', () => { turn++; box.classList.remove('busy'); pick.textContent = 'Upload your floor plan'; note.textContent = ''; });
+      addEventListener('pageshow', (e) => {
+        if (!e.persisted) return; // the first load, which can end after a file was chosen
+        turn++; box.classList.remove('busy'); pick.textContent = 'Upload your floor plan'; note.textContent = '';
+      });
+      // Gone on to another page while waiting: a late file does not pull them back.
+      document.addEventListener('submit', () => { turn++; });
+      document.addEventListener('click', (e) => {
+        const a = e.target.closest?.('a[href]');
+        if (a && a !== pick && !a.target && !a.getAttribute('href').startsWith('#')) turn++;
+      });
     })();
   </script>
   <script>
