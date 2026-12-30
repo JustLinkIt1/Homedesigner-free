@@ -9,7 +9,7 @@ tests.add_resources([group.new_file('Unlock.storekit')])
 tests.add_dependency(app)
 app.build_configurations.each { |c| c.build_settings['ENABLE_TESTABILITY'] = 'YES' }
 tests.build_configurations.each do |c|
-  c.build_settings.merge!('TEST_HOST' => '$(BUILT_PRODUCTS_DIR)/App.app/App', 'BUNDLE_LOADER' => '$(TEST_HOST)',
+  c.build_settings.merge!('PRODUCT_NAME' => 'UnlockTests', 'TEST_HOST' => '$(BUILT_PRODUCTS_DIR)/App.app/App', 'BUNDLE_LOADER' => '$(TEST_HOST)',
     'PRODUCT_BUNDLE_IDENTIFIER' => 'com.battlecrew.rainbowunicorn.tests', 'GENERATE_INFOPLIST_FILE' => 'YES',
     'SWIFT_VERSION' => '5.0', 'IPHONEOS_DEPLOYMENT_TARGET' => '15.0')
 end
