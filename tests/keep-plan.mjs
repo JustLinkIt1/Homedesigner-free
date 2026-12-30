@@ -146,17 +146,37 @@ try {
   check('10 changes, but another window is open: it waits', m.wall() === null);
   modal = false; await wait(ASK);
   check('then the Pro screen opens', m.wall() === 'keepPlan:edits' && m.held().asked);
-  m.close(); m.edit(30); await wait(ASK);
-  check('it opens once; editing goes on, and is saved', m.wall() === null && m.st().furniture.length === 40);
+  check('the ten free changes are used: the plan is locked, own drawings are not', m.keep.heldState(m.held()).state === 'locked' && m.keep.changesLeft(m.held()) === 0 && !m.keep.drawingNeedsPro());
+  m.close(); check('it needs Pro to open, also in the same visit, and is not told twice', !m.keep.mayOpenProject(m.id()) && m.wall() === 'keepPlan:locked' && !m.keep.takeLockedNotice()); m.close();
+  { m.useProStore.setState({ isPro: true }); check('Pro opens it again, with every change', m.keep.mayOpenProject(m.id()) && !m.held() && m.st().furniture.length === 10); }
+
+  // An upload beside a project of their own (the homepage's upload box).
+  await wipe(); m = await start('edits'); m.fresh('Untitled home'); m.edit(2); await m.save();
+  { const own = m.id();
+    check('with a home of their own, another upload may be tried', m.projects.nextProjectNeedsPro() && m.keep.mayTryImport());
+    m.fresh(); check('it is held before anything is in it', m.keep.holdExtraImport() && m.held().extra === true);
+    check('closed without a plan: it goes again, their own home stays', m.keep.dropUnusedImport() && m.projects.listProjects().map((p) => p.id).join() === own && Object.keys(m.readHeld()).length === 0);
+    m.fresh(); m.keep.holdExtraImport(); const id = m.id(); m.load(); await m.save();
+    check('with a plan it stays, held', !m.keep.dropUnusedImport() && m.held()?.extra === true);
+    m.projects.setActiveId(own); check('their own home is never dropped by it', !m.keep.dropUnusedImport()); m.projects.setActiveId(id);
+    while (m.st().walls.length) m.st().undo(); m.edit(1);
+    check('undone and drawn over: no second free drawing', m.held()?.extra === true);
+    m.edit(12); await wait(ASK); check('it asks after the free changes too', m.wall() === 'keepPlan:edits'); m.close();
+    check('and their own home still opens', m.keep.mayOpenProject(own) && m.projects.readProject(own).furniture.length === 2); }
+  await wipe(); m = await start('edits', { native: true }); m.fresh(); check('never in the apps', !m.keep.mayTryImport() && !m.keep.holdExtraImport());
+  await wipe(); m = await start('off'); m.fresh(); check('nor with the switch off', !m.keep.mayTryImport() && !m.keep.holdExtraImport());
+
+  // The visit, with changes left.
+  await wipe(); m = await start('edits'); m.fresh(); m.load(); m.edit(4);
   await m.save();
-  check('saved in the same place and shape as every project', JSON.parse(localStorage.getItem(`homedesigner.project.${m.id()}`)).furniture.length === 40);
+  check('saved in the same place and shape as every project', JSON.parse(localStorage.getItem(`homedesigner.project.${m.id()}`)).furniture.length === 4);
   { const id = m.id(), at = m.held().at;
     m = await start('edits');
-    check('a reload or crash keeps the plan and that it has asked', m.st().furniture.length === 40 && m.readHeld()[id].at === at && m.readHeld()[id].asked && m.keep.mayOpenProject(id));
+    check('a reload or crash keeps the plan and its count', m.st().furniture.length === 4 && m.readHeld()[id].at === at && m.readHeld()[id].edits === 4 && m.keep.mayOpenProject(id));
     now += 9 * DAY; m = await start('edits');
     check('the same tab stays the same visit, however long it is open', m.keep.mayOpenProject(id) && m.keep.heldState(m.readHeld()[id]).state === 'free' && !m.keep.takeLockedNotice());
     m.edit(1); await m.save(); m.load();
-    check('importing again into it changes nothing about that', m.readHeld()[id].at === at && m.readHeld()[id].asked);
+    check('importing again into it changes nothing about that', m.readHeld()[id].at === at && m.readHeld()[id].edits >= 4);
     // The 30 minutes: from the last change, not from the import.
     now += 3 * DAY; m.edit(1); m = await nextVisit('edits', 29 * MIN);
     check('tab closed, back 29 minutes after the last change: still open', m.keep.mayOpenProject(id) && m.wall() === null && !m.keep.takeLockedNotice());
@@ -566,7 +586,7 @@ try {
     check('the account question: its old sentence is found in all 12 languages', bad.length === 0, bad.join()); }
 
   // One place switches it on: .env.production, with `shown`.
-  check('switched on in .env.production, as soon as the plan is shown', readFileSync('.env.production', 'utf8').includes('VITE_KEEP_PLAN=shown'));
+  check('switched on in .env.production, after a few changes of their own (the Boss, 30 Dec 2026)', readFileSync('.env.production', 'utf8').includes('VITE_KEEP_PLAN=edits'));
   const files = ['.env', 'package.json', 'vite.config.ts', ...readdirSync('.github/workflows').map((f) => `.github/workflows/${f}`)];
   check('nothing else in this repo sets VITE_KEEP_PLAN', files.every((f) => { try { return !readFileSync(f, 'utf8').includes('VITE_KEEP_PLAN'); } catch { return true; } }));
   { const texts = ['src/components/ErrorBoundary.tsx', 'src/store/authStore.ts'].map((f) => readFileSync(f, 'utf8')).join();

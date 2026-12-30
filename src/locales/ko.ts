@@ -1413,7 +1413,10 @@ export const KO: Record<string, string> = {
   'Exploded view': '분해 보기',
   // An imported plan needs Pro to be saved (src/lib/keepPlanWords.ts).
   'Try your plan now. Saving it needs Pro.': '도면을 지금 편집하세요. 저장하려면 Pro가 필요합니다.',
-  'You can edit it in 2D right away. Without Pro it isn\'t saved: it locks when you close this page, and only Pro opens it again.': '바로 2D로 편집할 수 있습니다. Pro가 없으면 저장되지 않습니다. 이 페이지를 닫으면 잠기며, Pro가 있어야 다시 열 수 있습니다.',
+  'Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.': '처음 10번의 변경은 무료입니다. 그 후 또는 이 페이지를 닫으면 잠기며, Pro가 있어야 다시 열 수 있습니다.',
+  'Free changes left: {n}': '남은 무료 변경 횟수: {n}',
+  'You\'ve used your 10 free changes': '무료 변경 10회를 모두 사용했습니다',
+  'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.': '도면은 이 브라우저에 그대로 있습니다. Pro는 도면을 다시 열어 제한 없이 변경할 수 있게 하고, 이 도면과 앞으로 시작하는 도면을 모두 저장합니다.',
   'Designs you draw yourself are saved free.': '직접 그린 디자인은 무료로 저장됩니다.',
   'Not saved': '저장 안 됨',
   'Without Pro, it locks when you close this page.': 'Pro가 없으면 이 페이지를 닫을 때 잠깁니다.',

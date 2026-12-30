@@ -15,7 +15,7 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
-import KeepPlanBar, { KeepPlanLocked } from './components/KeepPlanBar';
+import KeepPlanBar, { KeepPlanLocked, useOpenPlanHeld } from './components/KeepPlanBar';
 import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
 import { nudgeWatermarkedExport } from './lib/watermarkNudge';
@@ -48,7 +48,7 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
-import { drawingNeedsPro, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
+import { drawingNeedsPro, dropUnusedImport, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
 import { initNative } from './lib/native';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
@@ -155,6 +155,15 @@ export default function App() {
   const isPro = useProStore((st) => st.isPro);
   const proPrice = useProEntryPrice();
   const [showImport, setShowImport] = useState(false);
+  /** The file the import window opens with (the homepage's upload box). */
+  const [importFile, setImportFile] = useState<File>();
+  const openImport = (file?: File) => { setImportFile(file); setShowImport(true); };
+  /** `kept`: it closed with a plan or a picture. If not, a project made only for this upload goes again. */
+  const closeImport = (kept: boolean) => {
+    setShowImport(false);
+    setImportFile(undefined);
+    if (!kept && dropUnusedImport()) setScreen('projects');
+  };
   const [showAbout, setShowAbout] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -202,6 +211,12 @@ export default function App() {
     const id = projects.getActiveId();
     if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');
   }, [screen, notPro]);
+  // Its free changes are used: once the Pro screen that said so is closed, the plan closes too.
+  const planLocked = useOpenPlanHeld()?.state === 'locked';
+  const upsellOpen = useProStore((s) => s.upsellOpen);
+  useEffect(() => {
+    if (planLocked && !upsellOpen) setScreen('projects');
+  }, [planLocked, upsellOpen]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- glRetry is the probe trigger
   const webglOk = useMemo(() => isWebGLAvailable(), [glRetry]);
   const drawing = useDraw((s) => s.active);
@@ -511,6 +526,7 @@ export default function App() {
       }
       if (st.showImport) {
         setShowImport(false);
+        if (dropUnusedImport()) setScreen('projects');
         return true;
       }
       const sel = useDesign.getState().selection;
@@ -664,7 +680,7 @@ export default function App() {
         <IntroVideo />
         <ProjectsScreen
           onOpenEditor={() => setScreen('editor')}
-          onImport={() => setShowImport(true)}
+          onImport={openImport}
           onHelp={() => setShowHelp(true)}
           onSettings={() => setShowSettings(true)}
           onAiPlan={() => setAiPlanOpen(true)}
@@ -672,7 +688,7 @@ export default function App() {
         {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
         {showImport && (
           <Suspense fallback={null}>
-            <ImportDialog onClose={() => setShowImport(false)} />
+            <ImportDialog file={importFile} onClose={closeImport} />
           </Suspense>
         )}
         <AboutDialog open={showAbout} onClose={() => setShowAbout(false)} />
@@ -719,7 +735,7 @@ export default function App() {
       <IntroVideo />
       <Toolbar
         exportAsked={exportAsked}
-        onImport={() => setShowImport(true)}
+        onImport={() => openImport()}
         onAbout={() => setShowAbout(true)}
         onHelp={() => setShowHelp(true)}
         onShoppingList={() => setShowList(true)}
@@ -1393,7 +1409,7 @@ export default function App() {
 
       {showImport && (
         <Suspense fallback={null}>
-          <ImportDialog onClose={() => setShowImport(false)} />
+          <ImportDialog file={importFile} onClose={closeImport} />
         </Suspense>
       )}
 

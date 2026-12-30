@@ -1413,7 +1413,10 @@ export const JA: Record<string, string> = {
   'Exploded view': '分解ビュー',
   // An imported plan needs Pro to be saved (src/lib/keepPlanWords.ts).
   'Try your plan now. Saving it needs Pro.': '間取りを今すぐ編集。保存にはProが必要です。',
-  'You can edit it in 2D right away. Without Pro it isn\'t saved: it locks when you close this page, and only Pro opens it again.': 'すぐに2Dで編集できます。Proがないと保存されません。このページを閉じるとロックされ、もう一度開くにはProが必要です。',
+  'Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.': '最初の10回の変更は無料です。その後、またはこのページを閉じるとロックされ、もう一度開くにはProが必要です。',
+  'Free changes left: {n}': '残りの無料変更回数：{n}',
+  'You\'ve used your 10 free changes': '無料の変更10回を使い切りました',
+  'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.': '間取りはこのブラウザに残っています。Proならもう一度開いて無制限に変更でき、この間取りも、これから作る間取りも保存されます。',
   'Designs you draw yourself are saved free.': '自分で描いたデザインは無料で保存されます。',
   'Not saved': '未保存',
   'Without Pro, it locks when you close this page.': 'Proがないと、このページを閉じたときにロックされます。',

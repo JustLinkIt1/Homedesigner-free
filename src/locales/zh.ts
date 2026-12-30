@@ -1413,7 +1413,10 @@ export const ZH: Record<string, string> = {
   'Exploded view': '分解视图',
   // An imported plan needs Pro to be saved (src/lib/keepPlanWords.ts).
   'Try your plan now. Saving it needs Pro.': '现在就可以编辑您的图纸。保存需要 Pro。',
-  'You can edit it in 2D right away. Without Pro it isn\'t saved: it locks when you close this page, and only Pro opens it again.': '您可以马上在 2D 中编辑。没有 Pro 就不会保存：关闭此页面后图纸会被锁定，只有 Pro 能再次打开。',
+  'Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.': '前 10 次修改免费。之后或关闭此页面时，图纸会被锁定，只有 Pro 能再次打开。',
+  'Free changes left: {n}': '剩余免费修改次数：{n}',
+  'You\'ve used your 10 free changes': '您已用完 10 次免费修改',
+  'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.': '图纸仍在此浏览器中。Pro 可以再次打开它并无限次修改，还会保存这份图纸以及您之后新建的所有图纸。',
   'Designs you draw yourself are saved free.': '您自己绘制的设计可免费保存。',
   'Not saved': '未保存',
   'Without Pro, it locks when you close this page.': '没有 Pro，关闭此页面后图纸会被锁定。',

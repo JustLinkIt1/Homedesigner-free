@@ -406,6 +406,15 @@
     .film.pending { height:auto; }
     .film.pending .stage { display:none; }
     .film.pending .demo-start { display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:16px; padding:30px 16px; background:var(--surface); }
+    .drop { margin-top:22px; padding:20px 16px; text-align:center; background:rgba(61,139,255,.07); border:2px dashed #3d6fb8; border-radius:16px; }
+    .drop.over { background:rgba(61,139,255,.18); border-color:#6ba6ff; }
+    .intro .drop .btn { min-height:48px; font-size:16px; }
+    .drop p { margin:10px 0 0; font-size:13.5px; line-height:1.45; color:#a9b5c9; }
+    .drop .drop-here { display:none; font-size:15px; color:var(--text); margin:0 0 12px; }
+    .drop [role=alert]:empty { display:none; }
+    .drop [role=alert] { color:#ffb4a8; }
+    .drop.busy { opacity:.7; pointer-events:none; }
+    @media (hover:hover) and (pointer:fine) { .drop .drop-here { display:block; } }
     .ask { margin-top:22px; }
     .ask label { display:block; margin-bottom:8px; font-weight:600; font-size:15px; }
     .ask-box { display:flex; gap:8px; align-items:flex-end; padding:8px; background:var(--surface); border:1px solid #3a465c; border-radius:14px; }
@@ -510,6 +519,15 @@
           </a>
           <h1>Turn your floor plan<br /> <span class="accent">into a 3D home</span></h1>
           <p class="sub">A home designer that's free to start on the web, iPhone, iPad and Android. Upload a PDF, photo, DXF or DWG file, or <a href="/floor-plan-maker/">draw a floor plan from scratch</a>. Set the scale with one measurement, arrange furniture and walk through your home in 3D. In the browser, 3D is free for 3 minutes; Pro removes the limit.</p>
+          <!-- The upload: the file waits in this browser's own storage while the app opens (src/lib/planHandoff.ts). It is sent nowhere. -->
+          <div class="drop" id="drop">
+            <p class="drop-here">Drop your floor plan here</p>
+            <a class="btn primary" id="pick" href="./app/?start=import&amp;utm_source=website&amp;utm_campaign=home-upload">Upload your floor plan</a>
+            <input type="file" id="plan-file" accept=".pdf,.dxf,.dwg,image/*" hidden />
+            <p>PDF, photo, DXF or DWG. It opens in your browser and isn't sent to us.</p>
+            <p>10 free changes, no sign-up. Pro lets you keep going.</p>
+            <p role="alert" id="drop-note"></p>
+          </div>
           <!-- The design chat (/app/?chat) starts here: the words travel in this tab's storage, never in the address. -->
           <form class="ask" action="/app/">
             <input type="hidden" name="chat" value="1" />
@@ -967,6 +985,48 @@
       } else {
         showDemo(false);
       }
+    })();
+  </script>
+  <script>
+    // The upload box. The names in storage are the ones src/lib/planHandoff.ts reads.
+    (() => {
+      const box = document.getElementById('drop'), pick = document.getElementById('pick');
+      const input = document.getElementById('plan-file'), note = document.getElementById('drop-note');
+      // Android's file window hides DWG and DXF when it is given a list.
+      if (/android/i.test(navigator.userAgent)) input.removeAttribute('accept');
+      const keep = (file) => new Promise((done, fail) => {
+        const open = indexedDB.open('homedesigner-handoff', 1);
+        open.onupgradeneeded = () => open.result.createObjectStore('files');
+        open.onerror = () => fail(open.error);
+        open.onsuccess = () => {
+          const db = open.result, tx = db.transaction('files', 'readwrite');
+          tx.objectStore('files').put({ file, at: Date.now() }, 'plan');
+          tx.oncomplete = () => { db.close(); done(); };
+          tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+        };
+      });
+      const take = async (file) => {
+        if (!file) return;
+        if (!/^image\//.test(file.type) && !/\.(pdf|dxf|dwg|png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name)) {
+          note.textContent = 'That file type does not work here. Use a PDF, a photo, DXF or DWG.';
+          return;
+        }
+        note.textContent = '';
+        box.classList.add('busy');
+        pick.textContent = 'Opening your plan…';
+        // Storage switched off or full: the app opens its own upload window.
+        const kept = await keep(file).then(() => true, () => false);
+        location.href = pick.href + (kept ? '&file=1' : '');
+      };
+      pick.addEventListener('click', (e) => { e.preventDefault(); input.click(); });
+      input.addEventListener('change', () => { take(input.files[0]); input.value = ''; });
+      let depth = 0;
+      box.addEventListener('dragenter', (e) => { e.preventDefault(); depth++; box.classList.add('over'); });
+      box.addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; box.classList.remove('over'); } });
+      box.addEventListener('dragover', (e) => e.preventDefault());
+      box.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; box.classList.remove('over'); take(e.dataTransfer.files[0]); });
+      // Back from the app: the button is itself again.
+      addEventListener('pageshow', () => { box.classList.remove('busy'); pick.textContent = 'Upload your floor plan'; });
     })();
   </script>
   <script>

@@ -5,7 +5,8 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { drawingNeedsPro, isLockedFile, isLockedPlan, lockedCopyOf, mayOpenProject, noteOpenedFile, noteStarterRoom, openKeepWall, useHeldPlans, useHeldState } from '../lib/keepPlan';
+import { takeHandedPlan } from '../lib/planHandoff';
+import { drawingNeedsPro, holdExtraImport, isLockedFile, isLockedPlan, lockedCopyOf, mayOpenProject, mayTryImport, noteOpenedFile, noteStarterRoom, openKeepWall, proKnown, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
 import { APP_NAME } from '../lib/appInfo';
@@ -66,7 +67,8 @@ export default function ProjectsScreen({
   onAiPlan,
 }: {
   onOpenEditor: () => void;
-  onImport: () => void;
+  /** `file`: the plan was chosen already, in the homepage's upload box. */
+  onImport: (file?: File) => void;
   onHelp: () => void;
   onSettings: () => void;
   onAiPlan: () => void;
@@ -244,6 +246,28 @@ export default function ProjectsScreen({
     }
   };
 
+  /** Import a 2D plan. The first project is free from any card. After that an upload
+   *  still opens on the website, where it is held until Pro (lib/keepPlan.ts: the Boss,
+   *  30 Dec 2026, "upload, make a few changes, then buy Pro"); elsewhere it asks first. */
+  const beginImport = (file?: File) => {
+    if (!reuseEmptyProject('Imported plan', { underlayOk: true })) { // retry: reuse the empty or image-only project (662, 1.23.3)
+      const extra = projects.nextProjectNeedsPro() && !useProStore.getState().isPro;
+      if (extra && !mayTryImport() && !requirePro('projects', 'projects:import')) return;
+      const id = projects.createProject('Imported plan');
+      newProjectAction();
+      // Keep the import's name: the store's default would rename the card
+      // on its first autosave (cycle 694).
+      useDesign.getState().setProjectName('Imported plan');
+      if (extra && mayTryImport() && !holdExtraImport()) { // no room for the note: as it was before
+        projects.deleteProject(id);
+        requirePro('projects', 'projects:import');
+        return;
+      }
+    }
+    onOpenEditor();
+    onImport(file);
+  };
+
   // Every way to start a project of your own. The first is free from any of
   // them; after that each one asks for Pro, except the AI plan (it asks, then
   // replaces the plan a free account has) and templates (always open).
@@ -281,21 +305,8 @@ export default function ProjectsScreen({
       title: t('Import a 2D plan'),
       sub: t('PDF / image / DXF'),
       icon: <Ruler className="icon" />,
-      paid: projectsGated,
-      onClick: () => {
-        // An import starts a project of your own, so it is gated like New: the
-        // first one is free from any card, a second asks for Pro (EXEC cycle 46).
-        if (!reuseEmptyProject('Imported plan', { underlayOk: true })) { // retry: reuse the empty or image-only project (662, 1.23.3)
-          if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import')) return;
-          projects.createProject('Imported plan');
-          newProjectAction();
-          // Keep the import's name: the store's default would rename the card
-          // on its first autosave (cycle 694).
-          useDesign.getState().setProjectName('Imported plan');
-        }
-        onOpenEditor();
-        onImport();
-      },
+      paid: projectsGated && !mayTryImport(),
+      onClick: () => beginImport(),
     },
   ];
 
@@ -304,18 +315,21 @@ export default function ProjectsScreen({
     .map((key) => ways.find((w) => w.key === key))
     .filter((w): w is StartWay => !!w);
 
-  // Use the ordinary gated import path for visitors from the file guides.
-  // With existing work, let the user choose before starting another project.
-  const startImport = ways.find(w => w.key === '__import')?.onClick;
+  // Visitors from the homepage's upload box and the file guides: straight to the
+  // import, with the file they chose. Not the chooser: they have chosen already.
+  const importNow = useRef(beginImport);
+  importNow.current = beginImport;
   useEffect(() => {
     const url = new URL(window.location.href);
     if (url.searchParams.get('start') !== 'import' || url.searchParams.has('plan') ||
         url.searchParams.has('buy') || url.hash) return;
+    const handed = url.searchParams.get('file') === '1';
     url.searchParams.delete('start');
+    url.searchParams.delete('file');
     window.history.replaceState(null, '', url.pathname + url.search);
-    if (projects.listProjects().length) setStartOpen(true);
-    else startImport?.();
-  }, [startImport]);
+    // Whether they have Pro decides if the plan is held, so that is known first.
+    void Promise.all([handed ? takeHandedPlan() : null, proKnown()]).then(([file]) => importNow.current(file ?? undefined));
+  }, []);
 
   /** Where a news article's button or "Try it" row leads. */
   const followTarget = (target: FeedTarget) => {
@@ -382,7 +396,7 @@ export default function ProjectsScreen({
             onShowcase={(id) => { setTab('templates'); setDetail(SHOWCASE_BY_ID[id] ?? null); }}
             onProjects={() => setTab('projects')}
             onStart={() => setStartOpen(true)}
-            onImport={free3DLimited() ? startImport : undefined}
+            onImport={free3DLimited() ? () => beginImport() : undefined}
             onArticle={(item, lang) => { trackHomeNews(item.id); setArticle({ item, lang }); }}
             competition={competition}
             onCompetition={() => { trackHomeCompetition('card'); setCompetitionOpen(true); }}

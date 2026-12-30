@@ -1479,7 +1479,10 @@ export const TR: Record<string, string> = {
   'Exploded view': 'Patlatılmış görünüm',
   // An imported plan needs Pro to be saved (src/lib/keepPlanWords.ts).
   'Try your plan now. Saving it needs Pro.': 'Planınızı şimdi düzenleyin. Kaydetmek için Pro gerekir.',
-  'You can edit it in 2D right away. Without Pro it isn\'t saved: it locks when you close this page, and only Pro opens it again.': 'Hemen 2B’de düzenleyebilirsiniz. Pro olmadan kaydedilmez: Bu sayfayı kapattığınızda kilitlenir ve yalnızca Pro ile yeniden açılır.',
+  'Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.': 'İlk 10 değişiklik ücretsizdir. Sonrasında veya bu sayfayı kapattığınızda kilitlenir ve yalnızca Pro ile yeniden açılır.',
+  'Free changes left: {n}': 'Kalan ücretsiz değişiklik: {n}',
+  'You\'ve used your 10 free changes': '10 ücretsiz değişikliğinizi kullandınız',
+  'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.': 'Planınız hâlâ bu tarayıcıda. Pro onu sınırsız değişiklikle yeniden açar; bu planı ve başlattığınız diğer planları kaydeder.',
   'Designs you draw yourself are saved free.': 'Kendi çizdiğiniz tasarımlar ücretsiz kaydedilir.',
   'Not saved': 'Kaydedilmedi',
   'Without Pro, it locks when you close this page.': 'Pro olmadan, bu sayfayı kapattığınızda kilitlenir.',
