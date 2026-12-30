@@ -1,0 +1,15 @@
+name: Squid live upload
+on: { push: { branches: ['ci/hd-liveup-*'] } }
+permissions: { contents: read }
+jobs:
+  up:
+    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, macos-15] } }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm init -y --prefix /tmp/x > /dev/null; npm i --no-save --ignore-scripts playwright@$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+      - run: npx playwright install --with-deps webkit chromium
+      - run: node .github/hand.mjs live
