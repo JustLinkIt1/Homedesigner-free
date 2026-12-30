@@ -9,9 +9,15 @@
 	<key>CFBundleLocalizations</key>
 	<array>
 		<string>en</string>
+		<string>en-GB</string>
 		<string>fr</string>
 		<string>de</string>
 		<string>lb</string>
+		<string>es-419</string>
+		<string>pt-BR</string>
+		<string>tr</string>
+		<string>id</string>
+		<string>vi</string>
 	</array>
 	<key>CFBundleDisplayName</key>
         <string>Rainbow Unicorn</string>

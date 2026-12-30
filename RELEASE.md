@@ -15,6 +15,8 @@ Decided by the owner on 30 December 2026: three games free (Fly, Colours, Number
 5. App Privacy stays "no data collected": StoreKit talks to Apple only, and nothing comes to us.
 6. Review notes: where the parents' button is, that the sum changes each time, and that the locked games never show a price.
 7. TestFlight on a real iPhone or iPad: buy, delete and reinstall, restore. TestFlight purchases cost nothing.
-8. A native speaker reads the new Luxembourgish and French lines in `www/grownups.js`.
+8. A native speaker reads the new Luxembourgish and French lines in `www/grownups.js`. For Spanish, Portuguese, Turkish, Indonesian and
+   Vietnamese every recording was checked by speech recognition; a native speaker listening once is still worth it.
+9. The App Store page (name, subtitle, description, keywords, pictures) in each of the ten languages the store offers.
 
 Upload: merge into `squid/rainbow-unicorn-ios`; a push there uploads to TestFlight.

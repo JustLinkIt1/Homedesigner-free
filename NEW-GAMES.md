@@ -11,8 +11,8 @@ Show the owner a picture of the hero, the menu and the icon, and two or three na
 - One branch per game, both from `claude/unicorn-lock`: `codex/kids-boys` and `codex/kids-neutral`.
 - Do not push to `squid/rainbow-unicorn-ios`: a push there uploads Rainbow Unicorn to TestFlight.
 - A push to a `codex/kids-*` branch builds with Xcode and runs the purchase tests on a GitHub Mac. Nothing goes to Apple from there.
-- `www/index.html` is the whole game (13 MB, because the recorded voices in four languages are inside it as text). Change it with
-  a script, not in an editor, and do not reformat it.
+- `www/index.html` is the whole game (about 85 KB). Do not reformat it, so later fixes can be merged.
+- `www/voices/<language>.js` holds the recorded voices (254 lines and about 3 MB per language). Leave these files as they are.
 - Put the new drawings and sounds in their own file, `www/look.js`, loaded after the game's own script and before `grownups.js`.
   Then a later fix to the shared game can be merged into all three.
 
@@ -23,10 +23,18 @@ Show the owner a picture of the hero, the menu and the icon, and two or three na
 | `capacitor.config.json` | `appId` (for example `com.battlecrew.<name>`), `appName`, background colour |
 | `ios/App/App.xcodeproj/project.pbxproj` | `PRODUCT_BUNDLE_IDENTIFIER`, twice, the same as `appId` |
 | `ios/App/App/Info.plist` | `CFBundleDisplayName` |
+| `ios/App/App/*.lproj/InfoPlist.strings` | the app's name once more for each of the ten languages. Keep every folder: the App Store lists the languages from them |
 | `Assets.xcassets/AppIcon.appiconset`, `Splash.imageset` | icon 1024 x 1024 without transparency, start picture |
 | `www/index.html` | `<title>`, page colour, `logo()` and the lines that name the unicorn on the page |
 | `www/grownups.js` | the address of the privacy page (each game needs its own) |
 | the purchase | nothing to change: its id is always `<bundle id>.allgames` |
+
+## Languages
+
+Ten: English (US and UK), Spanish (Latin America), Portuguese (Brazil), French, German, Luxembourgish, Turkish, Indonesian, Vietnamese.
+The first start follows the phone. All texts are in `lessons`, `languages` (`index.html`) and `words` (`grownups.js`). A new sentence on the
+screen needs all ten; a new spoken sentence needs a recording in each voice file, or the phone's own voice speaks it.
+`node tests/languages.mjs` checks that every line is recorded and that everything fits (`LANGS=es,tr` runs a part).
 
 ## What to redraw
 

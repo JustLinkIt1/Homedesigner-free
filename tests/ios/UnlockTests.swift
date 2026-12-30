@@ -72,6 +72,11 @@ final class UnlockTests: XCTestCase {
         try await Task.sleep(nanoseconds: 3_000_000_000)
         try await until("three games asleep") { (try? await js("document.querySelectorAll('.asleep').length")) == "3" }
         try await picture("1-menu")
+        for language in ["es", "pt", "tr", "id", "vi", "fr", "de", "lb", "en", "us"] {
+            _ = try await js("(code = '\(language)', translate(), loadVoices(), 1)")
+            try await until("the voices of \(language) are in the app") { (try? await js("heard === '\(language)' && Object.keys(recorded).length > 250")) == "true" }
+            if language == "es" { try await picture("5-spanish") }
+        }
         // The simulator draws without a graphics chip: the moving sky would slow the purchase down to minutes.
         _ = try await js("(window.requestAnimationFrame = () => 0)")
         _ = try await js("document.querySelector('#maths').click()")
