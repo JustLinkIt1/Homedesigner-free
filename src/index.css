@@ -8258,3 +8258,23 @@ div.hs-try { grid-template-columns: 36px 1fr; }
     display: none;
   }
 }
+/* ---------- The iPhone app in the phone's language ----------
+   Longer words than English on a small iPhone; English never matches. */
+@media (max-width: 430px) {
+  /* Home: the name of the step takes two lines instead of being cut. */
+  :root.ios-app .hs-line5-lbl:not(:lang(en)) {
+    line-height: 1.1;
+    white-space: normal;
+  }
+  /* Import: "Try a sample PDF" stays on one line. */
+  :root.ios-app .modal-body > .btn:not(:lang(en)) {
+    padding-inline: 6px;
+    letter-spacing: -0.02em;
+  }
+  /* Japanese breaks after a space or a full stop, not inside a word. */
+  :root.ios-app .dropzone > p:not(.muted):lang(ja),
+  :root.ios-app .pro-free-line:lang(ja) {
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+}

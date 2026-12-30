@@ -21,8 +21,12 @@ check('there are iPhone and iPad rules', rules.length > 10);
 check('each one starts at :root.ios-app', rules.every((r) => r.line.startsWith(':root.ios-app ')));
 // The Objects list on a short iPhone has its own rules; every other one stays wide.
 const small = rules.filter((r) => /\.(sidebar\.catalog|catalog-preview)/.test(r.line));
-const wide = rules.filter((r) => !small.includes(r));
-check('each one but the Objects list is for screens from 881px only, held either way',
+// So do the translated screens on a small iPhone: never English, always narrow.
+const words = rules.filter((r) => /:lang\(/.test(r.line));
+const wide = rules.filter((r) => !small.includes(r) && !words.includes(r));
+check('the rules for longer words are for narrow phones and never for English',
+  words.length === 4 && words.every((r) => r.media.includes('(max-width: 430px)') && /:not\(:lang\(en\)\)|:lang\(ja\)/.test(r.line)));
+check('each one but the Objects list and those is for screens from 881px only, held either way',
   wide.length > 10 && wide.every((r) => r.media.includes('(min-width: 881px)') && !r.media.includes('orientation')));
 check('the Objects list rules are for short phones only',
   small.length > 3 && small.every((r) => /\(max-width: (350|880)px\) and \(max-height: (480|900)px\)/.test(r.media)));
