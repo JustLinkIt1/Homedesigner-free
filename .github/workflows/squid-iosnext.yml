@@ -1,0 +1,90 @@
+name: Squid iPhone look
+on: { push: { branches: ['ci/hd-iosnext-*'] } }
+permissions: { contents: read }
+env:
+  TWO: ''
+  CASES: 'ja-JP,ja_JP,home de-CH,de_CH,home pt-BR,pt_BR,home es-MX,es_MX,home en-US,en_US,home'
+jobs:
+  shots:
+    strategy: { fail-fast: false, matrix: { device: ['iPhone SE (3rd generation)'] } }
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Sideways only, for this look: a simulator can't be turned from the command line.
+      - name: Pick Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          echo "Using $XC"; sudo xcode-select -s "$XC"
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")
+          echo "runtime $RT"
+          xcrun simctl list runtimes; KIND="${{ matrix.device }}"; UDID=""
+          for T in "$KIND" "iPhone 16 Pro Max" "iPad Pro 13-inch (M4)"; do
+            case "$KIND" in iPad*) case "$T" in iPad*) ;; *) continue;; esac;; *) case "$T" in iPhone*) ;; *) continue;; esac;; esac
+            UDID=$(xcrun simctl create shots "$T" "$RT" 2>/dev/null) && echo "device $T" && break
+          done
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build
+        run: |
+          set -o pipefail
+          one() { # folder, version, name
+            cd "$1"; NODE_ENV=development npx vite build > /dev/null
+            cp "$GITHUB_WORKSPACE/.github/ios-shots/shots.js" dist/hd-shots.js; echo "" > dist/hd-mode.js
+            perl -0pi -e 's#<head>#<head><script src="/hd-mode.js"></script><script src="/hd-shots.js"></script>#' dist/index.html
+            npx cap sync ios > /dev/null; cd ios/App
+            xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath "$GITHUB_WORKSPACE/dd" MARKETING_VERSION=$2 CODE_SIGNING_ALLOWED=NO build | tail -3
+            cp -R "$GITHUB_WORKSPACE/dd/Build/Products/Debug-iphonesimulator/App.app" "$GITHUB_WORKSPACE/$3.app"; cd "$GITHUB_WORKSPACE"
+          }
+          one "$GITHUB_WORKSPACE" 1.23.31 new
+          if [ -n "$TWO" ]; then git worktree add ../old 1abc8706; (cd ../old && npm ci > /dev/null); rm -rf dd; one "$(cd ../old && pwd)" 1.23.26 old; fi
+          ls -d *.app; plutil -p new.app/Info.plist | grep -A16 Localiz || true
+      - name: One launch per phone language
+        timeout-minutes: 40
+        run: |
+          OUT="$PWD/shots"; mkdir -p "$OUT"; U=${{ steps.sim.outputs.udid }}; ID=com.homedesignerapp.app
+          sudo systemsetup -settimezone America/New_York >/dev/null 2>&1 || true; date
+          python3 .github/ios-shots/server.py "$OUT" > server.log 2>&1 &
+          lang() { # language, locale
+            xcrun simctl spawn $U defaults write "Apple Global Domain" AppleLanguages -array $1
+            xcrun simctl spawn $U defaults write "Apple Global Domain" AppleLocale -string $2
+            xcrun simctl shutdown $U; xcrun simctl boot $U; xcrun simctl bootstatus $U -b > /dev/null
+            echo "=== PHONE $1 $2 $(xcrun simctl spawn $U defaults read 'Apple Global Domain' AppleLanguages | tr -d '\n')" >> server.log
+          }
+          go() { # app, mode, folder
+            rm -f "$OUT/.done"; echo "--- $1 $2" >> server.log
+            echo "window.T_MODE='$2'" > $1.app/public/hd-mode.js
+            xcrun simctl install $U $1.app; xcrun simctl launch $U $ID > /dev/null
+            for i in $(seq 1 60); do [ -f "$OUT/.done" ] && break; sleep 3; done
+            [ -f "$OUT/.done" ] || { echo "NOT DONE" >> server.log; xcrun simctl io $U screenshot --type=png "$OUT/zz.png"; }
+            sleep 2; xcrun simctl terminate $U $ID || true; sleep 1; mkdir -p "$OUT/$3"; mv "$OUT"/*.png "$OUT/$3/" || true
+          }
+          fresh() { xcrun simctl uninstall $U $ID || true; }
+          for L in $CASES; do
+            IFS=, read A B M <<< "$L"; lang $A $B; fresh; go new $M $A
+          done
+          if [ -n "$TWO" ]; then
+            lang ja-JP ja_JP; fresh; go old old update-ja; go new reopen update-ja; go new pick-fr update-ja; go new home update-ja-after-fr
+            fresh; go old pick-en update-en; go new home update-en
+            lang en-US en_US; fresh; go old old update-us; go new reopen update-us
+          fi
+          cat server.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: |
+            shots/
+            server.log
