@@ -369,6 +369,12 @@ for(const sd of [-1,1]){let lift=Math.max(0,sd*k)*12;g.beginPath();g.roundRect(s
 e(0,-48,30,'#fff',26,b,3)
 let sw=S(run*.5);colors.forEach((c,i)=>{g.beginPath();g.moveTo((i-2.5)*1.6,-62);g.quadraticCurveTo(sw*14+(i-2.5)*2.6,-44,sw*20+(i-2.5)*3.2,-26);g.strokeStyle=c;g.lineWidth=3.2;g.stroke()})
 end()}
+function pianoEdges(){
+ const edges=white.map(n=>buttons[n].getBoundingClientRect().left)
+ edges.push(buttons[white[7]].getBoundingClientRect().right)
+ return edges
+}
+let pianoPath,pianoPlayer
 function rhythmFrame(dt,bottom){
 let line=bottom-26,top=70,hz=top+(line-top)*.2,fall=fallTime()
 if(rhythmOn){rt+=dt;gallop+=dt*11
@@ -376,16 +382,10 @@ for(const o of chart)if(!o.state&&rt-o.time>.3){o.state=-1;combo=0;pops.push({la
 if(tier===0){let nx=chart.find(o=>!o.state),lane=nx&&nx.time-rt<.8?nx.lane:-1;buttons.forEach((b,n)=>b.classList.toggle('lit',n===lane))}
 if(chart.every(o=>o.state)&&rt>chart.at(-1).time+.8)finishRhythm()}
 else gallop+=dt*3
-g.fillStyle=grad(0,bottom,'#132f52','#214b73','#465865');g.fillRect(0,0,W,bottom+60)
-for(const [a,b2,c] of nightStars){g.globalAlpha=.35+.45*(.5+.5*S(t*2+c*20));star(W*a,top+(bottom-top)*b2*.9,1.5+c*3,'#fff');g.globalAlpha=1}
-let glow=g.createRadialGradient(W/2,hz,4,W/2,hz,W*.45);glow.addColorStop(0,'#ffd9f6aa');glow.addColorStop(1,'#ffd9f600');g.fillStyle=glow;g.fillRect(0,0,W,bottom)
-const vx=W/2,P=(xb,pp)=>[vx+(xb-vx)*(.08+.92*pp),hz+(line-hz)*pp]
-let edges=white.map(n=>buttons[n].getBoundingClientRect().left);edges.push(buttons[white[7]].getBoundingClientRect().right)
-white.forEach((n,i)=>{let [a1,b1]=P(edges[i],0),[a2]=P(edges[i+1],0),[c1,d1]=P(edges[i],1.12),[c2]=P(edges[i+1],1.12)
-g.beginPath();g.moveTo(a1,b1);g.lineTo(a2,b1);g.lineTo(c2,d1);g.lineTo(c1,d1);g.closePath();let lg=g.createLinearGradient(0,hz,0,line);lg.addColorStop(0,hues[i]+"00");lg.addColorStop(.45,hues[i]+"99");lg.addColorStop(1,hues[i]+"dd");g.fillStyle=lg;g.fill()})
-let phase=((rhythmOn?rt:t*.3)/fall*1.2)%(1/6)
-for(let j=0;j<7;j++){let d=j/6-phase;if(d<0||d>1)continue;let pp=depth(d),[x1,y1]=P(edges[0],pp),[x2]=P(edges[8],pp);g.globalAlpha=.28*pp;g.beginPath();g.moveTo(x1,y1);g.lineTo(x2,y1);g.strokeStyle='#fff';g.lineWidth=1+3*pp;g.stroke();g.globalAlpha=1}
-{let [x1]=P(edges[0],1),[x2]=P(edges[8],1);g.beginPath();g.moveTo(x1,line);g.lineTo(x2,line);g.strokeStyle='#fff';g.lineWidth=5;g.shadowColor='#fff';g.shadowBlur=14;g.stroke();g.shadowBlur=0}
+const P=(xb,pp)=>[W/2+(xb-W/2)*(.08+.92*pp),hz+(line-hz)*pp]
+const edges=pianoEdges()
+pianoPath(bottom,line,hz,edges,P)
+g.fillStyle='#fffd';g.fillRect(edges[0],line-2,edges[8]-edges[0],4)
 let base=Math.min((edges[8]-edges[0])/8*.36,26)
 white.forEach((n,i)=>e(laneX(n),line,base,'#ffffff22',base*.45,'#ffffffcc',3))
 for(const o of [...chart].reverse()){if(o.state)continue;let d=(o.time-rt)/fall;if(d>1.02||d<-.2)continue;let i=white.indexOf(o.lane),pp=depth(d),[x,y]=P(laneX(o.lane),pp),r=base*(.2+.8*Math.min(pp,1.2))
@@ -407,9 +407,12 @@ hop=Math.max(0,hop-dt)
 let bottom=studio.getBoundingClientRect().top,space=Math.max(55,bottom-68),z=Math.min(space/208,W/350,1.35)
 let idx=white.indexOf(focusKey),frac=idx<0?white.filter(k=>k<focusKey).length/8:(idx+.5)/8
 px+=(frac-px)*Math.min(1,dt*7)
-let center=125*z+(W-250*z)*px
+if(!rhythm){
+ const line=bottom-22,hz=70+(line-70)*.2
+ pianoPath(bottom,line,hz,pianoEdges(),(xb,pp)=>[W/2+(xb-W/2)*(.08+.92*pp),hz+(line-hz)*pp])
+}
 if(party>0)arch(W/2,bottom,Math.min(W*.46,space*.94),Math.min(W,space)*.042)
-happy=hop;if(rhythm)rhythmFrame(dt,bottom);else pony(center,68+space*.61-S(hop/.38*pi)*z*22,z,px>.56?-1:1)
+happy=hop;if(rhythm)rhythmFrame(dt,bottom);else pianoPlayer(bottom,z)
 if(party>0)friend(W/2,68+space*.28,z*.9,song)
 for(let a of stars){a.x+=a.u*dt;a.y-=a.v*dt;a.l-=dt*1.35;star(a.x,a.y,a.l*13,colors[a.i],5,'white')}
 stars=stars.filter(a=>a.l>0)
@@ -418,10 +421,10 @@ if(next>=0){
 let rect=buttons[next].getBoundingClientRect()
 star(rect.left+rect.width/2,bottom-14+3*S(t*5),11,'#ffde48',5,ink)}
 let width=Math.min(W-146,350)
-at(W/2,40);g.beginPath();g.roundRect(-width/2,-27,width,54,23);paint('#fff','#d9b8fa',3)
+at(W/2,40);g.beginPath();g.roundRect(-width/2,-27,width,54,23);paint('#fff','#2462a9',3)
 g.textAlign='center';g.textBaseline='middle';g.font='900 20px "Segoe UI",sans-serif';g.fillStyle=ink
 g.fillText(party>0?'★ Bravo! ★'+(rhythm?'  '+rScore:''):rhythm?songs[song][0]+'  ·  ★ '+rScore+(combo>2?'  ×'+combo:''):jam?'♫  '+names[focusKey]:demo>=0?'♫ '+toolsText[4]:songs[song][0]+'  ·  '+names[target()],0,jam||party>0?0:-6,width-16)
-if(!jam&&party<=0){let len=songs[song][1].length,w=Math.min((width-20)/len,16);for(let i=0;i<len;i++)e((i-(len-1)/2)*w,13,w*.35,i<(rhythm?chart.filter(o=>o.state).length:demo>=0?demo+1:step)?'#a454e5':'#e6dcf8')}
+if(!jam&&party<=0){let len=songs[song][1].length,w=Math.min((width-20)/len,16);for(let i=0;i<len;i++)e((i-(len-1)/2)*w,13,w*.35,i<(rhythm?chart.filter(o=>o.state).length:demo>=0?demo+1:step)?'#2763ae':'#dae5e9')}
 end()}
 
 const palette=L[2].split(' '),paints=['#ef283c','#1976eb','#ffdb19','#15b455','#ff8212','#8834d9','#ff6fbe','#8a5a33','#2b2433','#ffffff','#9b9aa6'],nums=L[3].split(' ')
@@ -438,7 +441,9 @@ let clipCache={}
 function clipBuffer(key){return clipCache[key]??=new Promise((ok,no)=>{let b=atob(recorded[key]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);audio.decodeAudioData(u.buffer,ok,no)}).catch(e=>{delete clipCache[key];throw e})}
 function playClip(key,token,finish,fail){try{audio??=new AudioContext();audio.resume()
 waitTimer=setTimeout(fail,7500)
-clipBuffer(key).then(buf=>{if(token!==voiceId)return;clearTimeout(waitTimer);let src=player=audio.createBufferSource();src.buffer=buf;src.connect(audio.destination);src.onended=()=>{if(player===src)finish()};src.start();waitTimer=setTimeout(finish,buf.duration*1000+1500)},fail)
+clipBuffer(key).then(buf=>{if(token!==voiceId)return;clearTimeout(waitTimer);let src=player=audio.createBufferSource();src.buffer=buf;src.connect(audio.destination);src.onended=()=>{if(player===src)finish()};// Turkish starts with the colour itself. Allow time for audio output to wake up.
+const lead=code==='tr'&&mode==='colours'&&!won&&key==='tr:'+question ? .55 : 0
+src.start(audio.currentTime+lead);waitTimer=setTimeout(finish,(buf.duration+lead)*1000+1500)},fail)
 }catch{fail()}}
 function silence(){duck=false;mixVolume();voiceId++;if(player){try{player.stop?player.stop():player.pause()}catch{}player=null}clearTimeout(waitTimer);try{synth?.cancel()}catch{}}
 function say(line,after,browserOnly=false){
@@ -460,7 +465,7 @@ utter.onend=finish;utter.onerror=finish
 waitTimer=setTimeout(finish,Math.max(2500,line.length*108));synth.speak(utter)
 }catch{finish()}}
 function tell(text,line,colour){
-caption.textContent=text;question=line;sample.hidden=true;sample.style.background=colour||'transparent';say(line)}
+caption.textContent=text;question=line;sample.hidden=true;sample.style.background=colour||'transparent';say(line,code==='tr'&&mode==='colours'&&!won?repeatTurkish:null)}
 function mix(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
 function option(label,art,style,fn){
 let b=document.createElement('button');b.setAttribute('aria-label',label);b.className=style;b.innerHTML=art;b.onclick=()=>{if(!won)fn(b)};choices.appendChild(b);return b}
@@ -612,6 +617,11 @@ function think(show){misses=0;clue=show;rest()}
 function showClue(){clearTimeout(hintTimer);if(clue&&!won&&mode)clue();clue=null}
 function slip(b){missed=true;b.classList.remove('nope');void b.offsetWidth;b.classList.add('nope');if(++misses>1)showClue()}
 task.addEventListener('pointerdown',rest)
+// One early replay. Any new utterance, tap on a balloon, or exit cancels it through silence().
+function repeatTurkish(){
+ if(mode!=='colours'||won||muted||code!=='tr')return
+ waitTimer=setTimeout(()=>{if(!document.hidden&&mode==='colours'&&!won&&!muted)repeatVoice()},1200)
+}
 function repeatVoice(){if(mode)say(question,phase==='last'?showDigits:null)}
 $('prompt').onclick=repeatVoice
 function openTask(name){startBand();
@@ -658,7 +668,7 @@ function mixVolume(){
  if(!band)return
  const now=audio.currentTime
  band.gain.cancelScheduledValues(now)
- band.gain.setTargetAtTime(muted||!enabled||piano||document.hidden?0:duck?.09:.52,now,duck||muted||piano?.02:.14)
+ band.gain.setTargetAtTime(muted||!enabled||piano||document.hidden?0:duck?(code==='tr'&&mode==='colours'?.018:.09):.52,now,duck||muted||piano?.02:.14)
 }
 function tuneLabel(){
  const label={en:'Music',us:'Music',fr:'Musique',de:'Musik',lb:'Musek',es:'Música',pt:'Música',tr:'Müzik',id:'Musik',vi:'Nhạc'}[code]
