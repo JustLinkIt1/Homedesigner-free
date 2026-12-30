@@ -108,8 +108,9 @@ const dpath=(d,f)=>'<path d="'+d+'" fill="'+f+'"/>'
 })
 const root=document.documentElement.style
 root.setProperty('--edge',edge);root.setProperty('--panel',panel)
-const oldStar=starArt,oldPicture=picture,oldBalloon=balloonArt
-starArt=v=>oldStar(v).replace('#61347b',outline).replace('#87f7db',tiles[2]).replace('stroke="white"','stroke="'+outline+'"')
+const oldPicture=picture,oldBalloon=balloonArt
+const item='<circle cx="50" cy="50" r="47" fill="#19263c" stroke="#fff" stroke-width="3"/><circle cx="50" cy="50" r="40" fill="none" stroke="#4a5970" stroke-width="8" stroke-dasharray="10 4"/><circle cx="50" cy="50" r="29" fill="#475e79" stroke="#101c2d" stroke-width="6"/><circle cx="50" cy="50" r="24" fill="#e6f4ff" stroke="#abc2d7" stroke-width="3"/>'+[0,60,120,180,240,300].map(a=>'<path transform="rotate('+a+' 50 50)" d="M44 32Q50 29 56 32L53 40H47Z" fill="#344960"/>').join('')+'<circle cx="50" cy="50" r="8" fill="#f35128" stroke="#b12519" stroke-width="2"/>'
+starArt=v=>'<svg width="100%" viewBox="0 0 100 100" aria-hidden="true">'+item+(v?'<circle cx="50" cy="50" r="29" fill="#fffde9" stroke="'+edge+'" stroke-width="4"/><text x="50" y="63" text-anchor="middle" fill="'+outline+'" font-family="system-ui" font-size="37" font-weight="900">'+v+'</text>':'')+'</svg>'
 picture=i=>oldPicture(i).replaceAll('#6b4086',edge).replaceAll('#493055',outline)
 balloonArt=i=>oldBalloon(i).replaceAll('#402351',outline)
 medalArt=(k,stars=0)=>{
