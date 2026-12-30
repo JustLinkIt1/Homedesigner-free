@@ -1413,7 +1413,10 @@ export const NL: Record<string, string> = {
   'Exploded view': 'Explosieweergave',
   // An imported plan needs Pro to be saved (src/lib/keepPlanWords.ts).
   'Try your plan now. Saving it needs Pro.': 'Bewerk je plattegrond nu. Opslaan kan met Pro.',
-  'You can edit it in 2D right away. Without Pro it isn\'t saved: it locks when you close this page, and only Pro opens it again.': 'Je kunt hem meteen in 2D bewerken. Zonder Pro wordt hij niet opgeslagen: hij gaat op slot als je deze pagina sluit en alleen Pro opent hem weer.',
+  'Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.': 'Je eerste 10 wijzigingen zijn gratis. Daarna, of als je deze pagina sluit, gaat hij op slot en alleen Pro opent hem weer.',
+  'Free changes left: {n}': 'Gratis wijzigingen over: {n}',
+  'You\'ve used your 10 free changes': 'Je hebt je 10 gratis wijzigingen gebruikt',
+  'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.': 'Je plattegrond staat nog in deze browser. Pro opent hem weer met onbeperkte wijzigingen en slaat hem op, en alle andere die je begint.',
   'Designs you draw yourself are saved free.': 'Ontwerpen die je zelf tekent, worden gratis opgeslagen.',
   'Not saved': 'Niet opgeslagen',
   'Without Pro, it locks when you close this page.': 'Zonder Pro gaat hij op slot als je deze pagina sluit.',

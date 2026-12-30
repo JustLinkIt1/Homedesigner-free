@@ -3,18 +3,25 @@
 // The final words (Mr. Clawford and EXEC, 26 Dec 2026); the other languages are in
 // src/locales under the English text. Show them as t(KEEP_PLAN_WORDS.x).
 //
-// What they may promise: 2D editing now, and that the plan locks when the page is
-// closed. No date, no "trial", no "free for", and not that we keep a locked plan for
+// What they may promise: 10 changes in 2D now (ASK_AFTER_EDITS in keepPlan.ts), and that
+// the plan locks after them or when the page is closed. No date, no "trial", no "free for", and not that we keep a locked plan for
 // ever: clearing the browser's data deletes it.
 import type { ProTrigger } from './pro';
 
 export type KeepPlanTrigger = Extract<ProTrigger, `keepPlan:${string}`>;
 export interface KeepPlanWall { title: string; blurb: string; close: string }
 
-const EDITS: KeepPlanWall = {
+const SAVE: KeepPlanWall = {
   title: "Save the plan you're working on",
   blurb: 'Without Pro, it locks when you close this page. Pro saves it, and any others you start.',
   close: 'Not now, keep editing',
+};
+
+/** The free changes are used: the plan is locked as this screen opens. */
+const EDITS: KeepPlanWall = {
+  title: "You've used your 10 free changes",
+  blurb: 'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.',
+  close: 'Close',
 };
 
 const LOCKED: KeepPlanWall = {
@@ -26,11 +33,13 @@ const LOCKED: KeepPlanWall = {
 export const KEEP_PLAN_WORDS = {
   // Import window, before a file is chosen and again right above the button that imports.
   importTitle: 'Try your plan now. Saving it needs Pro.',
-  importText: "You can edit it in 2D right away. Without Pro it isn't saved: it locks when you close this page, and only Pro opens it again.",
+  importText: "Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.",
   importOwn: 'Designs you draw yourself are saved free.',
 
   // Editor bar, the badge in the toolbar, project cards.
   notKept: 'Not saved',
+  /** In its place in the bar, while the changes are counted. */
+  left: 'Free changes left: {n}',
   /** Beside it on wide screens, and the badge's tooltip. */
   thenLocked: 'Without Pro, it locks when you close this page.',
   keep: 'Save with Pro',
@@ -52,7 +61,7 @@ export const KEEP_PLAN_WORDS = {
   // The Pro screen, by what opened it.
   wall: {
     'keepPlan:edits': EDITS,
-    'keepPlan:bar': EDITS,
+    'keepPlan:bar': SAVE,
     'keepPlan:shown': {
       title: 'Your plan is in. Want to save it?',
       blurb: 'You can edit it now. Without Pro, it locks when you close this page. Pro saves it, and any others you start.',

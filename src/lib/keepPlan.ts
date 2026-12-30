@@ -10,6 +10,11 @@
 // keeps it for good. The Pro screen opens by itself once per plan: after 10 of the
 // person's own changes ('edits'), or as soon as the plan is on the canvas ('shown').
 //
+// "The user can upload, make a few changes, then they can continue if they buy Pro"
+// (the Boss, 30 Dec 2026): it asks after the changes, and an upload always opens, also
+// beside a project of their own. That one is held from the start ('extra'). With 'edits'
+// the changes are what is free: once they are used the plan locks, and Pro opens it again.
+//
 // Never held: projects from before the import, own drawings, our sample PDF,
 // templates, AI plans, anything on Android or iPhone, and anything while the
 // person has Pro or we do not know yet whether they have.
@@ -19,7 +24,7 @@ import { EDIT_GAP_MS, importEditsHeld, samePlanAsSaved, stepOf } from './importE
 import { HELD_KEY, KEEP_PLAN_MODE, SAME_VISIT_MS, isCompetitionHome, noteKept, readHeld, writeHeld, type HeldPlan } from './heldPlans';
 import { keepPlanOn } from './keepPlanOn';
 import { getProProvider, type ProTrigger } from './pro';
-import { countOwnProjects, getActiveId, isEmptyDesign, isSample, listProjects } from './projects';
+import { countOwnProjects, deleteProject, getActiveId, isEmptyDesign, isSample, listProjects, readProject } from './projects';
 import { drawBridge, toast, useDraw } from './ui';
 import { t } from './i18n';
 import { KEEP_PLAN_WORDS } from './keepPlanWords';
@@ -105,13 +110,22 @@ function markVisit(at: number): void {
 }
 
 export interface HeldState {
-  /** 'free': open in this visit. 'locked': that visit is over, it needs Pro. */
+  /** 'free': open in this visit. 'locked': that visit is over, or the free changes are
+   *  used: it needs Pro. */
   state: 'free' | 'locked';
 }
+
+/** The free changes are used, and the Pro screen has said so. */
+const usedUp = (plan: HeldPlan): boolean => KEEP_PLAN_MODE === 'edits' && plan.asked && plan.edits >= ASK_AFTER_EDITS;
+
+/** How many changes are still free, or null where they are not counted. */
+export const changesLeft = (plan: HeldPlan | undefined): number | null =>
+  plan && KEEP_PLAN_MODE === 'edits' ? Math.max(0, ASK_AFTER_EDITS - plan.edits) : null;
 
 /** How a project stands, or null when it is not held (kept, or never was). */
 export function heldState(plan: HeldPlan | undefined, now = Date.now()): HeldState | null {
   if (!plan) return null;
+  if (usedUp(plan)) return { state: 'locked' };
   // A clock set back is no reason to keep it open.
   const recent = now >= plan.last && now - plan.last < SAME_VISIT_MS;
   return { state: recent || inThisVisit(plan.at) ? 'free' : 'locked' };
@@ -248,12 +262,39 @@ export function noteImportToHold(would: boolean, sample: boolean): void {
 /** This project is no longer held: it is kept, or it is another plan now. */
 function release(id: string): void {
   const plan = readHeld()[id];
-  if (!plan) return;
+  if (!plan || plan.extra) return;
   noteKept({ [id]: plan.at });
   change((held) => without(held, id));
 }
 
 const importTimes = (held: Record<string, HeldPlan>) => Object.fromEntries(Object.entries(held).map(([id, p]) => [id, p.at]));
+
+/** May a plan be uploaded beside a project of their own, without Pro? Only where it can
+ *  be held: never in the apps, and not while we do not know about Pro. */
+export function mayTryImport(): boolean {
+  return keepPlanOn() && surelyNotPro();
+}
+
+/** The empty project just made for that upload is held before anything is in it.
+ *  False when that could not be written: then it must not stay. */
+export function holdExtraImport(): boolean {
+  const id = getActiveId();
+  if (!id || !mayTryImport()) return false;
+  const now = Date.now();
+  if (!change((held) => ({ ...held, [id]: { at: now, edits: 0, asked: false, told: false, last: now, extra: true } }))) return false;
+  markVisit(now);
+  return true;
+}
+
+/** The import window was closed without a plan: the project made for it goes again.
+ *  True when it did. */
+export function dropUnusedImport(): boolean {
+  const id = getActiveId();
+  if (!id || !readHeld()[id]?.extra || !isEmptyDesign(useDesign.getState(), { underlayOk: true })) return false;
+  deleteProject(id);
+  useHeldPlans.setState({ held: readHeld() });
+  return true;
+}
 
 /** Pro: every held plan is kept, and may go to the account from now on. */
 function keepAll(): void {
@@ -333,7 +374,7 @@ function askSoon(id: string): void {
     // Something being drawn (2D or 3D) or dragged, or another window in front: a little later.
     const busy = pressed || drawBridge.drafting3D || useDraw.getState().active || useDraw.getState().calibrating || useProStore.getState().upsellOpen || document.hidden || !!document.querySelector('[aria-modal="true"]');
     if (busy) { askSoon(id); return; }
-    if (!change((held) => (held[id] ? { ...held, [id]: { ...held[id], asked: true } } : held))) return;
+    if (!change((held) => (held[id] ? { ...held, [id]: { ...held[id], asked: true, told: held[id].told || KEEP_PLAN_MODE === 'edits' } } : held))) return;
     openKeepWall(KEEP_PLAN_MODE === 'shown' ? 'keepPlan:shown' : 'keepPlan:edits');
   }, ASK_DELAY_MS);
 }
@@ -404,6 +445,8 @@ export function initKeepPlan(): void {
     const held = readHeld();
     if (Object.keys(useHeldPlans.getState().held).some((id) => !(id in held))) useHeldPlans.setState({ held });
   });
+  // The page was closed before a file was chosen: the empty project made for it goes.
+  for (const [id, p] of Object.entries(readHeld())) if (p.extra && isEmptyDesign(readProject(id))) deleteProject(id);
   // Notes on projects that were deleted meanwhile.
   const ids = new Set(listProjects().map((p) => p.id));
   if (Object.keys(readHeld()).some((id) => !ids.has(id))) change((held) => Object.fromEntries(Object.entries(held).filter(([id]) => ids.has(id))));

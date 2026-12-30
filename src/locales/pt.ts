@@ -1478,7 +1478,10 @@ export const PT: Record<string, string> = {
   'Exploded view': 'Vista explodida',
   // An imported plan needs Pro to be saved (src/lib/keepPlanWords.ts).
   'Try your plan now. Saving it needs Pro.': 'Edite sua planta agora. Para salvar, é preciso ter o Pro.',
-  'You can edit it in 2D right away. Without Pro it isn\'t saved: it locks when you close this page, and only Pro opens it again.': 'Você pode editar em 2D imediatamente. Sem o Pro, ela não é salva: fica bloqueada quando você fecha esta página, e só o Pro abre de novo.',
+  'Your first 10 changes are free. After that, or when you close this page, it locks, and only Pro opens it again.': 'Suas primeiras 10 alterações são grátis. Depois disso, ou quando você fecha esta página, ela fica bloqueada, e só o Pro abre de novo.',
+  'Free changes left: {n}': 'Alterações grátis restantes: {n}',
+  'You\'ve used your 10 free changes': 'Você usou suas 10 alterações grátis',
+  'Your plan is still in this browser. Pro opens it again with unlimited changes, and saves it and any others you start.': 'Sua planta continua neste navegador. O Pro abre de novo com alterações ilimitadas e salva esta planta e todas as outras que você começar.',
   'Designs you draw yourself are saved free.': 'Os projetos que você desenha são salvos grátis.',
   'Not saved': 'Não salvo',
   'Without Pro, it locks when you close this page.': 'Sem o Pro, ela fica bloqueada quando você fecha esta página.',

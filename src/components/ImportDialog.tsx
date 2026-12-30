@@ -40,7 +40,14 @@ function viewAfterImport(): '2d' | '3d' {
   return openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d';
 }
 
-export default function ImportDialog({ onClose }: { onClose: () => void }) {
+export default function ImportDialog({ file: chosen, onClose: onLeave }: {
+  /** Chosen before this window opened, in the homepage's upload box. */
+  file?: File;
+  /** `kept`: with a plan, or its picture to draw over. */
+  onClose: (kept: boolean) => void;
+}) {
+  const finished = useRef(false);
+  const onClose = () => onLeave(finished.current);
   // Narrow selection: this dialog only needs defaults + actions, so it must
   // not re-render on every design edit (it used to subscribe to everything).
   const s = useDesign(useShallow((st) => ({
@@ -295,7 +302,6 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   // The import window's own steps: opened, and closed without a plan by whatever way
   // (Cancel, the backdrop, Back). A closed tab sends nothing.
-  const finished = useRef(false);
   const stageNow = useRef(stage);
   stageNow.current = stage;
   useEffect(() => {
@@ -303,6 +309,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     importStep('open');
     return () => { closed.current = true; if (!finished.current) importStep(`left:${stageNow.current}`); };
   }, []);
+  const taken = useRef(false);
+  useEffect(() => {
+    if (!chosen || taken.current) return;
+    taken.current = true;
+    void handleFile(chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the window opens
+  }, [chosen]);
 
   const recalibrate = () => {
     if (rendered) s.updateBackground({ scale: cmPerPx });

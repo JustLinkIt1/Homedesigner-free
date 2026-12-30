@@ -5,8 +5,8 @@
 
 export type KeepPlanMode = 'off' | 'edits' | 'shown';
 
-/** THE SWITCH. Set when the site is built (VITE_KEEP_PLAN=shown, which is what we use,
- *  or =edits); anything else, or nothing, is off, and the app then behaves as without
+/** THE SWITCH. Set when the site is built (VITE_KEEP_PLAN=edits, which is what we use,
+ *  or =shown); anything else, or nothing, is off, and the app then behaves as without
  *  it. To switch it off again, build this code without the setting: code from before
  *  it does not know the notes below, which keep other devices' drawings apart. */
 export const KEEP_PLAN_MODE: KeepPlanMode = ((mode: unknown): KeepPlanMode =>
@@ -23,6 +23,9 @@ export interface HeldPlan {
   told: boolean;
   /** Their last change to it, or the import (ms, to within half a minute). */
   last: number;
+  /** Uploaded beside a project of their own (keepPlan.ts, holdExtraImport): it never
+   *  becomes a second free drawing, whatever is done in it. */
+  extra?: true;
 }
 
 export const HELD_KEY = 'homedesigner.heldPlans.v1';
@@ -47,7 +50,7 @@ export function readHeld(): Record<string, HeldPlan> {
     const held: Record<string, HeldPlan> = {};
     if (!stored || typeof stored !== 'object' || Array.isArray(stored)) return held;
     for (const [id, p] of Object.entries(stored)) {
-      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0 };
+      if (p && typeof p.at === 'number' && Number.isFinite(p.at)) held[id] = { at: p.at, edits: Number(p.edits) || 0, asked: p.asked === true, told: p.told === true, last: Number(p.last) || 0, ...(p.extra === true ? { extra: true as const } : {}) };
     }
     return held;
   } catch {
