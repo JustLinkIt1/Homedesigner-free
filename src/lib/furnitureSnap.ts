@@ -67,23 +67,34 @@ const BACK_TYPES = new Set([
   'filing_cabinet', 'outdoor_bin',
 ]);
 const ISLANDS = new Set(['island', 'shaker_island']);
-const hasBack = (f: Piece) => !ISLANDS.has(f.type) && (!!CATALOG_BY_TYPE[f.type]?.back || BACK_TYPES.has(f.type) || BACK_SHAPES.has(shapeOf(f)));
+export const hasBack = (f: Pick<Piece, 'type'>) => !ISLANDS.has(f.type) && (!!CATALOG_BY_TYPE[f.type]?.back || BACK_TYPES.has(f.type) || BACK_SHAPES.has(shapeOf(f)));
 
 /** Dining, desk and garden chairs and stools. Armchairs are not pulled to tables. */
 export const isSeat = (f: Pick<Piece, 'type' | 'width'>) =>
-  (shapeOf(f) === 'stool' || (shapeOf(f) === 'chair' && f.type !== 'rocking_chair')) && f.width <= 66;
+  (shapeOf(f) === 'stool' || (shapeOf(f) === 'chair' && f.type !== 'rocking_chair'))
+  && f.width <= (CATALOG_BY_TYPE[f.type]?.category === 'Office' ? 72 : 66);
+/** One person works at it: a desk, a drafting or a sewing table. */
+export const isDesk = (f: Pick<Piece, 'type'>) => {
+  const e = CATALOG_BY_TYPE[f.type];
+  return /desk/.test(f.type) || (e?.shape === 'table' && (e.category === 'Office' || e.searchTerms?.[0] === 'desk'));
+};
+/** Tables with a round (or eight-sided) top whose name does not say so. */
+const ROUND_TOPS = new Set(['petal_bistro', 'azure_mosaic', 'fan_croupier']);
+export const isRoundTable = (f: Pick<Piece, 'type'>) => f.type.startsWith('round') || ROUND_TOPS.has(f.type);
+/** Drawn with their own chairs or benches around them. */
+const OWN_SEATS = new Set(['patio_table', 'picnic_table', 'dining6seatchairs', 'diningtable']);
 /** A table (or, for stools, an island) people sit at. Sets that already carry
  *  their own seats, and low coffee tables, are not. */
 export const seatsPeople = (table: Piece, seat: Piece) => {
   if (ISLANDS.has(table.type)) return shapeOf(seat) === 'stool';
   const h = table.height ?? CATALOG_BY_TYPE[table.type]?.height ?? 0;
   return shapeOf(table) === 'table' && h >= 65 && h <= 115 && Math.min(table.width, table.depth) >= 50
-    && table.type !== 'patio_table' && table.type !== 'picnic_table';
+    && !OWN_SEATS.has(table.type);
 };
 
 /** The place at a table for a chair held at `raw`, or null when none is near. */
 function atTable(seat: Piece, raw: Point, others: Piece[], tol: number): SnapResult | null {
-  const pull = Math.max(35, tol);
+  const pull = Math.max(50, tol);
   let best: (SnapResult & { off: number }) | null = null;
   for (const table of others) {
     if (!seatsPeople(table, seat)) continue;
@@ -91,18 +102,22 @@ function atTable(seat: Piece, raw: Point, others: Piece[], tol: number): SnapRes
     const out = seat.depth / 2 - tuck;
     const taken = (p: Point) => others.some((o) => isSeat(o) && Math.hypot(o.position.x - p.x, o.position.y - p.y) < seat.width * 0.7);
     const rel = minus(raw, table.position);
-    if (table.type.startsWith('round')) {
+    if (isRoundTable(table)) {
       const r = Math.hypot(rel.x, rel.y);
       const R = Math.min(table.width, table.depth) / 2;
       if (r < 1 || r > R + seat.depth / 2 + pull) continue;
-      // Eighths of the circle hold it gently; anywhere between them is fine too.
+      // Eighths of the circle (quarters of a small one) hold it gently; anywhere
+      // between them is fine too, but never on top of a chair that is there.
       let a = (Math.atan2(rel.y, rel.x) * 180) / Math.PI - table.rotation;
-      const eighth = Math.round(a / 45) * 45;
+      const part = R <= 50 ? 90 : 45;
       const spot = (deg: number) => {
         const q = ((deg + table.rotation) * Math.PI) / 180;
         return plus(table.position, { x: Math.cos(q), y: Math.sin(q) }, R + out);
       };
-      if (Math.abs(a - eighth) < 10 && !taken(spot(eighth))) a = eighth;
+      const free = Array.from({ length: 360 / part }, (_, i) => Math.round(a / part) * part + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * part)
+        .filter((deg) => !taken(spot(deg))).sort((p, q) => Math.abs(p - a) - Math.abs(q - a))[0];
+      if (free !== undefined && (Math.abs(a - free) < 10 || taken(spot(a)))) a = free;
+      else if (taken(spot(a))) continue;
       const position = spot(a);
       const off = Math.abs(r - R - out);
       if (best && best.off <= off) continue;
@@ -123,17 +138,62 @@ function atTable(seat: Piece, raw: Point, others: Piece[], tol: number): SnapRes
       if (away < 0 || away > half + seat.depth / 2 + pull || Math.abs(at) > length / 2 + 10 || (best && best.off <= off)) return;
       const place = (s: number) => plus(plus(table.position, n, half + out), along, s);
       // About 60 cm of table for each person; a desk has one place, its middle.
-      const count = /desk/.test(table.type) ? 1 : Math.max(1, Math.floor(length / 60));
+      const count = isDesk(table) ? 1 : Math.max(1, Math.floor(length / 60));
       let s = clamp(Math.round(at), -Math.max(0, (length - seat.width) / 2), Math.max(0, (length - seat.width) / 2));
-      let slot = -1, near = 16;
+      // The places pull firmly; only right between two of them a chair stays where it is held.
+      const full = taken(place(s));
+      let slot = -1, near = full ? Infinity : clamp((length / count) * 0.4, 16, 32);
       for (let i = 0; i < count; i++) {
         const c = ((i + 0.5) / count - 0.5) * length;
         if (Math.abs(at - c) < near && !taken(place(c))) { near = Math.abs(at - c); s = c; slot = i; }
       }
+      if (slot < 0 && full) return; // this side is full
       best = { position: place(s), rotation: backTo(n), key: `table:${table.id}:${side}:${slot}`, guides: [], off };
     });
   }
   return best && { position: best.position, rotation: best.rotation, key: best.key, guides: [] };
+}
+
+/** Where a chair that is put down on or near a table goes: the nearest place at
+ *  it that is still free, facing the table. Null when no table is near or it is full. */
+export function seatPlace(seat: Piece, raw: Point, furniture: Piece[]): Pick<SnapResult, 'position' | 'rotation'> | null {
+  if (!isSeat(seat)) return null;
+  const others = furniture.filter((f) => !seat.id || f.id !== seat.id);
+  const tuck = Math.min(10, seat.depth * 0.2), out = seat.depth / 2 - tuck;
+  let best: { position: Point; rotation: number; off: number } | null = null;
+  for (const table of others) {
+    if (!seatsPeople(table, seat)) continue;
+    const [u, v] = axesOf(table.rotation), rel = minus(raw, table.position);
+    if (Math.abs(dot(rel, u)) > table.width / 2 + 100 || Math.abs(dot(rel, v)) > table.depth / 2 + 100) continue;
+    const offer = (n: Point, half: number, along: Point, s: number) => {
+      const position = plus(plus(table.position, n, half + out), along, s);
+      const off = Math.hypot(position.x - raw.x, position.y - raw.y);
+      if (best && best.off <= off) return;
+      if (others.some((o) => isSeat(o) && Math.hypot(o.position.x - position.x, o.position.y - position.y) < seat.width * 0.9)) return;
+      best = { position, rotation: backTo(n), off };
+    };
+    if (isRoundTable(table)) {
+      const R = Math.min(table.width, table.depth) / 2, part = R <= 50 ? 90 : 45;
+      for (let deg = 0; deg < 360; deg += part) offer(axesOf(deg + table.rotation)[0], R, u, 0);
+      continue;
+    }
+    const sides: [Point, Point, number, number][] = [
+      [{ x: -v.x, y: -v.y }, u, table.depth / 2, table.width], [v, u, table.depth / 2, table.width],
+      [u, v, table.width / 2, table.depth], [{ x: -u.x, y: -u.y }, v, table.width / 2, table.depth],
+    ];
+    sides.forEach(([n, along, half, length], side) => {
+      if (isDesk(table) && side !== 1) return; // you sit in front of a desk
+      const count = isDesk(table) ? 1 : Math.max(1, Math.floor(length / 60));
+      for (let i = 0; i < count; i++) offer(n, half, along, ((i + 0.5) / count - 0.5) * length);
+    });
+  }
+  return best && { position: (best as { position: Point }).position, rotation: (best as { rotation: number }).rotation };
+}
+
+/** A piece whose size changed where it stood, moved out of the walls: its back flush on the wall behind it. */
+export function clearOfWalls(piece: Piece, walls: Wall[]): Point {
+  const wall = hasBack(piece) ? atWall(piece, piece.position, walls, 6) : null;
+  return wall && sameTurn(wall.rotation, piece.rotation) ? wall.position : piece.position;
 }
 
 interface Face { wall: Wall; n: Point; t: Point; d: number; s: number; len: number }

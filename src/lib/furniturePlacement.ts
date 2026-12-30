@@ -19,6 +19,10 @@ export function isWallPlaceable(entry?: CatalogEntry): boolean {
   return entry.placement === 'wall' || entry.mountY != null || /wall[ _-]?mount/i.test(`${entry.type} ${entry.name}`);
 }
 
+/** Nothing stands on these: on the floor flat, or hanging from the ceiling (a bowl
+ *  put on a dining table landed on the lamp above it). */
+const CARRIES_NOTHING = new Set(['rug', 'pendant', 'ceiling_light', 'spotlight', 'hung']);
+
 /** Highest object top beneath a plan point. Rotation is respected, so a lamp
  * dropped on a turned sideboard still lands on the sideboard rather than the
  * floor. */
@@ -27,7 +31,7 @@ export function supportElevationAt(point: Point, furniture: FurnitureItem[], exc
   for (const item of furniture) {
     if (item.id === excludeId || item.height < 15) continue;
     const entry = CATALOG_BY_TYPE[item.type];
-    if (entry?.shape === 'rug' || entry?.shape === 'pendant' || entry?.shape === 'ceiling_light') continue;
+    if (entry && CARRIES_NOTHING.has(entry.shape)) continue;
     const angle = (item.rotation * Math.PI) / 180;
     const dx = point.x - item.position.x;
     const dy = point.y - item.position.y;

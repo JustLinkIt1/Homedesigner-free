@@ -1122,8 +1122,9 @@ if (process.env.SMOKE_SKIP_3D) {
     .then(() => true).catch(() => false);
   check('3D selection ring appears over the selected object', ring3d);
   if (ring3d) {
-    check('3D selection ring carries four actions',
-      (await page.locator('.sel-ring button').count()) === 4);
+    const names = await page.locator('.sel-ring button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+    check('3D selection ring carries its actions, with a visible way to choose several',
+      ['Duplicate', 'Select more', 'Edit', 'Delete'].every((n) => names.includes(n)) && names.length <= 7, names.join(', '));
     // Same geometry as 2D, so the same overlap trap applies — and it is just as
     // invisible in a screenshot here.
     const overlap = await page.evaluate(() => {

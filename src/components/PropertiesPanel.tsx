@@ -3,7 +3,7 @@ import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
   AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Crown,
-  ArrowLeftRight, ArrowUpDown, RotateCcw, RotateCw, Home, Minus, Plus,
+  ArrowLeftRight, ArrowUpDown, RotateCcw, RotateCw, Home, Minus, Plus, Replace,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -36,6 +36,7 @@ import { isStairs, stairFitHeight, stairTurns, type StairRailing } from '../lib/
 import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
 import { isDiningTable, seatsAt, seatsFor } from '../lib/seating';
 import { openingLabel } from '../lib/planSchedule';
+import { openSwap, useCanSwap } from '../lib/swapPick';
 
 // Opening styles whose catalog entry is Pro — derived from the catalog's
 // `pro` flags so the Style dropdown gate can never drift from it.
@@ -670,6 +671,15 @@ function RoofCard() {
   );
 }
 
+/** The same row of other models as the button at the piece itself. */
+function SwapButton({ id, type }: { id: string; type: string }) {
+  const t = useI18n();
+  if (!useCanSwap(type)) return null;
+  return (
+    <button className="btn block swap-open" onClick={() => openSwap(id)}><Replace className="icon" /> {t('Swap for another')}</button>
+  );
+}
+
 export default function PropertiesPanel({ open = false }: { open?: boolean }) {
   const s = useDesign(useShallow((st) => ({
     selection: st.selection,
@@ -995,6 +1005,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
 
         {item && (
           <div className="props">
+            <SwapButton id={item.id} type={item.type} />
             <div className="prop-card">
               <div className="prop-row">
                 <label>{t('Name')}</label>

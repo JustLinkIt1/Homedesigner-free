@@ -29,7 +29,7 @@ import { CORNER_RUN_DEPTH } from '../../lib/symbols';
 import DimensionsLayer, { DimensionPlate } from './DimensionsLayer';
 import { useCanvasColors, DRAWING_PAPER, DRAWING_WALL } from './useCanvasColors';
 import { boxAround, clearLabelCentre, dimensionObstacles, type Box as LabelBox } from './annotationLayout';
-import SelectionRing from '../SelectionRing';
+import SelectionRing, { SelectionRow } from '../SelectionRing';
 import { drawBridge, useDraw, useStraightenUi, toast } from '../../lib/ui';
 import { needsStraighten, roughlyPerpendicular, scaleDisagreement, scaleFromSegment } from '../../lib/scaleCheck';
 import { useImportScaleCheck } from '../../lib/importScaleCheck';
@@ -57,9 +57,10 @@ import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } fr
 const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import { startMultiPick } from '../../lib/multiPick';
+import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
-import { hangOnWall, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { hangOnWall, seatPlace, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -364,8 +365,12 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     if (!f) return null;
     const live = furnEdit && furnEdit.id === f.id ? furnEdit : null;
     const p = live ? live.position : f.position;
-    return { id: f.id, x: p.x * zoom + pan.x, y: p.y * zoom + pan.y };
+    const a = ((live ? live.rotation : f.rotation) * Math.PI) / 180, { width, depth } = live ?? f;
+    const half = ((Math.abs(Math.sin(a)) * width + Math.abs(Math.cos(a)) * depth) / 2) * zoom;
+    return { id: f.id, type: f.type, live: !!live, half, x: p.x * zoom + pan.x, y: p.y * zoom + pan.y };
   }, [selection.kind, selection.id, furniture, furnEdit, zoom, pan]);
+  const swappable = useCanSwap(ringAnchor?.type);
+  const swapping = useSwapPick((st) => st.open);
   // Body-dragging a piece of furniture: the id is set once (to hide its handles)
   // and the node is moved by Konva alone, WITHOUT per-frame React re-renders —
   // re-rendering the whole scene every drag frame made moving objects choppy on
@@ -1025,6 +1030,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           elevation = catalogEntry.mountY ?? 110;
         } else if (isSurfacePlaceable(catalogEntry)) {
           elevation = supportElevationAt(position, s.furniture);
+        } else if (catalogEntry) {
+          // A chair put down near a table takes a free place at it.
+          const { width, depth, height } = catalogEntry;
+          const seat = seatPlace({ type, position, rotation, width, depth, height }, position, s.furniture);
+          if (seat) ({ position, rotation } = seat);
         }
         const id = s.addFurniture(type, position, { rotation, elevation });
         s.select({ kind: 'furniture', id });
@@ -3063,7 +3073,21 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           thing you had just selected. Single furniture selection only: a
           multi-selection has no one anchor, and walls/rooms/openings are edited
           through Properties where their own controls live. */}
-      {IS_COARSE && tool === 'select' && !multi && !s.multiPick && draft.length === 0 && ringAnchor &&
+      {!IS_COARSE && tool === 'select' && !multi && !s.multiPick && !swapping && !menu && draft.length === 0 && ringAnchor && !ringAnchor.live &&
+        draggingFurnId !== ringAnchor.id && !isStairs(s.furniture.find((item) => item.id === ringAnchor.id)) && (
+        <SelectionRow
+          x={Math.max(120, Math.min(size.w - 120, ringAnchor.x))}
+          y={ringAnchor.y + ringAnchor.half + 92 < size.h - 70 ? ringAnchor.y + ringAnchor.half + 48 : Math.max(30, ringAnchor.y - ringAnchor.half - 62)}
+          actions={[
+            ...(swappable ? [{ id: 'swap' as const, run: () => openSwap(ringAnchor.id) }] : []),
+            ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
+            { id: 'more', run: startMultiPick },
+            { id: 'duplicate', run: () => s.duplicateSelection() },
+            { id: 'delete', run: () => s.deleteSelected() },
+          ]}
+        />
+      )}
+      {IS_COARSE && tool === 'select' && !multi && !s.multiPick && !swapping && draft.length === 0 && ringAnchor &&
         !isStairs(s.furniture.find((item) => item.id === ringAnchor.id)) && (
         <SelectionRing
           x={ringAnchor.x}
@@ -3082,6 +3106,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                 rotation: norm360(snapAngleTo(deg, 15, 5)),
               }),
             },
+            ...(swappable ? [{ id: 'swap' as const, run: () => openSwap(ringAnchor.id) }] : []),
             ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
             { id: 'duplicate', run: () => s.duplicateSelection() },
             { id: 'more', run: startMultiPick },
@@ -3326,6 +3351,7 @@ function ContextMenu({
 }) {
   const s = useDesign();
   const t = useI18n();
+  const swappable = useCanSwap(menu.kind === 'furniture' ? s.furniture.find((f) => f.id === menu.id)?.type : undefined);
 
   // Keep the menu on screen and grow it from the corner nearest the tap.
   // It is placed with its top-left ON the tap point, so near the right or
@@ -3418,7 +3444,8 @@ function ContextMenu({
         <>
           {(menu.kind === 'furniture' || menu.kind === 'wall' || menu.kind === 'opening') &&
             item(t('Duplicate'), () => s.duplicateSelection(), { sub: '⌘D' })}
-          {menu.kind === 'furniture' && IS_COARSE && item(t('Select more'), startMultiPick)}
+          {menu.kind === 'furniture' && !multi && swappable && item(t('Swap'), () => openSwap(menu.id))}
+          {menu.kind === 'furniture' && item(t('Select more'), startMultiPick)}
           {menu.kind === 'furniture' && item(t('Copy'), () => s.copySelection(), { sub: '⌘C' })}
           {menu.kind === 'furniture' && !multi && (
             <>

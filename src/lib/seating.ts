@@ -2,15 +2,15 @@
 // 2026): one tap, or one line from the assistant, sets the whole table.
 import { CATALOG_BY_TYPE } from '../data/furnitureCatalog';
 import type { FurnitureItem, Point } from '../types';
-import { isSeat, seatsPeople } from './furnitureSnap';
+import { isDesk, isRoundTable, isSeat, seatsPeople } from './furnitureSnap';
 import { uid } from './geometry';
 import { canStand } from './placement';
 import type { FloorPlan } from './planCheck';
 
 /** A table people sit around: not a desk, a coffee table or an island. */
 export const isDiningTable = (f: FurnitureItem): boolean =>
-  !/desk/.test(f.type) && !/island/.test(f.type) && seatsPeople(f, { type: 'dining_chair', position: f.position, rotation: 0, width: 45, depth: 50 });
-export const isRound = (f: Pick<FurnitureItem, 'type'>) => f.type.startsWith('round');
+  !isDesk(f) && !/island/.test(f.type) && seatsPeople(f, { type: 'dining_chair', position: f.position, rotation: 0, width: 45, depth: 50 });
+export const isRound = isRoundTable;
 
 /** About 60 cm of table for each person. */
 export function seatsFor(table: FurnitureItem): number {
