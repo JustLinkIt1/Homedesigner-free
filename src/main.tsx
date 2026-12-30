@@ -58,6 +58,8 @@ const modelStudioRequested =
 // A lightweight shell marker makes production startup observable and ensures
 // each app-shell revision receives a fresh immutable asset fingerprint.
 document.documentElement.dataset.appShell = 'ready';
+// Layout that is for the Android app only (end of index.css).
+if (Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android') document.documentElement.classList.add('android-app');
 
 /**
  * Recover a tab left behind by a deployment.
