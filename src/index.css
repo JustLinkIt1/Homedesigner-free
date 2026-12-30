@@ -8223,7 +8223,15 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   display: contents;
 }
 .pro-classic .pro-actions > * {
+  flex-shrink: 0;
   margin: 8px 22px 0;
+}
+/* An older Android web view (before Chrome 108) does not know dvh: without a height the
+   sheet would outgrow the screen and the strip would have nothing to stick to. */
+@supports not (height: 100dvh) {
+  .modal.pro-upsell.pro-classic {
+    max-height: calc(100vh - 40px - var(--safe-top) - var(--safe-bottom));
+  }
 }
 .pro-classic .pro-actions > :first-child {
   margin-top: 16px;
