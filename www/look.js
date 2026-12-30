@@ -1,7 +1,7 @@
 // Loaded after the original script. Keep scoring, speech, timing and purchases in the shared game.
 ;(() => {
 const outline='#183752', cream='#fff8e6', red='#ef4733', yellow='#ffc942'
-const tiles=['#ffceb0','#c8e1f3','#d5edaf','#aee3ed','#ffe38a','#eed3ee'],edge='#216052',panel='#fffbe8'
+const tiles=['#ef4e36','#008bc3','#009967','#ed7716','#8750cc','#d63878'],edge='#216052',panel='#fffbe8'
 const ribbon='<path fill="#268965" d="M19 3H51L78 51H46Z"/><path fill="#d94831" d="M101 3H69L42 51H74Z"/>'
 const banana='M19 -29L19 -38L28 -37L27 -27C43 5 5 43 -33 17L-34 10Q8 19 19 -29Z'
 const prizes=['<path d="'+banana+'" fill="#fff49c"/><path d="M-21 17Q15 23 25 -15" fill="none" stroke="#c07e09"/>','<path fill="#269458" d="M-31 31C-38 -11 -17 -35 32 -33L27 -9L10 -5L24 -3Q18 32 -31 31Z"/><path d="M-34 34L19 -20" fill="none"/>','<g fill="#e85742">'+[0,72,144,216,288].map(a=>'<ellipse transform="rotate('+a+')" cy="-18" rx="14" ry="19"/>').join('')+'<circle r="13" fill="#fff092"/></g>']
@@ -9,7 +9,7 @@ const css=document.createElement('style')
 css.textContent=`
 body {background:#fff7e2;font-family:'Arial Rounded MT Bold',system-ui,sans-serif}
 body.menu{--pad:max(8px,env(safe-area-inset-top));--foot:max(48px,calc(env(safe-area-inset-bottom) + 32px));--bar:calc(var(--pad) + 52px);--room:calc(100dvh - var(--bar) - var(--foot));--page:min(97vw,750px);--hero:min(59vw,33dvh);--gap:clamp(6px,1vh,13px)}
-body.menu #sky {visibility:hidden}
+
 body.menu #cover{position:fixed;display:block;top:var(--bar);left:50%;transform:translateX(-50%);height:var(--hero);width:min(var(--page),calc(var(--hero)*1.49));object-fit:fill;border-radius:33% 28% 9% 9% / 18% 16% 13% 13%;box-shadow:0 3px #15395422}
 #cover{display:none}
 body.menu #shelf{top:calc(var(--bar) + var(--hero) + 4px);bottom:auto;left:50%;transform:translateX(-50%);padding:0 10px;height:30px;font-size:15px;line-height:20px;gap:14px;color:#173554}
@@ -55,6 +55,42 @@ body #study{box-shadow:0 5px var(--edge),0 0 0 5px #fff8}
 body #study .picture{filter:drop-shadow(0 4px 0 #1229421f)}
 body #dots i{border-color:var(--edge)}
 `
+css.textContent+=`body.menu{--hero:min(89vw,42dvh);--gap:clamp(10px,2.1dvh,24px);--foot:max(55px,calc(env(safe-area-inset-bottom) + 35px))}
+body.menu #sky{visibility:visible}
+body.menu #cover{object-fit:contain;object-position:center top;height:calc(var(--hero)*.76);box-shadow:none;border-radius:0;filter:drop-shadow(0 5px 1px #06335438);animation:floatLogo 4s ease-in-out infinite;pointer-events:none}
+@keyframes floatLogo{0%,100%{translate:0 -3px}50%{translate:0 3px}}
+@media(prefers-reduced-motion:reduce){body.menu #cover{animation:none}}
+body.menu #games{width:min(92vw,730px);top:calc(var(--bar) + var(--hero) + 48px);column-gap:clamp(10px,3vw,26px)}
+body.menu #games button{
+ border:clamp(3px,.54vh,5px) solid #fffdf6;border-radius:999px;
+ background:linear-gradient(180deg,#ffffff4d,transparent 46%,#0001 82%,#0002),var(--tile)!important;
+ box-shadow:inset 0 3px #ffffff42,inset 0 -5px #43143920,0 5px var(--rim),0 8px 10px #05284450!important;
+ font-size:clamp(15px,min(5vw,3.2vh),31px);color:white!important;font-weight:950;
+ text-shadow:0 2px 1px #28102465!important;flex-direction:row;gap:4%;padding:0 5%;letter-spacing:-.03em;
+ transition:translate .13s,filter .13s
+}
+body.menu #games button:before{flex:0 1 32%;min-width:0;height:88%;max-height:88px;filter:drop-shadow(0 2px 0 #49282450)}
+body.menu #games button.asleep{background:linear-gradient(#c0c6e0,#8e92b7)!important;--rim:#595e8f!important}
+body.menu #games button.asleep:after{content:'';background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M11 16v-5a5 5 0 0 1 10 0v5' fill='none' stroke='%23585e91' stroke-width='3'/%3E%3Crect x='7' y='14' width='18' height='13' rx='4' fill='%23585e91'/%3E%3C/svg%3E") center/76% no-repeat;border-radius:100%;right:-4px;top:-9px;transform:none;width:clamp(21px,4vh,36px);height:auto;aspect-ratio:1;box-shadow:0 3px #22305c38}
+body.menu #games button:has(span){white-space:nowrap}
+body.menu #games button:hover{filter:brightness(1.09)}
+body.menu #games button:active{translate:0 4px;filter:brightness(.96)}
+body.menu #shelf{height:32px;background:#fff9e6f5;border:2px solid white;padding:0 15px;box-shadow:0 3px #20426566}
+body.menu #sound,body.menu #level,body.menu #tune,body.menu:is(.menu) #language,body.menu #grown#grown{color:var(--edge);background:#fffef7;box-shadow:0 4px #20507954;border:2px solid #fff}
+@media(min-aspect-ratio:6/5),(max-height:490px){
+ body.menu{--hero:min(30vw,calc(var(--room) - 46px))}
+ body.menu #games{width:min(50vw,calc(54vw - env(safe-area-inset-right)),93vh);top:max(var(--bar),16vh);bottom:max(var(--foot),14vh);right:max(3vw,env(safe-area-inset-right),calc(27vw - 46vh));column-gap:1.55vw}
+ body.menu #cover{object-position:center top;width:44vw;left:24%}
+ body.menu #shelf{left:24%}
+ body.menu #games button{font-size:clamp(13px,min(2.42vw,3.8vh),32px)}
+}
+@media(max-height:500px){body.menu #games{top:var(--bar);bottom:var(--foot)}}
+@media(max-width:350px){body.menu #games button{font-size:14px}}
+body #tools button{background:#fffcf1;border:2px solid white;box-shadow:0 3px var(--edge)}
+body #tools button[aria-pressed=true]{background:var(--edge)}
+body #board{border-color:var(--edge);box-shadow:0 4px 0 #12293c}
+
+`
 document.head.append(css)
 const cover=new Image()
 cover.id='cover';cover.src='cover.webp';cover.alt=document.title
@@ -67,6 +103,7 @@ const dpath=(d,f)=>'<path d="'+d+'" fill="'+f+'"/>'
  const b=$(id)
  b.style.setProperty('--tile',tiles[i])
  b.style.setProperty('--art','url(menu-'+i+'.webp)')
+ b.style.setProperty('--rim',['#9e3029','#164282','#08615a','#b23b17','#542c91','#642d64'][i])
  games.append(b)
 })
 const root=document.documentElement.style
@@ -124,8 +161,57 @@ burst=(a,b,n)=>{
  if(active&&n===20)effect('pick',.21)
  if(active&&n===86)effect('giggle',.19)
 }
+const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+let layout
+function menuLayout(){
+ const title=cover.getBoundingClientRect(),shelfBox=$('shelf').getBoundingClientRect()
+ const w=Math.min(title.width,title.height*1.5)
+ const x=title.left+title.width*.5
+ const tall=W/H<1.2&&H>490
+ return {w,x,tall,y:title.top+w/1.5,
+  floor:shelfBox.top,space:shelfBox.top-title.top-w/1.5}
+}
+new ResizeObserver(()=>layout=null).observe(cover)
+window.addEventListener('resize',()=>layout=null)
+function menuMotion({w,x,tall,y,floor,space}){
+ // Blossoms and butterflies flutter around the hanging title.
+ const sz=Math.min(1.6,w/395)
+ for(let j=0;j<2;j++){
+  const side=j?1:-1
+  const q=t*.92+pi*j
+  const bx=x+side*w*(.37+.065*S(q))
+  const by=y-w*(.138+.078*C(1.7*q))
+  at(bx,by,sz*(j?.75:.57),side*.4+.2*S(q));friend(0,0,1,j?3:1);end()
+ }
+ if(space>27){
+  const u=t*1.17,amp=w*.38,cy=y+space*.53
+  const ax=x+amp*S(u),ay=cy-space*.17*S(u)**2
+  const z=Math.min(space/151,sz*.67)
+  const dir=C(u)>0?1:-1
+  if(atlas.naturalWidth){
+   const angle=-.64*S(u)
+   for(const side of [-1,1]){
+    let k=Math.min(1,Math.abs(side-S(u))*3)
+    if(k>.12)candy(x+side*amp,cy,z*.9*k,0)
+   }
+   at(ax,ay,z,angle);g.scale(dir,1)
+   line('M-28 -61L-28 -5000','#304621',8)
+   line('M-28 -61L-28 -5000','#76ab25',4)
+   g.drawImage(atlas,Math.abs(S(u))>.87?440:0,0,440,440,-70,-70,140,140)
+   end()
+  }
+ }
+}
 const sharedDraw=draw
-draw=dt=>{if(active||mode||piano)sharedDraw(dt)}
+draw=dt=>{
+ if(active||mode||piano)return sharedDraw(dt)
+ background()
+ if(!reduce.matches)menuMotion(layout??=menuLayout())
+ for(let i=0;i<17;i++){
+  const phase=t*2.7+i*14
+  star(W*((i*.618+.07)%1),H*(.07+.88*((i*.317)%1))+S(t+i)*6,1+6*(.5+.5*C(phase))**3,'#fffde6')
+ }
+}
 const scene=new Image()
 scene.src='world.webp'
 function landscape(k){
@@ -176,7 +262,7 @@ function monkey(X,Y,z,dir,back=false){
  const size=back?142:active?175:155
  const hx=-size*.20,hy=-size*.49
  at(X,Y+S(t*4)*z*4,z,a);g.scale(dir,1)
- if(!back){
+ if(!back&&!piano){
   const reach=H/z*1.6+200
   const dx=-Math.tan(a)*reach
   const vine='M'+hx+' '+hy+'q-6 -20 0 -43l'+dx+' '+(-reach)
@@ -214,6 +300,50 @@ arch=(x,y,r,w,k=1)=>{
 
 root.setProperty('--trim','radial-gradient(ellipse at bottom left,#55ae6955,transparent 32%),radial-gradient(ellipse at top right,#ffd86555,transparent 35%)')
 colors.splice(0,6,'#418e54','#58a54d','#99c85b','#e6ce4b','#f2d472','#f9e28e')
+pianoPath=function(bottom,line,hz,edges,P){
+ // Vertical vines keep each falling note directly above its own key.
+ g.save()
+ g.fillStyle=grad(0,bottom,'#063d32aa','#0568452b','#03352199')
+ g.fillRect(0,0,W,bottom+60)
+ const w=edges[1]-edges[0]
+ for(let i=0;i<8;i++){
+  const cx=(edges[i]+edges[i+1])/2
+  const lit=!rhythm&&(target()===white[i]||(target()<0&&focusKey===white[i]))
+  const width=Math.min(w*.17,13)
+  let a=.095*w*S(t*1.6+i)
+  const vine='M'+cx+' 0q'+a*3+' '+line*.25+' 0 '+line*.50+'T'+cx+' '+line
+  lineStroke(vine,'#204921',width+2)
+  lineStroke(vine,lit?'#ffbf2c':'#76b435',width)
+  lineStroke(vine,lit?'#fff5b1':'#c6e76b',width*.29)
+  for(let j=0;j<4;j++){
+   let f=(j+.7+(i%3)*.22)/4.6
+   let side=(i+j)%2?1:-1
+   const u=f*2%1;let X=cx+6*a*u*(1-u)*(f<.5?1:-1)
+   leaf(X,f*line,Math.min(.38,w*.0046),side*(1.17+.12*S(t+i+j)),j%2?'#378342':'#65ab34')
+  }
+  if(!rhythm){
+   let r=Math.min(w*.3,23)
+   for(let j=0;j<5;j++)e(cx+S(j*pi*.4)*r*.58,line+C(j*pi*.4)*r*.58,r*.49,hues[i],r*.49,'#fff9',1)
+   e(cx,line,r*.48,lit?'#ffcb36':'#fff6bd')
+  }
+ }
+ g.restore()
+}
+const lineStroke=line
+pianoPlayer=function(bottom,z){
+ const left=laneX(0),right=laneX(12)
+ const x=left+(right-left)*(px*8-.5)/7
+ const size=Math.min(z,(right-left)/7/63)
+ const dir=x>W/2?-1:1
+ // Place the hand on the selected vine.
+ const y=68+(bottom-68)*.51-S(hop/.38*pi)*size*16
+ const angle=.19*S(t*3)
+ const f=Math.max(0,(y+size*(4*S(t*4)-31*dir*S(angle)-76*C(angle)))/(bottom-22))
+ const u=f*2%1
+ const offset=(right-left)/7*.095*S(t*1.6+px*8-.5)*6*u*(1-u)*(f<.5?1:-1)
+ monkey(x+offset+size*(dir*31*C(angle)-76*S(angle)),y,size,dir)
+}
+
 const tonic=41,tempo=[92,73,109,98],duration=.52,spacing=.118,ratio=.89,instrument='sine'
 const patterns=[[2,-1,-1,4,2,-1,0,-1],[0,-1,2,-1,-1,1,0,-1],[4,-1,2,0,-1,-1,2,-1],[2,1,0,-1,-1,-1,-1,-1]]
 
