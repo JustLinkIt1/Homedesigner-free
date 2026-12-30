@@ -93,6 +93,11 @@ answers are in the Data safety notes for 1.22.43):
    `billing_error:3:<reason>`, reason one of blocked, api_v3, store_old, signed_out, country,
    no_service, busy, empty, other. The phone reads Play's debug message to pick
    the reason; the message itself is never sent. Still app-interaction data.
+   `buy_wait:<step>` (Android): Google Play could not be reached for a buy tap,
+   so the note with the box was shown, ticked or unticked, the payment window
+   was opened when Play answered, or "finish getting Pro" was offered or tapped.
+   Never a plan, a price or what happened in the window. The plan the buyer
+   chose stays on the phone (at most three days). Still app-interaction data.
    The 15th, `home` (1.22.95), counts use of the home screen and carries only
    `tab:<home|templates|projects|settings>` (the user moved to that tab, once per
    tab per session; not the tab the app opens on), `news:<article id>` (a news

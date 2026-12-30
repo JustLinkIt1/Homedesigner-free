@@ -567,6 +567,10 @@ export default function App() {
     // Resolve the Pro entitlement (billing on Android, mock on web).
     const sessionRestored = useProStore.getState().refresh()
       .finally(() => useAuthStore.getState().restoreSession());
+    // Android: a buy tap left waiting for Google Play. After the sign-in is
+    // back: it may bring Pro bought on the web.
+    const offerWaitingBuy = () => useProStore.getState().offerWaitingBuy();
+    void sessionRestored.then(offerWaitingBuy, offerWaitingBuy);
     // Web: a purchase that left for Google's sign-in page carries on here.
     void resumeCheckout(sessionRestored);
     // Web: Pro bought here without an account lives in this browser only.

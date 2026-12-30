@@ -220,6 +220,8 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'open_play_store',
     // 1.23.17: with each Android buy tap, whether the plan's details were at hand.
     'buy_ready:cached', 'buy_ready:loading', 'buy_ready:none',
+    // Android: a buy tap that waits for Google Play to come back (src/lib/buyWait.ts).
+    'buy_wait:shown', 'buy_wait:tick', 'buy_wait:untick', 'buy_wait:open', 'buy_wait:offer', 'buy_wait:offer_tap',
   ]),
 };
 /**

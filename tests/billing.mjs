@@ -1001,8 +1001,8 @@ const reset = (isPro) => {
   const storeSrc = readFileSync(join(root, 'src/store/proStore.ts'), 'utf8');
   check('store: a resumed checkout is not counted as a second buy tap',
     storeSrc.includes("if (!opts.resumed) trackProWallBuyTap("));
-  check('store: the checkout resumes only offline, on Android, once, and while the sheet is open',
-    storeSrc.includes("const willResume = offline && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';")
+  check('store: without askStore (iPhone) the checkout resumes only offline, once, and while the sheet is open',
+    storeSrc.includes("const willResume = offlineNow && !canAsk && !opts.resumed && Capacitor.isNativePlatform() && playFailureKind(err) === 'network';")
     && storeSrc.includes('state.busy || state.isPro || !state.upsellOpen'));
   useProStore.setState({ upsellOpen: false });
 }

@@ -214,7 +214,7 @@ for (const [name, script, rescue] of rescues) {
   const r = await tap({ lookups: [playError('Product query', -1)] });
   check('all fail: it keeps trying, a reconnect before each new lookup, no purchase call', play.lookupCalls >= 6 && play.reconnects === play.lookupCalls - 1 && play.purchaseCalls === 0,
     JSON.stringify({ lookups: play.lookupCalls, reconnects: play.reconnects, purchases: play.purchaseCalls }));
-  check('all fail: the error is shown once, the wall stays open and the button is freed', r.errors.length === 1 && r.open && !r.busy && !r.connecting && !r.isPro);
+  check('all fail: the note shows on the wall, which stays open, and the button is freed', r.errors.length === 0 && useProStore.getState().buyWait?.auto === false && r.open && !r.busy && !r.connecting && !r.isPro);
   check('all fail: one billing_error, with its step and try count: billing_error:-1:query:t3',
     r.wall.filter((d) => d.startsWith('billing_error')).join() === 'billing_error:-1:query:t3' && !r.wall.some((d) => d.startsWith('billing_retry_ok')), r.wall.join());
   check('all fail: one error by 15 s', r.ms >= 14_900 && r.ms < 18_000, `${r.ms} ms`);
@@ -412,7 +412,7 @@ for (const [name, script, rescue] of rescues) {
   open();
   play.lookup = () => new Promise(() => {});
   r = await finish(buy());
-  check('Play never answers: one error by 15 s, the button works again', r.errors.length === 1 && !r.busy && r.open && play.purchaseCalls === 0 && r.ms >= 12_000 && r.ms < 18_000, `${r.ms} ms`);
+  check('Play never answers: the note by 15 s, the button works again', r.errors.length === 0 && useProStore.getState().buyWait !== null && !r.busy && r.open && play.purchaseCalls === 0 && r.ms >= 12_000 && r.ms < 18_000, `${r.ms} ms`);
   check('it is sent once, as a lookup that ran out of time', r.wall.filter((d) => d.startsWith('billing_error')).join() === 'billing_error:store_timeout:query:t1', r.wall.join());
   play.lookup = null; play.lookups = [{ product }];
   r = await finish(buy());
@@ -424,7 +424,7 @@ for (const [name, script, rescue] of rescues) {
   open();
   play.lookup = () => Promise.reject(playError('Product query', 12));
   r = await finish(buy());
-  check('offline: the message comes at once, not after 15 s', r.ms < 1_000 && r.errors.length === 1 && /offline/i.test(r.errors[0].message), `${r.ms} ms ${r.errors.map((e) => e.message)}`);
+  check('offline: the note comes at once, its box ticked, not after 15 s', r.ms < 1_000 && r.errors.length === 0 && useProStore.getState().buyWait?.auto === true, `${r.ms} ms ${r.errors.map((e) => e.message)}`);
   if (nav) Object.defineProperty(globalThis, 'navigator', nav); else delete globalThis.navigator;
   await shut();
 }

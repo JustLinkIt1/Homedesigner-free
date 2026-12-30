@@ -10,6 +10,7 @@
 // Each plan is looked up on its own: one that hangs does not hold the others up.
 // Only this class replaces the Play connection (deps.reconnect), one at a time,
 // after a failed lookup, and never under one that has just begun.
+import type { StoreAnswer } from './buyWait';
 import type { PlayProduct } from './playBilling';
 
 /** How long one lookup may take. */
@@ -137,6 +138,15 @@ export class PlayPlanLoader<Id extends string> {
       try { onWaiting?.(); } catch { /* UI feedback only */ }
       if (!this.running.has(id)) this.now(id);
     });
+  }
+
+  /** Is Play there again? Asks it about this plan even when its details are still
+   * fresh (or waits for the lookup that is running). Never rejects. */
+  async ask(id: Id): Promise<StoreAnswer> {
+    if (this.running.has(id)) await Promise.all(this.work); else await this.start([...new Set([...this.wanted(), id])]);
+    const { product, failed } = this.slot(id);
+    if (failed !== null) return this.deps.retryable(failed) ? 'no' : 'stop';
+    return product ? 'yes' : 'stop';
   }
 
   /** Replace the connection, or wait for that when it is already happening. Never

@@ -17,6 +17,7 @@ import { t } from './i18n';
 import { ensureWebPurchaseId, isWebPurchaseId, noteWebPurchase, readWebPurchase, webPurchaseId } from './webPurchase';
 import { playUnavailableReason, trackProCheckout } from './events';
 import { markPlayTries, playFailureStage, playTries } from './playFailure';
+import type { StoreAnswer } from './buyWait';
 import { PlayPlanLoader, TAP_WAIT_MS, WaitError, type BuyReadiness, type Waited } from './playPlanLoader';
 import {
   PlayBilling,
@@ -370,6 +371,9 @@ export interface ProProvider {
   watchPlans?(onPlans: (plans: ProPlan[]) => void): () => void;
   /** Android only (1.23.17): what a buy tap finds, for the buy_ready event. */
   buyReadiness?(planID?: ProPlanID): BuyReadiness;
+  /** Android only: can Google Play be reached for this plan now? For a buy tap
+   *  that is waiting for the store (src/lib/buyWait.ts). Never rejects. */
+  askStore?(planID: ProPlanID): Promise<StoreAnswer>;
   /** Returns true if the user completed the purchase. */
   purchase(planID?: ProPlanID, opts?: ProPurchaseOpts): Promise<boolean>;
   /** Returns true if a previous purchase was restored. */
@@ -1066,6 +1070,8 @@ class DirectPlayProvider implements ProProvider {
   buyReadiness(planID?: ProPlanID): BuyReadiness {
     return this.loader.readiness(planID ?? 'lifetime');
   }
+
+  askStore(planID: ProPlanID): Promise<StoreAnswer> { return this.loader.ask(planID); }
 
   async purchase(planID?: ProPlanID, opts: ProPurchaseOpts = {}): Promise<boolean> {
     // No plan named means the single-button sheet, which sells the lifetime unlock.

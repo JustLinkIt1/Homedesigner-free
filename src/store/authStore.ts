@@ -9,7 +9,7 @@ import {
 } from '../lib/googleAuth';
 import { toast } from '../lib/ui';
 import { t } from '../lib/i18n';
-import { useProStore } from './proStore';
+import { setSigningIn, useProStore } from './proStore';
 import { startProjectSync, syncProjects, deleteCloudAccount } from '../lib/cloudSync';
 import { keepPlanOn } from '../lib/keepPlanOn';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
@@ -279,3 +279,6 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 }));
+
+// A payment waiting for Google Play opens nothing while a sign-in runs: it may bring Pro.
+setSigningIn(() => useAuthStore.getState().busy);

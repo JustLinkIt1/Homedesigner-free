@@ -163,6 +163,9 @@ function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldStat
 /** Feature-triggered Pro purchase sheet (Play Billing on Android, Stripe-backed
  * RevenueCat Web Billing on configured desktop builds). */
 
+/** The note sits above the plans: on a short phone the buyer, at the button, would miss it. */
+const scrollToNote = (note: HTMLElement | null): void => note?.scrollIntoView?.({ block: 'nearest' });
+
 export default function ProUpsellModal() {
   const { upsellFeature, upsellTrigger, upsellOpen, closeUpsell, purchase, restore, busy, connecting, priceLabel, plans, signedOutPlans, pendingPlanID, checkoutHandoff, loadSignedOutPlans, isPro } = useProStore();
   const account = useAuthStore((s) => s.account);
@@ -172,6 +175,10 @@ export default function ProUpsellModal() {
   // The free way out of the "new project" wall. Its opener sets it; on every
   // other wall it is null and the link is not rendered.
   const upsellReplace = useProStore((s) => s.upsellReplace);
+  const buyWait = useProStore((s) => s.buyWait);
+  const setBuyWaitAuto = useProStore((s) => s.setBuyWaitAuto);
+  const setBuyWaitPlan = useProStore((s) => s.setBuyWaitPlan);
+  const setPendingPlan = useProStore((s) => s.setPendingPlan);
   // True while the replace confirm is up. The confirm sits on top of this sheet,
   // and Escape reaches both dialogs: it must answer the confirm only, so that
   // "Cancel" always lands back on the wall.
@@ -306,6 +313,16 @@ export default function ProUpsellModal() {
       ? current
       : defaultPlanID(shownPlans, pendingPlanID, classic));
   }, [shownPlans, showContinue, pendingPlanID, classic]);
+  // Android: a finished-later offer names its plan, so the screen shows that one.
+  useEffect(() => {
+    if (native && pendingPlanID && shownPlans.some((plan) => plan.id === pendingPlanID)) setSelectedPlanID(pendingPlanID);
+  }, [native, shownPlans, pendingPlanID]);
+  const choosePlan = (planID: 'monthly' | 'yearly' | 'lifetime'): void => {
+    setSelectedPlanID(planID);
+    if (!native) return;
+    setPendingPlan(null);
+    setBuyWaitPlan(planID);
+  };
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
   // "Best value" has to be true at the prices the store actually returns.
   // Lifetime wins once it costs no more than two years of Yearly — at the
@@ -468,13 +485,29 @@ export default function ProUpsellModal() {
           </p>
         )}
         <div className="pro-actions">
+          {buyWait && (!buyWait.earlier || buyWait.back) && !actionBusy && (
+            <div className="pro-wait" role="status" ref={scrollToNote}>
+              <p>{buyWait.back
+                ? t('Google Play is back. You can finish your purchase now.')
+                : t('Google Play can’t be reached right now. You were not charged.')}</p>
+              {!buyWait.back && (
+                <label>
+                  <input type="checkbox" checked={buyWait.auto} onChange={(e) => setBuyWaitAuto(e.target.checked)} />
+                  <span>
+                    {t('Open the payment window as soon as it’s back')}
+                    <small>{t('You still confirm the payment there.')}</small>
+                  </span>
+                </label>
+              )}
+            </div>
+          )}
           {showPlanChoices ? (
             <div className="pro-plan-grid" aria-label="Choose a Pro plan">
               {shownPlans.map((plan) => (
                 <button
                   key={plan.id}
                   className={`pro-plan${plan.id === bestValueID ? ' recommended' : ''}${selectedPlanID === plan.id ? ' selected' : ''}`}
-                  onClick={() => setSelectedPlanID(plan.id)}
+                  onClick={() => choosePlan(plan.id)}
                   disabled={actionBusy}
                   aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
                   aria-pressed={selectedPlanID === plan.id}
