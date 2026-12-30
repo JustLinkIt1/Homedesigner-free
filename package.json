@@ -1,8 +1,8 @@
 {
-  "name": "rainbow-unicorn",
+  "name": "ready-set-go",
   "version": "1.0.0",
   "private": true,
-  "description": "Rainbow Unicorn: Play & Learn, wrapped for iPad with Capacitor",
+  "description": "Ready Set Go! for iPhone and iPad",
   "scripts": {
     "sync": "cap sync ios"
   },

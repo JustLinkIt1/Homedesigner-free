@@ -96,7 +96,7 @@ async function offer() {
   for (const text of [name('learn') + ', ' + name('maths') + say('and') + name('reading'), say('once'), say('none')]) { const li = document.createElement('li'); li.textContent = text; list.append(li) }
   const note = el('p', open ? say('open') : say('load')); note.id = 'say'
   // Apple wants the privacy page within reach inside the app; it is the only way out of the game, and behind the sum.
-  const back = () => { el('button', say('back'), close); el('button', say('privacy'), () => window.open('https://homedesignerapp.com/rainbow-unicorn/', '_blank'), 'link') }
+  const back = () => { el('button', say('back'), close); el('button', say('privacy'), () => window.open('https://homedesignerapp.com/ready-set-go/', '_blank'), 'link') }
   if (open) { list.remove(); back(); return }
   const here = shown, still = () => step === 'offer' && shown === here
   let price = ''

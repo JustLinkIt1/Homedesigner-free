@@ -1,11 +1,11 @@
 {
-  "appId": "com.battlecrew.rainbowunicorn",
-  "appName": "Rainbow Unicorn",
+  "appId": "com.battlecrew.readysetgo",
+  "appName": "Ready Set Go!",
   "webDir": "www",
-  "backgroundColor": "#ace8ff",
+  "backgroundColor": "#fff6df",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#ace8ff",
+    "backgroundColor": "#fff6df",
     "scrollEnabled": false,
     "allowsLinkPreview": false
   }
