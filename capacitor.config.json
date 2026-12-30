@@ -1,11 +1,11 @@
 {
-  "appId": "com.battlecrew.rainbowunicorn",
-  "appName": "Rainbow Unicorn",
+  "appId": "com.battlecrew.bananaswinglearn",
+  "appName": "Banana Swing & Learn",
   "webDir": "www",
-  "backgroundColor": "#ace8ff",
+  "backgroundColor": "#fff6df",
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#ace8ff",
+    "backgroundColor": "#fff6df",
     "scrollEnabled": false,
     "allowsLinkPreview": false
   }

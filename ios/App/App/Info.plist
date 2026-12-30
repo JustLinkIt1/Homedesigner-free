@@ -20,7 +20,7 @@
 		<string>vi</string>
 	</array>
 	<key>CFBundleDisplayName</key>
-        <string>Rainbow Unicorn</string>
+        <string>Banana Swing &amp; Learn</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>

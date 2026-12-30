@@ -16,7 +16,7 @@ async function play(name, tier) {
   const start = async () => { await p.evaluate(n => { if (mode) document.querySelector('#home').click(); openTask(n) }, name); if (name === 'numbers') { await p.evaluate(() => { const go = () => { const b = [...document.querySelectorAll('#choices .spark')].find(b => !b.disabled); if (b) { b.click(); go() } }; go(); silence(); showDigits() }) } }
   const shot = async n => { if (out && !tier) { await p.evaluate(() => sky(0)); await p.screenshot({path: `${out}/${n}-${name}.png`}) } }
   const at = `${name}, level ${tier + 1}: `, quiet = [15, 20, 25][tier], more = [15, 25, 40][tier]
-  await start(); ok(at + 'nothing gives it away at the start', !await clue(p) && (name !== 'numbers' || !/\d/.test(await p.textContent('#caption')))); await shot('think')
+  await start(); ok(at + 'nothing gives it away at the start', !await clue(p) && (name !== 'numbers' || !/\d/.test(await p.textContent('#caption')))); if(name==='colours')ok(at+'only the listening prompt is visible',await p.evaluate(()=>caption.textContent===toolsText[4] && sample.hidden)); await shot('think')
   await p.clock.runFor((quiet + more - 2) * 1000); ok(at + `no clue for ${quiet + more - 2} s`, !await clue(p)); await p.clock.runFor(4000); ok(at + 'then a clue', await clue(p)); await shot('clue')
   await start(); await tap(p, false); await p.clock.runFor(1500); ok(at + 'one mistake: still no clue', !await clue(p)); await tap(p, false); await p.clock.runFor(300); ok(at + 'second mistake: a clue', await clue(p))
   await tap(p, true); ok(at + 'the right answer still counts', await p.evaluate(() => won)); await p.clock.runFor(3000); ok(at + 'the next one starts fresh', await p.evaluate(() => !won && misses === 0) && !await clue(p))
