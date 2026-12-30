@@ -391,7 +391,8 @@ check(
   'every interactive placement path confirms one-shot placement',
   canvas2DSource.match(/notifyPlacementComplete\(/g)?.length === 2 &&
     scene3DSource.match(/notifyPlacementComplete\(/g)?.length === 2 &&
-    furniture3DSource.match(/notifyPlacementComplete\(/g)?.length === 1,
+    // On top of a piece, and a chair tapped onto its table.
+    furniture3DSource.match(/notifyPlacementComplete\(/g)?.length === 2,
 );
 
 // ---- 1. Projects screen renders, sample home opens -------------------------
