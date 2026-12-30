@@ -65,10 +65,9 @@ for (const entry of await readdir(output, { recursive: true, withFileTypes: true
   const file = resolve(entry.parentPath, entry.name);
   if (NO_APP_BANNER.includes(file)) continue;
   const html = await readFile(file, 'utf8');
-  const at = html.search(/[ 	]*<\/head>/);
+  const at = html.search(/[ \t]*<\/head>/);
   if (at < 0) throw new Error(`${file} has no </head> for the App Store banner`);
-  await writeFile(file, `${html.slice(0, at)}  ${APP_BANNER}
-${html.slice(at)}`);
+  await writeFile(file, `${html.slice(0, at)}  ${APP_BANNER}\n${html.slice(at)}`);
   bannerPages++;
 }
 await cp(appDist, resolve(output, 'app'), { recursive: true });
