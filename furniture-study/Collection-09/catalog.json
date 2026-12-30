@@ -1,0 +1,372 @@
+{
+  "status": "Original Blender models for catalogue review. No cloud licence or price tier assigned.",
+  "entries": [
+    {
+      "type": "maison_suspendu",
+      "name": "Maison / Ceramic WC and dual flush",
+      "width": 37,
+      "depth": 54,
+      "height": 104,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/maison_suspendu.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/maison_suspendu.glb",
+          "bytes": 47616,
+          "triangles": 3796,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "c75e3e544471828cb38d3438d2446681131746cb472de885837c3386a53e3254"
+        },
+        "render1": {
+          "file": "render1/maison_suspendu.glb",
+          "bytes": 130020,
+          "triangles": 6740,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "18d96564454bf806dbc5c355efb4449b2490e7b64c557762e007fa819ade1587"
+        }
+      },
+      "thumbnail": "thumbs/maison_suspendu.png",
+      "color": "#f4f4ef",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#f4f4ef",
+        "mode": "wall",
+        "use": "room side",
+        "gap": 55,
+        "z": 9,
+        "productType": "wall-hung-toilet",
+        "rooms": [
+          "bathroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 9,
+      "productType": "wall-hung-toilet",
+      "rooms": [
+        "bathroom"
+      ],
+      "id": "maison_suspendu",
+      "tags": [
+        "type:wall-hung-toilet",
+        "room:bathroom",
+        "style:contemporary"
+      ]
+    },
+    {
+      "type": "maison_lave",
+      "name": "Maison / Petite wall basin",
+      "width": 43,
+      "depth": 33,
+      "height": 65,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/maison_lave.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/maison_lave.glb",
+          "bytes": 39312,
+          "triangles": 3076,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "c621f407d066bdc8857690fd94b26f2da9743229ae6ae15e0ccc17486838fa6f"
+        },
+        "render1": {
+          "file": "render1/maison_lave.glb",
+          "bytes": 102104,
+          "triangles": 5316,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "a7ea14a060a9502d1c36dd5e63bddb84879c8f0d9226f283c298eda7699c00fc"
+        }
+      },
+      "thumbnail": "thumbs/maison_lave.png",
+      "color": "#f4f4ef",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#f4f4ef",
+        "mode": "wall",
+        "use": "room side",
+        "gap": 50,
+        "z": 33,
+        "productType": "wall-basin",
+        "rooms": [
+          "bathroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 33,
+      "productType": "wall-basin",
+      "rooms": [
+        "bathroom"
+      ],
+      "id": "maison_lave",
+      "tags": [
+        "type:wall-basin",
+        "room:bathroom",
+        "style:contemporary"
+      ]
+    },
+    {
+      "type": "maison_triptych",
+      "name": "Maison / Three mirrors and open shelf",
+      "width": 68,
+      "depth": 14,
+      "height": 76,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/maison_triptych.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/maison_triptych.glb",
+          "bytes": 28500,
+          "triangles": 1680,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "184a35f129e3b499cbd94d81e44e39f4cb4fe61f0fa86d8b38073e52aa4e1622"
+        },
+        "render1": {
+          "file": "render1/maison_triptych.glb",
+          "bytes": 108400,
+          "triangles": 3600,
+          "materials": 4,
+          "textures": 2,
+          "sha256": "99619253d884314de801598e6053a72ad6aa4d6f4794e2df6e6167885c53a860"
+        }
+      },
+      "thumbnail": "thumbs/maison_triptych.png",
+      "color": "#b6c8cf",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#b6c8cf",
+        "mode": "wall",
+        "use": "room side",
+        "gap": 0,
+        "z": 113,
+        "productType": "mirror-cabinet",
+        "rooms": [
+          "bathroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 113,
+      "productType": "mirror-cabinet",
+      "rooms": [
+        "bathroom"
+      ],
+      "id": "maison_triptych",
+      "tags": [
+        "type:mirror-cabinet",
+        "room:bathroom",
+        "style:contemporary"
+      ]
+    },
+    {
+      "type": "maison_lin",
+      "name": "Maison / Hand towel and tissue rail",
+      "width": 104,
+      "depth": 16,
+      "height": 61,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/maison_lin.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/maison_lin.glb",
+          "bytes": 48088,
+          "triangles": 1960,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "83fbdc32f6aaebaef68f3753dbe544c607612f83d788ff01ee201212771459c5"
+        },
+        "render1": {
+          "file": "render1/maison_lin.glb",
+          "bytes": 159616,
+          "triangles": 5032,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "345d64d4385c23f7a945e2f90bf81abf3c7c3740819eac95cf4e32061474d371"
+        }
+      },
+      "thumbnail": "thumbs/maison_lin.png",
+      "color": "#a11f58",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#a11f58",
+        "mode": "wall",
+        "use": "room side",
+        "gap": 0,
+        "z": 44,
+        "productType": "bathroom-accessories",
+        "rooms": [
+          "bathroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 44,
+      "productType": "bathroom-accessories",
+      "rooms": [
+        "bathroom"
+      ],
+      "id": "maison_lin",
+      "tags": [
+        "type:bathroom-accessories",
+        "room:bathroom",
+        "style:contemporary"
+      ]
+    },
+    {
+      "type": "maison_barre",
+      "name": "Maison / Halo linear wall light",
+      "width": 48,
+      "depth": 4,
+      "height": 7,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/maison_barre.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/maison_barre.glb",
+          "bytes": 7320,
+          "triangles": 152,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "71d81f02e0f80bd62a45d3be94f911f3f4e104574dce0dea82b48e7258f3109a"
+        },
+        "render1": {
+          "file": "render1/maison_barre.glb",
+          "bytes": 17232,
+          "triangles": 408,
+          "materials": 2,
+          "textures": 0,
+          "sha256": "3c0b4650377f41190c0ee11a6eeb3404344adee61f5f3427b5af54e00eea220d"
+        }
+      },
+      "thumbnail": "thumbs/maison_barre.png",
+      "color": "#2b3130",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#2b3130",
+        "mode": "wall",
+        "use": "room side",
+        "gap": 0,
+        "z": 174,
+        "productType": "wall-light",
+        "rooms": [
+          "bathroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 174,
+      "productType": "wall-light",
+      "rooms": [
+        "bathroom"
+      ],
+      "id": "maison_barre",
+      "tags": [
+        "type:wall-light",
+        "room:bathroom",
+        "style:contemporary"
+      ]
+    },
+    {
+      "type": "maison_rampant",
+      "name": "Maison / Sloping stair underside",
+      "width": 93,
+      "depth": 77,
+      "height": 80,
+      "category": "Bathroom",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/maison_rampant.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/maison_rampant.glb",
+          "bytes": 2520,
+          "triangles": 12,
+          "materials": 1,
+          "textures": 0,
+          "sha256": "918e39a1d62d42c3e071371b4f7a1bfc074face642f26e98c200b399b09ceec0"
+        },
+        "render1": {
+          "file": "render1/maison_rampant.glb",
+          "bytes": 3004,
+          "triangles": 12,
+          "materials": 1,
+          "textures": 0,
+          "sha256": "691bac93ffb9977d5bf674c835472c4e5eed176d64b270cc3402ac96d2d62de7"
+        }
+      },
+      "thumbnail": "thumbs/maison_rampant.png",
+      "color": "#f9f6f1",
+      "style": "Contemporary",
+      "group": "Bathroom",
+      "rule": {
+        "style": "Contemporary",
+        "group": "Bathroom",
+        "color": "#f9f6f1",
+        "mode": "wall",
+        "use": "room side",
+        "gap": 0,
+        "z": 154,
+        "productType": "sloped-soffit",
+        "rooms": [
+          "bathroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 154,
+      "productType": "sloped-soffit",
+      "rooms": [
+        "bathroom"
+      ],
+      "id": "maison_rampant",
+      "tags": [
+        "type:sloped-soffit",
+        "room:bathroom",
+        "style:contemporary"
+      ]
+    }
+  ],
+  "overrides": []
+}

@@ -11,7 +11,7 @@ for(const paper of papers){
  if(createHash('sha256').update(readFileSync(src)).digest('hex')!==paper.sha256)throw Error(path);
  assets.push([src,'/textures/'+paper.id+'.webp']);
 }
-for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06','/Collection-07','/Collection-08'].entries()){
+for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06','/Collection-07','/Collection-08','/Collection-09'].entries()){
  const base='furniture-study'+folder;
  const cat=JSON.parse(readFileSync(base+'/catalog.json'));
  for(const item of [...cat.entries,...cat.overrides]){
@@ -30,7 +30,7 @@ for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','
   entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||'',byId.get(type).productType,...byId.get(type).rooms,byId.get(type).style],override:cat.overrides.includes(item)});
  }
 }
-if(new Set(entries.map(e=>e.type)).size!==208)throw Error('Missing or duplicate model');
+if(new Set(entries.map(e=>e.type)).size!==214)throw Error('Missing or duplicate model');
 const fallback=!existsSync('node_modules/polygon-clipping/package.json');
 function edit(code,from,to){
  if(!code.includes(from))throw Error('Unexpected app source near '+from);

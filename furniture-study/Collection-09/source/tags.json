@@ -1,0 +1,80 @@
+{
+  "maison_suspendu": {
+    "id": "maison_suspendu",
+    "productType": "wall-hung-toilet",
+    "rooms": [
+      "bathroom"
+    ],
+    "style": "Contemporary",
+    "tags": [
+      "type:wall-hung-toilet",
+      "room:bathroom",
+      "style:contemporary"
+    ]
+  },
+  "maison_lave": {
+    "id": "maison_lave",
+    "productType": "wall-basin",
+    "rooms": [
+      "bathroom"
+    ],
+    "style": "Contemporary",
+    "tags": [
+      "type:wall-basin",
+      "room:bathroom",
+      "style:contemporary"
+    ]
+  },
+  "maison_triptych": {
+    "id": "maison_triptych",
+    "productType": "mirror-cabinet",
+    "rooms": [
+      "bathroom"
+    ],
+    "style": "Contemporary",
+    "tags": [
+      "type:mirror-cabinet",
+      "room:bathroom",
+      "style:contemporary"
+    ]
+  },
+  "maison_lin": {
+    "id": "maison_lin",
+    "productType": "bathroom-accessories",
+    "rooms": [
+      "bathroom"
+    ],
+    "style": "Contemporary",
+    "tags": [
+      "type:bathroom-accessories",
+      "room:bathroom",
+      "style:contemporary"
+    ]
+  },
+  "maison_barre": {
+    "id": "maison_barre",
+    "productType": "wall-light",
+    "rooms": [
+      "bathroom"
+    ],
+    "style": "Contemporary",
+    "tags": [
+      "type:wall-light",
+      "room:bathroom",
+      "style:contemporary"
+    ]
+  },
+  "maison_rampant": {
+    "id": "maison_rampant",
+    "productType": "sloped-soffit",
+    "rooms": [
+      "bathroom"
+    ],
+    "style": "Contemporary",
+    "tags": [
+      "type:sloped-soffit",
+      "room:bathroom",
+      "style:contemporary"
+    ]
+  }
+}

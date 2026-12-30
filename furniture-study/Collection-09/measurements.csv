@@ -1,0 +1,13 @@
+type,width,depth,height,file,bytes,triangles,materials,textures,sha256
+maison_suspendu,37,54,104,ui1/maison_suspendu.glb,47616,3796,6,0,c75e3e544471828cb38d3438d2446681131746cb472de885837c3386a53e3254
+maison_suspendu,37,54,104,render1/maison_suspendu.glb,130020,6740,6,0,18d96564454bf806dbc5c355efb4449b2490e7b64c557762e007fa819ade1587
+maison_lave,43,33,65,ui1/maison_lave.glb,39312,3076,6,0,c621f407d066bdc8857690fd94b26f2da9743229ae6ae15e0ccc17486838fa6f
+maison_lave,43,33,65,render1/maison_lave.glb,102104,5316,6,0,a7ea14a060a9502d1c36dd5e63bddb84879c8f0d9226f283c298eda7699c00fc
+maison_triptych,68,14,76,ui1/maison_triptych.glb,28500,1680,4,1,184a35f129e3b499cbd94d81e44e39f4cb4fe61f0fa86d8b38073e52aa4e1622
+maison_triptych,68,14,76,render1/maison_triptych.glb,108400,3600,4,2,99619253d884314de801598e6053a72ad6aa4d6f4794e2df6e6167885c53a860
+maison_lin,104,16,61,ui1/maison_lin.glb,48088,1960,3,0,83fbdc32f6aaebaef68f3753dbe544c607612f83d788ff01ee201212771459c5
+maison_lin,104,16,61,render1/maison_lin.glb,159616,5032,3,0,345d64d4385c23f7a945e2f90bf81abf3c7c3740819eac95cf4e32061474d371
+maison_barre,48,4,7,ui1/maison_barre.glb,7320,152,2,0,71d81f02e0f80bd62a45d3be94f911f3f4e104574dce0dea82b48e7258f3109a
+maison_barre,48,4,7,render1/maison_barre.glb,17232,408,2,0,3c0b4650377f41190c0ee11a6eeb3404344adee61f5f3427b5af54e00eea220d
+maison_rampant,93,77,80,ui1/maison_rampant.glb,2520,12,1,0,918e39a1d62d42c3e071371b4f7a1bfc074face642f26e98c200b399b09ceec0
+maison_rampant,93,77,80,render1/maison_rampant.glb,3004,12,1,0,691bac93ffb9977d5bf674c835472c4e5eed176d64b270cc3402ac96d2d62de7
