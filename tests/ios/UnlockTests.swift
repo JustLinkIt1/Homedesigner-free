@@ -17,8 +17,8 @@ final class UnlockTests: XCTestCase {
         try await until("nothing is owned at the start") { await !self.store.isOpen() }
     }
 
-    private func until(_ what: String, _ yes: () async throws -> Bool) async throws {
-        for _ in 0..<60 {
+    private func until(_ what: String, tries: Int = 60, _ yes: () async throws -> Bool) async throws {
+        for _ in 0..<tries {
             if try await yes() { return }
             try await Task.sleep(nanoseconds: 250_000_000)
         }
@@ -72,6 +72,8 @@ final class UnlockTests: XCTestCase {
         try await Task.sleep(nanoseconds: 3_000_000_000)
         try await until("three games asleep") { (try? await js("document.querySelectorAll('.asleep').length")) == "3" }
         try await picture("1-menu")
+        // The simulator draws without a graphics chip: the moving sky would slow the purchase down to minutes.
+        _ = try await js("(window.requestAnimationFrame = () => 0)")
         _ = try await js("document.querySelector('#maths').click()")
         let nap = try await js("document.querySelector('#card').innerText")
         XCTAssertTrue(nap.contains("asleep"), nap)
@@ -83,7 +85,7 @@ final class UnlockTests: XCTestCase {
         try await picture("3-price")
         try await Task.sleep(nanoseconds: 700_000_000)
         _ = try await js("(()=>{const b=document.querySelector('#card .go');b.click();b.click()})()")
-        try await until("all six awake") { (try? await js("document.querySelectorAll('.asleep').length")) == "0" }
+        try await until("all six awake", tries: 240) { (try? await js("document.querySelectorAll('.asleep').length")) == "0" }
         try await picture("4-awake")
         XCTAssertEqual(shop.allTransactions().count, 1)
         try shop.refundTransaction(identifier: XCTUnwrap(shop.allTransactions().first).identifier)

@@ -93,7 +93,9 @@ final class UnlockPlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func buy(_ call: CAPPluginCall) {
         Task {
             let outcome = await store.buy()
-            call.resolve(["result": outcome.rawValue, "open": await store.isOpen()])
+            // Apple's list of what is owned can lag behind a payment that just went through: paid is open.
+            let owned = await store.isOpen()
+            call.resolve(["result": outcome.rawValue, "open": outcome == .done || owned])
         }
     }
 
