@@ -98,6 +98,9 @@ answers are in the Data safety notes for 1.22.43):
    was opened when Play answered, or "finish getting Pro" was offered or tapped.
    Never a plan, a price or what happened in the window. The plan the buyer
    chose stays on the phone (at most three days). Still app-interaction data.
+   Not sent (EXEC, 30 Dec 2026): whether Google Play installed the app, and the
+   phone's Play Store version. The privacy page does not name them, and the
+   form says no to Diagnostics.
    The 15th, `home` (1.22.95), counts use of the home screen and carries only
    `tab:<home|templates|projects|settings>` (the user moved to that tab, once per
    tab per session; not the tab the app opens on), `news:<article id>` (a news

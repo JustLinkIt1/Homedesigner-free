@@ -369,6 +369,7 @@ export const ZH: Record<string, string> = {
   'Watermark-free renders & photos': '无水印渲染图与照片',
   'PDF plan export': 'PDF 图纸导出',
   'One-time purchase — no subscription': '一次性购买 — 无需订阅',
+  'Monthly, yearly or lifetime — your choice': '每月、每年或终身，任你选择',
   'Restore purchase': '恢复购买',
   'Have a referral code?': '有邀请码吗？',
   'Enter referral code': '输入邀请码',

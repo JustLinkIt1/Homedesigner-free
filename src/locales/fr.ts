@@ -369,6 +369,7 @@ export const FR: Record<string, string> = {
   'Watermark-free renders & photos': 'Rendus et photos sans filigrane',
   'PDF plan export': 'Export du plan en PDF',
   'One-time purchase — no subscription': 'Achat unique — sans abonnement',
+  'Monthly, yearly or lifetime — your choice': 'Mensuel, annuel ou à vie : à vous de choisir',
   'Restore purchase': "Restaurer l'achat",
   'Have a referral code?': 'Un code de parrainage ?',
   'Enter referral code': 'Saisir le code',

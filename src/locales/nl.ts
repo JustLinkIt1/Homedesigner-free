@@ -369,6 +369,7 @@ export const NL: Record<string, string> = {
   'Watermark-free renders & photos': 'Renders & foto’s zonder watermerk',
   'PDF plan export': 'Pdf-planexport',
   'One-time purchase — no subscription': 'Eenmalige aankoop — geen abonnement',
+  'Monthly, yearly or lifetime — your choice': 'Maandelijks, jaarlijks of levenslang: jij kiest',
   'Restore purchase': 'Aankoop herstellen',
   'Have a referral code?': 'Heb je een verwijzingscode?',
   'Enter referral code': 'Voer de code in',

@@ -363,6 +363,7 @@ export const RU: Record<string, string> = {
   'Watermark-free renders & photos': 'Рендеры и фото без водяного знака',
   'PDF plan export': 'Экспорт плана в PDF',
   'One-time purchase — no subscription': 'Разовая покупка — без подписки',
+  'Monthly, yearly or lifetime — your choice': 'Ежемесячно, ежегодно или навсегда — на ваш выбор',
   'Restore purchase': 'Восстановить покупку',
   'Have a referral code?': 'Есть реферальный код?',
   'Enter referral code': 'Введите код',

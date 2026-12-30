@@ -369,6 +369,7 @@ export const KO: Record<string, string> = {
   'Watermark-free renders & photos': '워터마크 없는 렌더링과 사진',
   'PDF plan export': 'PDF 도면 내보내기',
   'One-time purchase — no subscription': '일회성 구매 — 구독 없음',
+  'Monthly, yearly or lifetime — your choice': '월간, 연간, 평생 중에서 선택',
   'Restore purchase': '구매 복원',
   'Have a referral code?': '추천 코드가 있으신가요?',
   'Enter referral code': '코드 입력',

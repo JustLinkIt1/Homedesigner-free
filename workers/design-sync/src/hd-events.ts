@@ -235,6 +235,18 @@ export const HD_EVENT_DETAIL_PATTERNS: Record<string, RegExp> = {
 export const HD_EVENTS_PER_REQUEST = 20;
 export const HD_EVENTS_PER_INSTALL_PER_DAY = 60;
 /**
+ * Past the 60, an install's payment steps are still stored, up to this many
+ * events a day in all: a very active user is the likeliest buyer, and their Buy
+ * tap must not go uncounted. Everything else past the 60 is dropped as before.
+ */
+export const HD_EVENTS_WITH_PAYMENT_PER_INSTALL_PER_DAY = 120;
+/** A buy tap, the store or card form it reached, how it failed or ended. */
+export function isPaymentEvent(event: string, detail: string | null): boolean {
+  if (event === 'pro_buy_tap' || event === 'pro_checkout' || event === 'pro_shown_after_purchase') return true;
+  if (event === 'pro_wall_action') return /^(?:buy_|billing_|sheet:|open_play_store$)/.test(detail ?? '');
+  return event === 'ai_points' && /^pack_(?:tap|sheet)/.test(detail ?? '');
+}
+/**
  * A site page sends up to five events (the view and four steps of time), so a
  * visitor who reads through the floor plan pages needs more room in a day than
  * an app session does.
@@ -529,11 +541,15 @@ export async function recordHdEvents(
     if (others.length > 0) {
       const used = await db.prepare('SELECT COUNT(*) AS n FROM hd_events WHERE install = ? AND day = ?')
         .bind(parsed.install, day).first<{ n: number }>();
-      if ((used?.n ?? 0) + others.length > HD_EVENTS_PER_INSTALL_PER_DAY) return tooMany();
-      await db.batch(others.map((e) => db.prepare(
+      const before = used?.n ?? 0;
+      const full = before + others.length > HD_EVENTS_PER_INSTALL_PER_DAY;
+      const keep = full ? others.filter((e) => isPaymentEvent(e.event, e.detail)) : others;
+      if (full && (keep.length === 0 || before + keep.length > HD_EVENTS_WITH_PAYMENT_PER_INSTALL_PER_DAY)) return tooMany();
+      if (keep.length < others.length) await countRefusal(db, day, 'cap');
+      await db.batch(keep.map((e) => db.prepare(
         'INSERT INTO hd_events (install, event, detail, app_version, source, day, created_at, landing_path) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       ).bind(parsed.install, e.event, e.detail, parsed.appVersion, parsed.source, day, now, e.landingPath)));
-      stored = others.length;
+      stored = keep.length;
     }
     if (website && steps.length > 0) stored += await recordSessionTime(db, parsed.install, steps, day, now);
   }

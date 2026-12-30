@@ -434,6 +434,7 @@ export const PL: Record<string, string> = {
   'Watermark-free renders & photos': 'Rendery i zdjęcia bez znaku wodnego',
   'PDF plan export': 'Eksport planu do PDF',
   'One-time purchase — no subscription': 'Jednorazowy zakup — bez subskrypcji',
+  'Monthly, yearly or lifetime — your choice': 'Miesięczny, roczny lub dożywotni — wybór należy do Ciebie',
   'Restore purchase': 'Przywróć zakup',
   'Have a referral code?': 'Masz kod polecający?',
   'Enter referral code': 'Wpisz kod',

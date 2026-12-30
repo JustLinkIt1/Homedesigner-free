@@ -70,6 +70,23 @@ try {
   const before = count();
   r = await post(batch(1), T);
   check(r.status === 429 && count() === before, 'over the daily cap is 429 and stores nothing');
+  // A very active user's Buy tap still counts past the 60 (30 Dec 2026): payment steps only, to 120 in all.
+  {
+    const caps = () => sql.prepare("SELECT COALESCE(SUM(n), 0) AS n FROM hd_event_refusals WHERE reason = 'cap'").get().n;
+    const pay = [['pro_wall_action', 'buy_tap:direct'], ['pro_wall_action', 'buy_ready:loading'], ['pro_wall_action', 'billing_error:12:query:t3'], ['pro_wall_action', 'buy_wait:shown'], ['pro_wall_action', 'sheet:direct'],
+      ['pro_wall_action', 'open_play_store'], ['pro_buy_tap', 'direct'], ['pro_checkout', 'paid'], ['pro_shown_after_purchase', 'ios:s0-2'], ['ai_points', 'pack_tap:plan']].map(([event, detail]) => ({ event, detail }));
+    const capsWere = caps();
+    r = await post({ ...good, events: pay }, T);
+    check(r.status === 202 && r.body.stored === pay.length && count() === before + pay.length && caps() === capsWere, 'past the 60 every payment step is stored');
+    r = await post({ ...good, events: [{ event: 'editor_opened' }, pay[0], { event: 'pro_wall_shown', detail: 'direct' }] }, T);
+    check(r.status === 202 && r.body.stored === 1 && count() === before + pay.length + 1 && caps() === capsWere + 1, 'in a mixed batch only the payment step is stored, and the drop is counted');
+    for (const detail of ['later:direct', 'close:direct', 'delete_shown:projects:new']) {
+      check((await post({ ...good, events: [{ event: 'pro_wall_action', detail }] }, T)).status === 429, `past the 60 ${detail} is no payment step`);
+    }
+    for (let i = 0; i < 49; i++) await post({ ...good, events: [pay[0]] }, T);
+    check(count() === before + 60, 'payment steps go up to 120 in a day');
+    check((await post({ ...good, events: [pay[0]] }, T)).status === 429 && count() === before + 60, 'and no further');
+  }
   check((await post({ ...good, install: '9a1d4e60-7b3c-4f58-a2d6-1e8b5c07f923' }, T)).status === 202, 'another install is unaffected');
   check((await post(good, T + 86400000)).status === 202, 'cap resets on the next UTC day');
   // 13-month retention: rows older than today - 396 days go, the boundary day stays.
