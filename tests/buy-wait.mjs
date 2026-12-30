@@ -17,7 +17,7 @@ const entry = join(dir, 'entry.ts');
 const fakePlay = join(dir, 'fake-play.ts');
 const fakeCore = join(dir, 'fake-core.ts');
 writeFileSync(entry, `
-export { useProStore } from '${root}/src/store/proStore.ts';
+export { useProStore, namedPlan } from '${root}/src/store/proStore.ts';
 export { useToasts, useConfirm } from '${root}/src/lib/ui.ts';
 export { flush } from '${root}/src/lib/events.ts';
 export { useAuthStore } from '${root}/src/store/authStore.ts';
@@ -98,7 +98,7 @@ await build({
   } }],
   define: { 'import.meta.env': '{"BASE_URL":"/","DEV":false,"PROD":true,"VITE_CLOUD_SYNC_URL":"https://sync.example.test"}', __APP_VERSION__: '"0.0.0-test"' },
 });
-const { useProStore, useAuthStore, useToasts, useConfirm, flush, readWish, WISH_MAX_AGE_MS } = await import(pathToFileURL(out));
+const { useProStore, namedPlan, useAuthStore, useToasts, useConfirm, flush, readWish, WISH_MAX_AGE_MS } = await import(pathToFileURL(out));
 console.warn = () => {};
 const S = () => useProStore.getState();
 const net = (on) => Object.defineProperty(globalThis, 'navigator', { value: { onLine: on, language: 'en' }, configurable: true });
@@ -278,7 +278,21 @@ check('and it opens once that is answered', await until(() => play.sheets.length
 }
 
 const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
-check('the Pro screen selects the plan that is waiting', /namedPlanID = pendingPlanID \?\? \(buyWait && !buyWait\.earlier \? buyWait\.planID : null\)/.test(modal) && /setSelectedPlanID\(namedPlanID\)/.test(modal));
+{ // an offer for Monthly was accepted and failed; then the single button (Lifetime) is tapped
+  await failedTap({ offline: false });
+  S().setPendingPlan('monthly'); await S().purchase('lifetime');
+  check('the waiting plan wins over an older offer', S().buyWait?.planID === 'lifetime' && namedPlan(S()) === 'lifetime', JSON.stringify([S().buyWait, S().pendingPlanID]));
+  S().setBuyWaitAuto(true); play.answer = async () => { shown = namedPlan(S()); throw cancel(); }; let shown = null;
+  play.up = true; online();
+  check('and stays on screen while its window is open', await until(() => play.sheets.length === 1 && shown) && shown === 'lifetime' && play.sheets[0] === 'pro_lifetime', String(shown));
+}
+{ // closed with the tick, and opened again by the buyer before Play is back
+  await failedTap({ offline: false }); S().setBuyWaitAuto(true); S().closeUpsell(); S().openUpsell();
+  check('Pro screen opened again while waiting: it shows the waiting plan', namedPlan(S()) === 'lifetime' && S().pendingPlanID === null);
+  S().setPendingPlan(null); S().setBuyWaitPlan('monthly'); // what choosePlan does
+  check('a plan chosen while waiting is the one shown', namedPlan(S()) === 'monthly');
+}
+check('the Pro screen selects the plan that is waiting', /namedPlanID = useProStore\(namedPlan\)/.test(modal) && /setSelectedPlanID\(namedPlanID\)/.test(modal));
 
 rmSync(dir, { recursive: true, force: true });
 console.log(failures ? `\nBUY WAIT: ${failures} failing, ${passes} passing` : `\nBUY WAIT: all ${passes} green`);

@@ -348,7 +348,9 @@ function waitForStore(planID: ProPlanID, offline: boolean, before: BuyWait | nul
   // ticked unseen: with the Pro screen closed there is no box to untick.
   const auto = before ? before.auto && opens < AUTO_OPENS : offline && useProStore.getState().upsellOpen;
   if (!auto && !useProStore.getState().upsellOpen) return; // nobody asked, nothing to show
-  useProStore.setState({ buyWait: { planID, auto, back: false, earlier: false, opens } });
+  // `pendingPlanID` too: when the window opens the wait is over, and the screen
+  // must not fall back to a plan from an earlier offer.
+  useProStore.setState({ buyWait: { planID, auto, back: false, earlier: false, opens }, pendingPlanID: planID });
   if (auto) saveWish(planID);
   if (!before) trackProWallAction('buy_wait:shown');
   askUntilBack();
@@ -398,6 +400,11 @@ function takeOffer(): void {
   openUpsell();
   void purchase(buyWait.planID, { resumed: true });
 }
+
+/** Android: the plan the Pro screen has to show as chosen, if one is named: the
+ * one a tap is waiting for, else the one of an accepted offer. */
+export const namedPlan = (s: Pick<ProState, 'buyWait' | 'pendingPlanID'>): ProPlanID | null =>
+  (s.buyWait && !s.buyWait.earlier ? s.buyWait.planID : s.pendingPlanID);
 
 export const useProStore = create<ProState>((set, get) => ({
   // Seeded synchronously so gates work instantly and offline. A redeemed

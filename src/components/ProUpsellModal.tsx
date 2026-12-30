@@ -4,7 +4,7 @@ import { accountsAvailable } from '../lib/platform';
 import {
   Box, Crown, Layers, FileText, Sofa, FolderOpen, Sparkles, Image as ImageIcon, Camera, CalendarCheck, BadgeCheck, Mic, WandSparkles,
 } from 'lucide-react';
-import { useProStore } from '../store/proStore';
+import { namedPlan, useProStore } from '../store/proStore';
 import { usePointsStore } from '../store/pointsStore';
 import { isWebBillingConfigured, type ProFeature, type ProTrigger } from '../lib/pro';
 import { proBundlePlans } from '../lib/pointPackCounts';
@@ -313,9 +313,9 @@ export default function ProUpsellModal() {
       ? current
       : defaultPlanID(shownPlans, pendingPlanID, classic));
   }, [shownPlans, showContinue, pendingPlanID, classic]);
-  // Android: a finished-later offer names its plan, and so does a tap that waits
-  // for Google Play, so the screen always shows the plan the window will be for.
-  const namedPlanID = pendingPlanID ?? (buyWait && !buyWait.earlier ? buyWait.planID : null);
+  // Android: a tap that waits for Google Play names its plan, and so does an
+  // accepted offer: the screen always shows the plan the window will be for.
+  const namedPlanID = useProStore(namedPlan);
   useEffect(() => {
     if (native && namedPlanID && shownPlans.some((plan) => plan.id === namedPlanID)) setSelectedPlanID(namedPlanID);
   }, [native, shownPlans, namedPlanID]);
