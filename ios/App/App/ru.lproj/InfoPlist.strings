@@ -1,0 +1,2 @@
+/* This folder tells the App Store that the app speaks this language. */
+CFBundleDisplayName = "HomeDesigner";

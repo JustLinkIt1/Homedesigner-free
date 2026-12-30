@@ -15,6 +15,9 @@ check(`the app has 13 languages (${ours.length})`, ours.length >= 13);
 check('Info.plist declares exactly the languages of the app', declared.join() === ours.join());
 const known = (/knownRegions = \(([\s\S]*?)\);/.exec(read('ios/App/App.xcodeproj/project.pbxproj'))?.[1] ?? '').split(',').map((s) => s.trim().replace(/"/g, '')).filter((s) => s && s !== 'Base').sort();
 check('and so does the Xcode project', known.join() === ours.join());
+// App Store Connect ignores the list in Info.plist and reads the .lproj folders (seen on build 12331.109).
+check('each language has its folder in the app, with the same name of the app', ours.every((l) => { try { return read(`ios/App/App/${l}.lproj/InfoPlist.strings`).includes('CFBundleDisplayName = "HomeDesigner";'); } catch { return false; } }));
+check('and the Xcode project copies them', ours.every((l) => read('ios/App/App.xcodeproj/project.pbxproj').includes(`${l}.lproj/InfoPlist.strings`)));
 check('English stays the fallback', /<key>CFBundleDevelopmentRegion<\/key>\s*<string>en<\/string>/.test(plist));
 check('the Chinese file says Simplified', read('src/locales/zh.ts').startsWith('// Chinese (Simplified)'));
 
