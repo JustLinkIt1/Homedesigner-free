@@ -46,9 +46,10 @@ import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
 import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl } from '../../data/materials';
 import { useI18n } from '../../lib/i18n';
-import { hangOnWall } from '../../lib/furnitureSnap';
+import { hangOnWall, seatPlace } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { startMultiPick } from '../../lib/multiPick';
+import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
@@ -760,7 +761,6 @@ function GuideStrip({ at, dir }: { at: Point; dir: number }) {
  * and a forced upward fan; an object right at the edge of the view can have
  * part of its fan clipped, which is the accepted trade for tracking the camera.
  */
-const COARSE = typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
   const t = useI18n();
   const selection = useDesign((s) => s.selection);
@@ -769,7 +769,10 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
   const alone = useDesign((s) => s.selectedIds.length <= 1 && !s.multiPick);
   const floors = useDesign((s) => s.floors);
   const activeFloorId = useDesign((s) => s.activeFloorId);
-  if (selection.kind !== 'furniture' || !item || !alone) return null;
+  const swappable = useCanSwap(item?.type);
+  const swapping = useSwapPick((s) => s.open);
+  // While other models are tried out, nothing hangs in front of the piece.
+  if (selection.kind !== 'furniture' || !item || !alone || swapping) return null;
 
   const storey = (floors.find((f) => f.id === activeFloorId)?.elevation ?? 0) * M3;
   // Sit just above the object so the fan clears it rather than passing through.
@@ -797,9 +800,10 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
             }),
           },
           // Inside the chat window the bar below has its own chairs control.
+          ...(onEdit && swappable ? [{ id: 'swap' as const, run: () => openSwap(item.id) }] : []),
           ...(onEdit && isDiningTable(item) ? [{ id: 'chairs' as const, run: () => moreChairs(item.id, t) }] : []),
           { id: 'duplicate', run: () => st.duplicateSelection() },
-          ...(COARSE ? [{ id: 'more' as const, run: startMultiPick }] : []),
+          ...(onEdit ? [{ id: 'more' as const, run: startMultiPick }] : []),
           ...(onEdit ? [{ id: 'edit' as const, run: onEdit }] : []),
           { id: 'delete', run: () => st.deleteSelected() },
         ]}
@@ -1559,7 +1563,11 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
         const elevation = isSurfacePlaceable(entry)
           ? supportElevationAt(tap.position, st.furniture)
           : 0;
-        const id = st.addFurniture(pending, tap.position, { elevation });
+        // A chair put down near a table takes a free place at it.
+        const seat = entry && !elevation
+          ? seatPlace({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height }, tap.position, st.furniture)
+          : null;
+        const id = st.addFurniture(pending, seat?.position ?? tap.position, { elevation, rotation: seat?.rotation });
         st.select({ kind: 'furniture', id });
         st.setPendingFurniture(null);
         st.setTool('select');

@@ -391,7 +391,8 @@ check(
   'every interactive placement path confirms one-shot placement',
   canvas2DSource.match(/notifyPlacementComplete\(/g)?.length === 2 &&
     scene3DSource.match(/notifyPlacementComplete\(/g)?.length === 2 &&
-    furniture3DSource.match(/notifyPlacementComplete\(/g)?.length === 1,
+    // On top of a piece, and a chair tapped onto its table.
+    furniture3DSource.match(/notifyPlacementComplete\(/g)?.length === 2,
 );
 
 // ---- 1. Projects screen renders, sample home opens -------------------------
@@ -1122,8 +1123,9 @@ if (process.env.SMOKE_SKIP_3D) {
     .then(() => true).catch(() => false);
   check('3D selection ring appears over the selected object', ring3d);
   if (ring3d) {
-    check('3D selection ring carries four actions',
-      (await page.locator('.sel-ring button').count()) === 4);
+    const names = await page.locator('.sel-ring button').evaluateAll((all) => all.map((b) => b.getAttribute('aria-label')));
+    check('3D selection ring carries its actions, with a visible way to choose several',
+      ['Duplicate', 'Select more', 'Edit', 'Delete'].every((n) => names.includes(n)) && names.length <= 7, names.join(', '));
     // Same geometry as 2D, so the same overlap trap applies — and it is just as
     // invisible in a screenshot here.
     const overlap = await page.evaluate(() => {
@@ -2697,8 +2699,8 @@ await staleEditorPage.close();
       .then(() => true).catch(() => false));
   check('selection ring: the properties panel does NOT auto-open',
     !(await sr.locator('.sidebar.right.open').isVisible().catch(() => false)));
-  check('selection ring: carries five actions',
-    (await ring.locator('button').count()) === 5);
+  check('selection ring: carries six actions, Swap among them',
+    (await ring.locator('button').count()) === 6 && (await ring.locator('button[aria-label="Swap"]').count()) === 1);
 
   // Every button must be inside the canvas, not clipped off an edge or hidden
   // under the bottom tab bar.

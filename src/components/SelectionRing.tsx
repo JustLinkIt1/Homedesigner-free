@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Armchair, Copy, ListChecks, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { Armchair, Copy, ListChecks, Replace, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { tapLight } from '../lib/haptics';
 
@@ -18,7 +18,7 @@ import { tapLight } from '../lib/haptics';
  * edge, which is most of the time on a phone.
  */
 export interface SelectionAction {
-  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit' | 'chairs';
+  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit' | 'chairs' | 'swap';
   run: () => void;
   /** Optional press-and-drag behaviour, in addition to tapping.
    *
@@ -40,11 +40,43 @@ export interface SelectionAction {
 const RADIUS = 72;
 /** A dining table has a sixth button (Chairs): a wider arc keeps the same gap. */
 const RADIUS_SIX = 88;
+/** And with Swap there are seven. */
+const RADIUS_SEVEN = 102;
 const SPREAD = 180; // total degrees covered by the fan
 const BUTTON = 44; // must match .sel-ring button in index.css
 /** Keep the whole fan clear of the screen edges and the bottom tab bar. */
 const EDGE = 10;
 const BOTTOM_RESERVE = 96;
+
+const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal, chairs: Armchair, swap: Replace };
+const labels = (t: (text: string) => string): Record<SelectionAction['id'], string> => ({
+  rotate: t('Rotate — drag to set any angle'),
+  duplicate: t('Duplicate'),
+  more: t('Select more'),
+  delete: t('Delete'),
+  edit: t('Edit'),
+  chairs: t('Chairs'),
+  swap: t('Swap'),
+});
+
+/** The same actions for a mouse in the 2D plan, where the handles around the
+ *  object leave no room for a fan: one row under it, the first with its name. */
+export function SelectionRow({ x, y, actions }: { x: number; y: number; actions: SelectionAction[] }) {
+  const t = useI18n();
+  const label = labels(t);
+  return (
+    <div className="sel-row" style={{ left: x, top: y }} role="toolbar" aria-label={t('Selection actions')} onPointerDown={(e) => e.stopPropagation()}>
+      {actions.map((action, i) => {
+        const Glyph = Icon[action.id];
+        return (
+          <button key={action.id} className={action.id === 'delete' ? 'danger' : ''} aria-label={label[action.id]} data-tip={i ? label[action.id] : undefined} onClick={action.run}>
+            <Glyph className="icon" />{i === 0 && <span>{label[action.id]}</span>}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 export default function SelectionRing({
   x,
@@ -73,16 +105,8 @@ export default function SelectionRing({
   const draggedRef = useRef(false);
   if (!actions.length) return null;
 
-  const label: Record<SelectionAction['id'], string> = {
-    rotate: t('Rotate — drag to set any angle'),
-    duplicate: t('Duplicate'),
-    more: t('Select more'),
-    delete: t('Delete'),
-    edit: t('Edit'),
-    chairs: t('Chairs'),
-  };
-  const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal, chairs: Armchair };
-  const radius = actions.length > 5 ? RADIUS_SIX : RADIUS;
+  const label = labels(t);
+  const radius = actions.length > 6 ? RADIUS_SEVEN : actions.length > 5 ? RADIUS_SIX : RADIUS;
 
   // Fan upward by default; flip below when the object sits near the top. The
   // bottom reserve keeps it off the tab bar rather than merely on screen.
@@ -102,7 +126,9 @@ export default function SelectionRing({
     return { dx: Math.cos(deg) * radius, dy: Math.sin(deg) * radius };
   });
   const half = BUTTON / 2;
-  const minX = Math.min(...offsets.map((o) => o.dx));
+  // The word beside the Swap button must stay on the screen too.
+  const named = actions.findIndex((a) => a.id === 'swap');
+  const minX = Math.min(...offsets.map((o) => o.dx), ...(named >= 0 ? [offsets[named].dx - 12 - 8 * label.swap.length - 14] : []));
   const maxX = Math.max(...offsets.map((o) => o.dx));
   const minY = Math.min(...offsets.map((o) => o.dy));
   const maxY = Math.max(...offsets.map((o) => o.dy));
@@ -177,6 +203,7 @@ export default function SelectionRing({
             }}
           >
             <Glyph className="icon" />
+            {action.id === 'swap' && <span className="ring-name">{label.swap}</span>}
           </button>
         );
       })}

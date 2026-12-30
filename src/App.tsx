@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
-import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy, UnfoldVertical } from 'lucide-react';
+import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy, UnfoldVertical, ListChecks } from 'lucide-react';
 import Toolbar from './components/Toolbar';
 import { floorBelowId } from './lib/floorUnderlay';
 import ToolDock from './components/ToolDock';
@@ -28,6 +28,9 @@ import { runHomeBack } from './lib/homeBack';
 import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
+import SwapPicker from './components/SwapPicker';
+import { toggleMultiPick } from './lib/multiPick';
+import { useSwapPick } from './lib/swapPick';
 import MobileMaterialStrip from './components/MobileMaterialStrip';
 import { useProStore } from './store/proStore';
 import { useProEntryPrice } from './components/useProEntryPrice';
@@ -148,6 +151,9 @@ export default function App() {
   }, []);
   const selectedCount = useDesign((s) => s.selectedIds.length);
   const picking = useDesign((s) => s.multiPick);
+  // Opened from the Edit sheet of a phone: the sheet makes way for the row of models.
+  const swapping = useSwapPick((s) => s.open);
+  useEffect(() => { if (swapping) setDrawer(null); }, [swapping]);
   const selectedFurnitureType = useDesign((s) =>
     s.selection.kind === 'furniture'
       ? s.furniture.find((item) => item.id === s.selection.id)?.type ?? null
@@ -984,6 +990,10 @@ export default function App() {
                 >
                   <Ruler className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Measure')}</span>
                 </button>
+                <button className={`toggle pick-several ${picking || selectedCount > 1 ? 'on' : ''}`} aria-pressed={picking || selectedCount > 1} onClick={toggleMultiPick}
+                  data-tip={t('Choose several objects and move them together')} aria-label={t('Select several')}>
+                  <ListChecks className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Select several')}</span>
+                </button>
                 <label className="toggle" data-tip={t('Lock objects so they cannot be moved')} aria-label={t('Lock objects so they cannot be moved')}>
                   <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
                   <FurnitureLockIcon style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Lock')}</span>
@@ -1044,6 +1054,10 @@ export default function App() {
                   </label>
                   <button className="toggle" onClick={() => setWalkMode(true)} style={{ fontWeight: 600 }}>
                     <Footprints className="icon" style={{ width: 16, height: 16 }} /> {t('Walk through')}
+                  </button>
+                  <button className={`toggle pick-several ${picking || selectedCount > 1 ? 'on' : ''}`} aria-pressed={picking || selectedCount > 1} onClick={toggleMultiPick}
+                    data-tip={t('Choose several objects and move them together')} aria-label={t('Select several')}>
+                    <ListChecks className="icon" style={{ width: 15, height: 15 }} /> {t('Select several')}
                   </button>
                   <label className="toggle" data-tip={t('Lock objects so they cannot be moved')} aria-label={t('Lock objects so they cannot be moved')}>
                     <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
@@ -1215,6 +1229,10 @@ export default function App() {
                 {/* Phones: Lock stays directly visible beside View — buried in
                     the popover alone, testers reported "no lock button in 3D". */}
                 <div className="pill lock-pill-3d">
+                  <button className={`toggle pick-several ${picking || selectedCount > 1 ? 'on' : ''}`} aria-pressed={picking || selectedCount > 1} onClick={toggleMultiPick}
+                    data-tip={t('Choose several objects and move them together')} aria-label={t('Select several')}>
+                    <ListChecks className="icon" style={{ width: 15, height: 15 }} /> {t('Select')}
+                  </button>
                   <label className="toggle" data-tip={t('Lock objects so they cannot be moved')} aria-label={t('Lock objects so they cannot be moved')}>
                     <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
                     <FurnitureLockIcon style={{ width: 15, height: 15 }} /> {t('Lock')}
@@ -1317,6 +1335,8 @@ export default function App() {
             </>
           )}
 
+          {!walkMode && !drawing && drawer === null && <SwapPicker />}
+          {!coarsePointer && !walkMode && !drawing && (picking || selectedCount > 1) && <MobileSelectionDock onMore={() => setDrawer('props')} />}
           {/* Hidden while actively drawing: the floor buttons sit top-left and
               the centered "Tap points / Finish" pill would otherwise collide
               with them on phones (and you never switch floors mid-draw). */}

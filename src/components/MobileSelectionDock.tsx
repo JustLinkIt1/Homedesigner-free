@@ -72,7 +72,7 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
   // Several pieces: how many, what can be done with all of them, and a way out.
   if (multi) {
     return (
-      <nav className="mobile-selection-dock" aria-label={t('Selected object actions')}>
+      <nav className="mobile-selection-dock multi-dock" aria-label={t('Selected object actions')}>
         <span className="dock-count" role="status"><strong>{count}</strong> {t('items')}</span>
         {count > 0 && <DockAction icon={Copy} label={t('Duplicate')} onClick={act(s.duplicateSelection)} />}
         {count > 0 && <DockAction icon={Trash2} label={t('Delete')} onClick={s.deleteSelected} danger />}

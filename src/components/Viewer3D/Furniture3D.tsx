@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
 import { snapPiece } from '../../lib/roomPlanner';
-import { snapFurniture, snapGroup } from '../../lib/furnitureSnap';
+import { seatPlace, snapFurniture, snapGroup } from '../../lib/furnitureSnap';
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
@@ -399,6 +399,20 @@ export default function Furniture3D({
               const id = st.addFurniture(pending, position, {
                 elevation: supportElevationAt(position, st.furniture),
               });
+              st.select({ kind: 'furniture', id });
+              st.setPendingFurniture(null);
+              st.setTool('select');
+              notifyPlacementComplete(pending);
+              return;
+            }
+            // A new chair tapped onto the table, or onto a chair there: it sits down at it.
+            const at = { x: e.point.x / M, y: e.point.z / M };
+            const seat = pending && pendingEntry && !scope
+              ? seatPlace({ type: pending, position: at, rotation: 0, width: pendingEntry.width, depth: pendingEntry.depth, height: pendingEntry.height }, at, st.furniture)
+              : null;
+            if (pending && seat) {
+              e.stopPropagation();
+              const id = st.addFurniture(pending, seat.position, { rotation: seat.rotation });
               st.select({ kind: 'furniture', id });
               st.setPendingFurniture(null);
               st.setTool('select');

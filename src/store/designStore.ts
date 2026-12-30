@@ -23,7 +23,8 @@ import { exteriorFaces } from '../lib/exteriorFaces';
 import { withFaceFinish } from '../lib/wallFaces';
 import { paintRoomFace } from '../lib/roomPlanner';
 import { copyOffset } from '../lib/furnitureSnap';
-import { chairsAround } from '../lib/seating';
+import { chairsAround, isDiningTable, seatsAt } from '../lib/seating';
+import { carryAlong, swapPiece } from '../lib/swap';
 import { CATALOG_BY_TYPE, DEFAULT_WALL_THICKNESS } from '../data/furnitureCatalog';
 import { findKitchenCorner, kitchenRunUnits, kitchenUpperUnits, type CornerSpot } from '../lib/kitchenRun';
 import { applyFrontColorToAll, applyHandlesToAll, applyWorktopToAll, swapUnit } from '../lib/kitchenUnits';
@@ -197,6 +198,9 @@ interface DesignState extends DesignSnapshot {
    *  its base/tall/wall family), keeping its slot, facing, colour and worktop
    *  so the run stays aligned. See `swapUnit`. */
   swapFurnitureType: (id: string, newType: string) => void;
+  /** Other models in the place of these pieces, as one step to undo. `again`:
+   *  instead of the swap just made, so trying five sofas stays one step. */
+  swapFurniture: (ids: string[], type: string, again?: boolean) => void;
   /** Whole-kitchen finishes for the current floor, each one undo step: the
    *  worktop material, the front colour, and bar handles / handleless. */
   applyKitchenWorktop: (materialId: string) => void;
@@ -981,6 +985,29 @@ export const useDesign = create<DesignState>((set, get) => {
         if (next) d.furniture[i] = next;
       }),
 
+    swapFurniture: (ids, type, again) => {
+      const before = again ? get()._past[get()._past.length - 1] : undefined;
+      if (before) {
+        persist(before);
+        set((s) => ({ ...before, _past: s._past.slice(0, -1), savedTick: s.savedTick + 1 }));
+      }
+      if (!get().furniture.some((f) => ids.includes(f.id) && f.type !== type)) return; // back to what it was
+      commit((d) => {
+        for (const id of ids) {
+          const old = d.furniture.find((f) => f.id === id);
+          if (!old) continue;
+          const next = swapPiece(old, type, d.walls);
+          const seats = isDiningTable(old) ? seatsAt(d.furniture, old) : [];
+          d.furniture = carryAlong(old, next, d.furniture).map((f) => (f.id === id ? next : f));
+          if (!seats.length || !isDiningTable(next)) continue;
+          // The chairs come along to the new table: as many as fit around it.
+          const plan = { walls: d.walls, rooms: d.rooms, openings: d.openings, furniture: d.furniture.map((f) => (seats.includes(f) ? { ...f, position: next.position } : f)) };
+          const set2 = chairsAround(plan, id, seats.length);
+          if (set2.placed) d.furniture = set2.furniture;
+        }
+      });
+    },
+
     applyKitchenWorktop: (materialId) =>
       commit((d) => {
         d.furniture = applyWorktopToAll(d.furniture, materialId);
@@ -1096,7 +1123,10 @@ export const useDesign = create<DesignState>((set, get) => {
 
     toggleSelected: (id) => {
       const cur = get().selectedIds;
-      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+      // Choosing several with taps: a dining table brings its chairs along.
+      const table = get().multiPick && !cur.includes(id) ? get().furniture.find((f) => f.id === id && isDiningTable(f)) : undefined;
+      const seats = table ? seatsAt(get().furniture, table).map((f) => f.id).filter((x) => !cur.includes(x)) : [];
+      const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, ...seats, id];
       set({
         selectedIds: next,
         selection: next.length ? { kind: 'furniture', id: next[next.length - 1] } : { kind: null, id: null },
