@@ -55,11 +55,11 @@ def csvdata(rows):
  for e in rows:w.writerow(['|'.join(e[t]) if isinstance(e.get(t),list) else e.get(t,'') for t in fields])
  return f.getvalue()
 rows=[];files={};seen=set()
-for num in range(1,8):
+for num in range(1,9):
  p=P if num==1 else P/f'Collection-{num:02d}'
  c=read(p/'catalog.json')
  def items():return c['entries']+c['overrides']
- if num==7:
+ if num>=7:
   for e in items():
    assert e['type'] not in mapping
    mapping[e['type']]=(e['rule']['productType'],e['rule']['rooms'])
@@ -67,6 +67,10 @@ for num in range(1,8):
  if num>=5:
   emit(p/'source/tags.json',tags)
   runpy.run_path(str(p/'source/placement.py'))
+  for filename in ['catalog.json','placement.json']:
+   out=p/filename
+   if not out.read_bytes().endswith(b'\n'):
+    with out.open('a',encoding='utf8') as f:f.write('\n')
   c=read(p/'catalog.json')
  pos=read(p/'placement.json')['items']
  for e in items():
@@ -79,12 +83,12 @@ for num in range(1,8):
   r['thumbnail']=(p/e['thumbnail']).relative_to(P).as_posix()
   files[r['thumbnail']]=(p/e['thumbnail']).read_bytes()
   rows.append(r)
-assert seen==set(mapping) and len(rows)==178
+assert seen==set(mapping) and len(rows)==208
 for e in read(P/'Collection-06/papers/catalog.json'):
  path='Collection-06/papers/'+e['id']+'.webp'
  b=(P/path).read_bytes();assert hashdata(b)==e['sha256'];files[path]=b
  rows.append(dict(**e,productType='wallpaper',collection=6,action='add',wallpaper=path,source='Original generated pattern',license=None))
-assert len(set(e['id'] for e in rows))==len(rows)==190
+assert len(set(e['id'] for e in rows))==len(rows)==220
 index={'schemaVersion':1,'status':'Original review assets. Not a production cloud manifest.','entries':rows}
 emit(P/'import-index.json',index)
 (P/'import-index.csv').write_text(csvdata(rows),encoding='utf8',newline='\n')

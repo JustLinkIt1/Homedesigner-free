@@ -1,0 +1,1977 @@
+{
+  "status": "Local design review only. Unsupported provenance. No price tier assigned.",
+  "entries": [
+    {
+      "type": "pistachio_press",
+      "name": "Pistachio espresso press",
+      "width": 33,
+      "depth": 41,
+      "height": 38,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/pistachio_press.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/pistachio_press.glb",
+          "bytes": 82672,
+          "triangles": 3840,
+          "materials": 11,
+          "textures": 0,
+          "sha256": "ab6d4629510ad41c74bf47797f36c1e5ebb8b056b0c28313733f524954d54b63"
+        },
+        "render1": {
+          "file": "render1/pistachio_press.glb",
+          "bytes": 233796,
+          "triangles": 8240,
+          "materials": 11,
+          "textures": 1,
+          "sha256": "12b7a87f491c79728b8eef11eeb6a43e274a96e2619dd246e029a497ae4b964a"
+        }
+      },
+      "thumbnail": "thumbs/pistachio_press.png",
+      "color": "#91b6a5",
+      "style": "Italian retro",
+      "group": "Kitchen",
+      "rule": {
+        "style": "Italian retro",
+        "group": "Kitchen",
+        "color": "#91b6a5",
+        "mode": "surface",
+        "use": "gauge and drip tray",
+        "gap": 30,
+        "z": 0,
+        "productType": "espresso-machine",
+        "rooms": [
+          "kitchen",
+          "pantry",
+          "dining"
+        ]
+      },
+      "placement": "surface",
+      "id": "pistachio_press",
+      "productType": "espresso-machine",
+      "rooms": [
+        "kitchen",
+        "pantry",
+        "dining"
+      ],
+      "tags": [
+        "type:espresso-machine",
+        "room:kitchen",
+        "room:pantry",
+        "room:dining",
+        "style:italian-retro"
+      ]
+    },
+    {
+      "type": "butter_toast",
+      "name": "Butter two-slot toaster",
+      "width": 29,
+      "depth": 19,
+      "height": 23,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/butter_toast.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/butter_toast.glb",
+          "bytes": 43024,
+          "triangles": 1512,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "fd615664886b69d7f81a8d53b33db3248c795a5908e9fb8d099f40a18a975596"
+        },
+        "render1": {
+          "file": "render1/butter_toast.glb",
+          "bytes": 123352,
+          "triangles": 3624,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "e9ceb9a2b56b2ceb88bbd128e6ed06263f86e9e89d8d172d2a9754ec3e4dcf71"
+        }
+      },
+      "thumbnail": "thumbs/butter_toast.png",
+      "color": "#edc464",
+      "style": "Retro",
+      "group": "Kitchen",
+      "rule": {
+        "style": "Retro",
+        "group": "Kitchen",
+        "color": "#edc464",
+        "mode": "surface",
+        "use": "controls forward",
+        "gap": 15,
+        "z": 0,
+        "productType": "toaster",
+        "rooms": [
+          "kitchen",
+          "pantry"
+        ]
+      },
+      "placement": "surface",
+      "id": "butter_toast",
+      "productType": "toaster",
+      "rooms": [
+        "kitchen",
+        "pantry"
+      ],
+      "tags": [
+        "type:toaster",
+        "room:kitchen",
+        "room:pantry",
+        "style:retro"
+      ]
+    },
+    {
+      "type": "celadon_stack",
+      "name": "Hand-thrown nesting set",
+      "width": 38,
+      "depth": 24,
+      "height": 17,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/celadon_stack.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/celadon_stack.glb",
+          "bytes": 57140,
+          "triangles": 6200,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "e7b068d07f0012ed7ef2f21be66a923453ac58eb923f886073c0cd8d43356d75"
+        },
+        "render1": {
+          "file": "render1/celadon_stack.glb",
+          "bytes": 239240,
+          "triangles": 12440,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "da9e0093653990515e40e3f1f09eb503ead9e9bc2c02fca00b49aff5451e725e"
+        }
+      },
+      "thumbnail": "thumbs/celadon_stack.png",
+      "color": "#315552",
+      "style": "Japandi",
+      "group": "Kitchen",
+      "rule": {
+        "style": "Japandi",
+        "group": "Kitchen",
+        "color": "#315552",
+        "mode": "surface",
+        "use": "stacked bowls",
+        "gap": 0,
+        "z": 0,
+        "productType": "dish-stack",
+        "rooms": [
+          "dining",
+          "kitchen",
+          "pantry"
+        ]
+      },
+      "placement": "surface",
+      "id": "celadon_stack",
+      "productType": "dish-stack",
+      "rooms": [
+        "dining",
+        "kitchen",
+        "pantry"
+      ],
+      "tags": [
+        "type:dish-stack",
+        "room:dining",
+        "room:kitchen",
+        "room:pantry",
+        "style:japandi"
+      ]
+    },
+    {
+      "type": "french_cloche",
+      "name": "Berry cake under glass",
+      "width": 32,
+      "depth": 32,
+      "height": 31,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/french_cloche.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/french_cloche.glb",
+          "bytes": 41548,
+          "triangles": 3824,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "240715b0ac353f67c91333b910cca19b0ae53153ce87513c259d9a5c4bf945a4"
+        },
+        "render1": {
+          "file": "render1/french_cloche.glb",
+          "bytes": 188688,
+          "triangles": 9328,
+          "materials": 7,
+          "textures": 2,
+          "sha256": "1d42f23cdce7a85cec3330327610148aa8dfe453f2561b33561ce3eeb9c5b5ca"
+        }
+      },
+      "thumbnail": "thumbs/french_cloche.png",
+      "color": "#f5eede",
+      "style": "French country",
+      "group": "Kitchen",
+      "rule": {
+        "style": "French country",
+        "group": "Kitchen",
+        "color": "#f5eede",
+        "mode": "surface",
+        "use": "radial cake stand",
+        "gap": 0,
+        "z": 0,
+        "productType": "cake-stand",
+        "rooms": [
+          "kitchen",
+          "dining",
+          "pantry"
+        ]
+      },
+      "placement": "surface",
+      "id": "french_cloche",
+      "productType": "cake-stand",
+      "rooms": [
+        "kitchen",
+        "dining",
+        "pantry"
+      ],
+      "tags": [
+        "type:cake-stand",
+        "room:kitchen",
+        "room:dining",
+        "room:pantry",
+        "style:french-country"
+      ]
+    },
+    {
+      "type": "olive_pair",
+      "name": "Cruet and turned mills",
+      "width": 31,
+      "depth": 16,
+      "height": 27,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/olive_pair.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/olive_pair.glb",
+          "bytes": 27084,
+          "triangles": 2224,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "7baad93a16e2e061586a8ce30e10f60e6a81ec8f6596b525e42014a78b79bf63"
+        },
+        "render1": {
+          "file": "render1/olive_pair.glb",
+          "bytes": 111776,
+          "triangles": 4272,
+          "materials": 6,
+          "textures": 3,
+          "sha256": "68036f79c368b3a7abfd95f5b3429640c46092956663cace941d2ee54d869997"
+        }
+      },
+      "thumbnail": "thumbs/olive_pair.png",
+      "color": "#536029",
+      "style": "Mediterranean",
+      "group": "Kitchen",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Kitchen",
+        "color": "#536029",
+        "mode": "surface",
+        "use": "cruet spout",
+        "gap": 0,
+        "z": 0,
+        "productType": "condiment-set",
+        "rooms": [
+          "kitchen",
+          "dining"
+        ]
+      },
+      "placement": "surface",
+      "id": "olive_pair",
+      "productType": "condiment-set",
+      "rooms": [
+        "kitchen",
+        "dining"
+      ],
+      "tags": [
+        "type:condiment-set",
+        "room:kitchen",
+        "room:dining",
+        "style:mediterranean"
+      ]
+    },
+    {
+      "type": "baker_slab",
+      "name": "Sourdough and bread knife",
+      "width": 47,
+      "depth": 29,
+      "height": 13,
+      "category": "Decor",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/baker_slab.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/baker_slab.glb",
+          "bytes": 32028,
+          "triangles": 2308,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "6e8eeec2ad7e1fba04ca3ed21ca0b16559c4d94f7b3b892c1ebf54fee9d6d358"
+        },
+        "render1": {
+          "file": "render1/baker_slab.glb",
+          "bytes": 118844,
+          "triangles": 5580,
+          "materials": 7,
+          "textures": 2,
+          "sha256": "f438952ffb3a40130763b04c2b2fe81ccf5650c4e200b88134c6468e786f9a12"
+        }
+      },
+      "thumbnail": "thumbs/baker_slab.png",
+      "color": "#be8757",
+      "style": "Rustic",
+      "group": "Kitchen",
+      "rule": {
+        "style": "Rustic",
+        "group": "Kitchen",
+        "color": "#be8757",
+        "mode": "surface",
+        "use": "knife toward front",
+        "gap": 0,
+        "z": 0,
+        "productType": "bread-board",
+        "rooms": [
+          "kitchen",
+          "dining",
+          "pantry"
+        ]
+      },
+      "placement": "surface",
+      "id": "baker_slab",
+      "productType": "bread-board",
+      "rooms": [
+        "kitchen",
+        "dining",
+        "pantry"
+      ],
+      "tags": [
+        "type:bread-board",
+        "room:kitchen",
+        "room:dining",
+        "room:pantry",
+        "style:rustic"
+      ]
+    },
+    {
+      "type": "celery_pleat",
+      "name": "Pleated urn lamp",
+      "width": 41,
+      "depth": 41,
+      "height": 57,
+      "category": "Lighting",
+      "shape": "desk_lamp",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/celery_pleat.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/celery_pleat.glb",
+          "bytes": 35096,
+          "triangles": 3164,
+          "materials": 5,
+          "textures": 0,
+          "sha256": "b7e14fe621a3e2c36a2a41477a77d75b9cf4bb0255f3a42cf7cc10092f0da370"
+        },
+        "render1": {
+          "file": "render1/celery_pleat.glb",
+          "bytes": 129528,
+          "triangles": 6124,
+          "materials": 5,
+          "textures": 1,
+          "sha256": "983fac63a16216b64635211ce62b393bc6fe3dbd72b134c9c6cb572f2e7fd9bf"
+        }
+      },
+      "thumbnail": "thumbs/celery_pleat.png",
+      "color": "#91b6a5",
+      "style": "English country",
+      "group": "Lighting",
+      "rule": {
+        "style": "English country",
+        "group": "Lighting",
+        "color": "#91b6a5",
+        "mode": "surface",
+        "use": "radial pleats",
+        "gap": 0,
+        "z": 0,
+        "productType": "table-lamp",
+        "rooms": [
+          "bedroom",
+          "living",
+          "entry"
+        ]
+      },
+      "placement": "surface",
+      "id": "celery_pleat",
+      "productType": "table-lamp",
+      "rooms": [
+        "bedroom",
+        "living",
+        "entry"
+      ],
+      "tags": [
+        "type:table-lamp",
+        "room:bedroom",
+        "room:living",
+        "room:entry",
+        "style:english-country"
+      ]
+    },
+    {
+      "type": "lacquer_cap",
+      "name": "Cherry cordless lamp",
+      "width": 23,
+      "depth": 23,
+      "height": 31,
+      "category": "Lighting",
+      "shape": "desk_lamp",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/lacquer_cap.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/lacquer_cap.glb",
+          "bytes": 19068,
+          "triangles": 1680,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "8fc083a419509c351afad0c11d127752358f97eb9c496ddf47605945f74610ef"
+        },
+        "render1": {
+          "file": "render1/lacquer_cap.glb",
+          "bytes": 58224,
+          "triangles": 3312,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "97f4084ee63186ee2f88405c5ad2af60c99157d9f21a1e5d7e6cb750ab4aecd4"
+        }
+      },
+      "thumbnail": "thumbs/lacquer_cap.png",
+      "color": "#a13528",
+      "style": "Italian modern",
+      "group": "Lighting",
+      "rule": {
+        "style": "Italian modern",
+        "group": "Lighting",
+        "color": "#a13528",
+        "mode": "surface",
+        "use": "radial cap",
+        "gap": 0,
+        "z": 0,
+        "productType": "portable-lamp",
+        "rooms": [
+          "dining",
+          "bedroom",
+          "living"
+        ]
+      },
+      "placement": "surface",
+      "id": "lacquer_cap",
+      "productType": "portable-lamp",
+      "rooms": [
+        "dining",
+        "bedroom",
+        "living"
+      ],
+      "tags": [
+        "type:portable-lamp",
+        "room:dining",
+        "room:bedroom",
+        "room:living",
+        "style:italian-modern"
+      ]
+    },
+    {
+      "type": "deco_prism",
+      "name": "Halo prism chandelier",
+      "width": 75,
+      "depth": 75,
+      "height": 92,
+      "category": "Lighting",
+      "shape": "hung",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/deco_prism.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/deco_prism.glb",
+          "bytes": 93316,
+          "triangles": 7224,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "524e222984091828821c765d3fe65a2df8c973fd847ce7fff11d652d87367330"
+        },
+        "render1": {
+          "file": "render1/deco_prism.glb",
+          "bytes": 219272,
+          "triangles": 9976,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "7ea11e5c06dd9662b2c5cd8cd9cd10180a9680c4e244429442d4c70751f793a8"
+        }
+      },
+      "thumbnail": "thumbs/deco_prism.png",
+      "color": "#bc9252",
+      "style": "Art Deco",
+      "group": "Lighting",
+      "rule": {
+        "style": "Art Deco",
+        "group": "Lighting",
+        "color": "#bc9252",
+        "mode": "ceiling",
+        "use": "radial tiers",
+        "gap": 0,
+        "z": 0,
+        "productType": "chandelier",
+        "rooms": [
+          "living",
+          "dining",
+          "bedroom"
+        ]
+      },
+      "id": "deco_prism",
+      "productType": "chandelier",
+      "rooms": [
+        "living",
+        "dining",
+        "bedroom"
+      ],
+      "tags": [
+        "type:chandelier",
+        "room:living",
+        "room:dining",
+        "room:bedroom",
+        "style:art-deco"
+      ]
+    },
+    {
+      "type": "copper_moon",
+      "name": "Copper eclipse sconce",
+      "width": 37,
+      "depth": 22,
+      "height": 44,
+      "category": "Lighting",
+      "shape": "sconce",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/copper_moon.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/copper_moon.glb",
+          "bytes": 16972,
+          "triangles": 904,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "731a187f5a21f1bd9cd126d86e720449791c1122a2459fcff155410c9352f534"
+        },
+        "render1": {
+          "file": "render1/copper_moon.glb",
+          "bytes": 40776,
+          "triangles": 1968,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "aed16484e84a0e2fef044dc8887c4f496347ac0cc7ff9dd36881e5fe87978817"
+        }
+      },
+      "thumbnail": "thumbs/copper_moon.png",
+      "color": "#c67752",
+      "style": "Sculptural",
+      "group": "Lighting",
+      "rule": {
+        "style": "Sculptural",
+        "group": "Lighting",
+        "color": "#c67752",
+        "mode": "wall",
+        "use": "globe into room",
+        "gap": 0,
+        "z": 146,
+        "productType": "wall-light",
+        "rooms": [
+          "entry",
+          "bedroom",
+          "living"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 146,
+      "id": "copper_moon",
+      "productType": "wall-light",
+      "rooms": [
+        "entry",
+        "bedroom",
+        "living"
+      ],
+      "tags": [
+        "type:wall-light",
+        "room:entry",
+        "room:bedroom",
+        "room:living",
+        "style:sculptural"
+      ]
+    },
+    {
+      "type": "rice_stack",
+      "name": "Pebble paper floor light",
+      "width": 44,
+      "depth": 44,
+      "height": 154,
+      "category": "Lighting",
+      "shape": "lamp",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/rice_stack.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/rice_stack.glb",
+          "bytes": 65636,
+          "triangles": 7704,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "c1855dfd4f1c62ba96a8f4308f067f0995cd07f7a5bd5c6d6c3ac28625646fbc"
+        },
+        "render1": {
+          "file": "render1/rice_stack.glb",
+          "bytes": 291632,
+          "triangles": 15856,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "d0a430fd481d3fea889fc46b0a71ace547b1fa3b604aa4883df7e53a10c4e3f9"
+        }
+      },
+      "thumbnail": "thumbs/rice_stack.png",
+      "color": "#f5eede",
+      "style": "Japandi",
+      "group": "Lighting",
+      "rule": {
+        "style": "Japandi",
+        "group": "Lighting",
+        "color": "#f5eede",
+        "mode": "free",
+        "use": "radial paper lantern",
+        "gap": 0,
+        "z": 0,
+        "productType": "floor-lamp",
+        "rooms": [
+          "living",
+          "bedroom",
+          "reading"
+        ]
+      },
+      "id": "rice_stack",
+      "productType": "floor-lamp",
+      "rooms": [
+        "living",
+        "bedroom",
+        "reading"
+      ],
+      "tags": [
+        "type:floor-lamp",
+        "room:living",
+        "room:bedroom",
+        "room:reading",
+        "style:japandi"
+      ]
+    },
+    {
+      "type": "petal_cane",
+      "name": "Bent cane blossom",
+      "width": 79,
+      "depth": 79,
+      "height": 98,
+      "category": "Lighting",
+      "shape": "hung",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/petal_cane.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/petal_cane.glb",
+          "bytes": 94400,
+          "triangles": 4776,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "e0c259404e2d271e183b10687b125be17d7674e6ee38aefef565d7868fa6cf63"
+        },
+        "render1": {
+          "file": "render1/petal_cane.glb",
+          "bytes": 407452,
+          "triangles": 13568,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "38df69cbea3bdcd98cec45c46e3d80d142ea226d9a0e1e051db31fdc6ec6f986"
+        }
+      },
+      "thumbnail": "thumbs/petal_cane.png",
+      "color": "#be8757",
+      "style": "Tropical modern",
+      "group": "Lighting",
+      "rule": {
+        "style": "Tropical modern",
+        "group": "Lighting",
+        "color": "#be8757",
+        "mode": "ceiling",
+        "use": "radial open weave",
+        "gap": 0,
+        "z": 0,
+        "productType": "woven-pendant",
+        "rooms": [
+          "dining",
+          "kitchen",
+          "living"
+        ]
+      },
+      "id": "petal_cane",
+      "productType": "woven-pendant",
+      "rooms": [
+        "dining",
+        "kitchen",
+        "living"
+      ],
+      "tags": [
+        "type:woven-pendant",
+        "room:dining",
+        "room:kitchen",
+        "room:living",
+        "style:tropical-modern"
+      ]
+    },
+    {
+      "type": "coral_tulips",
+      "name": "Coral market tulips",
+      "width": 42,
+      "depth": 37,
+      "height": 48,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/coral_tulips.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/coral_tulips.glb",
+          "bytes": 47940,
+          "triangles": 4712,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "e9965caf7d0ef2855c18d1da2803bab760270596329b864042a756bd1c801545"
+        },
+        "render1": {
+          "file": "render1/coral_tulips.glb",
+          "bytes": 212724,
+          "triangles": 13136,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "35cc3f25599f670aa8d30691b92591933ef8c71b4a8e2a2f8789a9c15ee3063f"
+        }
+      },
+      "thumbnail": "thumbs/coral_tulips.png",
+      "color": "#d44d56",
+      "style": "Dutch modern",
+      "group": "Botanicals",
+      "rule": {
+        "style": "Dutch modern",
+        "group": "Botanicals",
+        "color": "#d44d56",
+        "mode": "surface",
+        "use": "blooms facing room",
+        "gap": 0,
+        "z": 0,
+        "productType": "tulip-vase",
+        "rooms": [
+          "dining",
+          "entry",
+          "living"
+        ]
+      },
+      "placement": "surface",
+      "id": "coral_tulips",
+      "productType": "tulip-vase",
+      "rooms": [
+        "dining",
+        "entry",
+        "living"
+      ],
+      "tags": [
+        "type:tulip-vase",
+        "room:dining",
+        "room:entry",
+        "room:living",
+        "style:dutch-modern"
+      ]
+    },
+    {
+      "type": "citrus_standard",
+      "name": "Amalfi lemon standard",
+      "width": 94,
+      "depth": 88,
+      "height": 161,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/citrus_standard.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/citrus_standard.glb",
+          "bytes": 75704,
+          "triangles": 5676,
+          "materials": 8,
+          "textures": 0,
+          "sha256": "d7e700b998cb9d56d0836d2f0a35b09b905f5b1bcf4a7e6926dfe2e98138a2bc"
+        },
+        "render1": {
+          "file": "render1/citrus_standard.glb",
+          "bytes": 241904,
+          "triangles": 12364,
+          "materials": 8,
+          "textures": 1,
+          "sha256": "df860bf912b33f422cc612d04a2fee28555df1ab77e64d604c4ba2cb9bf90d10"
+        }
+      },
+      "thumbnail": "thumbs/citrus_standard.png",
+      "color": "#617943",
+      "style": "Mediterranean",
+      "group": "Botanicals",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Botanicals",
+        "color": "#617943",
+        "mode": "free",
+        "use": "citrus canopy",
+        "gap": 0,
+        "z": 0,
+        "productType": "fruit-tree",
+        "rooms": [
+          "kitchen",
+          "terrace",
+          "conservatory"
+        ]
+      },
+      "id": "citrus_standard",
+      "productType": "fruit-tree",
+      "rooms": [
+        "kitchen",
+        "terrace",
+        "conservatory"
+      ],
+      "tags": [
+        "type:fruit-tree",
+        "room:kitchen",
+        "room:terrace",
+        "room:conservatory",
+        "style:mediterranean"
+      ]
+    },
+    {
+      "type": "fan_salon",
+      "name": "Salon fan palm",
+      "width": 143,
+      "depth": 119,
+      "height": 189,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/fan_salon.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/fan_salon.glb",
+          "bytes": 33112,
+          "triangles": 1672,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "bbf1b846f051914ffff51f35011b02946a4f422d15061f79d48ef771edf9a4ea"
+        },
+        "render1": {
+          "file": "render1/fan_salon.glb",
+          "bytes": 72008,
+          "triangles": 2200,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "71c7df7f81981558f28d7f628c1e099979c2665ecf8dcfff403582e59bc509ce"
+        }
+      },
+      "thumbnail": "thumbs/fan_salon.png",
+      "color": "#405739",
+      "style": "Tropical",
+      "group": "Botanicals",
+      "rule": {
+        "style": "Tropical",
+        "group": "Botanicals",
+        "color": "#405739",
+        "mode": "free",
+        "use": "open fan crowns",
+        "gap": 0,
+        "z": 0,
+        "productType": "fan-palm",
+        "rooms": [
+          "living",
+          "entry",
+          "conservatory"
+        ]
+      },
+      "id": "fan_salon",
+      "productType": "fan-palm",
+      "rooms": [
+        "living",
+        "entry",
+        "conservatory"
+      ],
+      "tags": [
+        "type:fan-palm",
+        "room:living",
+        "room:entry",
+        "room:conservatory",
+        "style:tropical"
+      ]
+    },
+    {
+      "type": "moss_islands",
+      "name": "Kokedama garden",
+      "width": 53,
+      "depth": 27,
+      "height": 34,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/moss_islands.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/moss_islands.glb",
+          "bytes": 53200,
+          "triangles": 4344,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "312ea7a6d20289105c47269740cdfbc01c290d96cbf51faa364907d4ab86305e"
+        },
+        "render1": {
+          "file": "render1/moss_islands.glb",
+          "bytes": 243060,
+          "triangles": 13768,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "a5c7ad239dd60a729813c93a7f04c51bcee0af9eb534d500fb4762cf0c5f76f3"
+        }
+      },
+      "thumbnail": "thumbs/moss_islands.png",
+      "color": "#193f34",
+      "style": "Japanese",
+      "group": "Botanicals",
+      "rule": {
+        "style": "Japanese",
+        "group": "Botanicals",
+        "color": "#193f34",
+        "mode": "surface",
+        "use": "stone tray",
+        "gap": 0,
+        "z": 0,
+        "productType": "moss-garden",
+        "rooms": [
+          "office",
+          "living",
+          "bathroom"
+        ]
+      },
+      "placement": "surface",
+      "id": "moss_islands",
+      "productType": "moss-garden",
+      "rooms": [
+        "office",
+        "living",
+        "bathroom"
+      ],
+      "tags": [
+        "type:moss-garden",
+        "room:office",
+        "room:living",
+        "room:bathroom",
+        "style:japanese"
+      ]
+    },
+    {
+      "type": "sill_herbs",
+      "name": "Kitchen herb trough",
+      "width": 59,
+      "depth": 22,
+      "height": 32,
+      "category": "Decor",
+      "shape": "plant",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/sill_herbs.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/sill_herbs.glb",
+          "bytes": 48804,
+          "triangles": 2632,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "ed0eec1064e73a50adeced501306707742240e92133da45a9a9b38f02febc862"
+        },
+        "render1": {
+          "file": "render1/sill_herbs.glb",
+          "bytes": 132444,
+          "triangles": 4680,
+          "materials": 6,
+          "textures": 1,
+          "sha256": "32745e81fc658b22e68cb5dc6dcf44b6befde32e780e63a6da7c0b3acdf80927"
+        }
+      },
+      "thumbnail": "thumbs/sill_herbs.png",
+      "color": "#67765c",
+      "style": "Farmhouse",
+      "group": "Botanicals",
+      "rule": {
+        "style": "Farmhouse",
+        "group": "Botanicals",
+        "color": "#67765c",
+        "mode": "surface",
+        "use": "herbs along width",
+        "gap": 0,
+        "z": 0,
+        "productType": "herb-box",
+        "rooms": [
+          "kitchen",
+          "pantry",
+          "dining"
+        ]
+      },
+      "placement": "surface",
+      "id": "sill_herbs",
+      "productType": "herb-box",
+      "rooms": [
+        "kitchen",
+        "pantry",
+        "dining"
+      ],
+      "tags": [
+        "type:herb-box",
+        "room:kitchen",
+        "room:pantry",
+        "room:dining",
+        "style:farmhouse"
+      ]
+    },
+    {
+      "type": "wall_fern",
+      "name": "Staghorn on oak",
+      "width": 71,
+      "depth": 37,
+      "height": 80,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wall_fern.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wall_fern.glb",
+          "bytes": 30772,
+          "triangles": 1852,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "223cc2e305f7e27615b19eff0ff7cbac2185830b2a98a9d6dca6eefa92cdf4ef"
+        },
+        "render1": {
+          "file": "render1/wall_fern.glb",
+          "bytes": 113124,
+          "triangles": 3620,
+          "materials": 7,
+          "textures": 3,
+          "sha256": "482686e5639440c0169a68053e84ecfa66422676a2af0e517eb62cb373730559"
+        }
+      },
+      "thumbnail": "thumbs/wall_fern.png",
+      "color": "#617943",
+      "style": "Biophilic",
+      "group": "Botanicals",
+      "rule": {
+        "style": "Biophilic",
+        "group": "Botanicals",
+        "color": "#617943",
+        "mode": "wall",
+        "use": "fronds forward",
+        "gap": 0,
+        "z": 124,
+        "productType": "mounted-fern",
+        "rooms": [
+          "living",
+          "bathroom",
+          "conservatory"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 124,
+      "id": "wall_fern",
+      "productType": "mounted-fern",
+      "rooms": [
+        "living",
+        "bathroom",
+        "conservatory"
+      ],
+      "tags": [
+        "type:mounted-fern",
+        "room:living",
+        "room:bathroom",
+        "room:conservatory",
+        "style:biophilic"
+      ]
+    },
+    {
+      "type": "wall_regulator",
+      "name": "Pendulum regulator",
+      "width": 42,
+      "depth": 12,
+      "height": 81,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wall_regulator.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wall_regulator.glb",
+          "bytes": 37908,
+          "triangles": 1700,
+          "materials": 6,
+          "textures": 0,
+          "sha256": "f35c79fb6d02638f36ed6dd1ce7b7147f17fbe590d79c8471b7abdc30057334d"
+        },
+        "render1": {
+          "file": "render1/wall_regulator.glb",
+          "bytes": 102200,
+          "triangles": 2724,
+          "materials": 6,
+          "textures": 2,
+          "sha256": "8b045386def4f83ae6a5cb2001706022fbb16ae88d629db6289df6c70867ac8c"
+        }
+      },
+      "thumbnail": "thumbs/wall_regulator.png",
+      "color": "#78452f",
+      "style": "Mid-century",
+      "group": "Walls",
+      "rule": {
+        "style": "Mid-century",
+        "group": "Walls",
+        "color": "#78452f",
+        "mode": "wall",
+        "use": "clock face",
+        "gap": 0,
+        "z": 120,
+        "productType": "pendulum-clock",
+        "rooms": [
+          "entry",
+          "dining",
+          "office"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 120,
+      "id": "wall_regulator",
+      "productType": "pendulum-clock",
+      "rooms": [
+        "entry",
+        "dining",
+        "office"
+      ],
+      "tags": [
+        "type:pendulum-clock",
+        "room:entry",
+        "room:dining",
+        "room:office",
+        "style:mid-century"
+      ]
+    },
+    {
+      "type": "dome_mirror",
+      "name": "Cathedral grid mirror",
+      "width": 95,
+      "depth": 6,
+      "height": 162,
+      "category": "Decor",
+      "shape": "mirror",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/dome_mirror.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/dome_mirror.glb",
+          "bytes": 28620,
+          "triangles": 1328,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "77bb36e2af080a22c24b079cb3251585e46888ae8e08cf298cde009e7bbbe0b3"
+        },
+        "render1": {
+          "file": "render1/dome_mirror.glb",
+          "bytes": 56516,
+          "triangles": 1872,
+          "materials": 2,
+          "textures": 1,
+          "sha256": "7374238ce713cc7eea7563cc6d435d48fd7982be4dd26b0af77c1e13e61fa433"
+        }
+      },
+      "thumbnail": "thumbs/dome_mirror.png",
+      "color": "#bc9252",
+      "style": "Parisian",
+      "group": "Walls",
+      "rule": {
+        "style": "Parisian",
+        "group": "Walls",
+        "color": "#bc9252",
+        "mode": "wall",
+        "use": "reflective face",
+        "gap": 0,
+        "z": 56,
+        "productType": "arched-mirror",
+        "rooms": [
+          "entry",
+          "bedroom",
+          "living"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 56,
+      "id": "dome_mirror",
+      "productType": "arched-mirror",
+      "rooms": [
+        "entry",
+        "bedroom",
+        "living"
+      ],
+      "tags": [
+        "type:arched-mirror",
+        "room:entry",
+        "room:bedroom",
+        "room:living",
+        "style:parisian"
+      ]
+    },
+    {
+      "type": "wall_faience",
+      "name": "Cobalt plate arrangement",
+      "width": 116,
+      "depth": 7,
+      "height": 88,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wall_faience.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wall_faience.glb",
+          "bytes": 102448,
+          "triangles": 7696,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "0a6c6154074441474e7fc9465f6530736b5726d5a7183d4bbca96e4367cc36b3"
+        },
+        "render1": {
+          "file": "render1/wall_faience.glb",
+          "bytes": 327256,
+          "triangles": 16432,
+          "materials": 4,
+          "textures": 1,
+          "sha256": "8f7f9f14f06ee6d9821a418bad359bfe217fa35ee84d41b8d00915cc1618e226"
+        }
+      },
+      "thumbnail": "thumbs/wall_faience.png",
+      "color": "#284775",
+      "style": "Mediterranean",
+      "group": "Walls",
+      "rule": {
+        "style": "Mediterranean",
+        "group": "Walls",
+        "color": "#284775",
+        "mode": "wall",
+        "use": "decorated faces",
+        "gap": 0,
+        "z": 125,
+        "productType": "plate-wall",
+        "rooms": [
+          "kitchen",
+          "dining",
+          "pantry"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 125,
+      "id": "wall_faience",
+      "productType": "plate-wall",
+      "rooms": [
+        "kitchen",
+        "dining",
+        "pantry"
+      ],
+      "tags": [
+        "type:plate-wall",
+        "room:kitchen",
+        "room:dining",
+        "room:pantry",
+        "style:mediterranean"
+      ]
+    },
+    {
+      "type": "wall_novels",
+      "name": "Brass rail book ledge",
+      "width": 123,
+      "depth": 22,
+      "height": 42,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wall_novels.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wall_novels.glb",
+          "bytes": 106036,
+          "triangles": 4304,
+          "materials": 9,
+          "textures": 0,
+          "sha256": "0b06f1dbad80e7f03a89dd88357007283f5ebf637f894c5836d1564a10837ee4"
+        },
+        "render1": {
+          "file": "render1/wall_novels.glb",
+          "bytes": 388704,
+          "triangles": 10256,
+          "materials": 9,
+          "textures": 5,
+          "sha256": "dfa20bc200071da4b4f0ac6a752f112a68e4b1550d062007ebae4de2b0caedff"
+        }
+      },
+      "thumbnail": "thumbs/wall_novels.png",
+      "color": "#78452f",
+      "style": "Collected",
+      "group": "Walls",
+      "rule": {
+        "style": "Collected",
+        "group": "Walls",
+        "color": "#78452f",
+        "mode": "wall",
+        "use": "book spines",
+        "gap": 0,
+        "z": 132,
+        "productType": "book-ledge",
+        "rooms": [
+          "living",
+          "bedroom",
+          "office"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 132,
+      "id": "wall_novels",
+      "productType": "book-ledge",
+      "rooms": [
+        "living",
+        "bedroom",
+        "office"
+      ],
+      "tags": [
+        "type:book-ledge",
+        "room:living",
+        "room:bedroom",
+        "room:office",
+        "style:collected"
+      ]
+    },
+    {
+      "type": "wall_swifts",
+      "name": "Swifts in flight",
+      "width": 142,
+      "depth": 13,
+      "height": 75,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wall_swifts.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wall_swifts.glb",
+          "bytes": 14228,
+          "triangles": 535,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "082a4f1bce933a7c1d5abb1edd340e3b5132c6d61b8e6cf7b2fa5b77d51b5e56"
+        },
+        "render1": {
+          "file": "render1/wall_swifts.glb",
+          "bytes": 20432,
+          "triangles": 535,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "e2808a4b561a872996e7b39ca46e94938c8b7149777edbdb5b91509c649f76f1"
+        }
+      },
+      "thumbnail": "thumbs/wall_swifts.png",
+      "color": "#c67752",
+      "style": "Organic modern",
+      "group": "Walls",
+      "rule": {
+        "style": "Organic modern",
+        "group": "Walls",
+        "color": "#c67752",
+        "mode": "wall",
+        "use": "wing relief",
+        "gap": 0,
+        "z": 125,
+        "productType": "bird-sculpture",
+        "rooms": [
+          "entry",
+          "living",
+          "bedroom"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 125,
+      "id": "wall_swifts",
+      "productType": "bird-sculpture",
+      "rooms": [
+        "entry",
+        "living",
+        "bedroom"
+      ],
+      "tags": [
+        "type:bird-sculpture",
+        "room:entry",
+        "room:living",
+        "room:bedroom",
+        "style:organic-modern"
+      ]
+    },
+    {
+      "type": "wall_weekend",
+      "name": "Sunday peg shelf",
+      "width": 105,
+      "depth": 27,
+      "height": 79,
+      "category": "Decor",
+      "shape": "wall_art",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/wall_weekend.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/wall_weekend.glb",
+          "bytes": 51556,
+          "triangles": 3692,
+          "materials": 7,
+          "textures": 0,
+          "sha256": "2204f35a4464db0483ef6b1d0af3b97c9ad0eb84b761b751de048a3ef6d3d07a"
+        },
+        "render1": {
+          "file": "render1/wall_weekend.glb",
+          "bytes": 219048,
+          "triangles": 7772,
+          "materials": 7,
+          "textures": 5,
+          "sha256": "f82b3d87ab9e09f27de36eb217bf0dd833e8938e1bf5219b1153c19e1e7cb5cf"
+        }
+      },
+      "thumbnail": "thumbs/wall_weekend.png",
+      "color": "#be8757",
+      "style": "Nordic",
+      "group": "Walls",
+      "rule": {
+        "style": "Nordic",
+        "group": "Walls",
+        "color": "#be8757",
+        "mode": "wall",
+        "use": "hooks and bag",
+        "gap": 0,
+        "z": 110,
+        "productType": "entry-organiser",
+        "rooms": [
+          "mudroom",
+          "entry",
+          "hallway"
+        ]
+      },
+      "placement": "wall",
+      "mountY": 110,
+      "id": "wall_weekend",
+      "productType": "entry-organiser",
+      "rooms": [
+        "mudroom",
+        "entry",
+        "hallway"
+      ],
+      "tags": [
+        "type:entry-organiser",
+        "room:mudroom",
+        "room:entry",
+        "room:hallway",
+        "style:nordic"
+      ]
+    },
+    {
+      "type": "saffron_pouf",
+      "name": "Saffron fringe stool",
+      "width": 54,
+      "depth": 54,
+      "height": 46,
+      "category": "Living",
+      "shape": "ottoman",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/saffron_pouf.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/saffron_pouf.glb",
+          "bytes": 37012,
+          "triangles": 3340,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "8691c9d5d29df72f0b5df7fcdf7bbe7e0e5b138d82eed03ba2f7a826e052a1c6"
+        },
+        "render1": {
+          "file": "render1/saffron_pouf.glb",
+          "bytes": 117864,
+          "triangles": 6268,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "ce903c15ec9f826dad4b4043d5266939136fa7ac75b8438b56794022ec810cd3"
+        }
+      },
+      "thumbnail": "thumbs/saffron_pouf.png",
+      "color": "#c4893b",
+      "style": "Maximalist",
+      "group": "Comfort",
+      "rule": {
+        "style": "Maximalist",
+        "group": "Comfort",
+        "color": "#c4893b",
+        "mode": "free",
+        "use": "radial skirt",
+        "gap": 0,
+        "z": 0,
+        "productType": "fringed-ottoman",
+        "rooms": [
+          "bedroom",
+          "living",
+          "dressing-room"
+        ]
+      },
+      "id": "saffron_pouf",
+      "productType": "fringed-ottoman",
+      "rooms": [
+        "bedroom",
+        "living",
+        "dressing-room"
+      ],
+      "tags": [
+        "type:fringed-ottoman",
+        "room:bedroom",
+        "room:living",
+        "room:dressing-room",
+        "style:maximalist"
+      ]
+    },
+    {
+      "type": "valance_chair",
+      "name": "Skirted slipper chair",
+      "width": 76,
+      "depth": 84,
+      "height": 86,
+      "category": "Living",
+      "shape": "chair",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/valance_chair.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/valance_chair.glb",
+          "bytes": 30532,
+          "triangles": 2260,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "c8fde38a904672c60cd85c856770219c58ade7b346b0304b20a47face7a10594"
+        },
+        "render1": {
+          "file": "render1/valance_chair.glb",
+          "bytes": 149408,
+          "triangles": 5428,
+          "materials": 4,
+          "textures": 3,
+          "sha256": "b8da051c2c270b252a88cabae8f1db600f54c5e0485754bb03c909938a5eaa24"
+        }
+      },
+      "thumbnail": "thumbs/valance_chair.png",
+      "color": "#c68174",
+      "style": "English country",
+      "group": "Comfort",
+      "rule": {
+        "style": "English country",
+        "group": "Comfort",
+        "color": "#c68174",
+        "mode": "free",
+        "use": "seat access",
+        "gap": 55,
+        "z": 0,
+        "productType": "slipper-chair",
+        "rooms": [
+          "living",
+          "bedroom",
+          "reading"
+        ]
+      },
+      "id": "valance_chair",
+      "productType": "slipper-chair",
+      "rooms": [
+        "living",
+        "bedroom",
+        "reading"
+      ],
+      "tags": [
+        "type:slipper-chair",
+        "room:living",
+        "room:bedroom",
+        "room:reading",
+        "style:english-country"
+      ]
+    },
+    {
+      "type": "ticking_stack",
+      "name": "Striped floor cushions",
+      "width": 76,
+      "depth": 68,
+      "height": 32,
+      "category": "Living",
+      "shape": "ottoman",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/ticking_stack.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/ticking_stack.glb",
+          "bytes": 25452,
+          "triangles": 2200,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "c5b97589e3b8fb1a501000212e440bbe6c0e21fee35c62979bfb83cbdc4ce7ce"
+        },
+        "render1": {
+          "file": "render1/ticking_stack.glb",
+          "bytes": 80632,
+          "triangles": 4664,
+          "materials": 3,
+          "textures": 1,
+          "sha256": "1ee98b241e0856044b6c9edf6047f4a4214f0fb88a675fdd5c4faefdfbd52a95"
+        }
+      },
+      "thumbnail": "thumbs/ticking_stack.png",
+      "color": "#415d74",
+      "style": "Coastal",
+      "group": "Comfort",
+      "rule": {
+        "style": "Coastal",
+        "group": "Comfort",
+        "color": "#415d74",
+        "mode": "free",
+        "use": "grab handles",
+        "gap": 0,
+        "z": 0,
+        "productType": "floor-cushion",
+        "rooms": [
+          "living",
+          "playroom",
+          "reading"
+        ]
+      },
+      "id": "ticking_stack",
+      "productType": "floor-cushion",
+      "rooms": [
+        "living",
+        "playroom",
+        "reading"
+      ],
+      "tags": [
+        "type:floor-cushion",
+        "room:living",
+        "room:playroom",
+        "room:reading",
+        "style:coastal"
+      ]
+    },
+    {
+      "type": "cove_pet",
+      "name": "Oatmeal bolster pet bed",
+      "width": 91,
+      "depth": 68,
+      "height": 24,
+      "category": "Living",
+      "shape": "ottoman",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/cove_pet.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/cove_pet.glb",
+          "bytes": 30992,
+          "triangles": 3308,
+          "materials": 4,
+          "textures": 0,
+          "sha256": "c56e2eb8bc53f586452282392d6cecb783ef218d1a832b2c7b55b57bb0017d6b"
+        },
+        "render1": {
+          "file": "render1/cove_pet.glb",
+          "bytes": 201016,
+          "triangles": 8468,
+          "materials": 4,
+          "textures": 4,
+          "sha256": "86abc3aa5a57788b0bf265cb8c09d311704098463780d5e785b6eedb0815632c"
+        }
+      },
+      "thumbnail": "thumbs/cove_pet.png",
+      "color": "#cfb999",
+      "style": "Organic modern",
+      "group": "Comfort",
+      "rule": {
+        "style": "Organic modern",
+        "group": "Comfort",
+        "color": "#cfb999",
+        "mode": "free",
+        "use": "low entry",
+        "gap": 35,
+        "z": 0,
+        "productType": "pet-bed",
+        "rooms": [
+          "living",
+          "mudroom",
+          "bedroom"
+        ]
+      },
+      "id": "cove_pet",
+      "productType": "pet-bed",
+      "rooms": [
+        "living",
+        "mudroom",
+        "bedroom"
+      ],
+      "tags": [
+        "type:pet-bed",
+        "room:living",
+        "room:mudroom",
+        "room:bedroom",
+        "style:organic-modern"
+      ]
+    },
+    {
+      "type": "throw_rail",
+      "name": "Blanket ladder",
+      "width": 60,
+      "depth": 38,
+      "height": 172,
+      "category": "Living",
+      "shape": "box",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/throw_rail.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/throw_rail.glb",
+          "bytes": 32804,
+          "triangles": 2276,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "d488f0747f5d96cd7eb050eb78a2fe12f2113525c8e7a6e545ef2fdda3abf483"
+        },
+        "render1": {
+          "file": "render1/throw_rail.glb",
+          "bytes": 116344,
+          "triangles": 2780,
+          "materials": 3,
+          "textures": 3,
+          "sha256": "e036db7b9df78e5a87ec824551f90daea97dc62fd29b8ecfa1df6e594ac58c54"
+        }
+      },
+      "thumbnail": "thumbs/throw_rail.png",
+      "color": "#be8757",
+      "style": "Nordic",
+      "group": "Comfort",
+      "rule": {
+        "style": "Nordic",
+        "group": "Comfort",
+        "color": "#be8757",
+        "mode": "prefer-wall",
+        "use": "blankets into room",
+        "gap": 40,
+        "z": 0,
+        "productType": "blanket-ladder",
+        "rooms": [
+          "bedroom",
+          "living",
+          "bathroom"
+        ]
+      },
+      "id": "throw_rail",
+      "productType": "blanket-ladder",
+      "rooms": [
+        "bedroom",
+        "living",
+        "bathroom"
+      ],
+      "tags": [
+        "type:blanket-ladder",
+        "room:bedroom",
+        "room:living",
+        "room:bathroom",
+        "style:nordic"
+      ]
+    },
+    {
+      "type": "spindle_settle",
+      "name": "Windsor hall settle",
+      "width": 143,
+      "depth": 53,
+      "height": 92,
+      "category": "Living",
+      "shape": "sofa",
+      "model": {
+        "source": {
+          "name": "Original procedural Blender geometry and surfaces",
+          "file": "source/spindle_settle.blend",
+          "license": null
+        },
+        "ui1": {
+          "file": "ui1/spindle_settle.glb",
+          "bytes": 39476,
+          "triangles": 2664,
+          "materials": 3,
+          "textures": 0,
+          "sha256": "70cde30404166457fd071c99ad80b850a4cd7196d65f4d0b04d5e830c5b19fb8"
+        },
+        "render1": {
+          "file": "render1/spindle_settle.glb",
+          "bytes": 144188,
+          "triangles": 4728,
+          "materials": 3,
+          "textures": 2,
+          "sha256": "c077729a82b64f0dbe16048c2a48853170e2bb3b116a6510f97f653b9358d3ce"
+        }
+      },
+      "thumbnail": "thumbs/spindle_settle.png",
+      "color": "#2a5046",
+      "style": "Modern heritage",
+      "group": "Comfort",
+      "rule": {
+        "style": "Modern heritage",
+        "group": "Comfort",
+        "color": "#2a5046",
+        "mode": "prefer-wall",
+        "use": "bench access",
+        "gap": 64,
+        "z": 0,
+        "productType": "spindle-bench",
+        "rooms": [
+          "entry",
+          "dining",
+          "mudroom"
+        ]
+      },
+      "id": "spindle_settle",
+      "productType": "spindle-bench",
+      "rooms": [
+        "entry",
+        "dining",
+        "mudroom"
+      ],
+      "tags": [
+        "type:spindle-bench",
+        "room:entry",
+        "room:dining",
+        "room:mudroom",
+        "style:modern-heritage"
+      ]
+    }
+  ],
+  "overrides": []
+}

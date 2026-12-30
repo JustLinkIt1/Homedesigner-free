@@ -1,0 +1,508 @@
+{
+  "pistachio_press": {
+    "id": "pistachio_press",
+    "productType": "espresso-machine",
+    "rooms": [
+      "kitchen",
+      "pantry",
+      "dining"
+    ],
+    "style": "Italian retro",
+    "tags": [
+      "type:espresso-machine",
+      "room:kitchen",
+      "room:pantry",
+      "room:dining",
+      "style:italian-retro"
+    ]
+  },
+  "butter_toast": {
+    "id": "butter_toast",
+    "productType": "toaster",
+    "rooms": [
+      "kitchen",
+      "pantry"
+    ],
+    "style": "Retro",
+    "tags": [
+      "type:toaster",
+      "room:kitchen",
+      "room:pantry",
+      "style:retro"
+    ]
+  },
+  "celadon_stack": {
+    "id": "celadon_stack",
+    "productType": "dish-stack",
+    "rooms": [
+      "dining",
+      "kitchen",
+      "pantry"
+    ],
+    "style": "Japandi",
+    "tags": [
+      "type:dish-stack",
+      "room:dining",
+      "room:kitchen",
+      "room:pantry",
+      "style:japandi"
+    ]
+  },
+  "french_cloche": {
+    "id": "french_cloche",
+    "productType": "cake-stand",
+    "rooms": [
+      "kitchen",
+      "dining",
+      "pantry"
+    ],
+    "style": "French country",
+    "tags": [
+      "type:cake-stand",
+      "room:kitchen",
+      "room:dining",
+      "room:pantry",
+      "style:french-country"
+    ]
+  },
+  "olive_pair": {
+    "id": "olive_pair",
+    "productType": "condiment-set",
+    "rooms": [
+      "kitchen",
+      "dining"
+    ],
+    "style": "Mediterranean",
+    "tags": [
+      "type:condiment-set",
+      "room:kitchen",
+      "room:dining",
+      "style:mediterranean"
+    ]
+  },
+  "baker_slab": {
+    "id": "baker_slab",
+    "productType": "bread-board",
+    "rooms": [
+      "kitchen",
+      "dining",
+      "pantry"
+    ],
+    "style": "Rustic",
+    "tags": [
+      "type:bread-board",
+      "room:kitchen",
+      "room:dining",
+      "room:pantry",
+      "style:rustic"
+    ]
+  },
+  "celery_pleat": {
+    "id": "celery_pleat",
+    "productType": "table-lamp",
+    "rooms": [
+      "bedroom",
+      "living",
+      "entry"
+    ],
+    "style": "English country",
+    "tags": [
+      "type:table-lamp",
+      "room:bedroom",
+      "room:living",
+      "room:entry",
+      "style:english-country"
+    ]
+  },
+  "lacquer_cap": {
+    "id": "lacquer_cap",
+    "productType": "portable-lamp",
+    "rooms": [
+      "dining",
+      "bedroom",
+      "living"
+    ],
+    "style": "Italian modern",
+    "tags": [
+      "type:portable-lamp",
+      "room:dining",
+      "room:bedroom",
+      "room:living",
+      "style:italian-modern"
+    ]
+  },
+  "deco_prism": {
+    "id": "deco_prism",
+    "productType": "chandelier",
+    "rooms": [
+      "living",
+      "dining",
+      "bedroom"
+    ],
+    "style": "Art Deco",
+    "tags": [
+      "type:chandelier",
+      "room:living",
+      "room:dining",
+      "room:bedroom",
+      "style:art-deco"
+    ]
+  },
+  "copper_moon": {
+    "id": "copper_moon",
+    "productType": "wall-light",
+    "rooms": [
+      "entry",
+      "bedroom",
+      "living"
+    ],
+    "style": "Sculptural",
+    "tags": [
+      "type:wall-light",
+      "room:entry",
+      "room:bedroom",
+      "room:living",
+      "style:sculptural"
+    ]
+  },
+  "rice_stack": {
+    "id": "rice_stack",
+    "productType": "floor-lamp",
+    "rooms": [
+      "living",
+      "bedroom",
+      "reading"
+    ],
+    "style": "Japandi",
+    "tags": [
+      "type:floor-lamp",
+      "room:living",
+      "room:bedroom",
+      "room:reading",
+      "style:japandi"
+    ]
+  },
+  "petal_cane": {
+    "id": "petal_cane",
+    "productType": "woven-pendant",
+    "rooms": [
+      "dining",
+      "kitchen",
+      "living"
+    ],
+    "style": "Tropical modern",
+    "tags": [
+      "type:woven-pendant",
+      "room:dining",
+      "room:kitchen",
+      "room:living",
+      "style:tropical-modern"
+    ]
+  },
+  "coral_tulips": {
+    "id": "coral_tulips",
+    "productType": "tulip-vase",
+    "rooms": [
+      "dining",
+      "entry",
+      "living"
+    ],
+    "style": "Dutch modern",
+    "tags": [
+      "type:tulip-vase",
+      "room:dining",
+      "room:entry",
+      "room:living",
+      "style:dutch-modern"
+    ]
+  },
+  "citrus_standard": {
+    "id": "citrus_standard",
+    "productType": "fruit-tree",
+    "rooms": [
+      "kitchen",
+      "terrace",
+      "conservatory"
+    ],
+    "style": "Mediterranean",
+    "tags": [
+      "type:fruit-tree",
+      "room:kitchen",
+      "room:terrace",
+      "room:conservatory",
+      "style:mediterranean"
+    ]
+  },
+  "fan_salon": {
+    "id": "fan_salon",
+    "productType": "fan-palm",
+    "rooms": [
+      "living",
+      "entry",
+      "conservatory"
+    ],
+    "style": "Tropical",
+    "tags": [
+      "type:fan-palm",
+      "room:living",
+      "room:entry",
+      "room:conservatory",
+      "style:tropical"
+    ]
+  },
+  "moss_islands": {
+    "id": "moss_islands",
+    "productType": "moss-garden",
+    "rooms": [
+      "office",
+      "living",
+      "bathroom"
+    ],
+    "style": "Japanese",
+    "tags": [
+      "type:moss-garden",
+      "room:office",
+      "room:living",
+      "room:bathroom",
+      "style:japanese"
+    ]
+  },
+  "sill_herbs": {
+    "id": "sill_herbs",
+    "productType": "herb-box",
+    "rooms": [
+      "kitchen",
+      "pantry",
+      "dining"
+    ],
+    "style": "Farmhouse",
+    "tags": [
+      "type:herb-box",
+      "room:kitchen",
+      "room:pantry",
+      "room:dining",
+      "style:farmhouse"
+    ]
+  },
+  "wall_fern": {
+    "id": "wall_fern",
+    "productType": "mounted-fern",
+    "rooms": [
+      "living",
+      "bathroom",
+      "conservatory"
+    ],
+    "style": "Biophilic",
+    "tags": [
+      "type:mounted-fern",
+      "room:living",
+      "room:bathroom",
+      "room:conservatory",
+      "style:biophilic"
+    ]
+  },
+  "wall_regulator": {
+    "id": "wall_regulator",
+    "productType": "pendulum-clock",
+    "rooms": [
+      "entry",
+      "dining",
+      "office"
+    ],
+    "style": "Mid-century",
+    "tags": [
+      "type:pendulum-clock",
+      "room:entry",
+      "room:dining",
+      "room:office",
+      "style:mid-century"
+    ]
+  },
+  "dome_mirror": {
+    "id": "dome_mirror",
+    "productType": "arched-mirror",
+    "rooms": [
+      "entry",
+      "bedroom",
+      "living"
+    ],
+    "style": "Parisian",
+    "tags": [
+      "type:arched-mirror",
+      "room:entry",
+      "room:bedroom",
+      "room:living",
+      "style:parisian"
+    ]
+  },
+  "wall_faience": {
+    "id": "wall_faience",
+    "productType": "plate-wall",
+    "rooms": [
+      "kitchen",
+      "dining",
+      "pantry"
+    ],
+    "style": "Mediterranean",
+    "tags": [
+      "type:plate-wall",
+      "room:kitchen",
+      "room:dining",
+      "room:pantry",
+      "style:mediterranean"
+    ]
+  },
+  "wall_novels": {
+    "id": "wall_novels",
+    "productType": "book-ledge",
+    "rooms": [
+      "living",
+      "bedroom",
+      "office"
+    ],
+    "style": "Collected",
+    "tags": [
+      "type:book-ledge",
+      "room:living",
+      "room:bedroom",
+      "room:office",
+      "style:collected"
+    ]
+  },
+  "wall_swifts": {
+    "id": "wall_swifts",
+    "productType": "bird-sculpture",
+    "rooms": [
+      "entry",
+      "living",
+      "bedroom"
+    ],
+    "style": "Organic modern",
+    "tags": [
+      "type:bird-sculpture",
+      "room:entry",
+      "room:living",
+      "room:bedroom",
+      "style:organic-modern"
+    ]
+  },
+  "wall_weekend": {
+    "id": "wall_weekend",
+    "productType": "entry-organiser",
+    "rooms": [
+      "mudroom",
+      "entry",
+      "hallway"
+    ],
+    "style": "Nordic",
+    "tags": [
+      "type:entry-organiser",
+      "room:mudroom",
+      "room:entry",
+      "room:hallway",
+      "style:nordic"
+    ]
+  },
+  "saffron_pouf": {
+    "id": "saffron_pouf",
+    "productType": "fringed-ottoman",
+    "rooms": [
+      "bedroom",
+      "living",
+      "dressing-room"
+    ],
+    "style": "Maximalist",
+    "tags": [
+      "type:fringed-ottoman",
+      "room:bedroom",
+      "room:living",
+      "room:dressing-room",
+      "style:maximalist"
+    ]
+  },
+  "valance_chair": {
+    "id": "valance_chair",
+    "productType": "slipper-chair",
+    "rooms": [
+      "living",
+      "bedroom",
+      "reading"
+    ],
+    "style": "English country",
+    "tags": [
+      "type:slipper-chair",
+      "room:living",
+      "room:bedroom",
+      "room:reading",
+      "style:english-country"
+    ]
+  },
+  "ticking_stack": {
+    "id": "ticking_stack",
+    "productType": "floor-cushion",
+    "rooms": [
+      "living",
+      "playroom",
+      "reading"
+    ],
+    "style": "Coastal",
+    "tags": [
+      "type:floor-cushion",
+      "room:living",
+      "room:playroom",
+      "room:reading",
+      "style:coastal"
+    ]
+  },
+  "cove_pet": {
+    "id": "cove_pet",
+    "productType": "pet-bed",
+    "rooms": [
+      "living",
+      "mudroom",
+      "bedroom"
+    ],
+    "style": "Organic modern",
+    "tags": [
+      "type:pet-bed",
+      "room:living",
+      "room:mudroom",
+      "room:bedroom",
+      "style:organic-modern"
+    ]
+  },
+  "throw_rail": {
+    "id": "throw_rail",
+    "productType": "blanket-ladder",
+    "rooms": [
+      "bedroom",
+      "living",
+      "bathroom"
+    ],
+    "style": "Nordic",
+    "tags": [
+      "type:blanket-ladder",
+      "room:bedroom",
+      "room:living",
+      "room:bathroom",
+      "style:nordic"
+    ]
+  },
+  "spindle_settle": {
+    "id": "spindle_settle",
+    "productType": "spindle-bench",
+    "rooms": [
+      "entry",
+      "dining",
+      "mudroom"
+    ],
+    "style": "Modern heritage",
+    "tags": [
+      "type:spindle-bench",
+      "room:entry",
+      "room:dining",
+      "room:mudroom",
+      "style:modern-heritage"
+    ]
+  }
+}

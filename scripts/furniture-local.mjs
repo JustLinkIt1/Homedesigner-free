@@ -11,7 +11,7 @@ for(const paper of papers){
  if(createHash('sha256').update(readFileSync(src)).digest('hex')!==paper.sha256)throw Error(path);
  assets.push([src,'/textures/'+paper.id+'.webp']);
 }
-for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06','/Collection-07'].entries()){
+for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','/Collection-05','/Collection-06','/Collection-07','/Collection-08'].entries()){
  const base='furniture-study'+folder;
  const cat=JSON.parse(readFileSync(base+'/catalog.json'));
  for(const item of [...cat.entries,...cat.overrides]){
@@ -30,7 +30,7 @@ for(const [i,folder] of ['','/Collection-02','/Collection-03','/Collection-04','
   entries.push({type,name,category,width,depth,height,color,shape,mountY,placement,model,icon:'◈',searchTerms:['study','collection'+(i+1),style||'',byId.get(type).productType,...byId.get(type).rooms,byId.get(type).style],override:cat.overrides.includes(item)});
  }
 }
-if(new Set(entries.map(e=>e.type)).size!==178)throw Error('Missing or duplicate model');
+if(new Set(entries.map(e=>e.type)).size!==208)throw Error('Missing or duplicate model');
 const fallback=!existsSync('node_modules/polygon-clipping/package.json');
 function edit(code,from,to){
  if(!code.includes(from))throw Error('Unexpected app source near '+from);
@@ -52,6 +52,37 @@ await build({
     const marker='export const SAMPLES: SampleDef[] = [';
     return "import {newPanel} from '../lib/wallPanels';\n"+edit(code,marker,marker+`
       ...[
+        {id:'amalfi-breakfast',name:'Amalfi breakfast',paint:'#ede2c9',
+          blurb:'Collection 08 / an espresso bar, citrus and breakfast under woven cane',
+          cuts:[[0,'window',415,176,120,115],[3,'window',234,178,150,78],[2,'door',520,92,210,0]],
+          pieces:[
+            ['marquetry_chest',172,34],['pistachio_press',111,34,0,80],['butter_toast',170,35,0,80],
+            ['celadon_stack',230,31,0,80],['wall_faience',181,10],['marquetry_chest',409,34],
+            ['sill_herbs',406,26,0,80],['citrus_standard',550,124,75],['keel_dining',292,252],
+            ['baker_slab',219,258,0,75],['olive_pair',288,234,0,75],['french_cloche',364,250,0,75],
+            ['petal_cane',292,252],['rug_arcade',292,252],['rattan_medallion',232,169],
+            ['rattan_medallion',352,169],['rattan_medallion',232,336,180],['rattan_medallion',352,336,180]
+          ]},
+        {id:'rose-reading',name:'Rose reading room',paint:'#e3cfc4',
+          blurb:'Collection 08 / a skirted chair, layered cushions and a pleated table lamp',
+          cuts:[[0,'window',476,172,140,86],[2,'door',405,91,210,0]],
+          pieces:[
+            ['wall_swifts',192,13],['rug_shoal',206,188],['arc_settee',190,77],
+            ['tripod_nog',208,201],['coral_tulips',204,199,0,35],['rice_stack',351,45],
+            ['valance_chair',477,112,42],['saffron_pouf',415,189],['fan_salon',100,365,315],
+            ['marquetry_chest',574,265,90],['celery_pleat',574,202,90,80],['throw_rail',581,411,90],
+            ['wall_novels',18,180,270],['ticking_stack',303,304,15],['drape_sage',474,16]
+          ]},
+        {id:'cathedral-hall',name:'Cathedral hall',paint:'#e3dbc6',
+          blurb:'Collection 08 / a brass arch, an arrival bench and a prism chandelier',
+          cuts:[[1,'window',310,135,150,74],[2,'door',314,100,212,0]],
+          pieces:[
+            ['spindle_settle',158,35],['wall_weekend',158,20],['wall_regulator',304,13],
+            ['wall_fern',462,25],['cove_pet',461,59],['dome_mirror',10,212,270],
+            ['copper_moon',18,123,270],['copper_moon',18,301,270],
+            ['rug_solstice',303,230],['petal_bistro',303,230],['deco_prism',303,230],
+            ['moss_islands',303,230,0,74],['marquetry_chest',574,123,90],['lacquer_cap',574,158,90,80]
+          ]},
         {id:'textile-salon',name:'Textile salon',paint:'#dbc8b2',
           blurb:'Collection 07 / a woven wall hanging, two rugs and gathered sage linen',
           cuts:[[0,'window',460,166,160,70],[3,'door',340,86,210,0]],
