@@ -1,6 +1,5 @@
-// The iPhone app declares every language it speaks. iOS reports the phone's
-// language to the app only when the app declares it, and the App Store page
-// lists what is declared.
+// The iPhone app declares every language it speaks. The App Store page
+// and iOS list what is declared; the app itself reads the phone's language.
 //   node tests/ios-languages.mjs
 import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8').replace(/\r\n/g, '\n');
