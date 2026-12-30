@@ -1,0 +1,20 @@
+{
+  "identifier" : "5C1D7A20",
+  "nonRenewingSubscriptions" : [],
+  "products" : [
+    {
+      "displayPrice" : "3.99",
+      "familyShareable" : true,
+      "internalID" : "6E0B52A1",
+      "localizations" : [
+        { "description" : "Piano, Maths and Reading", "displayName" : "All six games", "locale" : "en_US" }
+      ],
+      "productID" : "com.battlecrew.rainbowunicorn.allgames",
+      "referenceName" : "All six games",
+      "type" : "NonConsumable"
+    }
+  ],
+  "settings" : {},
+  "subscriptionGroups" : [],
+  "version" : { "major" : 3, "minor" : 0 }
+}

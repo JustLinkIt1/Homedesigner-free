@@ -2,14 +2,15 @@
 # internal TestFlight only. Lives on its own orphan branch so it shares the
 # repo's App Store Connect secrets and nothing else with HomeDesigner.
 # - Every push: compile for the simulator, unsigned (proves it builds).
-# - If the file UPLOAD exists: archive, sign (cloud-managed, automatic) and
+#   It also plays the lock and the purchase with Apple's test shop.
+# - If the file UPLOAD exists, and only on squid/rainbow-unicorn-ios: archive, sign (cloud-managed, automatic) and
 #   upload to App Store Connect. Needs the App Store Connect app record for the
 #   bundle id to exist first.
 name: Rainbow Unicorn iOS
 
 on:
   push:
-    branches: ['squid/rainbow-unicorn-ios']
+    branches: ['squid/rainbow-unicorn-ios', 'claude/unicorn-*']
 
 concurrency:
   group: rainbow-ios-${{ github.ref }}
@@ -34,7 +35,7 @@ jobs:
       - name: Mode
         id: mode
         run: |
-          if [ -f UPLOAD ]; then echo "upload=1" >> "$GITHUB_OUTPUT"; else echo "upload=0" >> "$GITHUB_OUTPUT"; fi
+          if [ -f UPLOAD ] && [ "$GITHUB_REF_NAME" = squid/rainbow-unicorn-ios ]; then echo "upload=1" >> "$GITHUB_OUTPUT"; else echo "upload=0" >> "$GITHUB_OUTPUT"; fi
           echo "Rainbow Unicorn 1.0 build $GITHUB_RUN_NUMBER"
       - name: Compile for the simulator (unsigned)
         if: steps.mode.outputs.upload == '0'
@@ -45,6 +46,24 @@ jobs:
             -destination 'generic/platform=iOS Simulator' -derivedDataPath build/dd \
             MARKETING_VERSION=1.0 CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
             CODE_SIGNING_ALLOWED=NO build | tail -200
+      - name: Lock and purchase, with Apple's test shop
+        if: steps.mode.outputs.upload == '0'
+        run: |
+          set -o pipefail
+          gem list -i xcodeproj >/dev/null || sudo gem install xcodeproj --no-document
+          ruby tests/ios/add_target.rb
+          ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
+          xcodebuild test -project ios/App/App.xcodeproj -scheme UnlockTests -destination "id=$ID" \
+            -derivedDataPath build/test CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-test.log | grep -E "error:|Test Case|Executed|TEST |XCTAssert|failed" | head -80
+      - name: Keep the pictures and the log
+        if: always() && steps.mode.outputs.upload == '0'
+        uses: actions/upload-artifact@v4
+        with:
+          name: unicorn-lock
+          path: |
+            /tmp/unicorn
+            build-test.log
+          if-no-files-found: ignore
       - name: Archive, sign and upload to App Store Connect
         if: steps.mode.outputs.upload == '1'
         working-directory: ios/App

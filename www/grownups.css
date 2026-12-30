@@ -1,0 +1,29 @@
+/* The lock on three games, and the screen for parents. */
+#grown,#veil{display:none;font-family:"Segoe UI",system-ui,sans-serif}
+body.menu #grown{display:block;top:auto;bottom:max(7px,calc(env(safe-area-inset-bottom) - 16px));left:50%;transform:translateX(-50%);width:auto;height:32px;padding:0 16px;border-radius:16px;font-weight:700;font-size:14px;color:#6b4bb0;white-space:nowrap;box-shadow:0 2px 6px #3b2a6340}
+body.menu button.asleep{background:linear-gradient(#cbc3dd,#a99dc6)!important;box-shadow:0 5px #8678a8,inset 0 -5px #46276b1c,inset 0 4px #ffffff42!important;color:#fffffff0;text-shadow:0 2px #6a5c8c!important}
+body.menu button.asleep svg{opacity:.75}
+body.menu button.asleep:after{content:"";position:absolute;right:-7px;top:-13px;width:34px;height:34px;border-radius:50%;box-shadow:0 2px 6px #3b2a6350;background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236b4bb0' stroke-width='2.6'%3E%3Crect x='5' y='11' width='14' height='9' rx='2' fill='%236b4bb0'/%3E%3Cpath d='M8 11V8a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/19px no-repeat}
+#veil.on{display:grid;place-items:center;position:fixed;inset:0;z-index:20;background:#3b2a6399;overflow:auto;touch-action:pan-y;padding:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left))}
+#card{width:min(100%,400px);background:white;border-radius:30px;padding:26px 24px;text-align:center;color:#3b2a63;touch-action:pan-y}
+#card h2{margin:0 0 8px;font-size:27px;line-height:1.15;color:#7a3fc4}
+#card p{margin:0 0 16px;font-size:18px;line-height:1.35}
+#card ul{margin:0 auto 14px;padding:0 0 0 22px;text-align:left;font-size:18px;line-height:1.5}
+#card small{display:block;margin-top:14px;font-size:14px;line-height:1.4;color:#6a5c8c}
+#card button{position:relative;top:auto;display:block;width:100%;height:auto;min-height:52px;margin-top:10px;padding:10px 14px;border-radius:28px;box-shadow:none;background:#efeafa;color:#6b4bb0;font:800 19px/1.2 "Segoe UI",system-ui,sans-serif}
+#card button.go{background:#7a4be0;color:white}
+#card button:disabled{opacity:.5}
+#card #answer{height:46px;margin:0 auto 10px;width:130px;border-bottom:3px solid #7a4be0;font:800 34px/46px "Segoe UI",system-ui,sans-serif}
+#pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+#card #pad button{margin:0;min-height:50px;border-radius:16px;color:#3b2a63;font-size:22px}
+#card #say{min-height:0;margin:10px 0 0;font-size:17px;font-weight:700;color:#7a3fc4}
+#card #say:empty{display:none}
+@media(max-height:600px) and (min-height:501px){body.menu #grown{height:26px;bottom:4px;font-size:13px}}
+@media(max-height:500px){
+body.menu #grown{bottom:auto;transform:none;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 98px)}
+#card{padding:16px 22px;width:min(100%,620px)}
+#card h2{font-size:22px;margin-bottom:4px}#card p{font-size:16px;margin-bottom:8px}#card ul{font-size:16px;margin-bottom:6px;display:table}
+#card button{min-height:44px;margin-top:8px;font-size:17px;padding:6px 12px}#card small{margin-top:8px;font-size:13px}
+#card.sum{display:grid;grid-template-columns:1fr 1.15fr;column-gap:24px;align-items:center}
+#card.sum #pad{grid-column:2;grid-row:1/6}#card.sum>*{grid-column:1}#card #pad button{min-height:46px}
+}
