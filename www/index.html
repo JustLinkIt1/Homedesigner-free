@@ -55,6 +55,8 @@ body.menu .newMode{display:block}
 #choices .digit{background:white;border:5px solid #ffc756;width:min(25vw,25vh,175px);height:auto;aspect-ratio:1;box-shadow:0 6px #b775c2;font-size:min(14vw,15vh,90px)}
 #choices .done{filter:drop-shadow(0 0 8px white);transform:scale(1.09)}
 #choices .used{transform:scale(.88)}
+#choices .nope{animation:nope .4s}@keyframes nope{25%{transform:translateX(-7px)}75%{transform:translateX(7px)}}
+#choices .digit.hint{border-color:#00bda6;animation:bop .65s infinite alternate}
 #choices .hint svg{filter:drop-shadow(0 0 8px white);animation:bop .65s infinite alternate}
 @media(max-height:380px){body.menu #play,body.menu #learn{top:70%}.newMode{top:87%}#choices{height:40%}}
 </style>
@@ -448,7 +450,7 @@ utter.onend=finish;utter.onerror=finish
 waitTimer=setTimeout(finish,Math.max(2500,line.length*108));synth.speak(utter)
 }catch{finish()}}
 function tell(text,line,colour){
-caption.textContent=text;question=line;sample.hidden=!colour;sample.style.background=colour||'transparent';say(line)}
+caption.textContent=text;question=line;sample.hidden=true;sample.style.background=colour||'transparent';say(line)}
 function mix(arr){for(let i=arr.length-1;i>0;i--){let j=Math.floor(Math.random()*(i+1));[arr[i],arr[j]]=[arr[j],arr[i]]}return arr}
 function option(label,art,style,fn){
 let b=document.createElement('button');b.setAttribute('aria-label',label);b.className=style;b.innerHTML=art;b.onclick=()=>{if(!won)fn(b)};choices.appendChild(b);return b}
@@ -506,7 +508,7 @@ $('maths').onclick=()=>openTask('maths')
 $('reading').onclick=()=>openTask('reading')
 function schoolRound(){
 school=lessons[code];study.hidden=false;study.replaceChildren();choices.className='study'
-let math=mode==='maths',right,options,visual,correct,spoken,word,letter,pic
+let math=mode==='maths',right,options,visual,correct,reveal,word,letter,pic
 if(math){
 phase='sum'
 let set=sums[tier],[a,b]=set[lessonStep%set.length]
@@ -522,7 +524,7 @@ let gone=i>=answer,btn=document.createElement('button')
 btn.className=gone?'gone':'';btn.disabled=gone
 btn.setAttribute('aria-label',labels[6]+' '+(i+1))
 btn.innerHTML=starArt(0);row.appendChild(btn)
-if(!gone){starsLeft.push(btn);btn.onclick=()=>{if(won||btn.disabled)return;btn.disabled=true;btn.innerHTML=starArt(++tally);say(nums[tally]);if(tally===answer)right.classList.add('hint')}}
+if(!gone){starsLeft.push(btn);btn.onclick=()=>{if(won||btn.disabled)return;btn.disabled=true;btn.innerHTML=starArt(++tally);say(nums[tally])}}
 }
 visual=document.createElement('strong');visual.textContent=eq+'?';study.appendChild(visual)
 correct=()=>{visual.textContent=eq+answer;return school[7].replace('#',nums[answer])}
@@ -534,24 +536,24 @@ let idx=readingOrder[Math.floor(k/4)*2+ k%2]
 letter=k%4<2;phase=letter?'initial':'word'
 let list=school[[2,11,12][tier]].split(' ');word=list[idx];pic=idx+tier*8;answer=letter?word[0].toUpperCase():word
 options=mix([...new Set(list.map(v=>letter?v[0].toUpperCase():v))].filter(v=>v!==answer)).slice(0,2)
-let reveal=picture(pic)+'<strong><em>'+word[0].toUpperCase()+'</em>'+word.slice(1).toUpperCase()+'</strong>'
-study.innerHTML=letter?reveal:picture(pic)
+reveal=picture(pic)+'<strong><em>'+word[0].toUpperCase()+'</em>'+word.slice(1).toUpperCase()+'</strong>'
+study.innerHTML=picture(pic)+(letter&&tier<2?'<strong>'+word.toUpperCase()+'</strong>':'')
 correct=()=>{study.innerHTML=reveal;return school[7].replace('#',word)}
 tell(school[letter?8:9],school[letter?3:4].replace('#',word))
 }
-function hint(){if(won)return;right.classList.add('hint');if(!math&&!letter)study.innerHTML=picture(pic)+'<strong>'+word.toUpperCase()+'</strong>'}
+function hint(){right.classList.add('hint');if(letter)study.innerHTML=reveal;if(!math&&!letter)study.innerHTML=picture(pic)+'<strong>'+word.toUpperCase()+'</strong>'}
 for(let value of mix([answer,...options])){
 let label=math?nums[value]:value
 let b=option(label,String(value).toUpperCase(),math||letter?'digit':'digit word',btn=>{
 if(value===answer){let praise=correct();right.classList.remove('hint');lessonStep++;celebrate(btn,math?String(answer)+' !':word.toUpperCase(),praise)}
-else{missed=true;hint();repeatVoice()}})
+else{slip(btn);repeatVoice()}})
 if(!math&&!letter&&String(value).length>7)b.style.fontSize='calc(min(6.1vw,7vh,54px)*'+(7/String(value).length).toFixed(2)+')'
 if(value===answer)right=b}
-hintTimer=setTimeout(hint,[6300,9500,14000][tier])
+think(hint)
 }
 
 function newRound(){
-clearTimeout(hintTimer);won=false;missed=false;happy=0;tally=0;choices.replaceChildren();choices.className='';showDots()
+clearTimeout(hintTimer);clue=null;misses=0;won=false;missed=false;happy=0;tally=0;choices.replaceChildren();choices.className='';showDots()
 if(mode==='reading'||mode==='maths')return schoolRound()
 if(mode==='colours'){
 phase='pick';let pool=Array.from({length:tier?palette.length:7},(_,i)=>i);if(!colourBag.length)colourBag=mix([...pool])
@@ -562,10 +564,10 @@ let right
 for(let i of mix([goal,...others.slice(0,count)])){
 let b=option(palette[i],balloonArt(i),'ball',btn=>{
 if(i===goal)celebrate(btn,phrase(2,palette[i]),phrase(2,palette[i]))
-else{missed=true;say(phrase(3,palette[i]),repeatVoice);right.classList.add('hint')}})
+else{slip(btn);say(phrase(3,palette[i]),repeatVoice)}})
 if(i===goal)right=b}
 tell(phrase(0,palette[goal]),phrase(1,palette[goal]),paints[goal])
-hintTimer=setTimeout(()=>{if(!won)right.classList.add('hint')},[5700,9000,14000][tier])
+think(()=>right.classList.add('hint'))
 }else{
 phase='tap';choices.className='grid';let cols=Math.min(5,goal),rows=Math.ceil(goal/5)
 choices.style.gridTemplateColumns='repeat('+cols+',1fr)'
@@ -583,13 +585,23 @@ function showDigits(){
 if(mode!=='numbers'||phase!=='last')return
 phase='choose';choices.replaceChildren();choices.className='';choices.style.cssText=''
 let options=tier?mix([goal-2,goal-1,goal+1,goal+2].filter(n=>n>=1&&n<=20)):mix(Array.from({length:Math.max(3,goal+1>10?10:goal+1)},(_,i)=>i+1).filter(n=>n!==goal))
-tell(phrase(0,goal),phrase(7,nums[goal]))
+tell(phrase(0,nums[goal]),phrase(7,nums[goal]))
 let right
 for(let n of mix([goal,...options.slice(0,2)])){
 let b=option(nums[n],String(n),'digit',btn=>{
 if(n===goal)celebrate(btn,goal+' '+labels[goal===1?9:10]+(code==='fr'?' !':'!'),phrase(8,nums[goal]))
-else{missed=true;right.classList.add('done');say(phrase(3,nums[n]),repeatVoice)}})
-if(n===goal)right=b}}
+else{slip(btn);say(phrase(3,nums[n]),repeatVoice)}})
+if(n===goal)right=b}
+think(()=>{right.classList.add('hint');caption.textContent=phrase(0,goal)})}
+// Time to think: a clue comes only after the second wrong answer, or when nothing was touched for a long while.
+// In that quiet time the question is asked once more first. Any touch starts the time again.
+let misses=0,clue=null
+function rest(){clearTimeout(hintTimer);if(!clue||won)return
+hintTimer=setTimeout(()=>{if(won||!mode||!clue)return;repeatVoice();hintTimer=setTimeout(showClue,[15000,25000,40000][tier])},[15000,20000,25000][tier])}
+function think(show){misses=0;clue=show;rest()}
+function showClue(){clearTimeout(hintTimer);if(clue&&!won&&mode)clue();clue=null}
+function slip(b){missed=true;b.classList.remove('nope');void b.offsetWidth;b.classList.add('nope');if(++misses>1)showClue()}
+task.addEventListener('pointerdown',rest)
 function repeatVoice(){if(mode)say(question,phase==='last'?showDigits:null)}
 $('prompt').onclick=repeatVoice
 function openTask(name){startBand();

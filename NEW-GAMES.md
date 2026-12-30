@@ -56,6 +56,8 @@ Use only sounds and pictures we made or may use in a paid app.
 
 - Fits all sizes, also 320 x 568, sideways phones and iPads.
 - No links outside the parents' screen, no accounts, no analytics, nothing loaded from the internet.
+- Colours: the child must listen to the word, so the asked colour is never shown on the screen. Clues come late
+  (`node tests/clues.mjs` checks both; `GAMES=colours LEVELS=0` runs one part).
 - `node tests/lock.mjs <folder>` says "all good" (needs `playwright-core` and Chrome; `PW_FROM=<a package.json next to it>`).
   Look at the pictures it saves.
 - `RELEASE.md` lists what each app needs before it goes to Apple. Nothing goes to Apple without the owner's yes.
