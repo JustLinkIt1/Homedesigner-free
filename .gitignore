@@ -43,3 +43,6 @@ tests/.shots-import-check/
 # The owner dashboard's notes file names the publisher and holds internal notes:
 # only tools/owner-notes.example.json belongs in this public repository.
 tools/owner-notes.json
+
+# Kept day totals of the owner page upload tool (real business numbers)
+tools/bc-days.json*

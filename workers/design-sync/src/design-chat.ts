@@ -18,7 +18,7 @@ export const DESIGN_CHAT_MODEL = 'claude-sonnet-5-6';
 export const MAX_MESSAGE_CHARS = 500;
 const MAX_TURNS = 6;
 const MAX_TURN_CHARS = 600;
-const MAX_DESIGN_CHARS = 6000;
+const MAX_DESIGN_CHARS = 14_000;
 const MAX_STOREY_CHARS = 7000;
 const MAX_CAPABILITY_CHARS = 4800;
 
@@ -74,6 +74,7 @@ const SYSTEM = [
   'design_home: look down on the building with the street at the bottom. Each floor is a rectangle that you divide. A "row" lays its parts side by side from left to right, each size a width in metres; a "column" stacks parts from the back (top) to the front (bottom), each size a depth. A part is a room, or another row or column, up to three levels deep. Sizes should add up to the space they fill.',
   'Example: a column of [a row of three bedrooms and a bathroom, size 4], [a hallway, size 1.2], [a row of living room, kitchen, entrance hall, size 3.8].',
   'Every room must be reachable from the entrance through a hallway or living space, never through a bedroom or bathroom. Bedrooms, living rooms and kitchens need an outside wall. Usual sizes in m2: bedroom 9 to 14, main bedroom up to 18, bathroom 4 to 7, kitchen 8 to 14, living room 18 to 30, open living 28 or more and at least 4.4 m deep; hallways 1.1 to 1.4 m wide. With several floors put a stairwell of at least 1.2 x 3 m in the same place on each. The front door and the windows are added for you. Always send interior and kitchen, chosen to suit the wish, and repeat them when you send the design again.',
+  'The most that can be drawn is three floors, with up to about 14 rooms on each; leave out balconies, lifts, outside stairs and parking spaces. For anything bigger (a block of flats, a hotel, more floors) draw the part that shows the idea best, such as one typical floor, and say in the reply what you left out.',
   '',
   'change_furniture: positions and sizes are centimetres from the north-west corner of the storey, x to the east, y to the south. Lines:',
   '- place_furniture item=sofa x=310 y=240 rotation=180. item is a reference from the description ("dining_chair 2") to move that piece, or a catalogue type to add a new one. x and y are its centre. rotation: 0 = back to the north, 90 = back to the east, 180 = back to the south, 270 = back to the west.',
@@ -116,6 +117,12 @@ export async function designChat(client: Pick<Anthropic, 'messages'>, input: Cha
     const said = answer.content.flatMap((b) => (b.type === 'text' ? [b.text] : [])).join(' ').trim();
     if (answer.stop_reason === 'end_turn' && said) return { kind: 'answer', reply: said.slice(0, 900) };
     const used = answer.content.find((b): b is Anthropic.ToolUseBlock => b.type === 'tool_use');
+    if (answer.stop_reason === 'max_tokens' && call < MAX_CALLS) {
+      // Cut off: what there is of it cannot be read. Asked again from the start, for less.
+      messages[0] = { role: 'user', content: `${context}\n\nNOTE: a first answer to this was too long and was cut off. Draw a simpler version: fewer rooms, only what matters most, and say in the reply what you left out.` };
+      messages.length = 1;
+      continue;
+    }
     if (answer.stop_reason !== 'tool_use' || !used) throw new ChatFailed(String(answer.stop_reason));
     const { reply: worded, ...args } = (used.input ?? {}) as Json;
     const reply = clean(worded, 700);
@@ -163,7 +170,7 @@ export async function answerDesignChat(
   } catch (error) {
     // The kind of failure only, never what anyone wrote.
     console.warn('design chat failed', error instanceof ChatFailed ? error.message : error instanceof Error ? error.name : 'unknown');
-    await settle(db, booked.id, 'failed', null, known()).catch(() => undefined);
+    await settle(db, booked.id, 'failed', (error instanceof ChatFailed ? error.message : error instanceof Error ? error.name : 'unknown').slice(0, 12), known()).catch(() => undefined);
     return { status: 200, body: { error: 'failed', left: booked.left + 1 } };
   }
 }

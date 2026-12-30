@@ -265,6 +265,34 @@ function FrameRoom({ center, radius, roomId }: { center: number[]; radius: numbe
   return null;
 }
 
+/** The chat's and the assistant's window: aims at the storey that is shown, not at
+ *  the middle of the whole stack, and starts again when another home is drawn.
+ *  Another storey of the same home only moves the view up or down. */
+function FrameHome({ center, radius, pull, y }: { center: number[]; radius: number; pull: number; y: number }) {
+  const { camera, invalidate } = useThree();
+  const controls = useThree(s => s.controls) as { target: THREE.Vector3; update: () => void } | null;
+  const seen = useRef<{ x: number; z: number; radius: number; y: number; controls: unknown } | null>(null);
+  const [x, , z] = center;
+  useEffect(() => {
+    if (!controls?.target) return;
+    const was = seen.current;
+    if (was && was.x === x && was.z === z && was.radius === radius) {
+      // Back from a walk: new controls, and the camera is where it was before.
+      if (was.controls !== controls) controls.target.y = was.y;
+      controls.target.y += y - was.y;
+      camera.position.y += y - was.y;
+    } else {
+      const d = radius * pull;
+      controls.target.set(x, y, z);
+      camera.position.set(x + 0.95 * d, y + d, z + 0.95 * d);
+    }
+    seen.current = { x, z, radius, y, controls };
+    controls.update();
+    invalidate();
+  }, [x, y, z, radius, pull, camera, controls, invalidate]);
+  return null;
+}
+
 /** On a portrait phone the bottom fifth of the canvas sits under the tab bar
  *  and the render/view chips, so a model framed on the canvas centre looks low
  *  and half covered. Shift the projection up a little instead of moving the
@@ -1194,7 +1222,10 @@ function FreezeWatch() {
  */
 function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: () => void; composited: boolean }) {
   const { gl, scene, camera, invalidate } = useThree();
+  // A view that was compiled before is drawn at once.
+  const [known] = useState(ready);
   useEffect(() => {
+    if (known) return;
     let live = true;
     const done = () => { if (live) onReady(); };
     const t0 = performance.now();
@@ -1217,8 +1248,36 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
       job.catch(() => { /* fall back to a normal first render */ }).finally(() => { clearTimeout(timer); done(); });
     }, 100);
     return () => { live = false; clearTimeout(timer); clearInterval(poll); };
-  }, [gl, scene, camera, onReady, composited]);
+  }, [gl, scene, camera, onReady, composited, known]);
   useEffect(() => { if (ready) invalidate(); }, [ready, invalidate]);
+  return null;
+}
+
+/** What decides how many lamps the chat's window draws. */
+function viewOf(s: { dollhouse: boolean; activeFloorId: string; floors: { id: string }[] }, canvasKey: number): string {
+  return `${canvasKey}|${s.dollhouse}|${s.dollhouse ? s.activeFloorId : ''}|${s.floors.map((f) => f.id).join()}`;
+}
+
+/** Stops drawing in the same moment the view changes. Waiting for the canvas's
+ *  own property let one frame through, and so did the frames already asked for,
+ *  which are drawn even at 'never'; that one frame compiled everything.
+ *  Compiling also empties the canvas, so a still of the old view covers it. */
+function HoldNewView({ known, canvasKey, still }: { known: ReadonlySet<string>; canvasKey: number; still: React.RefObject<HTMLCanvasElement> }) {
+  const get = useThree((s) => s.get);
+  useEffect(() => useDesign.subscribe((s) => {
+    if (s.walkMode || known.has(viewOf(s, canvasKey))) return;
+    const { gl, frameloop, setFrameloop, internal, advance } = get();
+    if (frameloop === 'never') return; // held already: the still is the last view that was drawn
+    setFrameloop('never');
+    internal.frames = 0;
+    const el = still.current;
+    if (!el) return;
+    // The store has changed but the scene has not yet, so this draws the old view.
+    advance(0);
+    el.width = gl.domElement.width;
+    el.height = gl.domElement.height;
+    el.getContext('2d')?.drawImage(gl.domElement, 0, 0);
+  }), [known, canvasKey, still, get]);
   return null;
 }
 
@@ -1318,8 +1377,20 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
   const [canvasKey, setCanvasKey] = useState(0);
   // The canvas key whose shaders are compiled (-1: none). Holds the first draw back.
   const [compiledKey, setCompiledKey] = useState(-1);
-  const compiled = compiledKey === canvasKey;
-  const markCompiled = useCallback(() => setCompiledKey(canvasKey), [canvasKey]);
+  // Another storey, the roof or another home brings its own lamps, and a new
+  // number of lights gives every material a new shader. Drawn at once, that held
+  // the page still for 11 to 15 s on a weak PC. In the chat's window the picture
+  // before stays up until the new view is compiled. Never during a walk.
+  const viewKey = useDesign((s) => embedded ? viewOf(s, canvasKey) : '');
+  const [knownViews, setKnownViews] = useState<ReadonlySet<string>>(() => new Set());
+  const stillRef = useRef<HTMLCanvasElement>(null);
+  const opened = compiledKey === canvasKey;
+  const holding = embedded && opened && !walkMode && !knownViews.has(viewKey);
+  const compiled = opened && !holding;
+  const markCompiled = useCallback(() => {
+    setCompiledKey(canvasKey);
+    if (viewKey) setKnownViews((was) => new Set(was).add(viewKey));
+  }, [canvasKey, viewKey]);
   // Graded device capability (+ user override) instead of a bare touch check, so
   // capable phones keep shadows instead of losing every effect at once.
   const caps = useMemo(() => tierCaps(activeTier(), IS_TOUCH || CAP_CONTINUOUS_FPS), []);
@@ -1340,6 +1411,9 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
     // The assistant's window is small: start closer, so the house fills it.
     return (aspect < 1 ? Math.min(1.7, Math.max(1, 0.8 / aspect)) : 1) * (embedded ? 0.7 : 1);
   }, [scope, embedded, shape]);
+  const shownElevation = useDesign((s) => s.floors.find((f) => f.id === s.activeFloorId)?.elevation ?? 0);
+  const wholeHouse = useDesign((s) => !s.dollhouse);
+  const aimHeight = wholeHouse ? center[1] : shownElevation / 100 + 1.2;
   const noPost = postFailed || !caps.post;
   useEffect(() => {
     if (walkMode) setPaintTap(null);
@@ -1765,11 +1839,13 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
         </PostFXBoundary>
       )}
 
-      <CompileGate ready={compiled} onReady={markCompiled} composited={!noPost} />
+      {embedded && opened && <HoldNewView known={knownViews} canvasKey={canvasKey} still={stillRef} />}
+      <CompileGate key={viewKey} ready={compiled} onReady={markCompiled} composited={!noPost} />
       <CaptureBridge composerRef={composerRef} buildFinish={buildFinish} />
       <RenderedBeacon />
       {!walkMode && <ZoomBridge />}
       <PortraitLift enabled={!scope && !walkMode} />
+      {embedded && !scope && !walkMode && <FrameHome center={center} radius={radius} pull={portraitPull} y={aimHeight} />}
       {scope && <FrameRoom key={scope.geom.rooms[0].id} center={center} radius={radius} roomId={scope.geom.rooms[0].id} />}
       <group userData={{ overlay: true }}>
         {!scope && !walkMode && !buildArmed && !exploded && <FocusAnchor />}
@@ -1800,7 +1876,11 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
     </Canvas>
     )}
 
-    {!contextLost && !compiled && (
+    {embedded && <canvas ref={stillRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', display: holding && !contextLost ? 'block' : 'none' }} />}
+    {holding && !contextLost && (
+      <div role="status" className="stage-holding" style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, alignItems: 'center', padding: '8px 14px', borderRadius: 999, background: 'rgba(17,20,27,0.86)', color: '#fff', fontSize: 14, pointerEvents: 'none', zIndex: 5 }}><span className="spin" /> {t3('Loading 3D…')}</div>
+    )}
+    {!contextLost && !opened && (
       <div className="stage-loading" style={{ background: 'var(--bg, #fff)' }}><span className="spin" /> {t3('Loading 3D…')}</div>
     )}
 

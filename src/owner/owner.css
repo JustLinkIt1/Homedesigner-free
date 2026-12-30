@@ -82,6 +82,8 @@
   min-width: 0;
   overflow-x: auto;
 }
+.od-share + .od-share { margin-top: 18px; }
+.od-part { margin: 10px 0 0; font-size: 17px; font-weight: 700; }
 .od-card-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .od-card h2 { font-size: 15px; margin: 0 0 8px; font-weight: 650; }
 .od-card h3 { font-size: 13px; margin: 4px 0 6px; color: var(--text-2); font-weight: 600; }
