@@ -72,9 +72,6 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
   const [stage, setStage] = useState<Stage>('pick');
   const [drag, setDrag] = useState(false);
   const [error, setError] = useState<string | null>(() => (chosen === 'lost' ? t('The plan could not be read. Please try again.') : null));
-  // The line stands under everything else: on a phone it would be below the edge.
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  useEffect(() => { if (error) errorRef.current?.scrollIntoView({ block: 'nearest' }); }, [error]);
 
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
@@ -480,6 +477,8 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {/* Right here, not last: on a small phone it was below the edge. */}
+              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               {keepNeedsPro && (
                 <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)} <small>{t(KEEP_PLAN_WORDS.importOwn)}</small></p>
               )}
@@ -498,7 +497,6 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
                   </p>
                 </div>
               )}
-              {error && <p ref={errorRef} style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               <input
                 ref={fileRef}
                 type="file"
