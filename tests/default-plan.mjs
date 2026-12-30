@@ -56,7 +56,7 @@ check(/Capacitor\.isNativePlatform\(\) && Capacitor\.getPlatform\(\) === 'androi
 check(/const classic = classicProScreen\(\);/.test(src), 'ProUpsellModal asks lib/proScreen.ts');
 check(/\{classic\s*\? <p className="pro-benefits-title">\{t\('Everything in Pro'\)\}<\/p>\s*: <p className="pro-benefits-title pro-free-line">\{shown\(freeLine\)[^?]*\? t\(freeLine\) : t\('Everything in Pro'\)\}<\/p>\}/.test(src),
   "heading: 'Everything in Pro' on Android, the free line on web and iPhone");
-check(/data-autofocus=\{!classic && selectedPlanID === plan\.id \? '' : undefined\}/.test(src), 'only web and iPhone open with focus on the preselected plan');
+check(/data-autofocus=\{selectedPlanID === plan\.id \? '' : undefined\}/.test(src), 'the screen opens with focus on the preselected plan, so no other plan has a ring');
 check(/className=\{`pro-upsell\$\{classic \? ' pro-classic' : ''\}\$\{keepPlanOn\(\) \? ' keep-on' : ''\}`\}/.test(src), 'the 1.23.13 spacing class is set on Android only');
 check(/defaultPlanID\(shownPlans, pendingPlanID, classic\)/.test(src), 'ProUpsellModal preselects through defaultPlanID');
 console.log(`DEFAULT PLAN: all green (${n} checks)`);

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { accountsAvailable } from '../lib/platform';
 import {
@@ -330,6 +330,35 @@ export default function ProUpsellModal() {
     setBuyWaitPlan(planID);
   };
   const selectedPlan = shownPlans.find((plan) => plan.id === selectedPlanID) ?? null;
+  // Android: the strip with the buy button. Its height keeps what is scrolled into view clear
+  // of it (--pro-bar-h), and data-stuck gives it a soft edge while more of the sheet is below.
+  const barRef = useRef<HTMLDivElement>(null);
+  const measureBar = () => {
+    const bar = barRef.current;
+    const sheet = bar?.closest<HTMLElement>('.modal');
+    if (!bar || !sheet) return;
+    sheet.style.setProperty('--pro-bar-h', `${bar.offsetHeight}px`);
+    const next = bar.nextElementSibling as HTMLElement | null;
+    bar.toggleAttribute('data-stuck', !!next && next.offsetTop - bar.offsetTop - bar.offsetHeight > 1);
+  };
+  useLayoutEffect(measureBar);
+  useEffect(() => {
+    const bar = barRef.current;
+    const sheet = bar?.closest<HTMLElement>('.modal');
+    if (!open || !bar || !sheet) return;
+    sheet.addEventListener('scroll', measureBar, { passive: true });
+    const sizes = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measureBar);
+    sizes?.observe(bar);
+    sizes?.observe(sheet);
+    return () => { sheet.removeEventListener('scroll', measureBar); sizes?.disconnect(); };
+  }, [open]);
+  // Android: the app itself chose another plan (an offer, a waiting purchase): focus goes with it.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (!classic || !open || !at?.classList.contains('pro-plan') || at.hasAttribute('data-autofocus')) return;
+    at.parentElement?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the choice changes, never on Tab
+  }, [open, selectedPlanID]);
   // Android: the note and the buy button stay in view when the note or the plans under it
   // change. Never on a scroll or a plan tap: the observer only reports a change of size.
   const noteRef = useRef<HTMLDivElement>(null);
@@ -454,6 +483,63 @@ export default function ProUpsellModal() {
     return old !== b.legacy ? old : b.label;
   };
 
+  // The buy button and the line about renewal under it. On Android they are one strip
+  // that stays at the bottom of the sheet until its place in the list is reached.
+  const buyPart = (
+    <>
+      {!showPlanChoices && !showSingleSignedOutPlan && (
+        <button
+          className="btn primary pro-buy"
+          onClick={() => {
+            // Web buy tap (12314): only where the web sells Pro, not the "Get the Android app" link.
+            if (webBilling) trackProBuyTap(wallFrom);
+            void onPrimaryAction();
+          }}
+          disabled={actionBusy}
+        >
+          {actionBusy ? (
+            connectingLabel ? <><span className="spin" />{connectingLabel}</> : <span className="spin" />
+          ) : (
+            <>
+              <Sparkles className="icon" />
+              {buyLabel}
+            </>
+          )}
+        </button>
+      )}
+      {showContinue && selectedPlan && (
+        <>
+          <button
+            className="btn primary pro-buy pro-continue"
+            onClick={() => {
+              // Web only: Android counts this tap as pro_wall_action buy_tap:<wall> (proStore.purchase).
+              if (!native) trackProBuyTap(wallFrom);
+              void (signedOutWall ? continueWithPlan(selectedPlan.id) : purchaseAndOfferLink(selectedPlan.id));
+            }}
+            disabled={actionBusy}
+          >
+            {actionBusy ? <span className="spin" /> : <Sparkles className="icon" />}
+            {actionBusy
+              ? connectingLabel ?? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
+              : t('Continue with {plan} — {price}').replace('{plan}', t(selectedPlan.label)).replace('{price}', selectedPlan.priceLabel)}
+          </button>
+          {signedOutWall && (
+            <p className="pro-signin-note">
+              {payFirst && selectedPlan.id === 'lifetime'
+                ? t('Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.')
+                : t('Sign in with Google to pay by card. Pro then works on web and Android.')}
+            </p>
+          )}
+          <p className="pro-billing-terms">
+            {selectedPlan.id === 'lifetime'
+              ? t('One-time payment. No subscription.')
+              : `${t('Subscription renews automatically until cancelled.')} ${t('Cancel anytime.')}`}
+          </p>
+        </>
+      )}
+    </>
+  );
+
   return (
     <Modal open={open} onClose={closeWall} className={`pro-upsell${classic ? ' pro-classic' : ''}${keepPlanOn() ? ' keep-on' : ''}`} labelledBy="pro-title">
       <>
@@ -529,14 +615,17 @@ export default function ProUpsellModal() {
                 <button
                   key={plan.id}
                   className={`pro-plan${plan.id === bestValueID ? ' recommended' : ''}${selectedPlanID === plan.id ? ' selected' : ''}`}
-                  onClick={() => choosePlan(plan.id)}
+                  onClick={(e) => {
+                    choosePlan(plan.id);
+                    // Half behind the buy strip: bring it clear. In full view: nothing moves.
+                    if (classic) e.currentTarget.scrollIntoView?.({ block: 'nearest' });
+                  }}
                   disabled={actionBusy}
                   aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
                   aria-pressed={selectedPlanID === plan.id}
-                  // 12314: the sheet opens with focus on the preselected plan (Lifetime),
-                  // not on Monthly, so the focus ring never sits on a plan that isn't chosen.
-                  // Not on Android, where the sheet opens as it did in 1.23.13.
-                  data-autofocus={!classic && selectedPlanID === plan.id ? '' : undefined}
+                  // The sheet opens with focus on the preselected plan, not on Monthly,
+                  // so the focus ring never sits on a plan that isn't chosen.
+                  data-autofocus={selectedPlanID === plan.id ? '' : undefined}
                 >
                   {plan.id === bestValueID && <span className="pro-plan-badge">{t('Best value')}</span>}
                   <span className="pro-plan-name">{t(plan.label)}</span>
@@ -555,56 +644,8 @@ export default function ProUpsellModal() {
                 </button>
               ))}
             </div>
-          ) : !showSingleSignedOutPlan && (
-            <button
-              className="btn primary pro-buy"
-              onClick={() => {
-                // Web buy tap (12314): only where the web sells Pro, not the "Get the Android app" link.
-                if (webBilling) trackProBuyTap(wallFrom);
-                void onPrimaryAction();
-              }}
-              disabled={actionBusy}
-            >
-              {actionBusy ? (
-                connectingLabel ? <><span className="spin" />{connectingLabel}</> : <span className="spin" />
-              ) : (
-                <>
-                  <Sparkles className="icon" />
-                  {buyLabel}
-                </>
-              )}
-            </button>
-          )}
-          {showContinue && selectedPlan && (
-            <>
-              <button
-                className="btn primary pro-buy pro-continue"
-                onClick={() => {
-                  // Web only: Android counts this tap as pro_wall_action buy_tap:<wall> (proStore.purchase).
-                  if (!native) trackProBuyTap(wallFrom);
-                  void (signedOutWall ? continueWithPlan(selectedPlan.id) : purchaseAndOfferLink(selectedPlan.id));
-                }}
-                disabled={actionBusy}
-              >
-                {actionBusy ? <span className="spin" /> : <Sparkles className="icon" />}
-                {actionBusy
-                  ? connectingLabel ?? t('Processing {plan}…').replace('{plan}', t(selectedPlan.label))
-                  : t('Continue with {plan} — {price}').replace('{plan}', t(selectedPlan.label)).replace('{price}', selectedPlan.priceLabel)}
-              </button>
-              {signedOutWall && (
-                <p className="pro-signin-note">
-                  {payFirst && selectedPlan.id === 'lifetime'
-                    ? t('Pay by card, no account needed. Sign in afterwards to use Pro on Android and other browsers.')
-                    : t('Sign in with Google to pay by card. Pro then works on web and Android.')}
-                </p>
-              )}
-              <p className="pro-billing-terms">
-                {selectedPlan.id === 'lifetime'
-                  ? t('One-time payment. No subscription.')
-                  : `${t('Subscription renews automatically until cancelled.')} ${t('Cancel anytime.')}`}
-              </p>
-            </>
-          )}
+          ) : null}
+          {classic ? <div className="pro-buybar" ref={barRef}>{buyPart}</div> : buyPart}
           {(native || (webBilling && account)) && (
             <button className="pro-restore" onClick={restore} disabled={actionBusy}>
               {t('Restore purchase')}
