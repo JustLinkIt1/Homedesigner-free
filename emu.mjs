@@ -1,0 +1,181 @@
+// Runs the real release build (R8) in an Android emulator: choose, cancel, wrong file,
+// and Android closing the app behind the file window.
+import { _android } from 'playwright';
+import { execFileSync } from 'node:child_process';
+import { writeFileSync, mkdirSync } from 'node:fs';
+const PKG = 'com.homedesigner.app';
+mkdirSync('emu-out', { recursive: true });
+const adb = (...a) => execFileSync('adb', a, { encoding: 'utf8', maxBuffer: 1e8 });
+const sh = (...a) => { try { return adb('shell', ...a); } catch (e) { return String(e.stdout ?? ''); } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+let shot = 0;
+const snap = (name) => { try { writeFileSync(`emu-out/${String(++shot).padStart(2, '0')}-${name}.png`, execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 1e8 })); } catch { /* ignore */ } };
+let bad = 0;
+const check = (name, ok, extra = '') => { console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${extra ? ` -- ${extra}` : ''}`); if (!ok) { bad++; snap('fail'); } };
+const pid = () => sh('pidof', PKG).trim();
+const steps = [];
+let device, page, sends = 0;
+async function attach() {
+  for (let i = 0; i < 40; i++) {
+    try {
+      const wv = await device.webView({ pkg: PKG }, { timeout: 5000 });
+      page = await wv.page();
+      const T = () => new Date().toISOString().slice(11, 23);
+      const what = (r) => { try { return JSON.parse(r.postData()).events.map((e) => e.detail ?? e.event).join(','); } catch { return '?'; } };
+      page.on('request', (r) => { if (r.url().includes('/v1/events')) { sends++; console.log('EV start', T(), what(r)); } });
+      page.on('requestfailed', (r) => { if (r.url().includes('/v1/events')) console.log('EV fail ', T(), r.failure()?.errorText, what(r)); });
+      page.on('crash', () => console.log('PAGE CRASH', T())); page.on('close', () => console.log('PAGE CLOSE', T()));
+      page.on('request', (r) => { if (r.url().includes('/v1/events')) { try { for (const e of JSON.parse(r.postData()).events) if (e.event === 'import_step' && !steps.includes(e.detail)) steps.push(e.detail); } catch { /* ignore */ } } });
+      await page.waitForSelector('.app, #root > *', { timeout: 20000 });
+      return;
+    } catch (e) { if (i === 39) throw e; await sleep(1500); }
+  }
+}
+const until = async (what, fn, ms = 40000) => { const end = Date.now() + ms; for (;;) { try { if (await fn()) return true; } catch { /* page going away */ } if (Date.now() > end) { console.log(`timeout: ${what}`); return false; } await sleep(500); } };
+const text = () => page.evaluate(() => document.querySelector('.modal-body')?.parentElement?.innerText ?? '');
+const press = (sel, label) => page.evaluate(([s, l]) => { const b = [...document.querySelectorAll(s)].find((x) => x.textContent.includes(l)); if (!b) return false; b.click(); return true; }, [sel, label]);
+const nodes = () => { sh('uiautomator', 'dump', '/sdcard/w.xml'); return sh('cat', '/sdcard/w.xml'); };
+const front = () => /mCurrentFocus=.*|mFocusedApp=.*/.exec(sh('dumpsys', 'window'))?.[0] ?? '';
+async function tapFile(name) {
+  for (let i = 0; i < 20; i++) {
+    const m = new RegExp(`text="${name}"[^>]*bounds="\\[(\\d+),(\\d+)\\]\\[(\\d+),(\\d+)\\]"`).exec(nodes());
+    if (m) { const [x1, y1, x2, y2] = m.slice(1).map(Number); snap('picker'); sh('input', 'tap', String((x1 + x2) >> 1), String((y1 + y2) >> 1)); return true; }
+    await sleep(1500);
+  }
+  snap('picker-missing'); return false;
+}
+/** A real tap, so the web view allows the file window. */
+async function openPicker() {
+  await page.locator('.dropzone.phone .btn').click({ timeout: 15000, force: true });
+  const ok = await until('the file window', () => /documentsui/.test(front()), 75000); await sleep(1500); return ok;
+}
+/** The app as new: no projects, no settings. */
+/** Why our app went away since `since` (phone clock, "MM-DD hh:mm:ss.mmm"): Android's own lines, without
+ *  the stop that clearing its data causes. A crash or a freeze of ours always counts against us. */
+function whyGone(log, since) {
+  const lines = log.split(String.fromCharCode(10)).filter((l) => l.slice(0, 18) >= since);
+  const kills = lines.filter((l) => /ActivityManager: Killing \d+:com\.homedesigner\.app/.test(l) && !/due to clear data/.test(l));
+  const ours = lines.filter((l) => /Process: com\.homedesigner\.app, PID|ANR in com\.homedesigner|>>> com\.homedesigner\.app|Fatal signal .*esigner\.app|Renderer process \(\d+\) crash/.test(l));
+  const playServices = kills.length > 0 && kills.every((l) => /depends on provider com\.google\.android\.gms\//.test(l)) && ours.length === 0;
+  return { playServices, lines: [...kills, ...ours].slice(-4) };
+}
+let restarts = 0;
+async function fresh() {
+  for (let i = 0; ; i++) {
+    const since = sh('date', '+%m-%d_%H:%M:%S.000').trim().replace('_', ' ');
+    try { await freshOnce(); return; } catch (e) {
+      const why = whyGone(sh('logcat', '-d', '-b', 'main,system,crash', '-v', 'threadtime'), since);
+      restarts++; snap('restart');
+      console.log(`RESTART ${restarts}: the app went away after its data was cleared (${String(e).slice(0, 90)}). The phone's log: ${why.lines.join(' || ') || 'names no reason'}`);
+      if (!why.playServices || i >= 2) { check('the restart was Google Play Services stopping, not our app', false); throw e; }
+      await sleep(8000);
+    }
+  }
+}
+async function freshOnce() {
+  sh('pm', 'clear', PKG); await sleep(1500);
+  sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await sleep(4000); await attach();
+  await page.evaluate(() => { localStorage.setItem('homedesigner.tour.v1', 'done'); localStorage.setItem('hd-intro-first-played', '1'); });
+  await sleep(5000);
+}
+async function traceIt(name) {
+  check(`${name}: ready to trace`, await until('trace', async () => /Trace \d+ walls/.test(await text()), 90000), (await text()).replace(/\n/g, ' | ').slice(0, 300));
+  snap(name.replaceAll(' ', '-'));
+  console.log('TRACE TAP', new Date().toISOString().slice(11, 23)); await press('.modal-foot .btn', 'Trace ');
+  check(`${name}: traced`, await until('closed', async () => (await text()) === ''));
+  { // How long the page is too busy to answer after the trace, and when its next send goes out.
+    const t0 = Date.now(), n0 = sends; let worst = 0, sentAt = null;
+    while (Date.now() - t0 < 60000 && (sentAt === null || Date.now() - t0 < 6000)) { const a = Date.now(); await page.evaluate(() => 1); worst = Math.max(worst, Date.now() - a); if (sentAt === null && sends > n0) sentAt = Date.now() - t0; await sleep(100); }
+    console.log(`BUSY ${name}: longest wait for an answer ${worst} ms; next send after ${sentAt} ms`);
+  }
+  snap(`${name.replaceAll(' ', '-')}-traced`);
+}
+async function kill() {
+  const before = pid();
+  // Android frees an app for memory only once its screen is stopped and has handed over
+  // its state; killed earlier, the system throws the screen away, whatever the app does.
+  const rec = () => { const d = sh('dumpsys', 'activity', 'activities'); const i = d.indexOf(`cmp=${PKG}/.MainActivity`); return i < 0 ? '' : d.slice(i, i + 4000); };
+  const stopped = await until('stopped with its state kept', () => /state=STOPPED/.test(rec()) && /mHaveState=true/.test(rec()), 30000);
+  console.log('before the kill:', stopped, /mHaveState=\S+/.exec(rec())?.[0], /state=\S+/.exec(rec())?.[0]);
+  sh('am', 'kill', PKG);
+  await sleep(1500);
+  if (pid() === before) { try { adb('root'); } catch { /* ignore */ } await sleep(3000); sh('kill', '-9', before); await sleep(1500); }
+  console.log('kept by Android:', /MainActivity/.test(rec()) || sh('dumpsys', 'activity', 'activities').includes(PKG), sh('logcat', '-d', '-b', 'system', '-t', '3000').split('\n').filter((l) => /homedesigner/.test(l) && /remov|died|kill/i.test(l)).slice(-4).join(' || '));
+  return before !== '' && pid() !== before;
+}
+async function startImport() {
+  await press('.ps-nav button', 'Projects'); await sleep(800);
+  if (!(await press('button', 'Import a 2D plan'))) { console.log(await page.evaluate(() => document.body.innerText.slice(0, 600))); return false; }
+  return until('the import window', async () => (await text()).includes('Choose a file'));
+}
+
+const PART = process.env.PART ?? '1';
+const start = async () => { sh('am', 'start', '-W', '-n', `${PKG}/.MainActivity`); await sleep(5000); await attach(); await sleep(4000); };
+const stopApp = async () => { sh('am', 'force-stop', PKG); await sleep(2000); };
+const net = async (on) => { const w = on ? 'enable' : 'disable'; sh('svc', 'wifi', w); sh('svc', 'data', w); await sleep(3000); };
+const online = () => page.evaluate(() => navigator.onLine);
+const ls = (k, v) => page.evaluate(([a, b]) => (b === null ? localStorage.removeItem(a) : localStorage.setItem(a, b)), [k, v]);
+const log = () => page.evaluate(() => JSON.parse(localStorage.getItem('fake.log') || '[]').map((e) => e.w + (e.d ? ':' + e.d : '')));
+const windows = async () => (await log()).filter((x) => x.startsWith('window')).length;
+const has = (s) => page.evaluate((q) => !!document.querySelector(q), s);
+const note = () => page.evaluate(() => { const n = document.querySelector('.pro-wait'); if (!n) return null; const b = n.querySelector('input'); const r = n.getBoundingClientRect(), k = [...document.querySelectorAll('.pro-buy')].at(-1)?.getBoundingClientRect(); return { text: n.querySelector('p').textContent, box: b ? b.checked : 'none', top: Math.round(r.top), bottom: Math.round(r.bottom), buyTop: Math.round(k?.top), buyBottom: Math.round(k?.bottom), high: innerHeight, wide: innerWidth }; });
+const openPro = async () => {
+  if (!(await has('.pro-upsell'))) await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.getBoundingClientRect().width > 0 && /unlock pro|get pro|\bpro$/i.test(`${x.getAttribute('aria-label') ?? ''}|${x.textContent.trim()}`)); b?.click(); });
+  const ok = await until('the Pro screen', () => has('.pro-upsell')); await sleep(2500); if (!ok) { snap('no-pro'); console.log((await page.evaluate(() => [...document.querySelectorAll('button')].map((b) => b.textContent.trim()).join(' | '))).slice(0, 600)); } return ok;
+};
+const buy = async () => { const label = await page.evaluate(() => { const b = [...document.querySelectorAll('.pro-buy')].at(-1); const l = b?.textContent.trim(); b?.click(); return l; }); console.log('BUY TAP', label); };
+const closeWindow = async () => { await ls('fake.close', '1'); await sleep(2500); };
+const later = async () => { await page.evaluate(() => document.querySelector('.pro-later')?.click()); await sleep(1000); };
+const box = () => page.evaluate(() => document.querySelector('.pro-wait input')?.click());
+const dialog = () => page.evaluate(() => document.querySelector('.confirm')?.innerText ?? '');
+const watch = async (name, from, want, ms) => { const end = Date.now() + ms; let most = from; while (Date.now() < end) { most = Math.max(most, await windows()); await sleep(1000); } check(name, most - from === want, `${most - from} window(s) in ${ms / 1000} s`); };
+const wantWindow = async (name, from, ms = 80000) => { const t = Date.now(); const ok = await until('a payment window', async () => (await windows()) > from, ms); check(name, ok, `${Math.round((Date.now() - t) / 1000)} s; ${JSON.stringify((await log()).slice(-4))}`); };
+const offlineTap = async (name) => { await openPro(); await buy(); check(`${name}: the note appears`, await until('note', async () => !!(await note()), 40000)); await sleep(1200); console.log('NOTE', name, JSON.stringify(await note())); };
+const ticked = async () => { if ((await note())?.box === false) await box(); await sleep(700); return (await note())?.box === true; };
+try {
+  sh('settings', 'put', 'global', 'hide_error_dialogs', '1'); sh('wm', 'size', '720x1280'); sh('wm', 'density', '320');
+  sh('pm', 'disable-user', '--user', '0', 'com.android.vending'); await sleep(100000);
+  adb('install', '-r', 'new.apk'); [device] = await _android.devices(); device.setDefaultTimeout(60000);
+  await start(); await page.evaluate(() => { localStorage.setItem('homedesigner.tour.v1', 'done'); localStorage.setItem('hd-intro-first-played', '1'); }); await sleep(3000);
+  check('the test stand-in for Google Play is in', (await log()).includes('start')); let n;
+
+  if (PART === '1') {
+  console.log('--- 1. Google answers'); await openPro(); check('1: plans with prices', await until('plans', () => has('.pro-plan-grid'))); snap('1-pro'); check('1: no note', !(await note()));
+  n = await windows(); await buy(); await wantWindow('1: one tap opens the payment window', n, 15000); await sleep(1500); await closeWindow(); await watch('1: cancelled, no second window', n + 1, 0, 40000); check('1: still no note', !(await note()));
+
+  console.log('--- 2. No internet, box, internet back'); await stopApp(); await net(false); await start(); check('2: the phone is offline', !(await online()));
+  n = await windows(); await offlineTap('2'); snap('2-note'); { const x = await note(); check('2: note and Buy button both in view', x.top >= 0 && x.buyBottom <= x.high, JSON.stringify(x)); } console.log('BOX AT FIRST', (await note())?.box); check('2: the box is ticked', await ticked()); check('2: no window while offline', (await windows()) === n);
+  await net(true); await wantWindow('2: the window opens by itself', n); console.log('SELECTED', await page.evaluate(() => document.querySelector('.pro-plan.selected')?.innerText.replace(/\n/g, ' ') ?? 'no grid')); snap('2-opened'); await watch('2: exactly one', n, 1, 45000); await closeWindow(); await watch('2: none after cancelling', n + 1, 0, 40000);
+  await net(false); await sleep(3000); await net(true); await watch('2: none when the internet drops and returns again', n + 1, 0, 45000);
+
+  }
+  if (PART === '2') {
+  console.log('--- 3. App closed while waiting'); await stopApp(); await net(false); await start(); n = await windows(); await offlineTap('3'); check('3: the box is ticked', await ticked()); await sleep(1000);
+  await stopApp(); await net(true); await start(); check('3: the app asks', await until('the question', async () => /Finish getting Pro/.test(await dialog()), 80000), (await dialog()).replace(/\n/g, ' | ')); snap('3-question'); await watch('3: nothing opens by itself', n, 0, 20000);
+  await press('.confirm button', 'Continue to Google Play'); await wantWindow('3: a tap opens the window', n, 30000); await watch('3: exactly one', n, 1, 30000);
+  await stopApp(); await start(); await watch('3: closed with the window open, started again: none', n + 1, 0, 45000); check('3: and no question', (await dialog()) === '', await dialog());
+
+  }
+  if (PART === '3') {
+  console.log('--- 4. Google Play down, internet fine'); await ls('fake.store', 'down'); await stopApp(); await start(); n = await windows(); await offlineTap('4'); snap('4-note'); { const x = await note(); check('4: note and Buy button both in view', x.top >= 0 && x.buyBottom <= x.high, JSON.stringify(x)); } check('4: the box starts empty', (await note())?.box === false);
+  await ls('fake.store', null); check('4: box left empty: it says Google Play is back', await until('back', async () => /is back/.test((await note())?.text ?? ''), 80000)); await sleep(1500); console.log('NOTE back', JSON.stringify(await note())); snap('4-back'); check('4: and opened nothing', (await windows()) === n);
+  await buy(); await wantWindow('4: the next tap opens it', n, 20000); await closeWindow(); check('4: exactly one', (await windows()) === n + 1); await later();
+  }
+  if (PART === '4') {
+  await ls('fake.store', 'down'); await stopApp(); await start(); n = await windows(); await offlineTap('4b'); check('4b: ticked', await ticked()); snap('4b-ticked');
+  sh('input', 'keyevent', 'KEYCODE_HOME'); await sleep(3000); let away = true; await Promise.race([ls('fake.store', null), sleep(8000).then(() => { away = false; })]).catch(() => { away = false; }); console.log('store switched on while away:', away);
+  await sleep(45000); sh('am', 'start', '-n', `${PKG}/.MainActivity`); const seen = await windows(); await ls('fake.store', null);
+  const opened = await page.evaluate(() => JSON.parse(localStorage.getItem('fake.log')).filter((e) => e.w === 'window').at(-1)?.t ?? 0); const phone = await page.evaluate(() => Date.now());
+  check('4b: nothing opened over another app', seen === n || phone - opened < 4000, `${seen - n}`);
+  await wantWindow('4b: back in the app it opens', n); await watch('4b: exactly one', n, 1, 30000); await closeWindow(); await later();
+
+  console.log('--- 5. Pro already there'); await stopApp(); await net(false); await start(); n = await windows(); await offlineTap('5'); await ticked(); await ls('fake.owned', '1'); await stopApp(); await net(true); await start();
+  await watch('5: a buyer with Pro gets no window', n, 0, 50000); check('5: and no question', (await dialog()) === '', await dialog()); snap('5-pro'); console.log('LOG', JSON.stringify(await log()));
+  }
+} catch (e) { bad++; console.log('FATAL', e); snap('fatal'); try { console.log('LOG', JSON.stringify(await log()), await page.evaluate(() => document.body.innerText.slice(0, 500))); } catch { /* gone */ } }
+writeFileSync('emu-out/logcat.txt', sh('logcat', '-d', '-b', 'main,system,crash', '-t', '20000'));
+check('the emulator is still there', sh('getprop', 'sys.boot_completed').trim() === '1');
+const crash = /FATAL EXCEPTION[\s\S]{0,1500}/.exec(sh('logcat', '-d', '-b', 'crash'))?.[0];
+check('our app never stopped responding', !/ANR in com\.homedesigner/.test(sh('logcat', '-d', '-b', 'main,system')));
+check('no crash in the log', !crash || !crash.includes(PKG), crash ?? '');
+console.log(bad ? `EMU: ${bad} failing` : 'EMU: all green'); process.exit(bad ? 1 : 0);
