@@ -20,7 +20,7 @@ const stubs = {
 };
 const { outputFiles } = await build({
   entryPoints: ['src/lib/appUpdate.ts'], bundle: true, format: 'esm', platform: 'node', write: false,
-  define: { 'import.meta.env': '{}', __APP_VERSION__: '"1.23.26"' },
+  define: { 'import.meta.env': '{}', __APP_VERSION__: '"1.23.31"' },
   plugins: [{ name: 'stubs', setup(b) {
     b.onResolve({ filter: /^@cap(acitor|awesome)\// }, (a) => ({ path: a.path, namespace: 'stub' }));
     b.onLoad({ filter: /.*/, namespace: 'stub' }, (a) => ({ contents: stubs[a.path] ?? 'export default {};', loader: 'js' }));

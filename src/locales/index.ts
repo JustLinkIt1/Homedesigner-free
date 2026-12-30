@@ -4,8 +4,10 @@
 //   1. Generate a skeleton:  node scripts/new-locale.mjs <code> > src/locales/<code>.ts
 //   2. Translate the values (any left in English simply fall through).
 //   3. Add one line to LOCALES.
+//   4. iPhone: add it to CFBundleLocalizations in ios/App/App/Info.plist. Apple tells
+//      the app the phone's language only when it is declared there.
 // The language pickers (Settings + projects screen) and detection all read
-// from this list, so nothing else needs touching.
+// from this list, so nothing else in the app needs touching.
 //
 // Each dictionary is a chunk of its own and only the one in use is loaded: all
 // twelve together were half of what the web app downloaded before it could start.
