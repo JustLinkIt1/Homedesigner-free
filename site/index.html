@@ -998,14 +998,18 @@
       const keep = async (file) => {
         const data = await file.arrayBuffer();
         await new Promise((done, fail) => {
+          setTimeout(fail, 15000); // a browser that never answers
           const open = indexedDB.open('homedesigner-handoff', 1);
           open.onupgradeneeded = () => open.result.createObjectStore('files');
           open.onerror = () => fail(open.error);
           open.onsuccess = () => {
-            const db = open.result, tx = db.transaction('files', 'readwrite');
-            tx.objectStore('files').put({ data, name: file.name, type: file.type, at: Date.now() }, 'plan');
-            tx.oncomplete = () => { db.close(); done(); };
-            tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+            const db = open.result;
+            try {
+              const tx = db.transaction('files', 'readwrite');
+              tx.objectStore('files').put({ data, name: file.name, type: file.type, at: Date.now() }, 'plan');
+              tx.oncomplete = () => { db.close(); done(); };
+              tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+            } catch (err) { db.close(); fail(err); }
           };
         });
       };
