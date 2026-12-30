@@ -313,10 +313,12 @@ export default function ProUpsellModal() {
       ? current
       : defaultPlanID(shownPlans, pendingPlanID, classic));
   }, [shownPlans, showContinue, pendingPlanID, classic]);
-  // Android: a finished-later offer names its plan, so the screen shows that one.
+  // Android: a finished-later offer names its plan, and so does a tap that waits
+  // for Google Play, so the screen always shows the plan the window will be for.
+  const namedPlanID = pendingPlanID ?? (buyWait && !buyWait.earlier ? buyWait.planID : null);
   useEffect(() => {
-    if (native && pendingPlanID && shownPlans.some((plan) => plan.id === pendingPlanID)) setSelectedPlanID(pendingPlanID);
-  }, [native, shownPlans, pendingPlanID]);
+    if (native && namedPlanID && shownPlans.some((plan) => plan.id === namedPlanID)) setSelectedPlanID(namedPlanID);
+  }, [native, shownPlans, namedPlanID]);
   const choosePlan = (planID: 'monthly' | 'yearly' | 'lifetime'): void => {
     setSelectedPlanID(planID);
     if (!native) return;

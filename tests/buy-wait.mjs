@@ -5,7 +5,7 @@
 // tests/billing-retry.mjs. Google's window is only ever opened by purchase().
 //
 //   node tests/buy-wait.mjs
-import { writeFileSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync } from 'node:fs';
 import { build } from 'esbuild';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -51,11 +51,12 @@ const until = async (test, ms = 9_000) => { for (let i = 0; i < ms / 25 && !test
 const playError = (operation, code) => Object.assign(new Error(`${operation} failed (Play ${code} text)`), { code: String(code) });
 const cancel = () => Object.assign(new Error('Purchase cancelled.'), { code: 'USER_CANCELED' });
 const bought = { products: ['pro_lifetime'], purchaseToken: 'token-1', purchaseState: 1, acknowledged: false, purchaseTime: 1 };
-const play = { up: true, sheets: [], owned: [], only: null, answer: async () => ({ purchase: bought }) };
+const play = { up: true, sheets: [], owned: [], only: null, refuse: false, answer: async () => ({ purchase: bought }) };
 globalThis.__fakePlayBilling = {
   connect: async () => ({ ready: true }),
   reconnect: async () => ({ ready: true }),
   getProduct: async ({ productId }) => {
+    if (play.refuse) throw playError('Product query', 3);
     if (!play.up || (play.only && !productId.includes(play.only))) throw playError('Product query', 12);
     return { product: { identifier: productId, title: 'Pro', description: 'Pro', priceString: '$9.99', priceAmountMicros: 9_990_000, currencyCode: 'USD', offerToken: 'tok' } };
   },
@@ -113,7 +114,7 @@ async function failedTap({ offline = true } = {}) {
   S().closeUpsell();
   useProStore.setState({ isPro: true }); useProStore.setState({ isPro: false, busy: false }); // ends any wait
   turned += 3_600_000;
-  saved.clear(); play.sheets = []; play.owned = []; play.only = null; play.answer = async () => ({ purchase: bought });
+  saved.clear(); play.sheets = []; play.owned = []; play.only = null; play.refuse = false; play.answer = async () => ({ purchase: bought });
   useToasts.setState({ toasts: [] }); useConfirm.setState({ req: null });
   play.up = false; net(!offline);
   S().openUpsell('projects', 'projects:new');
@@ -253,6 +254,31 @@ await failedTap({ offline: false });
 await wait(10); play.up = true; play.only = 'lifetime'; online();
 await until(() => S().buyWait?.back === true); play.only = null;
 check('asking for one plan does not stop the others from loading', await until(() => S().plans.length === 3), String(S().plans.length));
+
+await failedTap({ offline: false });
+play.up = true; play.refuse = true; online(); await wait(3_500);
+check('box not ticked and Play refuses to sell: the note never says it is back', S().buyWait === null && play.sheets.length === 0, JSON.stringify(S().buyWait));
+
+await failedTap({ offline: false });
+await wait(10); turned += 11 * 60_000; await wait(5_500); // the ten minutes of asking are over
+play.up = true; S().setBuyWaitAuto(true);
+check('ticking the box after ten minutes starts the asking again', await until(() => S().isPro) && play.sheets.length === 1);
+
+await failedTap();
+void useConfirm.getState().ask({ title: 'Delete project?', message: '', confirmLabel: 'Delete' });
+back(); await wait(2_500);
+check('another question is open: no window over it', play.sheets.length === 0 && S().buyWait !== null);
+useConfirm.setState({ req: null });
+check('and it opens once that is answered', await until(() => play.sheets.length === 1));
+
+{
+  await failedTap(); S().closeUpsell(); useProStore.setState({ isPro: true }); useProStore.setState({ isPro: false });
+  await S().purchase('lifetime'); // the Pro screen is not open, so nobody saw a box
+  check('no box on screen: nothing is remembered', S().buyWait === null && readWish() === null, JSON.stringify(S().buyWait));
+}
+
+const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
+check('the Pro screen selects the plan that is waiting', /namedPlanID = pendingPlanID \?\? \(buyWait && !buyWait\.earlier \? buyWait\.planID : null\)/.test(modal) && /setSelectedPlanID\(namedPlanID\)/.test(modal));
 
 rmSync(dir, { recursive: true, force: true });
 console.log(failures ? `\nBUY WAIT: ${failures} failing, ${passes} passing` : `\nBUY WAIT: all ${passes} green`);

@@ -344,8 +344,9 @@ function askUntilBack(): void {
 function waitForStore(planID: ProPlanID, offline: boolean, before: BuyWait | null, byApp: boolean): void {
   const opens = before && byApp ? before.opens + 1 : 0;
   // With no connection at all the app has always reopened the checkout by
-  // itself, so there the box starts ticked. Otherwise the buyer ticks it.
-  const auto = before ? before.auto && opens < AUTO_OPENS : offline;
+  // itself, so there the box starts ticked. Otherwise the buyer ticks it. Never
+  // ticked unseen: with the Pro screen closed there is no box to untick.
+  const auto = before ? before.auto && opens < AUTO_OPENS : offline && useProStore.getState().upsellOpen;
   if (!auto && !useProStore.getState().upsellOpen) return; // nobody asked, nothing to show
   useProStore.setState({ buyWait: { planID, auto, back: false, earlier: false, opens } });
   if (auto) saveWish(planID);
@@ -360,10 +361,12 @@ function storeIsBack(answer: 'yes' | 'stop'): void {
   if (upsellOpen) {
     // A wish from an earlier start opens nothing by itself either.
     if (!buyWait.auto || buyWait.earlier) {
+      if (answer === 'stop') { endBuyWait(); return; } // not "back": the next tap says why
       clearWish();
       useProStore.setState({ buyWait: { ...buyWait, auto: false, back: true } });
       return;
     }
+    if (useConfirm.getState().req) { askUntilBack(); return; } // another question first
     trackProWallAction('buy_wait:open');
     // Also when Play now refuses ('stop'): the purchase says why.
     void purchase(buyWait.planID, { resumed: true });
@@ -418,7 +421,7 @@ export const useProStore = create<ProState>((set, get) => ({
     if (!buyWait || buyWait.auto === auto) return;
     trackProWallAction(auto ? 'buy_wait:tick' : 'buy_wait:untick');
     set({ buyWait: { ...buyWait, auto, opens: 0 } });
-    if (auto) saveWish(buyWait.planID); else clearWish();
+    if (auto) { saveWish(buyWait.planID); askUntilBack(); } else clearWish(); // the asking may have run out
   },
 
   setBuyWaitPlan: (planID) => {
