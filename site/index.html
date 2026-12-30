@@ -994,17 +994,21 @@
       const input = document.getElementById('plan-file'), note = document.getElementById('drop-note');
       // Android's file window hides DWG and DXF when it is given a list.
       if (/android/i.test(navigator.userAgent)) input.removeAttribute('accept');
-      const keep = (file) => new Promise((done, fail) => {
-        const open = indexedDB.open('homedesigner-handoff', 1);
-        open.onupgradeneeded = () => open.result.createObjectStore('files');
-        open.onerror = () => fail(open.error);
-        open.onsuccess = () => {
-          const db = open.result, tx = db.transaction('files', 'readwrite');
-          tx.objectStore('files').put({ file, at: Date.now() }, 'plan');
-          tx.oncomplete = () => { db.close(); done(); };
-          tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
-        };
-      });
+      // The contents, not the file itself: Safari can refuse to store a file.
+      const keep = async (file) => {
+        const data = await file.arrayBuffer();
+        await new Promise((done, fail) => {
+          const open = indexedDB.open('homedesigner-handoff', 1);
+          open.onupgradeneeded = () => open.result.createObjectStore('files');
+          open.onerror = () => fail(open.error);
+          open.onsuccess = () => {
+            const db = open.result, tx = db.transaction('files', 'readwrite');
+            tx.objectStore('files').put({ data, name: file.name, type: file.type, at: Date.now() }, 'plan');
+            tx.oncomplete = () => { db.close(); done(); };
+            tx.onerror = tx.onabort = () => { db.close(); fail(tx.error); };
+          };
+        });
+      };
       const take = async (file) => {
         if (!file) return;
         if (!/^image\//.test(file.type) && !/\.(pdf|dxf|dwg|png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name)) {
@@ -1014,9 +1018,10 @@
         note.textContent = '';
         box.classList.add('busy');
         pick.textContent = 'Opening your plan…';
-        // Storage switched off or full: the app opens its own upload window.
+        // Storage switched off or full: the app opens its own upload window and
+        // says the plan has to be chosen again.
         const kept = await keep(file).then(() => true, () => false);
-        location.href = pick.href + (kept ? '&file=1' : '');
+        location.href = pick.href + (kept ? '&file=1' : '&file=0');
       };
       pick.addEventListener('click', (e) => { e.preventDefault(); input.click(); });
       input.addEventListener('change', () => { take(input.files[0]); input.value = ''; });

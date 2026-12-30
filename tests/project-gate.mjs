@@ -105,7 +105,7 @@ check('one that cannot be held after all does not stay', /if \(extra && mayTryIm
   check('?start=import opens the import, never the chooser with its PRO tags', arrive.includes('importNow.current(') && !arrive.includes('setStartOpen')); }
 { const home = readFileSync(join(root, 'site/index.html'), 'utf8'), handoff = readFileSync(join(root, 'src/lib/planHandoff.ts'), 'utf8');
   const [, db, store, key] = handoff.match(/DB = '([^']+)';\s*const STORE = '([^']+)';\s*const KEY = '([^']+)'/);
-  check("the homepage's upload box and the app name the waiting file alike", home.includes(`indexedDB.open('${db}', 1)`) && home.includes(`createObjectStore('${store}')`) && home.includes(`Date.now() }, '${key}')`) && home.includes("'&file=1'") && home.includes('start=import&amp;utm_source=website&amp;utm_campaign=home-upload')); }
+  check("the homepage's upload box and the app name the waiting file alike", home.includes(`indexedDB.open('${db}', 1)`) && home.includes(`createObjectStore('${store}')`) && home.includes(`Date.now() }, '${key}')`) && home.includes("'&file=1' : '&file=0'") && home.includes('start=import&amp;utm_source=website&amp;utm_campaign=home-upload')); }
 check('new project is gated on the own-project count (lib/keepPlan.ts drawingNeedsPro)', /drawingNeedsPro\(\) && !requirePro\('projects', 'projects:new', replaceExit\('projects:new', 'Untitled home', \(\) => then\?\.\(\)\)\)\)/.test(src));
 // Part 59: the replace exit is offered only for one own project and never creates one.
 const exit = src.slice(src.indexOf('const replaceExit = '), src.indexOf('const newProject = '));

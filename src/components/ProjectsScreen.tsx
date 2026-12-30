@@ -5,7 +5,7 @@ import {
 import { useDesign, type MaybeFloored } from '../store/designStore';
 import { confirmDialog, toast } from '../lib/ui';
 import { openProjectFile } from '../lib/projectIO';
-import { takeHandedPlan } from '../lib/planHandoff';
+import { takeHandedPlan, type HandedPlan } from '../lib/planHandoff';
 import { drawingNeedsPro, holdExtraImport, isLockedFile, isLockedPlan, lockedCopyOf, mayOpenProject, mayTryImport, noteOpenedFile, noteStarterRoom, openKeepWall, proKnown, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { requirePro, type ReplaceExit } from '../lib/pro';
 import { replaceSoleProject, reuseEmptyProject } from '../lib/projectReplace';
@@ -68,7 +68,7 @@ export default function ProjectsScreen({
 }: {
   onOpenEditor: () => void;
   /** `file`: the plan was chosen already, in the homepage's upload box. */
-  onImport: (file?: File) => void;
+  onImport: (file?: HandedPlan) => void;
   onHelp: () => void;
   onSettings: () => void;
   onAiPlan: () => void;
@@ -249,7 +249,7 @@ export default function ProjectsScreen({
   /** Import a 2D plan. The first project is free from any card. After that an upload
    *  still opens on the website, where it is held until Pro (lib/keepPlan.ts: the Boss,
    *  30 Dec 2026, "upload, make a few changes, then buy Pro"); elsewhere it asks first. */
-  const beginImport = (file?: File) => {
+  const beginImport = (file?: HandedPlan) => {
     if (!reuseEmptyProject('Imported plan', { underlayOk: true })) { // retry: reuse the empty or image-only project (662, 1.23.3)
       const extra = projects.nextProjectNeedsPro() && !useProStore.getState().isPro;
       if (extra && !mayTryImport() && !requirePro('projects', 'projects:import')) return;
@@ -323,12 +323,13 @@ export default function ProjectsScreen({
     const url = new URL(window.location.href);
     if (url.searchParams.get('start') !== 'import' || url.searchParams.has('plan') ||
         url.searchParams.has('buy') || url.hash) return;
-    const handed = url.searchParams.get('file') === '1';
+    // '1': a plan waits; '0': one was chosen, but the browser would not store it.
+    const handed = url.searchParams.get('file');
     url.searchParams.delete('start');
     url.searchParams.delete('file');
     window.history.replaceState(null, '', url.pathname + url.search);
     // Whether they have Pro decides if the plan is held, so that is known first.
-    void Promise.all([handed ? takeHandedPlan() : null, proKnown()]).then(([file]) => importNow.current(file ?? undefined));
+    void Promise.all([handed === '1' ? takeHandedPlan() : null, proKnown()]).then(([file]) => importNow.current(file ?? (handed ? 'lost' : undefined)));
   }, []);
 
   /** Where a news article's button or "Try it" row leads. */
