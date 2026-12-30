@@ -3,7 +3,7 @@
 // place. Pure functions; the picker is components/SwapPicker.
 import { CATALOG_BY_TYPE, type CatalogEntry } from '../data/furnitureCatalog';
 import type { FurnitureItem, Point, Wall } from '../types';
-import { isWallPlaceable } from './furniturePlacement';
+import { isWallPlaceable, topOf } from './furniturePlacement';
 import { clearOfWalls, hasBack, isDesk, isSeat } from './furnitureSnap';
 import { isKitchenUnit, swapTargets, swapUnit } from './kitchenUnits';
 
@@ -92,14 +92,16 @@ export function swapPiece(item: FurnitureItem, type: string, walls: Wall[]): Fur
 
 /** What stands on a piece (a vase on the sideboard) goes with its new top. */
 export function carryAlong(old: FurnitureItem, next: FurnitureItem, furniture: FurnitureItem[]): FurnitureItem[] {
-  const top = (f: FurnitureItem) => (f.elevation ?? CATALOG_BY_TYPE[f.type]?.mountY ?? 0) + f.height;
+  // Homes from before the tops were measured have the listed height.
+  const tops = [topOf(old), (old.elevation ?? 0) + old.height];
   const a = (old.rotation * Math.PI) / 180, cos = Math.cos(a), sin = Math.sin(a);
   return furniture.map((f) => {
-    if (f.id === old.id || !f.elevation || Math.abs(f.elevation - top(old)) > 1) return f;
+    const on = f.elevation;
+    if (f.id === old.id || !on || !tops.some((top) => Math.abs(on - top) <= 1)) return f;
     const dx = f.position.x - old.position.x, dy = f.position.y - old.position.y;
     const x = dx * cos + dy * sin, y = -dx * sin + dy * cos;
     if (Math.abs(x) > old.width / 2 || Math.abs(y) > old.depth / 2) return f;
     const u = (x * next.width) / old.width, v = (y * next.depth) / old.depth;
-    return { ...f, elevation: top(next), position: { x: next.position.x + u * cos - v * sin, y: next.position.y + u * sin + v * cos } };
+    return { ...f, elevation: topOf(next), position: { x: next.position.x + u * cos - v * sin, y: next.position.y + u * sin + v * cos } };
   });
 }

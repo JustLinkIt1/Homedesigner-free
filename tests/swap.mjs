@@ -108,8 +108,9 @@ check('all chairs at a table in one go', st().furniture.filter((f) => f.type ===
 load([item('sideboard', 350, 30), { ...item('table_lamp', 390, 30), elevation: C.sideboard.height }, { ...item('table_lamp', 100, 300, 0, 'far'), elevation: C.sideboard.height }]);
 st().swapFurniture(['sideboard'], 'dresser');
 const lamp = st().furniture.find((f) => f.id === 'table_lamp'), chest = st().furniture.find((f) => f.id === 'sideboard');
-check('a lamp on a sideboard stands on the new one', lamp.elevation === chest.height && Math.abs(lamp.position.x - chest.position.x) <= chest.width / 2 && st().furniture.find((f) => f.id === 'far').position.x === 100, lamp);
-check('a vase under a hanging lamp stands on the table', m.supportElevationAt({ x: 350, y: 300 }, [table, item('woven_pendant', 350, 300)]) === table.height);
+check('a lamp on a sideboard stands on the new one', lamp.elevation === m.topOf(chest) && lamp.elevation === 104.4 && Math.abs(lamp.position.x - chest.position.x) <= chest.width / 2 && st().furniture.find((f) => f.id === 'far').position.x === 100, lamp);
+check('a vase under a hanging lamp stands on the table', m.supportElevationAt({ x: 350, y: 300 }, [table, item('woven_pendant', 350, 300)]) === 68.7);
+check('...and at the listed height on one stretched by hand', m.supportElevationAt({ x: 350, y: 300 }, [{ ...table, resized: true, height: 90 }]) === 90);
 load([table]); st().setChairs('dining_table', 4); st().swapFurniture(['dining_table'], 'round_dining_table'); st().swapFurniture(seatsAt(st().furniture, st().furniture.find((f) => f.id === 'dining_table')).map((f) => f.id), 'rush_chair');
 ids.splice(0, 9, ...st().furniture.filter((f) => f.type === 'rush_chair').map((f) => f.id));
 st().setMultiPick(true); st().toggleSelected('dining_table');
