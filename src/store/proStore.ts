@@ -370,6 +370,8 @@ function storeIsBack(answer: 'yes' | 'stop'): void {
     }
     if (useConfirm.getState().req) { askUntilBack(); return; } // another question first
     trackProWallAction('buy_wait:open');
+    // The wait ends as the window opens: the screen keeps showing this plan.
+    useProStore.getState().setPendingPlan(buyWait.planID);
     // Also when Play now refuses ('stop'): the purchase says why.
     void purchase(buyWait.planID, { resumed: true });
     return;

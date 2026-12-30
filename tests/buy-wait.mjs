@@ -289,6 +289,10 @@ const modal = readFileSync('src/components/ProUpsellModal.tsx', 'utf8');
 { // closed with the tick, and opened again by the buyer before Play is back
   await failedTap({ offline: false }); S().setBuyWaitAuto(true); S().closeUpsell(); S().openUpsell();
   check('Pro screen opened again while waiting: it shows the waiting plan', namedPlan(S()) === 'lifetime' && S().pendingPlanID === null);
+  play.answer = async () => { shown = namedPlan(S()); throw cancel(); }; let shown = null;
+  play.up = true; online();
+  check('and still does while the window is open', await until(() => play.sheets.length === 1 && shown) && shown === 'lifetime', String(shown));
+  await failedTap({ offline: false });
   S().setPendingPlan(null); S().setBuyWaitPlan('monthly'); // what choosePlan does
   check('a plan chosen while waiting is the one shown', namedPlan(S()) === 'monthly');
 }
