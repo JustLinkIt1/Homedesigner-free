@@ -2698,8 +2698,8 @@ await staleEditorPage.close();
       .then(() => true).catch(() => false));
   check('selection ring: the properties panel does NOT auto-open',
     !(await sr.locator('.sidebar.right.open').isVisible().catch(() => false)));
-  check('selection ring: carries five actions',
-    (await ring.locator('button').count()) === 5);
+  check('selection ring: carries six actions, Swap among them',
+    (await ring.locator('button').count()) === 6 && (await ring.locator('button[aria-label="Swap"]').count()) === 1);
 
   // Every button must be inside the canvas, not clipped off an edge or hidden
   // under the bottom tab bar.
