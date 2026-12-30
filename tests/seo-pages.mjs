@@ -72,4 +72,16 @@ assert.equal(home.match(/utm_campaign=home-hero"/g)?.length, 1);
 for (const path of ['/upload-floor-plan-free/', '/pdf-floor-plan-to-3d/', '/dxf-to-3d/', '/dwg-to-3d/', '/floor-plan-maker/']) {
   assert(home.split('id="see-it"')[0].includes(`href="${path}"`), `missing hero link ${path}`);
 }
+// Apple's app banner: once on every site page, never in the app, on the card
+// payment page or on another app's page.
+const banner = '<meta name="apple-itunes-app" content="app-id=6845379900" />';
+const noBanner = path => /^\/(?:app|community|buy|rainbow-unicorn)\//.test(path);
+for (const [url, html] of pages) {
+  const { pathname } = new URL(url);
+  const head = html.split('</head>')[0];
+  assert.equal(head.split(banner).length - 1, noBanner(pathname) ? 0 : 1, `App Store banner on ${pathname}`);
+}
+for (const file of ['app/index.html', 'community/index.html', 'buy/index.html', 'rainbow-unicorn/index.html', '404.html', 'privacy.html']) {
+  assert(!read(file).includes('apple-itunes-app'), `no App Store banner in ${file}`);
+}
 console.log(`Checked ${urls.size} sitemap pages, metadata, structured data and local links.`);

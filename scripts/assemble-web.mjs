@@ -51,6 +51,26 @@ for (const entry of await readdir(output, { recursive: true, withFileTypes: true
   await writeFile(file, `${html.slice(0, at)}  ${FONT}\n${html.slice(at)}`);
   fontPages++;
 }
+
+// Apple's own "get the app" banner in Safari on iPhone and iPad. Apple shows it
+// only where our app is sold and turns it into "Open" for people who have it.
+// Site pages only: this runs before the app is copied in, so /app/ and
+// /community/ never get it. Not on the page where people pay by card, not on
+// another app's page (Rainbow Unicorn), not on the 404 page.
+const APP_BANNER = '<meta name="apple-itunes-app" content="app-id=6845379900" />';
+const NO_APP_BANNER = ['404.html', 'buy/index.html', 'rainbow-unicorn/index.html'].map((page) => resolve(output, page));
+let bannerPages = 0;
+for (const entry of await readdir(output, { recursive: true, withFileTypes: true })) {
+  if (!entry.isFile() || !entry.name.endsWith('.html')) continue;
+  const file = resolve(entry.parentPath, entry.name);
+  if (NO_APP_BANNER.includes(file)) continue;
+  const html = await readFile(file, 'utf8');
+  const at = html.search(/[ 	]*<\/head>/);
+  if (at < 0) throw new Error(`${file} has no </head> for the App Store banner`);
+  await writeFile(file, `${html.slice(0, at)}  ${APP_BANNER}
+${html.slice(at)}`);
+  bannerPages++;
+}
 await cp(appDist, resolve(output, 'app'), { recursive: true });
 const studioDir = resolve(output, 'app', 'model-studio');
 await mkdir(studioDir, { recursive: true });
@@ -130,5 +150,5 @@ await readFile(resolve(output, '404.html'), 'utf8');
 if (/three-vendor/.test(appHtml)) throw new Error('The app would download the 3D engine before it can start: see manualChunks in vite.config.ts');
 
 console.log(
-  `Assembled web deployment at ${output} (asset namespace: ${[...assetNamespaces][0]}, font asked for early on ${fontPages} pages)`,
+  `Assembled web deployment at ${output} (asset namespace: ${[...assetNamespaces][0]}, font asked for early on ${fontPages} pages, App Store banner on ${bannerPages})`,
 );
