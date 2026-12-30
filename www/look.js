@@ -28,7 +28,7 @@ body.menu #tune{width:46px;right:calc(max(7px,env(safe-area-inset-right)) + 47px
 body.menu #level{right:calc(max(7px,env(safe-area-inset-right)) + 98px);padding:0 8px}
 body.menu #levelStars{letter-spacing:0;font-size:16px}
 body.menu #language{left:max(7px,env(safe-area-inset-left));width:min(37vw,180px);font-size:clamp(12px,3vw,16px)}
-body.menu #grown{color:#193750;background:#fffdf7;bottom:max(5px,calc(env(safe-area-inset-bottom) - 13px))}
+body.menu #grown#grown{top:auto;left:50%;transform:translateX(-50%);color:#193750;background:#fffdf7;bottom:max(5px,calc(env(safe-area-inset-bottom) - 13px))}
 @media(min-aspect-ratio:6/5),(max-height:490px){
 body.menu{--hero:min(30vw,calc(var(--room) - 38px))}
 body.menu #cover{width:40vw;height:var(--hero);left:23%;top:calc(var(--bar) + (var(--room) - var(--hero) - 34px)/2)}
