@@ -369,6 +369,7 @@ export const JA: Record<string, string> = {
   'Watermark-free renders & photos': '透かしなしのレンダリングと写真',
   'PDF plan export': 'PDFプランの書き出し',
   'One-time purchase — no subscription': '買い切り — サブスクなし',
+  'Monthly, yearly or lifetime — your choice': '月額・年額・買い切りから選べます',
   'Restore purchase': '購入を復元',
   'Have a referral code?': '紹介コードをお持ちですか？',
   'Enter referral code': 'コードを入力',

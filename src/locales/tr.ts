@@ -435,6 +435,7 @@ export const TR: Record<string, string> = {
   'Watermark-free renders & photos': 'Filigransız render ve fotoğraflar',
   'PDF plan export': 'PDF plan dışa aktarma',
   'One-time purchase — no subscription': 'Tek seferlik satın alma — abonelik yok',
+  'Monthly, yearly or lifetime — your choice': 'Aylık, yıllık veya ömür boyu: seçim sizin',
   'Restore purchase': 'Satın almayı geri yükle',
   'Have a referral code?': 'Davet kodunuz var mı?',
   'Enter referral code': 'Kodu girin',

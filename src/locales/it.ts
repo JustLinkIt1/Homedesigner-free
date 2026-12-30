@@ -369,6 +369,7 @@ export const IT: Record<string, string> = {
   'Watermark-free renders & photos': 'Render e foto senza filigrana',
   'PDF plan export': 'Esportazione pianta in PDF',
   'One-time purchase — no subscription': 'Acquisto unico — nessun abbonamento',
+  'Monthly, yearly or lifetime — your choice': 'Mensile, annuale o a vita: scegli tu',
   'Restore purchase': 'Ripristina acquisto',
   'Have a referral code?': 'Hai un codice invito?',
   'Enter referral code': 'Inserisci il codice',

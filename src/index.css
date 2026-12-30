@@ -8272,9 +8272,12 @@ div.hs-try { grid-template-columns: 36px 1fr; }
     letter-spacing: -0.02em;
   }
   /* Japanese breaks after a space or a full stop, not inside a word. */
-  :root.ios-app .dropzone > p:not(.muted):lang(ja),
-  :root.ios-app .pro-free-line:lang(ja) {
+  :root.ios-app .dropzone > p:not(.muted):lang(ja) {
     word-break: keep-all;
     overflow-wrap: anywhere;
+  }
+  /* Never a lone full stop or long-vowel mark at the start of a line. */
+  :root.ios-app .pro-free-line:lang(ja) {
+    line-break: strict;
   }
 }
