@@ -1,7 +1,6 @@
 // Loaded after the original script. Keep scoring, speech, timing and purchases in the shared game.
 ;(() => {
 const outline='#183752', cream='#fff8e6', red='#ef4733', yellow='#ffc942'
-const firstTile='<path d="M37 0Q35 13 12 23M75 26L102 0M56 52C6 52 4 73 18 73C31 73 18 57 16 67" stroke="#54372c" fill="none" stroke-width="5"/><path d="M51 40L28 16M52 44L85 26M52 48L78 62L91 44" fill="none" stroke="#804425" stroke-width="10"/><circle cx="55" cy="50" r="13" fill="#af5928"/><path d="M40 43L68 41L20 50Z" fill="#f34124"/><g fill="#b16231"><circle cx="32" cy="27" r="10"/><circle cx="79" cy="26" r="10"/><circle cx="56" cy="27" r="22"/></g><path fill="#ffe2ae" d="M42 25Q36 9 57 18Q77 6 72 26Q84 42 57 43Q29 39 42 25"/><path d="M49 22v3M64 22v3M51 31q6 10 14 0" fill="none"/>'
 const tiles=['#ffceb0','#c8e1f3','#d5edaf','#aee3ed','#ffe38a','#eed3ee'],edge='#216052',panel='#fffbe8'
 const ribbon='<path fill="#268965" d="M19 3H51L78 51H46Z"/><path fill="#d94831" d="M101 3H69L42 51H74Z"/>'
 const banana='M19 -29L19 -38L28 -37L27 -27C43 5 5 43 -33 17L-34 10Q8 19 19 -29Z'
@@ -17,7 +16,8 @@ body.menu #shelf{top:calc(var(--bar) + var(--hero) + 4px);bottom:auto;left:50%;t
 body.menu #shelf svg{width:24px;height:29px}
 #games{display:none}
 body.menu #games{position:fixed;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(3,minmax(0,1fr));gap:var(--gap);inset:calc(var(--bar) + var(--hero) + 41px) auto var(--foot) 50%;width:min(92vw,650px);transform:translateX(-50%)}
-body.menu #games button{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;inset:auto;transform:none;width:100%;height:100%;min-height:0;padding:3px 4px 5px;border:2px solid #163b5720;border-radius:clamp(14px,2.4vh,30px);box-shadow:0 3px #163b573b!important;background:var(--tile)!important;color:#142f4d!important;text-shadow:none!important;-webkit-text-stroke:0;font:800 clamp(16px,min(5vw,3vh),32px)/1.15 'Arial Rounded MT Bold',system-ui,sans-serif}
+body.menu #games button{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:0;inset:auto;transform:none;width:100%;height:100%;min-height:0;padding:3px 4px 5px;border:2px solid #163b5720;border-radius:clamp(14px,2.4vh,30px);box-shadow:0 3px #163b573b!important;background:linear-gradient(#fff6,transparent 65%),var(--tile)!important;color:#142f4d!important;text-shadow:none!important;-webkit-text-stroke:0;font:800 clamp(16px,min(5vw,3vh),32px)/1.15 'Arial Rounded MT Bold',system-ui,sans-serif}
+body.menu #games button:before{filter:drop-shadow(0 3px 1px #7f44182b)}
 body.menu #games button:active{translate:0 2px}
 body.menu #games button.asleep:after{right:1px;top:1px;background:none;content:'zZ';color:#263957;transform:rotate(-12deg);font:900 14px/24px system-ui;box-shadow:none;width:27px;height:25px}
 body.menu #games button svg{display:none}
@@ -44,7 +44,7 @@ body #study{background:var(--panel);border:4px solid var(--edge);color:#16334c}
 body #study:before{content:"";position:absolute;inset:0;background:var(--trim);pointer-events:none}body #study em{color:var(--edge)}
 body #choices .digit.done{background:#a6f5c2;border-color:#207853}
 body #choices .digit.hint{border-color:#00bda6}
-body #medal{background:#fff4dbea;color:#193450}
+body #medal{text-shadow:0 2px white;background:#fff4dbea;color:#193450}
 body #medal svg{filter:drop-shadow(0 6px 0 #49362626)}
 body.menu #shelf{box-shadow:0 2px var(--edge)}
 body.menu #grown#grown{color:var(--edge)}
@@ -63,17 +63,10 @@ games.id='games'
 document.body.append(cover,games)
 const svg=(body,view='0 0 120 80')=>'<svg xmlns="http://www.w3.org/2000/svg" viewBox="'+view+'" stroke="#193650" stroke-linecap="round" stroke-linejoin="round" stroke-width="3">'+body+'</svg>'
 const dpath=(d,f)=>'<path d="'+d+'" fill="'+f+'"/>'
-const picto=[
- firstTile,
- '<rect x="10" y="12" width="100" height="57" rx="8" fill="#ee5840"/><rect x="17" y="23" width="86" height="39" rx="3" fill="white"/>'+[29,41,53,65,77,89].map((x,i)=>'<path d="M'+x+' 24v37" stroke-width="2"/>'+(i===2?'':'<path d="M'+x+' 24v18" stroke-width="7"/>')).join(''),
- [red,yellow,'#419df4'].map((col,i)=>'<g transform="translate('+(29+i*31)+' '+(i===1?22:34)+')"><path d="M0 19q-6 7 0 12t-2 10" fill="none" stroke-width="2"/><ellipse rx="17" ry="20" fill="'+col+'"/><path d="M-10 -4q1 -6 6 -8" stroke="white"/></g>').join(''),
- numbers('123'),numbers('1+1'),
- dpath('M6 17Q30 8 60 21Q86 7 114 17V65Q88 57 60 72Q33 57 6 65Z','#ffc34b')+dpath('M11 12Q33 4 60 17Q82 3 109 12V59Q84 51 60 65Q35 51 11 59Z M60 17V64',cream)+dpath('M74 32L86 21L99 32V48H74Z',red)+dpath('M34 50V26 M20 40L34 16L48 40Z','#53b968')]
-function numbers(label){return [...label].map((v,i)=>'<text x="'+(3+i*37)+'" y="62" font-family="Arial" font-size="55" font-weight="900" fill="'+[red,yellow,'#4ba7df'][i]+'">'+v+'</text>').join('')}
 ;['play','learn','colours','numbers','maths','reading'].forEach((id,i)=>{
  const b=$(id)
  b.style.setProperty('--tile',tiles[i])
- b.style.setProperty('--art','url("data:image/svg+xml,'+encodeURIComponent(svg(picto[i]))+'")')
+ b.style.setProperty('--art','url(menu-'+i+'.webp)')
  games.append(b)
 })
 const root=document.documentElement.style
@@ -89,6 +82,48 @@ medalArt=(k,stars=0)=>{
  return svg(ribbon+'<circle cx="60" cy="89" r="52" fill="'+rim+'"/><circle cx="60" cy="86" r="49" fill="'+fill+'"/><circle cx="60" cy="86" r="42" stroke="#fff9" stroke-width="4" fill="none"/><g transform="translate(60 '+(stars?75:86)+') scale('+(stars?.73:.88)+')">'+prizes[k]+'</g>'+tierStars,'0 0 120 145')
 }
 shelf()
+// Decode local ElevenLabs effects once. Honour mute even during a playing sound.
+const clips={},playing=new Set()
+function warmEffects(){
+ if(muted)return
+ try{
+  audio??=new AudioContext()
+  audio.resume()
+  for(const name of ['swing','pick','giggle']){
+   clips[name]??=fetch(name+'.mp3').then(r=>r.arrayBuffer()).then(b=>audio.decodeAudioData(b)).catch(()=>null)
+  }
+ }catch{}
+}
+document.addEventListener('pointerdown',warmEffects,{once:true,capture:true})
+function effect(name,gain){
+ if(muted||!clips[name])return
+ clips[name].then(buffer=>{
+  if(!active||muted||!buffer)return
+  const src=audio.createBufferSource(),amp=audio.createGain()
+  src.buffer=buffer;amp.gain.value=gain
+  src.connect(amp);amp.connect(audio.destination)
+  playing.add(src);src.onended=()=>playing.delete(src);src.start(audio.currentTime+(name==='giggle'?1.12:0))
+ })
+}
+function stopEffects(){for(const src of playing)src.stop();playing.clear()}
+home.addEventListener('click',stopEffects)
+$('sound').addEventListener('click',()=>{if(muted)stopEffects();else warmEffects()})
+play.addEventListener('click',()=>{warmEffects();effect('swing',.32)})
+const sharedBurst=burst
+burst=(a,b,n)=>{
+ // Keep the catch celebration outside the face.
+ if(active&&n===20){
+  sharedBurst(a,b,11)
+  dust.slice(-11).forEach((spark,i)=>{
+   const angle=2*pi*i/11
+   spark.x=x+64*s*C(angle);spark.y=y+64*s*S(angle)
+   spark.u=100*s*C(angle);spark.v=100*s*S(angle)-40*s
+   spark.l=.71
+  })
+ }else sharedBurst(a,b,n)
+ if(active&&n===20)effect('pick',.21)
+ if(active&&n===86)effect('giggle',.19)
+}
 const sharedDraw=draw
 draw=dt=>{if(active||mode||piano)sharedDraw(dt)}
 const scene=new Image()
@@ -133,46 +168,35 @@ background=()=>{
  for(let i=0;i<3;i++){at(12+37*i,-58+18*i,.5,i);for(let n=0;n<5;n++)e(S(n*1.257)*18,C(n*1.257)*18,14,'#f56945');e(0,0,9,yellow);end()}
  end()}
 }
-function limb(a,b,c,d,ex,ey){
- let path='M'+a+' '+b+'Q'+c+' '+d+' '+ex+' '+ey
- line(path,outline,17);line(path,fur,12)
- spot(ex,ey,10,tan,8)
-}
+const atlas=new Image()
+atlas.src='monkey.webp'
+// Each cell is 440px square. The visible hand is at (30%, 8%) in both swing poses.
 function monkey(X,Y,z,dir,back=false){
- let swing=.16*S(t*4)+(active?tilt*.6:0)
- at(X,Y+S(t*4)*z*4,z,swing);g.scale(dir,1)
- let tail='M-14 17C-51 26 -55 '+(68+8*S(t*4))+' -86 43C-111 24 -79 3 -74 22Q-72 34 -83 30'
- line(tail,outline,12);line(tail,fur,7)
+ const a=back?.12*S(t*7):.19*S(t*3)+(active?tilt*.56:0)
+ const size=back?142:active?175:155
+ const hx=-size*.20,hy=-size*.49
+ at(X,Y+S(t*4)*z*4,z,a);g.scale(dir,1)
  if(!back){
- let endY=-Math.max(H/z,200)
- let vine='M-50 -54Q-45 -79 -47 -94L'+(-65+Math.sin(swing)*endY)+' '+endY
- line(vine,outline,8);line(vine,'#5d964a',5)
- leaf(-47,-94,.32,-1.7,'#4c9254');leaf(-47,-98,.39,1.24,'#659f47')
+  const reach=H/z*1.6+200
+  const dx=-Math.tan(a)*reach
+  const vine='M'+hx+' '+hy+'q-6 -20 0 -43l'+dx+' '+(-reach)
+  line(vine,'#413a1b',10);line(vine,'#759324',6);line(vine,'#c7ce52',2)
+  leaf(hx,hy-29,.34,-1.7,'#4c9254');leaf(hx,hy-30,.38,1.22,'#659f47')
  }
- limb(-8,7,-31,17,-37,37+7*S(t*5))
- limb(-4,1,-43,-10,-50,-54)
- limb(9,8,31,34,41,12+6*C(t*5))
- spot(0,3,24,fur,29)
- if(!back)e(7,6,14,tan,19)
- limb(9,-9,45,-8,59,-31+6*C(t*4))
- shape('M16 -16L-36 -12L-69 -20L-58 -11L-69 -4L-38 -9L-48 4L-19 -5L-2 -2Z',red)
- at(2,-39,1,-.12*S(t*3))
- for(let a of [-1,1]){spot(a*31,0,13,fur);e(a*31,0,8,'#ed9660')}
- spot(0,-6,32,fur,31)
- line('M-4 -34Q-11 -52 2 -49Q12 -47 5 -41',outline,6);line('M-4 -34Q-11 -52 2 -49Q12 -47 5 -41',fur,3)
- if(!back){
- shape('M-19 0C-35 -22 -7 -35 4 -19C17 -36 38 -18 25 -2C43 5 26 26 6 25C-19 25 -33 10 -19 0',tan,2)
- for(let i of [-5,16]){
- if(happy>0||t%4<.1)line('M'+(i-5)+' -4q5 -9 10 0',outline,3)
- else{e(i,-7,4.2,outline,8);e(i-1,-11,1.6,'white')}
- e(i*1.45-2,5,4,'#ff9879',2.4)}
- shape('M-4 8Q6 12 18 5Q12 26 -4 8',outline,1);e(8,13,5,'#ff8169',2.5)}
- end();end()
+ const hug=!piano&&happy>0
+ if(atlas.naturalWidth)g.drawImage(atlas,!back&&hug?440:0,back?440:0,440,440,-size*.5,-size*.57,size,size)
+ else spot(0,0,31,fur)
+ end()
 }
 pony=monkey
 backUnicorn=(x,y,z,run)=>monkey(x,y-48*z,.83*z,1,true)
 candy=(x,y,z,i)=>{
- at(x,y,z,-.11+.18*S(t*2+i));p(banana,null,'#fff9',10);shape(banana,'#ffd634')
+ at(x,y,z,-.11+.18*S(t*2+i))
+ if(atlas.naturalWidth){
+  g.drawImage(atlas,440,440,440,440,-42,-42,84,84)
+  star(-15,-10,7+2*S(t*5+i));end();return
+ }
+ p(banana,null,'#fff9',10);shape(banana,'#ffd634')
  line('M-23 17Q7 24 22 -11','#e5951d',3);line('M15 -15Q10 1 -2 5','#fff5a2',4)
  shape('M19 -29L19 -38L28 -37L27 -27Z','#876338',2)
  star(-21,-6,7+2*S(t*5+i));end()
@@ -223,4 +247,6 @@ music=notes=>{
 }
 
 })()
+
+
 
