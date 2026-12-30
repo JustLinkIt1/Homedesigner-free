@@ -1910,7 +1910,7 @@ check(
 );
 check(
   'desktop checkout separates plan selection from purchase',
-  (proUpsellSource.includes('setSelectedPlanID(plan.id)') || proUpsellSource.includes('pickPlan(plan.id)')) &&
+  (proUpsellSource.includes('setSelectedPlanID(plan.id)') || proUpsellSource.includes('pickPlan(plan.id)') || (proUpsellSource.includes('choosePlan(plan.id)') && proUpsellSource.includes('setSelectedPlanID(planID);'))) &&
     proUpsellSource.includes('purchaseAndOfferLink(selectedPlan.id)') &&
     proUpsellSource.includes('Subscription renews automatically until cancelled.') &&
     proSource.includes('priceMicros'),
