@@ -5,7 +5,8 @@ import UIKit
 /// The one thing for sale: Piano, Maths and Reading, bought once and kept.
 /// Straight from Apple's StoreKit, with no server and no third party, so the game still collects nothing.
 final class UnlockStore {
-    static let productID = "com.battlecrew.rainbowunicorn.allgames"
+    /// Every game made from this one has its own: com.battlecrew.rainbowunicorn.allgames here.
+    static let productID = (Bundle.main.bundleIdentifier ?? "") + ".allgames"
 
     enum Outcome: String { case done, cancelled, pending, nothing, failed }
 

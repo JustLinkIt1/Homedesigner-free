@@ -1,5 +1,8 @@
 # Adds the purchase tests to the project on the build machine only (nothing of them ships).
 require 'xcodeproj'
+bundle = File.read('ios/App/App.xcodeproj/project.pbxproj')[/PRODUCT_BUNDLE_IDENTIFIER = ([\w.\-]+);/, 1]
+shop = 'tests/ios/Unlock.storekit'
+File.write(shop, File.read(shop).sub(/"[\w.\-]+\.allgames"/, "\"#{bundle}.allgames\""))
 project = Xcodeproj::Project.open('ios/App/App.xcodeproj')
 app = project.targets.find { |t| t.name == 'App' }
 tests = project.new_target(:unit_test_bundle, 'UnlockTests', :ios, '15.0', nil, :swift)

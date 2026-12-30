@@ -10,7 +10,7 @@ name: Rainbow Unicorn iOS
 
 on:
   push:
-    branches: ['squid/rainbow-unicorn-ios', 'claude/unicorn-*', 'codex/unicorn-*']
+    branches: ['squid/rainbow-unicorn-ios', 'claude/unicorn-*', 'codex/kids-*']
 
 concurrency:
   group: rainbow-ios-${{ github.ref }}
@@ -54,7 +54,7 @@ jobs:
           ruby tests/ios/add_target.rb
           ID=$(xcrun simctl list devices available -j | python3 -c "import json,sys;d=json.load(sys.stdin)['devices'];print([x['udid'] for k in sorted(d) if 'iOS' in k for x in d[k] if 'iPhone' in x['name']][-1])")
           xcodebuild test -project ios/App/App.xcodeproj -scheme UnlockTests -destination "id=$ID" \
-            -derivedDataPath build/test CODE_SIGNING_ALLOWED=NO 2>&1 | tee build-test.log | grep -E "error:|Test Case|Executed|TEST |XCTAssert|failed" | head -80
+            -derivedDataPath build/test CODE_SIGNING_ALLOWED=NO -parallel-testing-enabled NO -test-timeouts-enabled YES -maximum-test-execution-time-allowance 90 2>&1 | tee build-test.log | grep -E "error:|Test Case|Executed|TEST |XCTAssert|failed" | head -80
       - name: Keep the pictures and the log
         if: always() && steps.mode.outputs.upload == '0'
         uses: actions/upload-artifact@v4
