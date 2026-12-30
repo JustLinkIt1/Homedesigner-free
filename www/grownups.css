@@ -12,6 +12,7 @@ body.menu button.asleep:after{content:"";position:absolute;right:-7px;top:-13px;
 #card small{display:block;margin-top:14px;font-size:14px;line-height:1.4;color:#6a5c8c}
 #card button{position:relative;top:auto;display:block;width:100%;height:auto;min-height:52px;margin-top:10px;padding:10px 14px;border-radius:28px;box-shadow:none;background:#efeafa;color:#6b4bb0;font:800 19px/1.2 "Segoe UI",system-ui,sans-serif}
 #card button.go{background:#7a4be0;color:white}
+#card button.link{background:none;color:#6a5c8c;font-weight:600;font-size:14px;text-decoration:underline;min-height:44px;margin-top:4px}
 #card button:disabled{opacity:.5}
 #card #answer{height:46px;margin:0 auto 10px;width:130px;border-bottom:3px solid #7a4be0;font:800 34px/46px "Segoe UI",system-ui,sans-serif}
 #pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -23,7 +24,7 @@ body.menu button.asleep:after{content:"";position:absolute;right:-7px;top:-13px;
 body.menu #grown{bottom:auto;transform:none;left:max(12px,env(safe-area-inset-left));top:calc(max(12px,env(safe-area-inset-top)) + 98px)}
 #card{padding:16px 22px;width:min(100%,620px)}
 #card h2{font-size:22px;margin-bottom:4px}#card p{font-size:16px;margin-bottom:8px}#card ul{font-size:16px;margin-bottom:6px;display:table}
-#card button{min-height:44px;margin-top:8px;font-size:17px;padding:6px 12px}#card small{margin-top:8px;font-size:13px}
+#card button{min-height:44px;margin-top:8px;font-size:17px;padding:6px 12px}#card button.link{margin-top:2px}#card small{margin-top:8px;font-size:13px}
 #card.sum{display:grid;grid-template-columns:1fr 1.15fr;column-gap:24px;align-items:center}
 #card.sum #pad{grid-column:2;grid-row:1/6}#card.sum>*{grid-column:1}#card #pad button{min-height:46px}
 }

@@ -10,7 +10,7 @@ name: Rainbow Unicorn iOS
 
 on:
   push:
-    branches: ['squid/rainbow-unicorn-ios', 'claude/unicorn-*']
+    branches: ['squid/rainbow-unicorn-ios', 'claude/unicorn-*', 'codex/unicorn-*']
 
 concurrency:
   group: rainbow-ios-${{ github.ref }}

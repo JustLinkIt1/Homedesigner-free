@@ -25,7 +25,7 @@ async function solve(p, wrongBy = 0) { const [a, b] = (await text(p)).match(/(\d
 const shot = async (p, n) => out && p.screenshot({path: `${out}/${n}.png`})
 const jobs = [
 async () => { const p = await open([390, 844]); await shot(p, '1-menu')
-  for (const id of ['learn', 'maths', 'reading']) { await p.click('#' + id); await wait(p); const s = await text(p); ok(id + ' is asleep, no price and no shop', /asleep/.test(s) && !/[€$\d]/.test(s) && await p.evaluate(() => document.body.classList.contains('menu') && document.querySelectorAll('#card button').length === 1)); if (id === 'learn') await shot(p, '2-asleep'); await p.mouse.click(5, 840); await wait(p) }
+  for (const id of ['learn', 'maths', 'reading']) { await p.click('#' + id); await wait(p); const s = await text(p); ok(id + ' is asleep, no price and no shop', /asleep/.test(s) && !/[€$\d]/.test(s) && await p.evaluate(() => document.body.classList.contains('menu') && document.querySelectorAll('#card button').length === 1 && !document.querySelector('#card .link'))); if (id === 'learn') await shot(p, '2-asleep'); await p.mouse.click(5, 840); await wait(p) }
   for (const id of ['colours', 'numbers']) { await p.click('#' + id); ok(id + ' plays for free', await p.isVisible('#task')); await p.click('#home') }
   await p.click('#maths'); await wait(p); await btn(p, 'Play Fly'); ok('Play Fly starts Fly', await p.evaluate(() => active && !document.querySelector('#veil.on')))
   ok('Apple was only asked what is owned', await p.evaluate(() => asked.join() === 'check')); ok('no script errors', !p.errors.length) ; await p.close() },
