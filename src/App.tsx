@@ -50,6 +50,7 @@ import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
 import { drawingNeedsPro, dropUnusedImport, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
 import { initNative } from './lib/native';
+import type { HandedPlan } from './lib/planHandoff';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
 import { isWebGLAvailable } from './lib/webgl';
@@ -156,8 +157,8 @@ export default function App() {
   const proPrice = useProEntryPrice();
   const [showImport, setShowImport] = useState(false);
   /** The file the import window opens with (the homepage's upload box). */
-  const [importFile, setImportFile] = useState<File>();
-  const openImport = (file?: File) => { setImportFile(file); setShowImport(true); };
+  const [importFile, setImportFile] = useState<HandedPlan>();
+  const openImport = (file?: HandedPlan) => { setImportFile(file); setShowImport(true); };
   /** `kept`: it closed with a plan or a picture. If not, a project made only for this upload goes again. */
   const closeImport = (kept: boolean) => {
     setShowImport(false);

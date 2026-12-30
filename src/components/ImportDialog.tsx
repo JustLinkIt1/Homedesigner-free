@@ -20,6 +20,7 @@ import { noteImportDone } from '../lib/appReview';
 import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { noteImportToHold, useWouldHoldImport } from '../lib/keepPlan';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
+import type { HandedPlan } from '../lib/planHandoff';
 import { openFirst3DAfterImport, skipFirst3D } from '../lib/first3d';
 import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
@@ -42,7 +43,7 @@ function viewAfterImport(): '2d' | '3d' {
 
 export default function ImportDialog({ file: chosen, onClose: onLeave }: {
   /** Chosen before this window opened, in the homepage's upload box. */
-  file?: File;
+  file?: HandedPlan;
   /** `kept`: with a plan, or its picture to draw over. */
   onClose: (kept: boolean) => void;
 }) {
@@ -70,7 +71,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
   const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>('pick');
   const [drag, setDrag] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => (chosen === 'lost' ? t('The plan could not be read. Please try again.') : null));
 
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
@@ -311,7 +312,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
   }, []);
   const taken = useRef(false);
   useEffect(() => {
-    if (!chosen || taken.current) return;
+    if (!chosen || chosen === 'lost' || taken.current) return;
     taken.current = true;
     void handleFile(chosen);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the window opens
@@ -476,6 +477,8 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {/* Right here, not last: on a small phone it was below the edge. */}
+              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               {keepNeedsPro && (
                 <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)} <small>{t(KEEP_PLAN_WORDS.importOwn)}</small></p>
               )}
@@ -494,7 +497,6 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
                   </p>
                 </div>
               )}
-              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               <input
                 ref={fileRef}
                 type="file"
