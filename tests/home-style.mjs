@@ -4,7 +4,7 @@
 //   node tests/home-style.mjs
 import { build } from 'esbuild';
 import { removeAtExit } from './temp-dir.mjs';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -117,6 +117,43 @@ st().setActiveFloor(up);
 check('the try goes along up the stairs', st().styleTry?.id === 'industrial' && st().furniture === st().floorGeom[up].furniture && st().furniture !== upBefore);
 st().endHomeStyle(false);
 check('and ends there with the original', st().furniture === upBefore && st().activeFloorId === up);
+// A project file that is saved during a try (31 Dec 2026): opened again, it must not bring the style along for free.
+const types = (d) => d.furniture.map((f) => f.type).join(), all = (d) => JSON.stringify([d.walls, d.rooms, d.furniture, d.floorGeom]);
+const own = all(st());
+st().tryHomeStyle('industrial', false);
+check('(the try changes the home)', all(st()) !== own);
+const freeFile = st().settledDesign();
+check('without Pro the project file has the home in its own style, on every storey, and the try is over', all(freeFile) === own && st().styleTry === null && all(st()) === own && st().furniture === upBefore);
+const steps = st()._past.length;
+st().tryHomeStyle('industrial', true);
+const tried = types(st()), proFile = st().settledDesign();
+check('with Pro the file keeps the style, and so does the home, as one step to undo', types(proFile) === tried && types(st()) === tried && all(proFile) !== own && st().styleTry === null && st()._past.length === steps + 1);
+st().undo();
+const quiet = st()._past.length, plain = st().settledDesign();
+check('with nothing on trial the file is the home as it stands, and nothing changes', all(plain) === own && st()._past.length === quiet);
+// The other ways out: each of these used to write the tried furniture back as the user's own.
+st().loadSample('open-plan');
+const mine = st().furniture, table = mine.find((f) => m.isDiningTable(f)), sofa = mine.find((f) => /sofa/.test(f.type));
+const styled = (list) => list.filter((f) => { const o = mine.find((x) => x.id === f.id); return o ? o.type !== f.type : !mine.some((x) => x.type === f.type); }).length;
+const trial = () => { st().tryHomeStyle('industrial', false); if (!styled(st().furniture)) check('(the try changes this home)', false); };
+trial(); st().setChairs(table.id, 2);
+check('Chairs during a try: no tried piece stays', st().styleTry === null && styled(st().furniture) === 0, styled(st().furniture));
+trial(); useDesign.setState({ selectedIds: mine.map((f) => f.id) }); st().duplicateSelection();
+check('Duplicate during a try: the copies are of the real pieces', st().styleTry === null && st().furniture.length > mine.length && styled(st().furniture) === 0, styled(st().furniture));
+trial(); useDesign.setState({ selectedIds: [sofa.id], selection: { kind: 'furniture', id: sofa.id } }); st().copySelection();
+check('Copy lets the try go on', st().styleTry?.id === 'industrial'); st().paste();
+check('and pastes the real piece', st().styleTry === null && st().furniture.at(-1).type === sofa.type && styled(st().furniture) === 0, st().furniture.at(-1).type);
+const look = (r) => `${r.texture?.src} ${r.color}`;
+const laid = new Set(st().rooms.map(look));
+trial(); check('(the try lays other floors)', st().rooms.some((r) => !laid.has(look(r)))); st().cloneFloor('above');
+check('Copy storey takes the real walls and floors', st().floors.length === 2 && Object.values(st().floorGeom).every((g) => g.rooms.length && g.rooms.every((r) => laid.has(look(r)))));
+st().loadSample('open-plan');
+{ // the AI chat: what it reads and what it writes back is the settled design
+  st().tryHomeStyle('industrial', false); const seen = st().settledDesign(); check('the AI chat reads the real home', st().styleTry === null && seen.furniture.every((f, i) => f.type === st().furniture[i].type) && styled(seen.furniture) === 0);
+  const chat = readFileSync('src/components/AiChatDialog.tsx', 'utf8');
+  check('both times it reads', chat.split('useDesign.getState().settledDesign()').length === 3 && !/walls: useDesign\.getState\(\)/.test(chat)); }
+const bar = readFileSync('src/components/Toolbar.tsx', 'utf8');
+check('the only way to a project file asks for the settled design', bar.includes('exportProject(useDesign.getState().settledDesign(), since)') && bar.split('exportProject(').length === 2);
 st().tryHomeStyle('industrial', false);
 st().loadSample('open-plan');
 check('another home ends the try', st().styleTry === null && st().floors.length === 1);

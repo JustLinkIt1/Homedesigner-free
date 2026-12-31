@@ -1,5 +1,6 @@
 import { planCapture } from './renderBridge';
 import * as projects from './projects';
+import { useDesign } from '../store/designStore';
 
 /**
  * Grabs a framed shot of the current 2D plan (via the Canvas2D capture bridge),
@@ -10,6 +11,7 @@ import * as projects from './projects';
  * silently for an empty plan (nothing to preview).
  */
 export function capturePlanThumbnail(): void {
+  if (useDesign.getState().styleTry) return; // a style on trial is not the project
   const id = projects.getActiveId();
   // Canvas export is cosmetic and must never block the action that requested
   // it (switching to 3D or returning home). A browser can reject toDataURL

@@ -106,6 +106,8 @@ export default function Toolbar({
   onAiPlan: () => void;
   onHome: () => void;
 }) {
+  // The parts of the design are here so that the bar draws again when they change (a Home style on
+  // trial saves nothing, but there is something to undo).
   const s = useDesign(useShallow((st) => ({
     activeFloorId: st.activeFloorId,
     background: st.background,
@@ -163,17 +165,8 @@ export default function Toolbar({
   const saveToFile = async () => {
     try {
       const since = heldSince(getActiveId());
-      const filename = await exportProject({
-        walls: s.walls,
-        rooms: s.rooms,
-        furniture: s.furniture,
-        openings: s.openings,
-        background: s.background,
-        projectName: s.projectName,
-        floors: s.floors,
-        floorGeom: s.floorGeom,
-        activeFloorId: s.activeFloorId,
-      }, since);
+      // A Home style that is only being tried does not leave in the file: keeping one is Pro.
+      const filename = await exportProject(useDesign.getState().settledDesign(), since);
       // Say where it went: "downloaded" alone left people hunting for it.
       // Android hands the file to the share sheet, so there the user chose.
       if (filename && !isNative()) {
