@@ -332,6 +332,18 @@ export default function ProjectsScreen({
     void Promise.all([handed === '1' ? takeHandedPlan() : null, proKnown()]).then(([file]) => importNow.current(file ?? (handed ? 'lost' : undefined)));
   }, []);
 
+  // The homepage's film shows a showcase home; its button opens that very home.
+  const showcaseNow = useRef(openShowcase);
+  showcaseNow.current = openShowcase;
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    const home = SHOWCASE_BY_ID[url.searchParams.get('home') ?? ''];
+    if (!home || url.searchParams.has('plan') || url.searchParams.has('buy') || url.hash) return;
+    url.searchParams.delete('home');
+    window.history.replaceState(null, '', url.pathname + url.search);
+    void showcaseNow.current(home);
+  }, []);
+
   /** Where a news article's button or "Try it" row leads. */
   const followTarget = (target: FeedTarget) => {
     trackHomeAction(target);
