@@ -628,7 +628,8 @@ export const useDesign = create<DesignState>((set, get) => {
   /** Before anything else is changed or saved: the style on trial is kept or gone. */
   const settleStyle = () => {
     const trying = get().styleTry;
-    if (trying) get().endHomeStyle(trying.keeps);
+    // Asked again here: Pro may have come while the style row was out of sight.
+    if (trying) get().endHomeStyle(trying.keeps || useProStore.getState().isPro);
   };
 
   /** Dollhouse was switched off by adding a roof, not by the user. */
@@ -1084,6 +1085,7 @@ export const useDesign = create<DesignState>((set, get) => {
       }, 'app'), // playing with it is not a change to the plan (free changes, import_edits)
 
     setChairs: (tableId, count) => {
+      settleStyle(); // before the furniture is read: all of it is written back
       const { walls, rooms, openings, furniture } = get();
       const set = chairsAround({ walls, rooms, openings, furniture }, tableId, count);
       const before = furniture.filter((f) => !set.furniture.includes(f)).length;
@@ -1245,6 +1247,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     duplicateSelection: () => {
+      settleStyle();
       const { selection, selectedIds, furniture, walls, openings } = get();
       const ids = selectedIds.length ? selectedIds : selection.kind === 'furniture' && selection.id ? [selection.id] : [];
       if (ids.length) {
@@ -1281,7 +1284,9 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     copySelection: () => {
-      const { selection, selectedIds, furniture } = get();
+      const { selection, selectedIds, styleTry } = get();
+      // Copying changes nothing, so a try goes on; without Pro its pieces are copied as they really are.
+      const { furniture } = styleTry && !styleTry.keeps ? styleTry.base : get();
       const ids = selectedIds.length ? selectedIds : selection.kind === 'furniture' && selection.id ? [selection.id] : [];
       clipboard = furniture.filter((f) => ids.includes(f.id)).map((f) => ({ ...f }));
     },
@@ -1552,6 +1557,7 @@ export const useDesign = create<DesignState>((set, get) => {
     // furnish. Every id is regenerated and opening.wallId is remapped so the
     // clone is fully independent of the source floor.
     cloneFloor: (direction) => {
+      settleStyle();
       const st = get();
       const src = st.floorGeom[st.activeFloorId] ?? geomOf(st);
       const wallIdMap = new Map<string, string>();

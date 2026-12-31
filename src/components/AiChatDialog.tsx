@@ -92,9 +92,10 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
   const wanted = text.trim();
 
   const ask = () => run(async () => {
-    const design = useDesign.getState();
+    // Settled: the assistant works on the home, not on a Home style that is only being tried.
+    const design = useDesign.getState().settledDesign();
     const plan = { walls: design.walls, rooms: design.rooms, openings: design.openings, furniture: design.furniture };
-    const storey = design.floors.find((f) => f.id === design.activeFloorId)?.name ?? 'This storey';
+    const storey = design.floors?.find((f) => f.id === design.activeFloorId)?.name ?? 'This storey';
     // A big furnished storey is sent without furniture positions rather than refused.
     let described = describePlan(plan, storey);
     if (described.length > MAX_PLAN_CHARS) described = describePlan(plan, storey, { positions: false });
@@ -118,12 +119,12 @@ function AiChatSession({ onClose }: { onClose: () => void }) {
     if (!alive.current) return;
     setPoints((current) => (current ? { ...current, balance: result.balance } : current));
     // The plan may have been edited by hand while the answer was on its way: apply to what is there now.
-    const now = useDesign.getState();
+    const now = useDesign.getState().settledDesign();
     const live = { walls: now.walls, rooms: now.rooms, openings: now.openings, furniture: now.furniture };
     const outcome = applyPlanOps(live, Array.isArray(result.ops) ? result.ops : [], { allowPro: isPro });
     const changed = outcome.results.some((r) => r.ok);
     if (changed) {
-      now.applyPlanEdit(outcome.plan);
+      useDesign.getState().applyPlanEdit(outcome.plan);
       const after = useDesign.getState().furniture;
       setPeek(true);
       stopAnimation.current();
