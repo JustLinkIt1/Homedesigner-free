@@ -148,7 +148,7 @@ function phrase(i,v){return labels[i].replace('#',v)}
 document.body.classList.add("menu")
 
 const $=id=>document.getElementById(id),c=$('sky'),g=c.getContext('2d'),play=$('play'),home=$('home'),sound=$('sound'),pi=Math.PI,S=Math.sin,C=Math.cos,
-colors=['#ff629a','#ffa454','#ffdf59','#55e2b3','#50caff','#b08aff'],ink='#633975',gold='#e88632'
+colors=['#ff629a','#ffa454','#ffdf59','#55e2b3','#50caff','#b08aff'],ink='#5a3418',gold='#e88632'
 let W,H,m,d,s,t=0,x,y,tx,ty,face=1,tilt=0,active=false,happy=0,win=0,count=0,level=0,idle=0,food=[],dust=[],trail=[],keys={},held=false,muted=false,audio
 function at(x,y,z=1,a=0){g.save();g.translate(x,y);g.rotate(a);g.scale(z,z)}
 function end(){g.restore()}
@@ -378,7 +378,7 @@ let pianoPath,pianoPlayer
 function rhythmFrame(dt,bottom){
 let line=bottom-26,top=70,hz=top+(line-top)*.2,fall=fallTime()
 if(rhythmOn){rt+=dt;gallop+=dt*11
-for(const o of chart)if(!o.state&&rt-o.time>.3){o.state=-1;combo=0;pops.push({lane:o.lane,text:'Ups!',l:1,c:'#d9c8f2'})}
+for(const o of chart)if(!o.state&&rt-o.time>.3){o.state=-1;combo=0;pops.push({lane:o.lane,text:{fr:'Oups !',es:'¡Uy!',pt:'Ops!',en:'Oops!',us:'Oops!'}[code]||'Ups!',l:1,c:'#fff'})}
 if(tier===0){let nx=chart.find(o=>!o.state),lane=nx&&nx.time-rt<.8?nx.lane:-1;buttons.forEach((b,n)=>b.classList.toggle('lit',n===lane))}
 if(chart.every(o=>o.state)&&rt>chart.at(-1).time+.8)finishRhythm()}
 else gallop+=dt*3
