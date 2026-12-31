@@ -276,7 +276,7 @@ tx=ev.clientX;ty=ev.clientY;idle=0
 let o=food.find(f=>Math.hypot(tx-f.x,ty-f.y)<(ev.pointerType==='touch'?72:56)*s)
 if(o){tx=o.x;ty=o.y}
 tx=Math.max(33*s,Math.min(W-33*s,tx));ty=Math.max(82+30*s,Math.min(H-34*s,ty))}
-c.onpointerdown=ev=>{if(!active)return;held=true;try{c.setPointerCapture(ev.pointerId)}catch{};aim(ev);burst(tx,ty,5)}
+c.onpointerdown=ev=>{if(piano&&rhythm)return tapBall(ev);if(!active)return;held=true;try{c.setPointerCapture(ev.pointerId)}catch{};aim(ev);burst(tx,ty,5)}
 c.onpointermove=ev=>{if(held)aim(ev)}
 c.onpointerup=c.onpointercancel=()=>held=false
 onkeydown=ev=>{if(mode){if(ev.key==="Escape")home.click();return}if(piano){if(ev.key==='Escape')home.click();let n='awsedftgyhujk'.indexOf(ev.key.toLowerCase());if(n>=0&&!ev.repeat)hit(n);return}if(ev.key.startsWith('Arrow')){keys[ev.key]=true;ev.preventDefault()}if(ev.key==='Escape')home.click();if(!active&&ev.key==='Enter'&&ev.target===document.body)play.click()}
@@ -345,12 +345,20 @@ function resetSong(){rhythmOn=false;chart=[];pops=[];party=step=delay=0;demo=-1;
 learn.onclick=()=>{document.body.classList.remove("menu");piano=true;mixVolume();play.hidden=learn.hidden=true;studio.hidden=home.hidden=false;jam=false;rhythm=false;resetSong();tone(0)}
 free.onclick=()=>{jam=!jam;rhythm=false;resetSong()}
 $('rhythm').onclick=()=>{rhythm=!rhythm;jam=false;rScore=combo=0;resetSong()}
-const fallTime=()=>[3.2,2.5,1.9][tier],speedScale=()=>[1.45,1.2,1][tier]
-function startRhythm(){let at=fallTime()+.8,u=(songs[song][3]||.56)*speedScale();chart=[...songs[song][1]].map((k,i)=>{let o={lane:white[+k],time:at,state:0};at+=+songs[song][2][i]*u;return o});rt=0;rScore=0;combo=0;pops=[];rhythmOn=true;cue()}
+// Easy: the song waits at the line until the right key or the ball is tapped. Medium and hard keep moving, slowly.
+const fallTime=()=>[3.4,3.4,2.6][tier],hitTime=()=>[0,.5,.4][tier],nextBall=()=>chart.find(o=>!o.state)
+let wrongKey=false
+function noteLength(){let gaps=[...songs[song][2]].slice(0,-1).map(Number);return Math.max((songs[song][3]||.56)*[1.6,1.7,1.25][tier],[.9,.9,.6][tier]/Math.min(...gaps))}
+function startRhythm(){let at=fallTime()+.8,u=noteLength();wrongKey=false;chart=[...songs[song][1]].map((k,i)=>{let o={lane:white[+k],time:at,state:0};at+=+songs[song][2][i]*u;return o});rt=0;rScore=0;combo=0;pops=[];rhythmOn=true;cue()}
 function judge(n){if(!rhythmOn)return 0;let pick=null
-for(const o of chart){if(o.state||o.lane!==n)continue;let d=Math.abs(rt-o.time);if(d<=.3&&(!pick||d<Math.abs(rt-pick.time)))pick=o}
-if(!pick)return 0;uniLane=n;let perfect=Math.abs(rt-pick.time)<=.11;pick.state=perfect?2:1;combo++;rScore+=(perfect?100:60)+Math.min(combo,10)*5
+if(!tier){let o=nextBall();if(o&&o.lane!==n)wrongKey=true;else if(o&&o.time-rt<fallTime()*.7)pick=o}
+else for(const o of chart){if(o.state||o.lane!==n)continue;let d=Math.abs(rt-o.time);if(d<=hitTime()&&(!pick||d<Math.abs(rt-pick.time)))pick=o}
+if(!pick)return 0;uniLane=n;let perfect=tier?Math.abs(rt-pick.time)<=hitTime()*.4:!wrongKey;wrongKey=false;pick.state=perfect?2:1;combo++;rScore+=(perfect?100:60)+Math.min(combo,10)*5
 pops.push({lane:n,text:toolsText[perfect?8:9],l:1,c:perfect?'#ffcf33':'#7be3c0'});return perfect?2:1}
+// A tap on the ball counts like its key; a tap on the empty road starts the song.
+function tapBall(ev){if(ev.clientY<76)return;if(!rhythmOn){if(party<=0)listen.onclick();return}
+let far=o=>o.at?Math.hypot(o.at[0]-ev.clientX,o.at[1]-ev.clientY)/Math.max(46,o.at[2]*1.7):9,o=chart.filter(o=>!o.state&&far(o)<=1).sort((a,b)=>a.time-b.time)[0]
+if(o)hit(o.lane)}
 function finishRhythm(){rhythmOn=false;let acc=chart.reduce((a,o)=>a+(o.state===2?1:o.state===1?.6:0),0)/chart.length,k=acc>=.9?0:acc>=.75?1:acc>=.55?2:-1
 chart=[];party=2.6;music([523,659,784,1047]);cue();if(k>=0)setTimeout(()=>{if(piano)award(k,()=>{})},700)}
 let uniLane=7,uniX=-1,gallop=0,nightStars=Array.from({length:80},(_,i)=>[(i*.618)%1,(i*.377)%1,(i*.13)%1])
@@ -377,21 +385,23 @@ function pianoEdges(){
 let pianoPath,pianoPlayer
 function rhythmFrame(dt,bottom){
 let line=bottom-26,top=70,hz=top+(line-top)*.2,fall=fallTime()
-if(rhythmOn){rt+=dt;gallop+=dt*11
-for(const o of chart)if(!o.state&&rt-o.time>.3){o.state=-1;combo=0;pops.push({lane:o.lane,text:{fr:'Oups !',es:'¡Uy!',pt:'Ops!',en:'Oops!',us:'Oops!'}[code]||'Ups!',l:1,c:'#fff'})}
-if(tier===0){let nx=chart.find(o=>!o.state),lane=nx&&nx.time-rt<.8?nx.lane:-1;buttons.forEach((b,n)=>b.classList.toggle('lit',n===lane))}
+if(rhythmOn){let stay=!tier&&nextBall();rt+=dt;if(stay&&rt>=stay.time){rt=stay.time;gallop+=dt*3}else gallop+=dt*11
+for(const o of chart)if(tier&&!o.state&&rt-o.time>hitTime()){o.state=-1;combo=0;if(tier===2)pops.push({lane:o.lane,text:{fr:'Oups !',es:'¡Uy!',pt:'Ops!',en:'Oops!',us:'Oops!'}[code]||'Ups!',l:1,c:'#fff'})}
+if(tier<2){let nx=nextBall(),lane=nx&&nx.time-rt<.8?nx.lane:-1;buttons.forEach((b,n)=>b.classList.toggle('lit',n===lane))}
 if(chart.every(o=>o.state)&&rt>chart.at(-1).time+.8)finishRhythm()}
 else gallop+=dt*3
 const P=(xb,pp)=>[xb,hz+(line-hz)*pp]
 const edges=pianoEdges()
 pianoPath(bottom,line,hz,edges,P)
 g.fillStyle='#fffd';g.fillRect(edges[0],line-2,edges[8]-edges[0],4)
-let base=Math.min((edges[8]-edges[0])/8*.36,26)
+let base=Math.min((edges[8]-edges[0])/8*.4,30),ball=tier?base:Math.min((edges[8]-edges[0])/8*.6,44)
 white.forEach((n,i)=>e(laneX(n),line,base,'#ffffff22',base*.45,'#ffffffcc',3))
-for(const o of [...chart].reverse()){if(o.state)continue;let d=(o.time-rt)/fall;if(d>1.02||d<-.2)continue;let i=white.indexOf(o.lane),pp=depth(d),[x,y]=P(laneX(o.lane),pp),r=base*(.2+.8*Math.min(pp,1.2))
-g.shadowColor=hues[i];g.shadowBlur=18*pp;e(x,y,r,hues[i],r*.8,'white',1+3*pp);g.shadowBlur=0;star(x,y-r*.05,r*.55,'#fff',5)}
+for(const o of chart)o.at=null
+for(const o of (tier?[...chart]:chart.filter(o=>!o.state).slice(0,2)).reverse()){if(o.state)continue;let d=(o.time-rt)/fall;if(d>1.02||d<-.2)continue;let i=white.indexOf(o.lane),pp=depth(d),[x,y]=P(laneX(o.lane),pp),r=ball*(.2+.8*Math.min(pp,1.2))*(!tier&&rt===o.time?1.02+.08*S(t*6):1);o.at=[x,y,r]
+o.show=()=>{g.shadowColor=hues[i];g.shadowBlur=18*pp;e(x,y,r,hues[i],r*.8,'white',1+3*pp);g.shadowBlur=0;star(x,y-r*.05,r*.55,'#fff',5)};o.show()}
 let tx=laneX(uniLane);if(uniX<0)uniX=tx;uniX+=(tx-uniX)*Math.min(1,dt*12)
 backUnicorn(uniX,line+8,Math.min(1.45,(edges[8]-edges[0])/430),gallop)
+{let o=nextBall();if(o?.at)o.show()} // the hero never hides the next ball
 if(party>0){arch(W/2,line,Math.min(W*.42,(line-top)*.9),Math.min(W,line-top)*.04);friend(W/2,top+(line-top)*.35,.9,song)}
 g.textAlign='center';g.textBaseline='middle';g.font='900 22px "Segoe UI",sans-serif';g.lineWidth=6;g.strokeStyle=ink
 for(const p2 of pops){let y=line-Math.min(1.45,(edges[8]-edges[0])/430)*150-(1-p2.l)*40;g.globalAlpha=Math.max(0,Math.min(1,p2.l*1.5));g.fillStyle=p2.c;g.strokeText(p2.text,laneX(p2.lane),y);g.fillText(p2.text,laneX(p2.lane),y);p2.l-=dt*1.4}
