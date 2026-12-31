@@ -46,8 +46,9 @@ import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
 import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl } from '../../data/materials';
 import { useI18n } from '../../lib/i18n';
-import { hangOnWall, seatPlace } from '../../lib/furnitureSnap';
+import { hangOnWall, hasBack, placePiece, wallPlace } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
+import { isKitchenUnit } from '../../lib/kitchenUnits';
 import { startMultiPick } from '../../lib/multiPick';
 import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
 import { isDiningTable } from '../../lib/seating';
@@ -1549,25 +1550,29 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
             ? tap.elevation - entry.height / 2
             : entry.mountY ?? 110;
           const maxBase = Math.max(0, wall.height - entry.height);
-          const { position, rotation } = hangOnWall(wall, tap.position, entry.depth);
+          // Kitchen wall units hang in one line, above the units below them.
+          const unit = isKitchenUnit(pending) && entry.mountY != null
+            ? wallPlace({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height, elevation: entry.mountY }, tap.position, st, wall)
+            : null;
+          const { position, rotation } = unit ?? hangOnWall(wall, tap.position, entry.depth);
           const id = st.addFurniture(pending, position, {
             rotation,
-            elevation: Math.max(0, Math.min(maxBase, preferredBase)),
+            elevation: Math.max(0, Math.min(maxBase, unit ? entry.mountY! : preferredBase)),
           });
           st.select({ kind: 'furniture', id });
           st.setPendingFurniture(null);
           st.setTool('select');
           notifyPlacementComplete(pending);
         }
-      } else if (!entry?.opening && tap.kind === 'room' && tap.position && !isWallPlaceable(entry)) {
+      } else if (entry && !entry.opening && tap.position && !isWallPlaceable(entry) && (tap.kind === 'room' || (tap.kind === 'wall' && hasBack(entry)))) {
+        const wall = tap.kind === 'wall' ? st.walls.find((w) => w.id === tap.id) : undefined;
         const elevation = isSurfacePlaceable(entry)
           ? supportElevationAt(tap.position, st.furniture)
           : 0;
-        // A chair put down near a table takes a free place at it.
-        const seat = entry && !elevation
-          ? seatPlace({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height }, tap.position, st.furniture)
-          : null;
-        const id = st.addFurniture(pending, seat?.position ?? tap.position, { elevation, rotation: seat?.rotation });
+        // A chair takes a free place at its table, a cupboard stands against its wall.
+        const at = elevation ? null
+          : placePiece({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height }, tap.position, st, wall);
+        const id = st.addFurniture(pending, at?.position ?? tap.position, { elevation, rotation: at?.rotation });
         st.select({ kind: 'furniture', id });
         st.setPendingFurniture(null);
         st.setTool('select');

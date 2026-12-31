@@ -60,7 +60,7 @@ import { startMultiPick } from '../../lib/multiPick';
 import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
-import { hangOnWall, seatPlace, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { hangOnWall, placePiece, snapFurniture, wallPlace, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -1021,20 +1021,24 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         let elevation: number | undefined;
         if (isWallPlaceable(catalogEntry)) {
           const hit = nearestWall(p);
-          if (!hit || hit.dist >= Math.max(hit.wall.thickness * 2, 55 / zoom)) {
+          // A wall cabinet is often tapped onto the unit it goes above.
+          if (!hit || hit.dist >= Math.max(hit.wall.thickness * 2, isKitchenUnit(type) ? 80 : 55 / zoom)) {
             toast.info(tr('Tap a wall to place this object.'));
             return;
           }
           // On the face of the wall that was tapped, not in the middle of it.
-          ({ position, rotation } = hangOnWall(hit.wall, p, catalogEntry.depth));
           elevation = catalogEntry.mountY ?? 110;
+          const { width, depth, height } = catalogEntry;
+          ({ position, rotation } = (isKitchenUnit(type)
+            && wallPlace({ type, position: p, rotation, width, depth, height, elevation }, p, s))
+            || hangOnWall(hit.wall, p, depth));
         } else if (isSurfacePlaceable(catalogEntry)) {
           elevation = supportElevationAt(position, s.furniture);
         } else if (catalogEntry) {
-          // A chair put down near a table takes a free place at it.
+          // A chair takes a free place at its table, a cupboard stands against its wall.
           const { width, depth, height } = catalogEntry;
-          const seat = seatPlace({ type, position, rotation, width, depth, height }, position, s.furniture);
-          if (seat) ({ position, rotation } = seat);
+          const at = placePiece({ type, position: p, rotation, width, depth, height }, p, s);
+          if (at) ({ position, rotation } = at);
         }
         const id = s.addFurniture(type, position, { rotation, elevation });
         s.select({ kind: 'furniture', id });

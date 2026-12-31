@@ -1,4 +1,5 @@
 import type { FloorGeom, FurnitureItem, Point, Room, Wall, WallFaceRange } from '../types';
+import { placePiece, snapFurniture } from './furnitureSnap';
 import { boundsOf, pointInPolygon, polygonArea } from './geometry';
 import { withFaceFinish } from './wallFaces';
 import { cropPanels } from './wallPanels';
@@ -153,6 +154,37 @@ export function snapPiece(geom: FloorGeom, f: Piece, raw: Point): Point | null {
   return pos && turned(pos, angle);
 }
 
+// Permit natural layers such as rugs, seating tucked under a table and
+// objects on shelves. Keep bulky floor furniture out of other solid pieces.
+const bulky = (item: Piece) => !item.elevation && (item.height ?? 0) >= 20 &&
+  Math.min(item.width, item.depth) >= 35 &&
+  /sofa|bed|wardrobe|bench|table|cabinet|dresser|desk$|fridge|bookcase|sideboard|island/.test(item.type ?? '');
+
+/**
+ * Where a piece settles in the room, and which way it then faces: a chair at a
+ * table, a cupboard with its back on the wall. Anywhere else it keeps its turn
+ * and lines up as `snapPiece` says. `fresh`: it is being put down for the first time.
+ */
+export function settlePiece(geom: FloorGeom, f: Piece & Pick<FurnitureItem, 'type' | 'position'>, raw: Point, fresh = false):
+{ position: Point; rotation: number } | null {
+  const drawn = fresh ? null : snapFurniture(f, raw, geom, 18);
+  const to = fresh ? placePiece(f, raw, geom) : drawn && /^(wall|table)/.test(drawn.key) ? drawn : null;
+  if (to) {
+    // It has to stand inside this room and clear of the other big pieces.
+    const angle = roomAngle(geom.rooms[0].points);
+    const box = (p: Piece & Pick<FurnitureItem, 'position'>) => ({ at: turned(p.position, -angle), half: extent({ ...p, rotation: p.rotation - angle }) });
+    const me = box({ ...f, ...to });
+    const clear = !bulky(f) || !geom.furniture.some((o) => {
+      if (o.id === f.id || !bulky(o)) return false;
+      const other = box(o);
+      return Math.abs(me.at.x - other.at.x) < me.half.x + other.half.x - 0.5 && Math.abs(me.at.y - other.at.y) < me.half.y + other.half.y - 0.5;
+    });
+    if (clear && fits(geom.rooms[0].points.map((p) => turned(p, -angle)), me.at, me.half)) return { position: to.position, rotation: to.rotation };
+  }
+  const position = snapPiece(geom, f, raw);
+  return position && { position, rotation: f.rotation };
+}
+
 function snapSquare(geom: FloorGeom, f: Piece, raw: Point): Point | null {
   const points = geom.rooms[0].points;
   const { min, max } = boundsOf(points);
@@ -185,11 +217,6 @@ function snapSquare(geom: FloorGeom, f: Piece, raw: Point): Point | null {
   };
   const pos = { x: axis('x'), y: axis('y') };
   if (!fits(points, pos, h)) return null;
-  // Permit natural layers such as rugs, seating tucked under a table and
-  // objects on shelves. Keep bulky floor furniture out of other solid pieces.
-  const bulky = (item: Piece) => !item.elevation && (item.height ?? 0) >= 20 &&
-    Math.min(item.width, item.depth) >= 35 &&
-    /sofa|bed|wardrobe|bench|table|cabinet|dresser|desk$|fridge|bookcase|sideboard|island/.test(item.type ?? '');
   if (!bulky(f)) return pos;
   const solids = geom.furniture.filter(o => o.id !== f.id && bulky(o)).map(o => {
     const other = extent(o);

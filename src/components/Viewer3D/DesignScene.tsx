@@ -2164,7 +2164,8 @@ function FloorContent({
   const tapSurface = (tap: SurfaceTap) => {
     const localTap = tap.elevation == null ? tap : { ...tap, elevation: Math.max(0, tap.elevation - elevation) };
     if (scope) {
-      if (localTap.kind === 'room' && localTap.position) scope.place(localTap.position);
+      // A new cupboard may be put down by tapping the wall it goes against.
+      if ((localTap.kind === 'room' || (localTap.kind === 'wall' && scope.placing())) && localTap.position) scope.place(localTap.position);
       return;
     }
     select({ kind: localTap.kind, id: localTap.id, wallFace: localTap.kind === 'wall' ? localTap.wallFace : undefined });

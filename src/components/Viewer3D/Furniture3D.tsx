@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
-import { snapPiece } from '../../lib/roomPlanner';
-import { seatPlace, snapFurniture, snapGroup } from '../../lib/furnitureSnap';
+import { settlePiece } from '../../lib/roomPlanner';
+import { placePiece, snapFurniture, snapGroup } from '../../lib/furnitureSnap';
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
@@ -23,7 +23,7 @@ import { sunModel } from '../../lib/sun';
 import { ItemShade } from './FakeShadows';
 import { useRoomShadeProps } from './roomShade';
 import type { FurnitureItem } from '../../types';
-import { isSurfacePlaceable, supportElevationAt } from '../../lib/furniturePlacement';
+import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { stairPlan, stairRailsFor, type StairPlan, type StairRail, type StairRailing, type StairShape } from '../../lib/stairs';
 import { pointInPolygon } from '../../lib/geometry';
@@ -313,9 +313,10 @@ export default function Furniture3D({
     // World position the group origin should take, then into parent space.
     const local = g.parent.worldToLocal(hit.sub(st.grab));
     if (scope) {
-      const point = snapPiece(scope.geom, item, { x: local.x / M, y: local.z / M });
-      if (!point) return;
-      g.position.set(point.x * M, mountY, point.y * M);
+      const to = settlePiece(scope.geom, item, { x: local.x / M, y: local.z / M });
+      if (!to) return;
+      g.position.set(to.position.x * M, mountY, to.position.y * M);
+      g.rotation.y = (-to.rotation * Math.PI) / 180;
     } else {
       const { walls, furniture } = useDesign.getState();
       const raw = { x: local.x / M, y: local.z / M };
@@ -405,14 +406,17 @@ export default function Furniture3D({
               notifyPlacementComplete(pending);
               return;
             }
-            // A new chair tapped onto the table, or onto a chair there: it sits down at it.
+            // A new chair tapped onto the table, or onto a chair there: it sits down at
+            // it. A cupboard tapped onto the one beside it goes next to it.
             const at = { x: e.point.x / M, y: e.point.z / M };
-            const seat = pending && pendingEntry && !scope
-              ? seatPlace({ type: pending, position: at, rotation: 0, width: pendingEntry.width, depth: pendingEntry.depth, height: pendingEntry.height }, at, st.furniture)
+            const hung = isWallPlaceable(pendingEntry);
+            const spot = pending && pendingEntry && !scope && (!hung || isKitchenUnit(pending))
+              ? placePiece({ type: pending, position: at, rotation: 0, width: pendingEntry.width, depth: pendingEntry.depth, height: pendingEntry.height,
+                  ...(hung ? { elevation: pendingEntry.mountY } : {}) }, at, st)
               : null;
-            if (pending && seat) {
+            if (pending && spot) {
               e.stopPropagation();
-              const id = st.addFurniture(pending, seat.position, { rotation: seat.rotation });
+              const id = st.addFurniture(pending, spot.position, { rotation: spot.rotation, ...(hung ? { elevation: pendingEntry?.mountY } : {}) });
               st.select({ kind: 'furniture', id });
               st.setPendingFurniture(null);
               st.setTool('select');

@@ -18,10 +18,10 @@ removeAtExit(dir);
 try {
   const outfile = join(dir, 'snap.mjs');
   await build({
-    stdin: { contents: "export * from './src/lib/furnitureSnap'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog';", resolveDir: process.cwd() },
+    stdin: { contents: "export * from './src/lib/furnitureSnap'; export { settlePiece } from './src/lib/roomPlanner'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog';", resolveDir: process.cwd() },
     define: { 'import.meta.env.BASE_URL': '"/"' }, bundle: true, format: 'esm', platform: 'node', outfile,
   });
-  const { snapFurniture, snapGroup, hangOnWall, copyOffset, CATALOG_BY_TYPE } = await import(pathToFileURL(outfile).href);
+  const { snapFurniture, snapGroup, hangOnWall, copyOffset, wallPlace, placePiece, settlePiece, CATALOG_BY_TYPE } = await import(pathToFileURL(outfile).href);
   const item = (type, x, y, rotation = 0, id = type) => {
     const e = CATALOG_BY_TYPE[type];
     return { id, type, position: { x, y }, rotation, width: e.width, depth: e.depth, height: e.height };
@@ -31,6 +31,59 @@ try {
   const wall = (id, x1, y1, x2, y2) => ({ id, start: { x: x1, y: y1 }, end: { x: x2, y: y2 }, thickness: 10, height: 270, color: '#fff' });
   const walls = [wall('n', 0, 0, 600, 0), wall('e', 600, 0, 600, 500), wall('s', 600, 500, 0, 500), wall('w', 0, 500, 0, 0)];
   const go = (p, x, y, furniture = [], tol = 18) => snapFurniture(p, { x, y }, { walls, furniture }, tol);
+
+  // --- putting a new piece down ---
+  {
+    const put = (type, x, y, furniture = [], more = {}, tapped) => placePiece({ ...item(type, x, y, 0, 'new'), ...more }, { x, y }, { walls, furniture, openings: [] }, tapped);
+    const W = CATALOG_BY_TYPE.wardrobe;
+    let p = put('wardrobe', 300, 70);
+    check('a new wardrobe stands with its back on the wall', near(p, 300, 5 + W.depth / 2, 0), p);
+    p = put('wardrobe', 540, 250);
+    check('...and turns for a side wall', near(p, 595 - W.depth / 2, 250, 90), p);
+    p = put('wardrobe', 300, 440);
+    check('...and for the wall below', near(p, 300, 495 - W.depth / 2, 180), p);
+    check('in the middle of the room it stays where it was put', put('wardrobe', 300, 250) === null);
+    check('a sofa is only pulled by a wall close by', put('sofa', 300, 150) === null && put('sofa', 300, 70)?.rotation === 0);
+    p = put('wardrobe', 40, 60);
+    check('it does not go through the side wall', near(p, 5 + W.width / 2, 5 + W.depth / 2, 0) || near(p, 5 + W.depth / 2, 5 + W.width / 2, 270), p);
+    const door = { id: 'd', wallId: 'n', type: 'door', offset: 0.5, width: 90, height: 210, sill: 0 };
+    p = wallPlace(item('wardrobe', 300, 60), { x: 310, y: 60 }, { walls, furniture: [], openings: [door] });
+    check('never in front of a door', Math.abs(p.position.x - 300) >= 45 + W.width / 2 - 1, p);
+    const high = { id: 'w', wallId: 'n', type: 'window', offset: 0.5, width: 100, height: 110, sill: 90 };
+    p = wallPlace(item('kitchen_base_cabinet', 300, 60), { x: 300, y: 60 }, { walls, furniture: [], openings: [high] });
+    check('a low unit may stand under a window', near(p, 300, 35, 0), p);
+    p = wallPlace(item('kitchen_larder', 300, 60), { x: 300, y: 60 }, { walls, furniture: [], openings: [high] });
+    check('a tall one may not', Math.abs(p.position.x - 300) >= 50 + CATALOG_BY_TYPE.kitchen_larder.width / 2 - 1, p);
+    const base = item('kitchen_base_cabinet', 300, 35, 0, 'a');
+    p = put('kitchen_sink', 350, 50, [base]);
+    check('a kitchen unit closes the gap to the one beside it', near(p, 300 + base.width / 2 + CATALOG_BY_TYPE.kitchen_sink.width / 2, 5 + CATALOG_BY_TYPE.kitchen_sink.depth / 2, 0), p);
+    p = put('kitchen_sink', 310, 50, [base]);
+    check('...and one put on top of another goes next to it', Math.abs(p.position.x - 300) >= (base.width + CATALOG_BY_TYPE.kitchen_sink.width) / 2 - 1, p);
+    p = put('wall_cabinet', 312, 40, [base], { elevation: 120 });
+    check('a wall cabinet lines up with the unit below', near(p, 300, 5 + CATALOG_BY_TYPE.wall_cabinet.depth / 2, 0), p);
+    const C = CATALOG_BY_TYPE.kitchen_corner_cabinet;
+    for (const [x, y, turn] of [[80, 80, 0], [520, 80, 90], [520, 420, 180], [80, 420, 270]]) {
+      p = put('kitchen_corner_cabinet', x, y);
+      const cx = x < 300 ? 5 + C.width / 2 : 595 - C.width / 2, cy = y < 250 ? 5 + C.width / 2 : 495 - C.width / 2;
+      check(`a corner unit fits the corner at ${x}/${y}`, near(p, cx, cy, turn), p);
+      const d = go(item('kitchen_corner_cabinet', 300, 250), cx + 6, cy + 6);
+      check('...dragged there as well', near(d, cx, cy, turn), d);
+    }
+    const bed = item('bed_double', 300, 5 + CATALOG_BY_TYPE.bed_double.depth / 2, 0, 'bed');
+    p = put('nightstand', 300 + bed.width / 2 + 45, 40, [bed]);
+    check('a nightstand stands right beside the bed', near(p, 300 + bed.width / 2 + CATALOG_BY_TYPE.nightstand.width / 2, 5 + CATALOG_BY_TYPE.nightstand.depth / 2, 0), p);
+    p = put('wardrobe', 300, 5, [], {}, walls[0]);
+    check('tapping the wall itself works', near(p, 300, 5 + W.depth / 2, 0), p);
+    const d = go(item('wardrobe', 300, 250, 90), 300, 5 + W.width / 2 + 20);
+    check('dragging a cupboard close to a wall turns its back to it', near(d, 300, 5 + W.depth / 2, 0), d);
+    // The room planner uses the same rules, but never leaves the room.
+    const room = { id: 'r', name: 'Room', points: [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 600, y: 500 }, { x: 0, y: 500 }] };
+    const geom = { rooms: [room], walls, openings: [], furniture: [], background: null };
+    p = settlePiece(geom, item('wardrobe', 540, 250, 0, 'new'), { x: 540, y: 250 }, true);
+    check('room planner: a new wardrobe turns to its wall', near(p, 595 - W.depth / 2, 250, 90), p);
+    p = settlePiece(geom, item('coffee_table', 300, 250, 0, 'new'), { x: 300, y: 250 }, true);
+    check('room planner: a table in the open keeps its turn', p.rotation === 0 && Math.abs(p.position.x - 300) < 6, p);
+  }
 
   // --- chairs at a table ---
   const table = item('dining_table', 300, 250); // 160 x 90

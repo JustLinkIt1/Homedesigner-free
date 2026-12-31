@@ -5,7 +5,7 @@ import { useProStore } from '../store/proStore';
 import { useI18n } from '../lib/i18n';
 import { formatArea, formatLength } from '../lib/units';
 import { polygonArea } from '../lib/geometry';
-import { isolateRoom, roomAngle, snapPiece, turnInRoom } from '../lib/roomPlanner';
+import { isolateRoom, roomAngle, settlePiece, snapPiece, turnInRoom } from '../lib/roomPlanner';
 import { useRemoteCatalog } from '../lib/remoteCatalog';
 import { catalogEntryMatches } from '../lib/catalogSearch';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../lib/furniturePlacement';
@@ -78,15 +78,17 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
   const invalid = () => setNotice(t('Choose a spot with more space'));
   const place = (raw: Point, moved = selected) => {
     const entry = pending ?? (moved && CATALOG_BY_TYPE[moved.type]);
-    const target = pending ? { ...pending, rotation: angle } : moved;
+    const target = pending ? { ...pending, rotation: angle, position: raw } : moved;
     if (!target) return;
-    const position = snapPiece(geom, target, raw);
-    if (!position) { invalid(); return; }
+    // Its turn may change with it: a cupboard puts its back to the wall.
+    const to = settlePiece(geom, target, raw, !!pending);
+    if (!to) { invalid(); return; }
+    const { position, rotation } = to;
     const mount = isSurfacePlaceable(entry)
       ? { elevation: supportElevationAt(position, geom.furniture, moved?.id) } : {};
-    if (pending) select(store.addFurniture(pending.type, position, { ...mount, rotation: angle }));
+    if (pending) select(store.addFurniture(pending.type, position, { ...mount, rotation }));
     else if (moved) {
-      store.updateFurniture(moved.id, { position, ...mount });
+      store.updateFurniture(moved.id, { position, rotation, ...mount });
       tapMedium();
     }
     setNotice(t('Placed'));
