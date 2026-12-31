@@ -1,7 +1,8 @@
 // The website's import window says how far an import got (`import_step`), with the
 // fixed words the Android app uses. Runs in Chromium on a build of the app (dist/).
 //   * each way through the window sends its steps, in order, once per visit
-//   * nothing on the screen differs, and no file name leaves the browser
+//   * no file name leaves the browser
+//   * at phone width the walls step has one button and a link, and the picture is framed
 //   * the iPhone app sends none of it
 //
 //   npm run build && node tests/import-steps-web.mjs
@@ -45,6 +46,13 @@ async function visit(platform, size) {
   return {
     page, ctx, open, bodies,
     walls: () => page.waitForFunction(() => /\d/.test(document.querySelector('.import-foot .btn.primary')?.textContent ?? '')),
+    // Konva's own list of stages: where the plan picture is, in pixels of the canvas.
+    picture: () => page.evaluate(() => {
+      const all = (window.Konva?.stages ?? []).flatMap((s) => s.find('Image').map((i) => ({ r: i.getClientRect(), w: s.width(), h: s.height() })));
+      const p = all.sort((a, b) => b.r.width - a.r.width)[0];
+      if (!p) return { on: false, at: 'no picture' };
+      return { on: p.r.x >= 0 && p.r.y >= 0 && p.r.x + p.r.width <= p.w && p.r.y + p.r.height <= p.h, at: JSON.stringify(p) };
+    }),
     steps: async () => { await page.waitForTimeout(3500); return sent.splice(0).filter((e) => e.event === 'import_step').map((e) => e.detail).join(); },
   };
 }
@@ -66,10 +74,22 @@ try {
 
     v = await visit('web', size);
     await v.open(); await v.page.locator('input[type=file][accept*=pdf]').first().setInputFiles(plan); await v.walls();
-    check('  both choices are still buttons with today\'s words', await v.page.getByRole('button', { name: 'Use as tracing background' }).count() === 1);
-    await v.page.getByRole('button', { name: 'Use as tracing background' }).click();
+    const own = v.page.locator('.import-draw-self'), old = v.page.getByRole('button', { name: 'Use as tracing background' });
+    const looks = [await own.count(), await old.count(), await v.page.locator('.import-foot .btn:not(.import-cancel)').count()].join();
+    check(label === 'phone' ? '  one button, and "Draw the walls myself" as a link' : '  both choices are buttons with their old words', looks === (label === 'phone' ? '1,0,1' : '0,1,2'), looks);
+    await (label === 'phone' ? own : old).click();
     got = await v.steps();
     check('background taken: no "left", no result', got === 'open,file:pdf,preview:plan,walls_found,background', got);
+    if (label === 'phone') {
+      let at = await v.picture();
+      check('  the whole picture is on the canvas', at.on, at.at);
+      for (let i = 0; i < 4; i++) await v.page.getByRole('button', { name: 'Zoom in', exact: true }).click();
+      await v.page.waitForTimeout(400); at = await v.picture();
+      check('  (zoomed in, it is not)', !at.on, at.at);
+      await v.page.getByRole('button', { name: 'Fit to view', exact: true }).click(); await v.page.waitForTimeout(600);
+      at = await v.picture();
+      check('  "Fit to view" brings it back', at.on, at.at);
+    }
     await v.ctx.close();
 
     v = await visit('web', size);

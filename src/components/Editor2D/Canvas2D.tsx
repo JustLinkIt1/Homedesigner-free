@@ -62,6 +62,8 @@ import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import { hangOnWall, placePiece, rugsFirst, snapFurniture, wallPlace, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { backgroundCorners } from '../../lib/backgroundCorners';
+import { isPhoneWallsStep } from '../../lib/platform';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -418,21 +420,30 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // where the last fit left it. Once someone has zoomed or panned, the view is
   // theirs: the phone keyboard opening over a number field shrinks the canvas,
   // and re-fitting for that threw away the zoom they had just set up.
-  const lastFit = useRef({ req: 0, w: 0, h: 0, x: 0, y: 0, zoom: 0 });
+  // `picture`: that fit framed only a plan picture. Once something is drawn over it, or a wall is
+  // being drawn, a resize (the keyboard over a length field) must not jump to the first wall.
+  const lastFit = useRef({ req: 0, w: 0, h: 0, x: 0, y: 0, zoom: 0, picture: false });
   useEffect(() => {
     if (s.fitRequest === 0 || size.w === 0) return;
     const f = lastFit.current;
     if (s.fitRequest === f.req) {
       if (size.w === f.w && size.h === f.h) return;
+      if (f.picture && (draft.length > 0 || walls.length + rooms.length + furniture.length > 0)) return;
       const now = useDesign.getState();
       if (now.pan.x !== f.x || now.pan.y !== f.y || now.zoom !== f.zoom) return;
     }
-    lastFit.current = { ...f, req: s.fitRequest, w: size.w, h: size.h };
+    lastFit.current = { ...f, req: s.fitRequest, w: size.w, h: size.h, picture: false };
     const pts = [
       ...walls.flatMap((w) => [w.start, w.end]),
       ...rooms.flatMap((r) => r.points),
       ...furniture.map((f) => f.position),
     ];
+    // Only a plan picture so far ("Draw the walls myself" on phones): frame that, or a phone
+    // shows an empty grid, because a new project's view starts right of a phone's edge.
+    if (pts.length === 0 && background && isPhoneWallsStep()) {
+      pts.push(...backgroundCorners(background));
+      lastFit.current.picture = true;
+    }
     if (pts.length === 0) return;
     const { min, max } = boundsOf(pts);
     const bw = Math.max(1, max.x - min.x);
@@ -461,7 +472,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // Read back what the store kept (it may clamp), so "untouched" compares
     // like with like.
     const kept = useDesign.getState();
-    lastFit.current = { req: s.fitRequest, w: size.w, h: size.h, x: kept.pan.x, y: kept.pan.y, zoom: kept.zoom };
+    lastFit.current = { ...lastFit.current, x: kept.pan.x, y: kept.pan.y, zoom: kept.zoom };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.fitRequest, size.w, size.h]);
 
