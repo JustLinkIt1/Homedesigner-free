@@ -1,21 +1,36 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { useDesign } from '../../store/designStore';
 
 /**
- * The selected furniture's outline in 3D, drawn round the model's own shape.
+ * The glow round the selected furniture in 3D, drawn round the model's own
+ * shape.
  *
- * Just before each frame the selected pieces alone are drawn flat white into a
- * small off-screen picture; one see-through rectangle, no bigger than they are
- * on screen, then draws a line or a glow where that shape ends. It needs no
+ * Just before each frame the selected pieces alone are drawn flat into a
+ * picture of their own; one see-through rectangle, no bigger than they are on
+ * screen, then lights up the pixels just outside that shape. It needs no
  * post-processing chain, so phones get the same picture as desktops.
  */
-export type SelectionLook = 'line' | 'glow' | 'tint' | 'floor';
 
-/** How far beyond the shape anything is drawn, in CSS pixels. */
+/** The groups of the pieces selected right now (Furniture3D adds itself). */
+const selected = new Set<THREE.Object3D>();
+
+/** Furniture3D's group `ref` glows while `on`. */
+export function useSelectionGlow(ref: React.RefObject<THREE.Object3D>, on: boolean) {
+  const invalidate = useThree((s) => s.invalidate);
+  useEffect(() => {
+    const group = ref.current;
+    if (!on || !group) return;
+    selected.add(group);
+    invalidate();
+    return () => { selected.delete(group); invalidate(); };
+  }, [ref, on, invalidate]);
+}
+
+/** How far the light reaches beyond the shape, in CSS pixels. */
 const REACH = 26;
-const ACCENT = new THREE.Color('#4c8dff');
+/** Only the main camera sees this layer: a polished floor does not mirror the glow. */
+const LAYER = 5;
 
 const vertexShader = /* glsl */ `
 uniform vec4 box; // the rectangle on screen, 0..1: left, bottom, right, top
@@ -29,44 +44,27 @@ const fragmentShader = /* glsl */ `
 uniform sampler2D mask;
 uniform vec2 px; // one CSS pixel in uv
 uniform vec3 accent;
-uniform int look;
 varying vec2 vUv;
 float ring(float r, float turn) {
   float s = 0.0;
   for (int i = 0; i < 12; i++) {
     float a = (float(i) + turn) * 0.5235988;
-    s = max(s, texture2D(mask, vUv + vec2(cos(a), sin(a)) * r * px).r);
-  }
-  return s;
-}
-float soft(float r, float turn) {
-  float s = 0.0;
-  for (int i = 0; i < 12; i++) {
-    float a = (float(i) + turn) * 0.5235988;
-    s += texture2D(mask, vUv + vec2(cos(a), sin(a)) * r * px).r;
+    s += texture2D(mask, vUv + vec2(cos(a), sin(a)) * r * px).a;
   }
   return s / 12.0;
 }
 void main() {
-  float self = texture2D(mask, vUv).r;
-  float line = max(ring(1.1, 0.0), ring(2.0, 0.5));
-  float wide = max(line, ring(3.4, 0.25));
-  vec4 c = vec4(0.0);
-  if (look == 0) { // a white line with a blue edge: seen on light and dark
-    c = mix(vec4(accent, wide), vec4(vec3(1.0), 1.0), line);
-    c.a = wide * (1.0 - self);
-  } else {
-    float g = soft(2.5, 0.0) * 0.26 + soft(6.0, 0.5) * 0.24 + soft(11.0, 0.25) * 0.2 + soft(17.0, 0.75) * 0.17 + soft(24.0, 0.4) * 0.13;
-    float a = min(1.0, g * 2.6);
-    if (look == 1) c = vec4(mix(accent, vec3(0.75, 0.88, 1.0), a * a), a * (1.0 - self));
-    else c = vec4(mix(vec3(0.62, 0.82, 1.0), accent, 1.0 - self), max(line * (1.0 - self), self * 0.3));
-  }
-  if (c.a < 0.004) discard;
-  gl_FragColor = c;
+  float self = texture2D(mask, vUv).a;
+  if (self > 0.99) discard;
+  float g = ring(2.5, 0.0) * 0.26 + ring(6.0, 0.5) * 0.24 + ring(11.0, 0.25) * 0.2 + ring(17.0, 0.75) * 0.17 + ring(24.0, 0.4) * 0.13;
+  float a = min(1.0, g * 2.6);
+  gl_FragColor = vec4(mix(accent, vec3(0.75, 0.88, 1.0), a * a), a * (1.0 - self));
+  if (gl_FragColor.a < 0.004) discard;
+  #include <colorspace_fragment>
 }`;
 
-/** The flat square is given only by its uv: a pass that swaps the materials
- *  (the normals of the post chain) then draws nothing of it. */
+/** The square is given only by its uv: a pass that swaps the materials (the
+ *  normals of the post chain) then draws nothing of it. */
 function screenRectangle(): THREE.BufferGeometry {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(12), 3));
@@ -75,87 +73,105 @@ function screenRectangle(): THREE.BufferGeometry {
   return g;
 }
 
-export default function SelectionGlow({ look = 'line' }: { look?: SelectionLook }) {
-  const { gl, scene, camera, size, invalidate } = useThree();
+/** What a piece's own material looks like in the flat picture: the same holes
+ *  (leaves cut out of a card) and the same cut (stairs), nothing else. */
+function flat(own: THREE.Material, kept: WeakMap<THREE.Material, THREE.Material>, plain: THREE.Material): THREE.Material {
+  const map = (own as THREE.MeshStandardMaterial).map;
+  if (!(own.alphaTest > 0 && map) && !own.clippingPlanes?.length) return plain;
+  let m = kept.get(own) as THREE.MeshBasicMaterial | undefined;
+  if (!m) {
+    m = plain.clone() as THREE.MeshBasicMaterial;
+    if (own.alphaTest > 0 && map) { m.map = map; m.alphaTest = own.alphaTest; }
+    kept.set(own, m);
+  }
+  m.clippingPlanes = own.clippingPlanes;
+  return m;
+}
+
+export default function SelectionGlow() {
+  const { gl, scene, camera, size } = useThree();
   const quad = useRef<THREE.Mesh>(null);
-  const selection = useDesign((s) => s.selection);
-  const selectedIds = useDesign((s) => s.selectedIds);
-  const ids = useMemo(() => {
-    const all = new Set(selectedIds);
-    if (selection.kind === 'furniture' && selection.id) all.add(selection.id);
-    return all;
-  }, [selection, selectedIds]);
 
   const kit = useMemo(() => {
     const target = new THREE.WebGLRenderTarget(1, 1, { samples: 4, depthBuffer: false });
     const stage = new THREE.Scene();
     stage.matrixWorldAutoUpdate = false;
-    stage.overrideMaterial = new THREE.MeshBasicMaterial({ color: '#fff', side: THREE.DoubleSide, toneMapped: false, depthTest: false, depthWrite: false });
+    const plain = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, toneMapped: false, fog: false, depthTest: false, depthWrite: false });
     const material = new THREE.ShaderMaterial({
       vertexShader, fragmentShader, transparent: true, depthTest: false, depthWrite: false, toneMapped: false,
       uniforms: {
         mask: { value: target.texture }, box: { value: new THREE.Vector4() }, px: { value: new THREE.Vector2() },
-        accent: { value: ACCENT }, look: { value: 0 },
+        accent: { value: new THREE.Color('#4c8dff') },
       },
     });
-    return { target, stage, material, geometry: screenRectangle() };
+    return { target, stage, plain, material, geometry: screenRectangle(), kept: new WeakMap<THREE.Material, THREE.Material>(),
+      clear: new THREE.Color(), box: new THREE.Box3(), part: new THREE.Box3(), v: new THREE.Vector3() };
   }, []);
   useEffect(() => () => {
-    kit.target.dispose(); kit.material.dispose(); kit.geometry.dispose();
-    (kit.stage.overrideMaterial as THREE.Material).dispose();
+    kit.target.dispose(); kit.material.dispose(); kit.geometry.dispose(); kit.plain.dispose();
   }, [kit]);
-  useEffect(() => { invalidate(); }, [ids, look, invalidate]);
 
-  const was = useMemo(() => ({ clear: new THREE.Color(), box: new THREE.Box3(), part: new THREE.Box3(), v: new THREE.Vector3() }), []);
   useFrame(() => {
     const mesh = quad.current;
     if (!mesh) return;
     mesh.visible = false;
-    if (!ids.size) return;
-    const pieces: THREE.Object3D[] = [];
-    scene.traverseVisible((o) => { if (ids.has(o.userData.furnitureId)) pieces.push(o); });
+    if (!selected.size) return;
+    const pieces = [...selected].filter((o) => {
+      let top: THREE.Object3D = o, seen = o.visible;
+      while (top.parent) { top = top.parent; seen = seen && top.visible; }
+      return seen && top === scene;
+    });
     if (!pieces.length) return;
 
-    // Where they are on screen.
     camera.updateMatrixWorld();
+    camera.layers.enable(LAYER);
     let [l, b, r, t] = [1, 1, -1, -1];
     const hidden: THREE.Object3D[] = [];
-    for (const piece of pieces) {
-      piece.updateWorldMatrix(true, true);
-      // Not the shape: shades on the floor and editor parts, with all in them.
-      piece.traverseVisible((o) => { if (o.userData.noOutline || o.userData.overlay) hidden.push(o); });
-      for (const o of hidden) o.visible = false;
-      was.box.makeEmpty();
-      piece.traverseVisible((o) => {
-        const m = o as THREE.Mesh;
-        if (!m.isMesh) return;
-        // The grab box is not drawn either.
-        const mat = (Array.isArray(m.material) ? m.material[0] : m.material) as THREE.Material;
-        if (!mat.visible) return;
-        m.geometry.boundingBox ?? m.geometry.computeBoundingBox();
-        was.box.union(was.part.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
-      });
-      const { min, max } = was.box;
-      for (let i = 0; i < 8; i++) {
-        was.v.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(camera.matrixWorldInverse);
-        // A corner behind the eye has no place on screen: take all of it.
-        if (was.v.z > -0.05) { l = b = -1; r = t = 1; break; }
-        was.v.applyMatrix4(camera.projectionMatrix);
-        l = Math.min(l, was.v.x); r = Math.max(r, was.v.x); b = Math.min(b, was.v.y); t = Math.max(t, was.v.y);
+    const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    const leaveOut = (o: THREE.Object3D) => { o.visible = false; hidden.push(o); };
+    const flatten = (o: THREE.Object3D) => {
+      if (!o.visible) return;
+      const m = o as THREE.Mesh;
+      const own = m.isMesh ? (Array.isArray(m.material) ? m.material : [m.material]) : [];
+      // The shade on the floor and editor parts are not its shape, nor is
+      // light: a flame, the halo of a lamp.
+      if (o.userData.noGlow || o.userData.overlay || (o as THREE.Line).isLine || (o as THREE.Points).isPoints || (o as THREE.Sprite).isSprite
+        || own.some((x) => x.blending === THREE.AdditiveBlending || (x as THREE.ShaderMaterial).isShaderMaterial)) { leaveOut(o); return; }
+      if (own.some((x) => x.visible)) { // not the grab box
+        if (!m.geometry.boundingBox) m.geometry.computeBoundingBox();
+        kit.box.union(kit.part.copy(m.geometry.boundingBox!).applyMatrix4(m.matrixWorld));
+        swapped.push([m, m.material]);
+        m.material = Array.isArray(m.material) ? own.map((x) => flat(x, kit.kept, kit.plain)) : flat(own[0], kit.kept, kit.plain);
       }
-    }
-    const u = kit.material.uniforms;
-    u.px.value.set(1 / size.width, 1 / size.height);
-    const [mx, my] = [REACH / size.width, REACH / size.height];
-    u.box.value.set(Math.max(0, l / 2 + 0.5 - mx), Math.max(0, b / 2 + 0.5 - my), Math.min(1, r / 2 + 0.5 + mx), Math.min(1, t / 2 + 0.5 + my));
-    if (u.box.value.x >= u.box.value.z || u.box.value.y >= u.box.value.w) { for (const o of hidden) o.visible = true; return; }
-
-    const ratio = Math.min(gl.getPixelRatio(), 2);
-    const [w, h] = [Math.round(size.width * ratio), Math.round(size.height * ratio)];
-    if (kit.target.width !== w || kit.target.height !== h) kit.target.setSize(w, h);
+      for (const child of o.children) flatten(child);
+    };
     const before = gl.getRenderTarget(), alpha = gl.getClearAlpha(), shadows = gl.shadowMap.autoUpdate, auto = gl.autoClear;
-    gl.getClearColor(was.clear);
+    gl.getClearColor(kit.clear);
     try {
+      for (const piece of pieces) {
+        piece.updateWorldMatrix(true, true);
+        kit.box.makeEmpty();
+        flatten(piece);
+        // Where it is on screen.
+        const { min, max } = kit.box;
+        if (kit.box.isEmpty()) continue;
+        for (let i = 0; i < 8; i++) {
+          kit.v.set(i & 1 ? max.x : min.x, i & 2 ? max.y : min.y, i & 4 ? max.z : min.z).applyMatrix4(camera.matrixWorldInverse);
+          // A corner behind the eye has no place on screen: take all of it.
+          if (kit.v.z > -0.05) { l = b = -1; r = t = 1; break; }
+          kit.v.applyMatrix4(camera.projectionMatrix);
+          l = Math.min(l, kit.v.x); r = Math.max(r, kit.v.x); b = Math.min(b, kit.v.y); t = Math.max(t, kit.v.y);
+        }
+      }
+      const { px, box } = kit.material.uniforms;
+      const [mx, my] = [REACH / size.width, REACH / size.height];
+      px.value.set(1 / size.width, 1 / size.height);
+      box.value.set(Math.max(0, l / 2 + 0.5 - mx), Math.max(0, b / 2 + 0.5 - my), Math.min(1, r / 2 + 0.5 + mx), Math.min(1, t / 2 + 0.5 + my));
+      if (box.value.x >= box.value.z || box.value.y >= box.value.w) return; // out of view
+
+      const ratio = Math.min(gl.getPixelRatio(), 2);
+      const [w, h] = [Math.max(1, Math.round(size.width * ratio)), Math.max(1, Math.round(size.height * ratio))];
+      if (kit.target.width !== w || kit.target.height !== h) kit.target.setSize(w, h);
       // Borrowed, not moved: they keep their place in the real scene.
       kit.stage.children = pieces;
       gl.shadowMap.autoUpdate = false;
@@ -163,18 +179,30 @@ export default function SelectionGlow({ look = 'line' }: { look?: SelectionLook 
       gl.setClearColor(0x000000, 0);
       gl.setRenderTarget(kit.target);
       gl.render(kit.stage, camera);
+      mesh.visible = true;
     } finally {
       kit.stage.children = [];
+      for (const [m, own] of swapped) m.material = own;
+      for (const o of hidden) o.visible = true;
       gl.setRenderTarget(before);
-      gl.setClearColor(was.clear, alpha);
+      gl.setClearColor(kit.clear, alpha);
       gl.shadowMap.autoUpdate = shadows;
       gl.autoClear = auto;
-      for (const o of hidden) o.visible = true;
     }
-    u.look.value = { line: 0, glow: 1, tint: 2, floor: 1 }[look];
-    mesh.visible = true;
   });
 
   // Editor chrome: left out of saved renders (see CaptureBridge).
-  return <mesh ref={quad} visible={false} geometry={kit.geometry} material={kit.material} frustumCulled={false} renderOrder={9999} userData={{ overlay: true }} raycast={() => null} />;
+  return (
+    <mesh
+      ref={quad}
+      visible={false}
+      geometry={kit.geometry}
+      material={kit.material}
+      layers={LAYER}
+      frustumCulled={false}
+      renderOrder={9999}
+      raycast={() => null}
+      userData={{ overlay: true }}
+    />
+  );
 }

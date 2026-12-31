@@ -55,8 +55,7 @@ import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
-import SelectionGlow, { type SelectionLook } from './SelectionGlow';
-import { LOOK } from './Furniture3D';
+import SelectionGlow from './SelectionGlow';
 import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
@@ -1124,7 +1123,7 @@ function CaptureBridge({ composerRef, buildFinish }: {
       // Never a half-built house: a capture during the build animation ends it first.
       buildFinish.current?.();
       // A saved picture shows the design, not the editor: the view anchor, wall
-      // handles, drawing guides and the selection box are taken out for it.
+      // handles, drawing guides and the selection glow are taken out for it.
       const hidden: THREE.Object3D[] = [];
       scene.traverse((o) => {
         if (o.userData.overlay && o.visible) {
@@ -1847,7 +1846,7 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
       {!scope && !walkMode && !exploded && !armedTool() && <HeightHandle3D />}
       {!scope && !walkMode && !exploded && !armedTool() && (!embedded || pieceSelected) && <SelectionKeys />}
 
-      {!scope && LOOK !== 'box' && LOOK !== 'floor' && <SelectionGlow look={LOOK as SelectionLook} />}
+      <SelectionGlow />
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>
