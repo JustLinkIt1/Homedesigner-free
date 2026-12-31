@@ -1055,6 +1055,7 @@
       // Gone on to another page while waiting: a late file does not pull them back.
       document.addEventListener('submit', () => { turn++; });
       document.addEventListener('click', (e) => {
+        if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return; // opens elsewhere, this page stays
         const a = e.target.closest?.('a[href]');
         if (a && a !== pick && !a.target && !a.getAttribute('href').startsWith('#')) turn++;
       });
