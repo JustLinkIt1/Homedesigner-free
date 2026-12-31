@@ -1272,6 +1272,15 @@ export const TR: Record<string, string> = {
   'Exit walk': 'Gezintiden çık',
   'Open door': 'Kapıyı aç',
   'Close door': 'Kapıyı kapat',
+  'Home style': 'Ev stili',
+  'Keep this style': 'Bu stili koru',
+  'Your own style is back': 'Kendi stilin geri geldi',
+  'Scandinavian': 'İskandinav',
+  'Art Deco': 'Art deco',
+  'Mid-century': 'Mid-century',
+  'Industrial': 'Endüstriyel',
+  'Japandi': 'Japandi',
+  'Country': 'Kır evi',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'E-posta ile haberler',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

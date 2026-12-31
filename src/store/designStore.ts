@@ -24,6 +24,7 @@ import { withFaceFinish } from '../lib/wallFaces';
 import { paintRoomFace } from '../lib/roomPlanner';
 import { copyOffset } from '../lib/furnitureSnap';
 import { chairsAround, isDiningTable, seatsAt } from '../lib/seating';
+import { restyleHome } from '../lib/restyle';
 import { carryAlong, swapPiece } from '../lib/swap';
 import { CATALOG_BY_TYPE, DEFAULT_WALL_THICKNESS } from '../data/furnitureCatalog';
 import { findKitchenCorner, kitchenRunUnits, kitchenUpperUnits, type CornerSpot } from '../lib/kitchenRun';
@@ -201,6 +202,13 @@ interface DesignState extends DesignSnapshot {
   /** Other models in the place of these pieces, as one step to undo. `again`:
    *  instead of the swap just made, so trying five sofas stays one step. */
   swapFurniture: (ids: string[], type: string, again?: boolean) => void;
+  /** A look being tried on (data/homeStyles.ts). The saved home stays `base`
+   *  until it is kept; `keeps`: any other change keeps it, else it goes back. */
+  styleTry: { id: string; base: DesignSnapshot; keeps: boolean } | null;
+  /** Shows the whole home in a style, always from the home as it was before the first try. */
+  tryHomeStyle: (styleId: string, keeps: boolean) => void;
+  /** Keeps the look as one step to undo, or puts the home back. */
+  endHomeStyle: (keep: boolean) => void;
   /** Whole-kitchen finishes for the current floor, each one undo step: the
    *  worktop material, the front colour, and bar handles / handleless. */
   applyKitchenWorktop: (materialId: string) => void;
@@ -581,6 +589,7 @@ export const useDesign = create<DesignState>((set, get) => {
   /** Wrap a mutation so it pushes onto the undo stack and persists. `by` is 'app'
    * for what the importer, the AI or the app writes, not the user's own hand. */
   const commit = (mutate: (draft: DesignSnapshot) => void, by: 'user' | 'app' = 'user') => {
+    settleStyle();
     const prev = snapshotOf(get());
     const next: DesignSnapshot = {
       walls: [...prev.walls],
@@ -610,6 +619,12 @@ export const useDesign = create<DesignState>((set, get) => {
     if (by === 'user') planHooks.edited(prev, next);
   };
 
+  /** Before anything else is changed or saved: the style on trial is kept or gone. */
+  const settleStyle = () => {
+    const trying = get().styleTry;
+    if (trying) get().endHomeStyle(trying.keeps);
+  };
+
   /** Dollhouse was switched off by adding a roof, not by the user. */
   let roofHidDollhouse = false;
 
@@ -637,6 +652,7 @@ export const useDesign = create<DesignState>((set, get) => {
     selectedIds: [],
     multiPick: false,
     savedTick: 0,
+    styleTry: null,
     wallAngleLock: loadSettings().wallAngleLock,
     units: loadSettings().units,
     sunTime: loadSettings().sunTime,
@@ -1008,6 +1024,21 @@ export const useDesign = create<DesignState>((set, get) => {
       }, before ? 'app' : 'user'); // trying five sofas is one change, not five
     },
 
+    tryHomeStyle: (styleId, keeps) => {
+      const st = get();
+      const base = st.styleTry?.base ?? snapshotOf(st);
+      const floorGeom = restyleHome({ ...base.floorGeom, [base.activeFloorId]: geomOf(base) }, styleId);
+      set({ floorGeom, ...floorGeom[base.activeFloorId], styleTry: { id: styleId, base, keeps }, selection: { kind: null, id: null }, selectedIds: [], multiPick: false });
+    },
+
+    endHomeStyle: (keep) => {
+      const { styleTry } = get();
+      if (!styleTry) return;
+      const styled = snapshotOf(get());
+      set({ ...styleTry.base, styleTry: null });
+      if (keep) commit((d) => { Object.assign(d, styled); });
+    },
+
     applyKitchenWorktop: (materialId) =>
       commit((d) => {
         d.furniture = applyWorktopToAll(d.furniture, materialId);
@@ -1270,6 +1301,7 @@ export const useDesign = create<DesignState>((set, get) => {
       }),
 
     setProjectName: (name) => {
+      settleStyle();
       const s = get();
       const snap = { ...snapshotOf(s), projectName: name || 'Untitled home' };
       persist(snap);
@@ -1380,7 +1412,10 @@ export const useDesign = create<DesignState>((set, get) => {
       // so we can just load the target floor into the top-level mirror.
       const g = st.floorGeom[id];
       const next: DesignSnapshot = { ...snapshotOf(st), ...g, activeFloorId: id };
-      persist(next);
+      // Up the stairs with a style on trial: it goes along, and is still not saved.
+      const base = st.styleTry && { ...st.styleTry.base, ...st.styleTry.base.floorGeom[id], activeFloorId: id };
+      persist(base ?? next);
+      if (base) set({ styleTry: { ...st.styleTry!, base } });
       set((s) => ({
         ...next,
         selection: { kind: null, id: null },
@@ -1802,6 +1837,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     newProject: () => {
+      settleStyle();
       planHooks.replaced(null);
       const empty = emptySnapshot();
       persist(empty);
@@ -1816,6 +1852,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     loadSample: (sampleId) => {
+      settleStyle();
       planHooks.replaced(null);
       const def = (sampleId && SAMPLE_BY_ID[sampleId]) || SAMPLES[0];
       const snap = withFloors(def.build());
@@ -1849,6 +1886,7 @@ export const useDesign = create<DesignState>((set, get) => {
       })),
 
     loadSnapshot: (snap) => {
+      settleStyle();
       planHooks.replaced(snap);
       // Tolerate older saves that predate some fields, and lift to multi-floor.
       const full = withFloors({
@@ -1875,6 +1913,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     undo: () => {
+      if (get().styleTry) { get().endHomeStyle(false); return; }
       const { _past } = get();
       if (_past.length === 0) return;
       const prev = _past[_past.length - 1];
@@ -1891,6 +1930,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     redo: () => {
+      settleStyle();
       const { _future } = get();
       if (_future.length === 0) return;
       const next = _future[0];
@@ -1906,7 +1946,7 @@ export const useDesign = create<DesignState>((set, get) => {
       }));
     },
 
-    canUndo: () => get()._past.length > 0,
+    canUndo: () => get()._past.length > 0 || !!get().styleTry,
     canRedo: () => get()._future.length > 0,
   };
 });

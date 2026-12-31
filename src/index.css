@@ -1925,6 +1925,10 @@ button.brand:hover .brand-name {
   line-height: 1.2;
   text-align: center;
 }
+.style-tile { flex-basis: 132px; }
+.style-tile .swap-visual { width: 120px; height: 80px; padding: 0; object-fit: cover; }
+.style-tile > span:not([class]) { min-height: 0; }
+.swap-picker header .style-close { padding: 0 9px; }
 .swap-open { margin-bottom: 10px; }
 /* Several pieces chosen: the bar with what can be done with all of them. */
 .multi-dock {
@@ -8054,14 +8058,16 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 }
 
 
+.launch-row {position:absolute;z-index:5;top:14px;left:14px;display:flex;gap:8px}
 .room-launch {
-  position:absolute;z-index:5;top:14px;left:14px;display:flex;align-items:center;gap:8px;
+  display:flex;align-items:center;gap:8px;
   min-height:42px;padding:0 14px;background:var(--surface);color:var(--text);font-size:13px;
   border-radius:14px;border:1px solid var(--border);box-shadow:var(--shadow);font-weight:650;
 }
 .room-launch svg {color:var(--brand)}
-@media(max-width: 1024px), (pointer:coarse) {.room-launch {top:64px;left:12px}}
-.floating-floor-switcher.expanded ~ .room-launch {display:none}
+@media(max-width: 1024px), (pointer:coarse) {.launch-row {top:64px;left:12px}}
+.floating-floor-switcher.expanded ~ .launch-row {display:none}
+.style-launch[aria-pressed=true] {border-color:var(--brand);background:var(--brand-soft)}
 
 /* ---------- An imported plan that is not kept yet (KeepPlanBar, ImportDialog) ----------
    Calm on purpose: no red, no ticking clock. */

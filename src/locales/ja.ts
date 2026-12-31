@@ -1206,6 +1206,15 @@ export const JA: Record<string, string> = {
   'Exit walk': 'ウォークスルーを終了',
   'Open door': 'ドアを開ける',
   'Close door': 'ドアを閉める',
+  'Home style': '家のスタイル',
+  'Keep this style': 'このスタイルにする',
+  'Your own style is back': '元のスタイルに戻しました',
+  'Scandinavian': '北欧',
+  'Art Deco': 'アールデコ',
+  'Mid-century': 'ミッドセンチュリー',
+  'Industrial': 'インダストリアル',
+  'Japandi': 'ジャパンディ',
+  'Country': 'カントリー',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'メールでのお知らせ',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

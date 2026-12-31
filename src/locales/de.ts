@@ -1206,6 +1206,15 @@ export const DE: Record<string, string> = {
   'Exit walk': 'Rundgang beenden',
   'Open door': 'Tür öffnen',
   'Close door': 'Tür schließen',
+  'Home style': 'Wohnstil',
+  'Keep this style': 'Diesen Stil behalten',
+  'Your own style is back': 'Dein eigener Stil ist zurück',
+  'Scandinavian': 'Skandinavisch',
+  'Art Deco': 'Art déco',
+  'Mid-century': 'Mid-Century',
+  'Industrial': 'Industrial',
+  'Japandi': 'Japandi',
+  'Country': 'Landhaus',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'Produkt-News per E-Mail',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

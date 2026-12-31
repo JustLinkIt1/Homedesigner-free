@@ -1200,6 +1200,15 @@ export const RU: Record<string, string> = {
   'Exit walk': 'Завершить прогулку',
   'Open door': 'Открыть дверь',
   'Close door': 'Закрыть дверь',
+  'Home style': 'Стиль дома',
+  'Keep this style': 'Оставить этот стиль',
+  'Your own style is back': 'Ваш стиль вернулся',
+  'Scandinavian': 'Скандинавский',
+  'Art Deco': 'Ар-деко',
+  'Mid-century': 'Мид-сенчури',
+  'Industrial': 'Индустриальный',
+  'Japandi': 'Джапанди',
+  'Country': 'Кантри',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'Новости по почте',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

@@ -1206,6 +1206,15 @@ export const KO: Record<string, string> = {
   'Exit walk': '워크스루 종료',
   'Open door': '문 열기',
   'Close door': '문 닫기',
+  'Home style': '집 스타일',
+  'Keep this style': '이 스타일 유지',
+  'Your own style is back': '원래 스타일로 돌아왔어요',
+  'Scandinavian': '스칸디나비아',
+  'Art Deco': '아르데코',
+  'Mid-century': '미드센추리',
+  'Industrial': '인더스트리얼',
+  'Japandi': '재팬디',
+  'Country': '컨트리',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': '이메일 소식',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

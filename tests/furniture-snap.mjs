@@ -36,6 +36,29 @@ try {
   {
     const put = (type, x, y, furniture = [], more = {}, tapped) => placePiece({ ...item(type, x, y, 0, 'new'), ...more }, { x, y }, { walls, furniture, openings: [] }, tapped);
     const W = CATALOG_BY_TYPE.wardrobe;
+    // --- a television and its couch ---
+    {
+      const looks = (r, o) => { const a = (r.rotation * Math.PI) / 180, x = o.position.x - r.position.x, y = o.position.y - r.position.y; return (-Math.sin(a) * x + Math.cos(a) * y) / Math.hypot(x, y); };
+      const T = CATALOG_BY_TYPE.tv_stand, S = CATALOG_BY_TYPE.sofa, south = item('sofa', 300, 500 - 5 - S.depth / 2, 180, 's1'), west = item('sofa', 5 + S.depth / 2, 250, 270, 's2');
+      let t = put('tv_stand', 300, 80, [south]);
+      check('a TV goes to the wall opposite the couch and looks at it', near(t, 300, 5 + T.depth / 2, 0) && looks(t, south) > 0.99, t);
+      t = put('tv_stand', 560, 60, [west]);
+      check('in a corner it takes the wall that looks at the couch, not the nearest one', near(t, 595 - T.depth / 2, t.position.y, 90) && looks(t, west) > 0.8, t);
+      t = put('tv_stand', 300, 200, [south]);
+      check('in the open it turns to the couch', near(t, 300, 200, 0) && looks(t, south) > 0.99, t);
+      t = put('tv_stand', 320, 250, [west]);
+      check('a couch on another wall turns it another way', near(t, 320, 250, 90) && looks(t, west) > 0.99, t);
+      t = put('tv_stand', 300, 80, [item('sofa', 300, 200, 180, 's3')]);
+      check('in front of a couch that faces it: at the wall', near(t, 300, 5 + T.depth / 2, 0), t);
+      t = put('tv_stand', 300, 440, [item('sofa', 300, 250, 180, 's4')]);
+      check('behind the couch it only goes to its wall', near(t, 300, 495 - T.depth / 2, 180), t);
+      t = placePiece({ ...item('tv_stand', 300, 200, 0, 'new') }, { x: 300, y: 200 }, { walls: [...walls, wall('m', 0, 300, 600, 300)], furniture: [south], openings: [] });
+      check('a couch in the next room does not count', t === null || t.position.y < 200 || t.position.y > 250, t);
+      t = put('sofa', 300, 300, [item('tv_stand', 300, 25, 0, 't1')]);
+      check('a couch put down in front of a TV turns to it', near(t, 300, 300, 180), t);
+      check('a TV without a couch goes to its wall as before', near(put('tv_stand', 300, 80), 300, 5 + T.depth / 2, 0));
+      check('a tapped wall is the user\'s own choice', put('tv_stand', 300, 80, [west], {}, walls[0]).rotation === 0);
+    }
     let p = put('wardrobe', 300, 70);
     check('a new wardrobe stands with its back on the wall', near(p, 300, 5 + W.depth / 2, 0), p);
     p = put('wardrobe', 540, 250);

@@ -256,7 +256,7 @@ function familyHouse(): MaybeFloored {
       fur('modern_sofa', 430, 250, 90), // back to the kitchen wall, faces west
       fur('throw_pillows', 405, 250, 90),
       fur('tea_table', 300, 250),
-      fur('tv_stand', 32, 250, 90), // on the west wall, faces east
+      fur('tv_stand', 32, 250, 270), // on the west wall, faces east
       fur('lounge_chair', 300, 80, 25),
       fur('display_cabinet', 450, 25, 0),
       fur('floor_lamp', 545, 80),

@@ -1206,6 +1206,15 @@ export const ZH: Record<string, string> = {
   'Exit walk': '退出漫游',
   'Open door': '开门',
   'Close door': '关门',
+  'Home style': '全屋风格',
+  'Keep this style': '保留此风格',
+  'Your own style is back': '已恢复你的风格',
+  'Scandinavian': '北欧',
+  'Art Deco': '装饰艺术',
+  'Mid-century': '中世纪现代',
+  'Industrial': '工业风',
+  'Japandi': '日式北欧',
+  'Country': '乡村',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': '邮件通知',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

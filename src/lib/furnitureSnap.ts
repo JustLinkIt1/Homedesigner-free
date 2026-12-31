@@ -311,10 +311,46 @@ export function wallPlace(
   return fallback;
 }
 
-/** Where a new piece goes when it is put down at `raw`: a chair at its table,
- *  a cupboard against its wall. Null: right where it was put. */
+const front = (rotation: number): Point => { const a = (rotation * Math.PI) / 180; return { x: -Math.sin(a), y: Math.cos(a) }; };
+/** Does a wall stand between two points? Half walls and fences can be looked over. */
+const wallBetween = (a: Point, b: Point, walls: Wall[]) => walls.some((w) => {
+  if (w.height < 150) return false;
+  const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  return side(a, b, w.start) * side(a, b, w.end) < 0 && side(w.start, w.end, a) * side(w.start, w.end, b) < 0;
+});
+
+/**
+ * "TVs should by default face towards a couch" (the Boss, 31 Dec 2026). A new
+ * television goes to the wall close by that looks at the nearest couch, or
+ * stands facing it where there is no such wall; a couch put down in the open
+ * turns to the television in the same way. Null when there is nothing to face.
+ */
+function facePlace(piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }): Pick<SnapResult, 'position' | 'rotation'> | null {
+  const tv = shapeOf(piece) === 'tv', couch = shapeOf(piece) === 'sofa';
+  if (!tv && !couch) return null;
+  const away = (o: Piece) => Math.hypot(o.position.x - raw.x, o.position.y - raw.y);
+  const other = scene.furniture.filter((o) => o.id !== piece.id && shapeOf(o) === (tv ? 'sofa' : 'tv') && away(o) > 60 && away(o) <= 700 && !wallBetween(raw, o.position, scene.walls))
+    .sort((a, b) => away(a) - away(b))[0];
+  if (!other) return null;
+  const d = away(other), to = { x: (other.position.x - raw.x) / d, y: (other.position.y - raw.y) / d };
+  if (dot(front(other.rotation), to) > -0.35) return null; // beside it or behind it
+  const near = piece.depth / 2 + (tv ? 90 : 35);
+  const walls = scene.walls.map((w) => faceFrom(w, raw)).filter((f): f is Face => !!f && f.d <= near && f.s > -20 && f.s < f.len + 20 && -dot(f.n, to) > 0.5)
+    .sort((a, b) => dot(a.n, to) - dot(b.n, to));
+  for (const f of walls) {
+    const at = wallPlace(piece, raw, scene, f.wall);
+    if (at) return at;
+  }
+  // In the open: square to the other one, on the side that looks at it most.
+  const rotation = [180, 90, 270].map((q) => (other.rotation + q) % 360).sort((a, b) => dot(front(b), to) - dot(front(a), to))[0];
+  return { position: raw, rotation };
+}
+
+/** Where a new piece goes when it is put down at `raw`: a chair at its table, a
+ *  television opposite the couch, a cupboard against its wall. Null: right where
+ *  it was put. */
 export const placePiece = (piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }, tapped?: Wall) =>
-  (tapped ? null : seatPlace(piece, raw, scene.furniture)) ?? wallPlace(piece, raw, scene, tapped);
+  (tapped ? null : seatPlace(piece, raw, scene.furniture) ?? facePlace(piece, raw, scene)) ?? wallPlace(piece, raw, scene, tapped);
 
 interface Face { wall: Wall; n: Point; t: Point; d: number; s: number; len: number }
 /** The face of a wall that a point looks at: `n` points from the point to it. */
