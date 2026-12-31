@@ -8217,14 +8217,15 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 }
 /* Android's Pro screen: the buy button and the line about renewal are a strip that
    stays at the bottom of the sheet until its own place is reached; the rest scrolls
-   behind it. `contents` lets the strip stick over the whole sheet, not only over
-   .pro-actions, so the padding and gaps of that box are margins here. */
+   behind it. The strip is the sheet's own child, between two .pro-actions boxes, so it
+   sticks over the whole sheet. Plain boxes on purpose (31 Dec): with `display:
+   contents` around it, this screen made the Android emulator crash again and again. */
 .pro-classic .pro-actions {
-  display: contents;
+  padding-bottom: 8px;
 }
-.pro-classic .pro-actions > * {
-  flex-shrink: 0;
-  margin: 8px 22px 0;
+.pro-classic .pro-more {
+  padding-top: 0;
+  padding-bottom: 20px;
 }
 /* An older Android web view (before Chrome 108) does not know dvh: without a height the
    sheet would outgrow the screen and the strip would have nothing to stick to. */
@@ -8233,36 +8234,19 @@ div.hs-try { grid-template-columns: 36px 1fr; }
     max-height: calc(100vh - 40px - var(--safe-top) - var(--safe-bottom));
   }
 }
-.pro-classic .pro-actions > :first-child {
-  margin-top: 16px;
-}
-.pro-classic .pro-actions > :last-child {
-  margin-bottom: 20px;
-}
-.pro-classic .pro-actions > .pro-wait {
-  margin-bottom: 10px;
-}
-.pro-classic .pro-actions > .pro-replace {
-  margin-top: 12px;
-}
-.pro-classic .pro-actions > .pro-buybar {
+.pro-classic .pro-buybar {
   position: sticky;
   bottom: 0;
   z-index: 2;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 8px 0 0;
+  margin-top: 6px;
   padding: 10px 22px 8px;
   background: var(--surface);
 }
-.pro-classic .pro-actions > .pro-buybar:first-child {
-  margin-top: 6px;
-}
+.pro-classic .pro-actions + .pro-buybar,
 .pro-classic .pro-buybar .pro-continue {
-  margin-top: 0;
-}
-.pro-classic .pro-actions > .pro-buybar + * {
   margin-top: 0;
 }
 /* There is more below: what scrolls fades out above the strip. */
@@ -8286,21 +8270,12 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   scroll-margin: 14px 0 calc(var(--pro-bar-h, 100px) + 10px);
 }
 @media (max-width: 430px) {
-  .pro-classic .pro-actions > * {
-    margin-inline: 18px;
+  .pro-classic .pro-more {
+    padding-bottom: 16px;
   }
-  .pro-classic .pro-actions > :first-child {
-    margin-top: 14px;
-  }
-  .pro-classic .pro-actions > :last-child {
-    margin-bottom: 16px;
-  }
-  .pro-classic .pro-actions > .pro-buybar {
-    margin-inline: 0;
-    padding-inline: 18px;
-  }
-  .pro-classic .pro-actions > .pro-buybar:first-child {
+  .pro-classic .pro-buybar {
     margin-top: 4px;
+    padding-inline: 18px;
   }
 }
 /* Short phones: a lower top part, so the chosen plan is in view above the strip. */

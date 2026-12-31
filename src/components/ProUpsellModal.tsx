@@ -167,7 +167,7 @@ function keepCopyFor(trigger: ProTrigger | null, timeUp: boolean, held: HeldStat
  * The button goes last: where the two do not fit together, the button is the one in view. */
 const showNoteAndButton = (note: HTMLElement): void => {
   note.scrollIntoView?.({ block: 'nearest' });
-  note.parentElement?.querySelector('.pro-buy')?.scrollIntoView?.({ block: 'nearest' });
+  note.closest('.modal')?.querySelector('.pro-buy')?.scrollIntoView?.({ block: 'nearest' });
 };
 
 export default function ProUpsellModal() {
@@ -539,6 +539,110 @@ export default function ProUpsellModal() {
       )}
     </>
   );
+  // Above the buy button: the note about Google Play and the plans.
+  const choicePart = (
+    <>
+      {buyWait && noteShown && (
+        <div className="pro-wait" role="status" ref={noteRef}>
+          <p>{buyWait.back
+            ? t('Google Play is back. You can finish your purchase now.')
+            : t('Google Play can’t be reached right now. You were not charged.')}</p>
+          {!buyWait.back && (
+            <label>
+              <input type="checkbox" checked={buyWait.auto} onChange={(e) => setBuyWaitAuto(e.target.checked)} />
+              <span>
+                {t('Open the payment window as soon as it’s back')}
+                <small>{t('You still confirm the payment there.')}</small>
+              </span>
+            </label>
+          )}
+        </div>
+      )}
+      {showPlanChoices ? (
+        <div className="pro-plan-grid" aria-label="Choose a Pro plan">
+          {shownPlans.map((plan) => (
+            <button
+              key={plan.id}
+              className={`pro-plan${plan.id === bestValueID ? ' recommended' : ''}${selectedPlanID === plan.id ? ' selected' : ''}`}
+              onClick={(e) => {
+                choosePlan(plan.id);
+                // Half behind the buy strip: bring it clear. In full view: nothing moves.
+                if (classic) e.currentTarget.scrollIntoView?.({ block: 'nearest' });
+              }}
+              disabled={actionBusy}
+              aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
+              aria-pressed={selectedPlanID === plan.id}
+              // The sheet opens with focus on the preselected plan, not on Monthly,
+              // so the focus ring never sits on a plan that isn't chosen.
+              data-autofocus={selectedPlanID === plan.id ? '' : undefined}
+            >
+              {plan.id === bestValueID && <span className="pro-plan-badge">{t('Best value')}</span>}
+              <span className="pro-plan-name">{t(plan.label)}</span>
+              {plan.originalPriceLabel && (
+                <span className="pro-offer-was">{plan.originalPriceLabel}</span>
+              )}
+              <strong>{plan.priceLabel}</strong>
+              <small>
+                {plan.id === 'monthly' ? t('per month') : plan.id === 'yearly' ? t('per year') : t('one payment')}
+              </small>
+              {plan.id === 'yearly' && comparison && (
+                <small className="pro-plan-comparison">
+                  {comparison.monthlyEquivalent}/{t('month')} · {t('Save')} {comparison.saving}%
+                </small>
+              )}
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </>
+  );
+  // Under the buy button: restore, sign in, and the ways out.
+  const linksPart = (
+    <>
+      {(native || (webBilling && account)) && (
+        <button className="pro-restore" onClick={restore} disabled={actionBusy}>
+          {t('Restore purchase')}
+        </button>
+      )}
+      {native && !account && accountsAvailable() && (
+        <button
+          className="pro-restore"
+          onClick={() => { void signIn(); }}
+          disabled={busy || authBusy}
+        >
+          {authBusy ? t('Signing in…') : t('Bought on web? Sign in to unlock Pro')}
+        </button>
+      )}
+      {signedOutWall && showContinue && (
+        // Web, signed out: the plan button sells. Someone who owns Pro
+        // already (Android, or an earlier web purchase) signs in instead.
+        <button
+          className="pro-restore pro-have"
+          onClick={() => { void signInFromWall(); }}
+          disabled={actionBusy || authBusy}
+        >
+          {authBusy ? t('Signing in…') : t('Already have Pro? Sign in')}
+        </button>
+      )}
+      {/* Referral-code entry removed — the test-user campaign is closed.
+          Devices that already redeemed keep Pro (see lib/referral.ts). */}
+      <button
+        className="pro-later"
+        onClick={() => {
+          // Which wall was left (web and Android), never a plan or price.
+          trackProWallLater(upsellTrigger ?? upsellFeature ?? 'direct');
+          closeUpsell();
+        }}
+      >
+        {keepWall ? t(keepWall.close) : t('Maybe later')}
+      </button>
+      {upsellReplace && (
+        <button className="pro-replace" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
+          {t('Replace my current project')}
+        </button>
+      )}
+    </>
+  );
 
   return (
     <Modal open={open} onClose={closeWall} className={`pro-upsell${classic ? ' pro-classic' : ''}${keepPlanOn() ? ' keep-on' : ''}`} labelledBy="pro-title">
@@ -592,103 +696,20 @@ export default function ProUpsellModal() {
             <strong>{offerPlan.priceLabel}</strong>
           </p>
         )}
-        <div className="pro-actions">
-          {buyWait && noteShown && (
-            <div className="pro-wait" role="status" ref={noteRef}>
-              <p>{buyWait.back
-                ? t('Google Play is back. You can finish your purchase now.')
-                : t('Google Play can’t be reached right now. You were not charged.')}</p>
-              {!buyWait.back && (
-                <label>
-                  <input type="checkbox" checked={buyWait.auto} onChange={(e) => setBuyWaitAuto(e.target.checked)} />
-                  <span>
-                    {t('Open the payment window as soon as it’s back')}
-                    <small>{t('You still confirm the payment there.')}</small>
-                  </span>
-                </label>
-              )}
-            </div>
-          )}
-          {showPlanChoices ? (
-            <div className="pro-plan-grid" aria-label="Choose a Pro plan">
-              {shownPlans.map((plan) => (
-                <button
-                  key={plan.id}
-                  className={`pro-plan${plan.id === bestValueID ? ' recommended' : ''}${selectedPlanID === plan.id ? ' selected' : ''}`}
-                  onClick={(e) => {
-                    choosePlan(plan.id);
-                    // Half behind the buy strip: bring it clear. In full view: nothing moves.
-                    if (classic) e.currentTarget.scrollIntoView?.({ block: 'nearest' });
-                  }}
-                  disabled={actionBusy}
-                  aria-label={`${plan.label} Pro plan, ${plan.priceLabel}`}
-                  aria-pressed={selectedPlanID === plan.id}
-                  // The sheet opens with focus on the preselected plan, not on Monthly,
-                  // so the focus ring never sits on a plan that isn't chosen.
-                  data-autofocus={selectedPlanID === plan.id ? '' : undefined}
-                >
-                  {plan.id === bestValueID && <span className="pro-plan-badge">{t('Best value')}</span>}
-                  <span className="pro-plan-name">{t(plan.label)}</span>
-                  {plan.originalPriceLabel && (
-                    <span className="pro-offer-was">{plan.originalPriceLabel}</span>
-                  )}
-                  <strong>{plan.priceLabel}</strong>
-                  <small>
-                    {plan.id === 'monthly' ? t('per month') : plan.id === 'yearly' ? t('per year') : t('one payment')}
-                  </small>
-                  {plan.id === 'yearly' && comparison && (
-                    <small className="pro-plan-comparison">
-                      {comparison.monthlyEquivalent}/{t('month')} · {t('Save')} {comparison.saving}%
-                    </small>
-                  )}
-                </button>
-              ))}
-            </div>
-          ) : null}
-          {classic ? <div className="pro-buybar" ref={barRef}>{buyPart}</div> : buyPart}
-          {(native || (webBilling && account)) && (
-            <button className="pro-restore" onClick={restore} disabled={actionBusy}>
-              {t('Restore purchase')}
-            </button>
-          )}
-          {native && !account && accountsAvailable() && (
-            <button
-              className="pro-restore"
-              onClick={() => { void signIn(); }}
-              disabled={busy || authBusy}
-            >
-              {authBusy ? t('Signing in…') : t('Bought on web? Sign in to unlock Pro')}
-            </button>
-          )}
-          {signedOutWall && showContinue && (
-            // Web, signed out: the plan button sells. Someone who owns Pro
-            // already (Android, or an earlier web purchase) signs in instead.
-            <button
-              className="pro-restore pro-have"
-              onClick={() => { void signInFromWall(); }}
-              disabled={actionBusy || authBusy}
-            >
-              {authBusy ? t('Signing in…') : t('Already have Pro? Sign in')}
-            </button>
-          )}
-          {/* Referral-code entry removed — the test-user campaign is closed.
-              Devices that already redeemed keep Pro (see lib/referral.ts). */}
-          <button
-            className="pro-later"
-            onClick={() => {
-              // Which wall was left (web and Android), never a plan or price.
-              trackProWallLater(upsellTrigger ?? upsellFeature ?? 'direct');
-              closeUpsell();
-            }}
-          >
-            {keepWall ? t(keepWall.close) : t('Maybe later')}
-          </button>
-          {upsellReplace && (
-            <button className="pro-replace" onClick={() => { void replaceCurrent(); }} disabled={actionBusy}>
-              {t('Replace my current project')}
-            </button>
-          )}
-        </div>
+        {classic ? (
+          // Three plain blocks: the strip is the sheet's own child, so it sticks over the whole sheet.
+          <>
+            {(noteShown || showPlanChoices) && <div className="pro-actions">{choicePart}</div>}
+            <div className="pro-buybar" ref={barRef}>{buyPart}</div>
+            <div className="pro-actions pro-more">{linksPart}</div>
+          </>
+        ) : (
+          <div className="pro-actions">
+            {choicePart}
+            {buyPart}
+            {linksPart}
+          </div>
+        )}
       </>
     </Modal>
   );
