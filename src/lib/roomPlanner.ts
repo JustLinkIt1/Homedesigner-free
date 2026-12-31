@@ -1,5 +1,5 @@
 import type { FloorGeom, FurnitureItem, Point, Room, Wall, WallFaceRange } from '../types';
-import { placePiece, snapFurniture } from './furnitureSnap';
+import { placePiece, snapFurniture, type SnapResult } from './furnitureSnap';
 import { boundsOf, pointInPolygon, polygonArea } from './geometry';
 import { withFaceFinish } from './wallFaces';
 import { cropPanels } from './wallPanels';
@@ -160,30 +160,81 @@ const bulky = (item: Piece) => !item.elevation && (item.height ?? 0) >= 20 &&
   Math.min(item.width, item.depth) >= 35 &&
   /sofa|bed|wardrobe|bench|table|cabinet|dresser|desk$|fridge|bookcase|sideboard|island/.test(item.type ?? '');
 
-/**
- * Where a piece settles in the room, and which way it then faces: a chair at a
- * table, a cupboard with its back on the wall. Anywhere else it keeps its turn
- * and lines up as `snapPiece` says. `fresh`: it is being put down for the first time.
- */
-export function settlePiece(geom: FloorGeom, f: Piece & Pick<FurnitureItem, 'type' | 'position'>, raw: Point, fresh = false):
-{ position: Point; rotation: number } | null {
-  const drawn = fresh ? null : snapFurniture(f, raw, geom, 18);
-  const to = fresh ? placePiece(f, raw, geom) : drawn && /^(wall|table)/.test(drawn.key) ? drawn : null;
-  if (to) {
-    // It has to stand inside this room and clear of the other big pieces.
-    const angle = roomAngle(geom.rooms[0].points);
-    const box = (p: Piece & Pick<FurnitureItem, 'position'>) => ({ at: turned(p.position, -angle), half: extent({ ...p, rotation: p.rotation - angle }) });
-    const me = box({ ...f, ...to });
-    const clear = !bulky(f) || !geom.furniture.some((o) => {
-      if (o.id === f.id || !bulky(o)) return false;
-      const other = box(o);
-      return Math.abs(me.at.x - other.at.x) < me.half.x + other.half.x - 0.5 && Math.abs(me.at.y - other.at.y) < me.half.y + other.half.y - 0.5;
-    });
-    if (clear && fits(geom.rooms[0].points.map((p) => turned(p, -angle)), me.at, me.half)) return { position: to.position, rotation: to.rotation };
-  }
-  const position = snapPiece(geom, f, raw);
-  return position && { position, rotation: f.rotation };
+/** What the piece's place in the room is measured in: the room turned square. */
+function square(geom: FloorGeom) {
+  const angle = roomAngle(geom.rooms[0].points);
+  const points = geom.rooms[0].points.map(p => turned(p, -angle));
+  const walls = geom.walls.map(w => ({ ...w, start: turned(w.start, -angle), end: turned(w.end, -angle) }));
+  return { angle, points, walls };
 }
+
+/** `at` when the piece stands inside the room there, else the nearest place
+ *  against the walls it was pushed into. Null: it does not fit there. */
+function keepInside(geom: FloorGeom, f: Piece, at: Point): Point | null {
+  const { angle, points, walls } = square(geom);
+  const half = extent({ ...f, rotation: f.rotation - angle });
+  const p = turned(at, -angle);
+  if (fits(points, p, half)) return at;
+  const { min, max } = boundsOf(points);
+  const x = between(walls, min, max, half, 'x'), y = between(walls, min, max, half, 'y');
+  if (x.low > x.high || y.low > y.high) return null;
+  const q = { x: Math.max(x.low, Math.min(x.high, p.x)), y: Math.max(y.low, Math.min(y.high, p.y)) };
+  return fits(points, q, half) ? turned(q, angle) : null;
+}
+
+/** Where a piece stands after it was turned or resized: where it stood, moved
+ *  only as far as the walls make it. */
+export const refitPiece = (geom: FloorGeom, f: Piece & Pick<FurnitureItem, 'position'>): Point | null =>
+  keepInside(geom, f, f.position) ?? snapPiece(geom, f, f.position);
+
+/**
+ * Where a piece settles in the room, and which way it then faces. The rules are
+ * the main plan's own (lib/furnitureSnap.ts), so a drag feels the same in both:
+ * a chair goes to its table, a cupboard puts its back to the wall, edges and
+ * centres line up, and in between the piece simply follows the finger. The
+ * planner adds one thing: the piece stays inside this room. `fresh`: it is
+ * being put down for the first time. `free`: no magnets (Alt).
+ */
+export function settlePiece(geom: FloorGeom, f: Piece & Pick<FurnitureItem, 'type' | 'position'>, raw: Point,
+  { fresh = false, free = false, tol = 18 }: { fresh?: boolean; free?: boolean; tol?: number } = {}): SnapResult | null {
+  const as: SnapResult = { position: raw, rotation: f.rotation, key: '', guides: [] };
+  const to = free ? as : fresh ? { ...as, ...placePiece(f, raw, geom) } : snapFurniture(f, raw, geom, tol);
+  const position = keepInside(geom, { ...f, rotation: to.rotation }, to.position);
+  if (position && !(fresh && crowded(geom, { ...f, rotation: to.rotation }, position)))
+    return position === to.position ? to : { ...to, position, guides: [] };
+  const near = snapPiece(geom, f, raw);
+  return near && { ...as, position: near };
+}
+
+/** A new big piece on top of another one: it goes beside it instead. */
+function crowded(geom: FloorGeom, f: Piece, at: Point): boolean {
+  if (!bulky(f)) return false;
+  const angle = roomAngle(geom.rooms[0].points);
+  const box = (p: Piece, pos: Point) => ({ at: turned(pos, -angle), half: extent({ ...p, rotation: p.rotation - angle }) });
+  const me = box(f, at);
+  return geom.furniture.some((o) => {
+    if (o.id === f.id || !bulky(o)) return false;
+    const other = box(o, o.position);
+    return Math.abs(me.at.x - other.at.x) < me.half.x + other.half.x - 0.5 && Math.abs(me.at.y - other.at.y) < me.half.y + other.half.y - 0.5;
+  });
+}
+
+/** How far a piece's centre may go along one axis, between the outer walls. */
+function between(walls: Wall[], min: Point, max: Point, h: Point, k: 'x' | 'y') {
+  let low = min[k] + h[k], high = max[k] - h[k];
+  for (const w of walls) {
+    const lean = Math.abs(w.start[k] - w.end[k]);
+    if (leans(w, lean)) continue;
+    const at = (w.start[k] + w.end[k]) / 2;
+    const gap = h[k] + w.thickness / 2;
+    if (Math.abs(at - min[k]) < 0.1 + lean / 2) low = Math.max(low, min[k] + gap);
+    if (Math.abs(at - max[k]) < 0.1 + lean / 2) high = Math.min(high, max[k] - gap);
+  }
+  return { low, high };
+}
+// Walls that run across an axis. A traced wall is seldom dead true, so one a
+// few degrees out still counts, taken at its middle.
+const leans = (w: Wall, lean: number) => lean > 0.1 && lean > 0.05 * Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y);
 
 function snapSquare(geom: FloorGeom, f: Piece, raw: Point): Point | null {
   const points = geom.rooms[0].points;
@@ -191,16 +242,11 @@ function snapSquare(geom: FloorGeom, f: Piece, raw: Point): Point | null {
   const h = extent(f);
   const axis = (k: 'x' | 'y') => {
     const anchors = [(min[k] + max[k]) / 2];
-    let low = min[k] + h[k], high = max[k] - h[k];
+    const { low, high } = between(geom.walls, min, max, h, k);
     for (const w of geom.walls) {
-      // Walls that run across this axis. A traced wall is seldom dead true, so
-      // one a few degrees out still counts, taken at its middle.
-      const lean = Math.abs(w.start[k] - w.end[k]);
-      if (lean > 0.1 && lean > 0.05 * Math.hypot(w.end.x - w.start.x, w.end.y - w.start.y)) continue;
+      if (leans(w, Math.abs(w.start[k] - w.end[k]))) continue;
       const at = (w.start[k] + w.end[k]) / 2;
       const gap = h[k] + w.thickness / 2;
-      if (Math.abs(at - min[k]) < 0.1 + lean / 2) low = Math.max(low, min[k] + gap);
-      if (Math.abs(at - max[k]) < 0.1 + lean / 2) high = Math.min(high, max[k] - gap);
       anchors.push(at - gap, at + gap);
     }
     for (const other of geom.furniture) {

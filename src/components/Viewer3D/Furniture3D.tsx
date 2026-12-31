@@ -32,6 +32,7 @@ import { METAL_RAILING_COLOR } from '../../lib/fence';
 import { clipGeometryBelowY, stairPostHeight } from '../../lib/stairCut';
 import { stairBodyGeometry } from '../../lib/stairBody';
 import { discCm, outlineCm } from '../../lib/shapeOutline';
+import { useSelectionGlow } from './SelectionGlow';
 import type { Point } from '../../types';
 
 const M = 0.01; // cm -> m
@@ -242,6 +243,7 @@ export default function Furniture3D({
   // live (no store churn); a single updateFurniture commit on release keeps
   // one undo entry per drag, matching the 2D editor.
   const groupRef = useRef<THREE.Group>(null);
+  useSelectionGlow(groupRef, selected);
   const controls = useThree((st) => st.controls) as { enabled: boolean } | null;
   const invalidate = useThree((st) => st.invalidate);
   const drag = useRef<{
@@ -312,16 +314,18 @@ export default function Furniture3D({
     if (!e.ray.intersectPlane(st.plane, hit)) return;
     // World position the group origin should take, then into parent space.
     const local = g.parent.worldToLocal(hit.sub(st.grab));
+    const raw = { x: local.x / M, y: local.z / M };
+    const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
+    const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
     if (scope) {
-      const to = settlePiece(scope.geom, item, { x: local.x / M, y: local.z / M });
+      const to = settlePiece(scope.geom, item, raw, { tol, free });
       if (!to) return;
       g.position.set(to.position.x * M, mountY, to.position.y * M);
       g.rotation.y = (-to.rotation * Math.PI) / 180;
+      if (to.key && to.key !== st.key) selectionTick();
+      st.key = to.key;
     } else {
       const { walls, furniture } = useDesign.getState();
-      const raw = { x: local.x / M, y: local.z / M };
-      const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
-      const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
       let key = '';
       if (st.pieces.length > 1) {
         const delta = { x: raw.x - item.position.x, y: raw.y - item.position.y };
@@ -453,25 +457,20 @@ export default function Furniture3D({
           <meshBasicMaterial visible={false} />
         </mesh>
       )}
-      {selected && (
-        // Editor chrome: left out of saved renders (see CaptureBridge).
-        <mesh position={[0, h / 2 + 0.01, 0]} userData={{ overlay: true }}>
-          <boxGeometry args={[w + 0.06, h + 0.06, d + 0.06]} />
-          <meshBasicMaterial color="#4c8dff" wireframe transparent opacity={0.7} />
-        </mesh>
-      )}
       {/* Not in photo renders that ask for the render models: those are path
           traced or shadow mapped, and a painted shadow would double up. */}
       {(FAKE_SHADE || (CONTACT_SHADE && shape !== 'tree' && !standsOpen(item.type, shape))) && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
-        <ItemShade
-          w={w}
-          d={d}
-          h={h}
-          rotationDeg={item.rotation}
-          contactOnly={CONTACT_SHADE}
-          at={[item.position.x * M, item.position.y * M]}
-          canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
-        />
+        <group userData={{ noGlow: true }}>
+          <ItemShade
+            w={w}
+            d={d}
+            h={h}
+            rotationDeg={item.rotation}
+            contactOnly={CONTACT_SHADE}
+            at={[item.position.x * M, item.position.y * M]}
+            canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
+          />
+        </group>
       )}
       {kitchenUnit ? (
         <KitchenUnit3D item={item} w={w} d={d} h={h} />

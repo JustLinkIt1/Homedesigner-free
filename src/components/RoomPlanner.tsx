@@ -5,7 +5,7 @@ import { useProStore } from '../store/proStore';
 import { useI18n } from '../lib/i18n';
 import { formatArea, formatLength } from '../lib/units';
 import { polygonArea } from '../lib/geometry';
-import { isolateRoom, roomAngle, settlePiece, snapPiece, turnInRoom } from '../lib/roomPlanner';
+import { isolateRoom, roomAngle, refitPiece, settlePiece, turnInRoom } from '../lib/roomPlanner';
 import { useRemoteCatalog } from '../lib/remoteCatalog';
 import { catalogEntryMatches } from '../lib/catalogSearch';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../lib/furniturePlacement';
@@ -81,7 +81,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
     const target = pending ? { ...pending, rotation: angle, position: raw } : moved;
     if (!target) return;
     // Its turn may change with it: a cupboard puts its back to the wall.
-    const to = settlePiece(geom, target, raw, !!pending);
+    const to = settlePiece(geom, target, raw, { fresh: !!pending });
     if (!to) { invalid(); return; }
     const { position, rotation } = to;
     const mount = isSurfacePlaceable(entry)
@@ -91,6 +91,13 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
       store.updateFurniture(moved.id, { position, rotation, ...mount });
       tapMedium();
     }
+    setNotice(t('Placed'));
+  };
+  // Let go after a drag: it stays exactly where it was shown.
+  const drop = (moved: FurnitureItem, { position, rotation }: { position: Point; rotation: number }) => {
+    store.updateFurniture(moved.id, { position, rotation, ...(isSurfacePlaceable(CATALOG_BY_TYPE[moved.type])
+      ? { elevation: supportElevationAt(position, geom.furniture, moved.id) } : {}) });
+    tapMedium();
     setNotice(t('Placed'));
   };
   // R3F reconciles separately. A tap right after picking an item should
@@ -104,7 +111,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
 
   const change = (patch: Partial<FurnitureItem>) => {
     if (!selected) return;
-    const position = snapPiece(geom, { ...selected, ...patch }, selected.position);
+    const position = refitPiece(geom, { ...selected, ...patch });
     if (!position) { invalid(); return; }
     store.updateFurniture(selected.id, { ...patch, position,
       ...(patch.width || patch.depth ? { resized: true } : {}) });
@@ -143,7 +150,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
     </header>
     <div className="rp-stage">
       <Free3DClock active={view === '3d' && !unlimited3D} onSpent={() => { setView('2d'); open3DWall(); }} />
-      {view === '2d' ? <RoomPlan2D geom={geom} angle={angle} selected={selected} placing={!!pending} select={select} place={place} /> :
+      {view === '2d' ? <RoomPlan2D geom={geom} angle={angle} selected={selected} placing={!!pending} select={select} place={place} drop={drop} /> :
         <RoomScope.Provider value={scope}>
           <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}><Scene3D /></Suspense>
         </RoomScope.Provider>}
