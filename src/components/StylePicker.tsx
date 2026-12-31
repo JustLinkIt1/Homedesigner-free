@@ -15,6 +15,15 @@ import ProTag from './ProTag';
 const useStylePick = create<{ open: boolean }>(() => ({ open: false }));
 const close = () => useStylePick.setState({ open: false });
 
+/** Leaves Home style as its close button does: the home stands in its own style again.
+ *  True when the row was open (the Android Back button asks). */
+export function closeStylePicker(): boolean {
+  if (!useStylePick.getState().open) return false;
+  if (useDesign.getState().styleTry) useDesign.getState().endHomeStyle(false);
+  close();
+  return true;
+}
+
 /** The way in, beside Room planner. */
 export function StyleLaunch() {
   const t = useI18n();
