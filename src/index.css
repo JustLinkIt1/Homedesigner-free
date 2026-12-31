@@ -1861,6 +1861,7 @@ button.brand:hover .brand-name {
   transform: translateX(-50%);
   border: 1px solid var(--border);
   border-radius: 17px;
+  background: var(--surface); /* web views before Chrome 111 */
   background: color-mix(in srgb, var(--surface) 97%, transparent);
   backdrop-filter: blur(14px);
   box-shadow: var(--shadow-md);
@@ -4705,7 +4706,8 @@ button.brand:hover .brand-name {
   font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 20px #101e3552;
 }
 .walk-door kbd { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; border: 1px solid #ffffff80; }
-.walk-door ~ .walk-hint, .walk-hint:has(~ .walk-door) { visibility: hidden; }
+.walk-door ~ .walk-hint { visibility: hidden; }
+.walk-hint:has(~ .walk-door) { visibility: hidden; } /* on its own: web views before Chrome 105 drop it */
 @media (max-height: 500px) { .walk-door { bottom: 25px; } }
 .walk-hint {
   bottom: calc(168px + env(safe-area-inset-bottom));

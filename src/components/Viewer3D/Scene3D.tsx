@@ -866,7 +866,7 @@ function HeightHandle3D() {
   const storeyCm = useDesign((s) => s.floors.find((f) => f.id === s.activeFloorId)?.elevation ?? 0);
   const ceilingCm = useDesign((s) => s.walls.reduce((m, w) => Math.max(m, w.height), 0) || s.defaultWallHeight);
   const getThree = useThree((s) => s.get);
-  const drag = useRef<{ y0: number; start: number; cmPerPx: number; original: ReturnType<typeof useDesign.getState>['furniture']; last: number } | null>(null);
+  const drag = useRef<{ y0: number; start: number; cmPerPx: number; original: ReturnType<typeof useDesign.getState>['furniture']; last: number; trying: ReturnType<typeof useDesign.getState>['styleTry'] } | null>(null);
   const [dragging, setDragging] = useState(false);
   if (!item || !liftable(item)) return null;
 
@@ -884,6 +884,7 @@ function HeightHandle3D() {
     if (controls) controls.enabled = true;
     if (!d) return;
     const st = useDesign.getState();
+    if (st.styleTry !== d.trying) return; // undone meanwhile: `original` is the tried style
     st.previewFurniture(d.original);
     if (d.last !== d.start) st.updateFurniture(item.id, { elevation: d.last });
   };
@@ -925,12 +926,13 @@ function HeightHandle3D() {
             last: base,
             cmPerPx: cmPerPixel(metresPerPx, Math.sqrt(Math.max(0, 1 - dir.y * dir.y))),
             original: useDesign.getState().furniture,
+            trying: useDesign.getState().styleTry,
           };
           setDragging(true);
         }}
         onPointerMove={(e) => {
           const d = drag.current;
-          if (!d) return;
+          if (!d || useDesign.getState().styleTry !== d.trying) return;
           e.stopPropagation();
           const next = dragElevation(d.start, d.y0 - e.clientY, d.cmPerPx, item, ceilingCm);
           if (next === d.last) return;
