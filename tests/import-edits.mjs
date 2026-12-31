@@ -194,7 +194,7 @@ try {
     localStorage.setItem(`homedesigner.project.${id}`, JSON.stringify({ walls: s.walls, rooms: s.rooms, furniture: s.furniture, openings: s.openings, background: s.background, projectName: 'x', floors: s.floors, floorGeom: s.floorGeom, activeFloorId: s.activeFloorId }));
     m = early; st().loadSnapshot(m.projects.readProject(id)); edit(1);
     check('a tab from before the import counts too', (await got()) === 'own:1');
-    const late = await load('l.mjs'); sessionStorage.clear(); late.planHooks.edited = () => {}; late.initImportEdits(); sessionStorage.clear();
+    const late = await load('l.mjs'); localStorage.clear(); sessionStorage.clear(); late.initImportEdits(); // nothing imported yet
     fresh(); importPlan(); await got();
     m = late; sessionStorage.clear(); st().newProject(); edit(12);
     check('and one that puts another plan in its place ends the count', (await got()) === '');
