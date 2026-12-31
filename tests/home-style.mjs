@@ -4,7 +4,7 @@
 //   node tests/home-style.mjs
 import { build } from 'esbuild';
 import { removeAtExit } from './temp-dir.mjs';
-import { existsSync, mkdtempSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -117,6 +117,22 @@ st().setActiveFloor(up);
 check('the try goes along up the stairs', st().styleTry?.id === 'industrial' && st().furniture === st().floorGeom[up].furniture && st().furniture !== upBefore);
 st().endHomeStyle(false);
 check('and ends there with the original', st().furniture === upBefore && st().activeFloorId === up);
+// A project file that is saved during a try (31 Dec 2026): opened again, it must not bring the style along for free.
+const types = (d) => d.furniture.map((f) => f.type).join(), all = (d) => JSON.stringify([d.walls, d.rooms, d.furniture, d.floorGeom]);
+const own = all(st());
+st().tryHomeStyle('industrial', false);
+check('(the try changes the home)', all(st()) !== own);
+const freeFile = st().settledDesign();
+check('without Pro the project file has the home in its own style, on every storey, and the try is over', all(freeFile) === own && st().styleTry === null && all(st()) === own && st().furniture === upBefore);
+const steps = st()._past.length;
+st().tryHomeStyle('industrial', true);
+const tried = types(st()), proFile = st().settledDesign();
+check('with Pro the file keeps the style, and so does the home, as one step to undo', types(proFile) === tried && types(st()) === tried && all(proFile) !== own && st().styleTry === null && st()._past.length === steps + 1);
+st().undo();
+const quiet = st()._past.length, plain = st().settledDesign();
+check('with nothing on trial the file is the home as it stands, and nothing changes', all(plain) === own && st()._past.length === quiet);
+const bar = readFileSync('src/components/Toolbar.tsx', 'utf8');
+check('the only way to a project file asks for the settled design', bar.includes('exportProject(useDesign.getState().settledDesign(), since)') && bar.split('exportProject(').length === 2);
 st().tryHomeStyle('industrial', false);
 st().loadSample('open-plan');
 check('another home ends the try', st().styleTry === null && st().floors.length === 1);

@@ -210,6 +210,9 @@ interface DesignState extends DesignSnapshot {
   tryHomeStyle: (styleId: string, keeps: boolean) => void;
   /** Keeps the look as one step to undo, or puts the home back. */
   endHomeStyle: (keep: boolean) => void;
+  /** Ends a try by the rule every other change follows (with Pro the style stays), and hands
+   *  back the design as it may leave the app: in a project file, for one. */
+  settledDesign: () => DesignSnapshot;
   /** Whole-kitchen finishes for the current floor, each one undo step: the
    *  worktop material, the front colour, and bar handles / handleless. */
   applyKitchenWorktop: (materialId: string) => void;
@@ -1040,6 +1043,11 @@ export const useDesign = create<DesignState>((set, get) => {
       const styled = snapshotOf(get());
       set({ ...styleTry.base, styleTry: null });
       if (keep) commit((d) => { Object.assign(d, styled); });
+    },
+
+    settledDesign: () => {
+      settleStyle();
+      return snapshotOf(get());
     },
 
     applyKitchenWorktop: (materialId) =>
