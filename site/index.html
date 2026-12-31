@@ -330,9 +330,11 @@
     .views button[aria-pressed=true] { color:white; background:#205fcb; }
     .example .view { position:relative; aspect-ratio:16 / 9; background:#0b111d; }
     .example .view[hidden] { display:none; }
-    .example .view > :not(.pause) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
-    .example video { opacity:0; transition:opacity .6s ease; }
-    .example video.on { opacity:1; }
+    .example .view > :where(:not(.pause)) { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+    /* A hair smaller than the picture under it: a film that arrives late never counts as the page's largest paint. */
+    .example .view > video { inset:1px; width:calc(100% - 2px); height:calc(100% - 2px); opacity:0; transition:opacity .6s ease; }
+    .example .view::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 0 1px #0b111d; pointer-events:none; }
+    .example .view > video.on { opacity:1; }
     .drop { margin-top:22px; padding:20px 16px; text-align:center; background:rgba(61,139,255,.07); border:2px dashed #3d6fb8; border-radius:16px; }
     .drop.over { background:rgba(61,139,255,.18); border-color:#6ba6ff; }
     .intro .drop .btn { min-height:48px; font-size:16px; }
@@ -766,16 +768,24 @@
       const seen = (el, margin, change) => new IntersectionObserver((e) => change(e[e.length - 1].isIntersecting), { rootMargin: margin }).observe(el);
       // One button per film: the visitor can always stop it, and then it stays stopped.
       const label = (button, playing) => { button.hidden = false; button.textContent = playing ? '❚❚' : '▶'; button.setAttribute('aria-label', playing ? 'Pause the film' : 'Play the film'); };
+      // The whole file first, then play: our host sends no parts of a file, and without
+      // parts Safari won't play a film and no browser can jump inside one.
+      const files = new Map();
+      const fetchFilm = (video, name) => {
+        if (!files.has(video)) files.set(video, fetch(`/assets/film/${name}${small}.mp4`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+          .then((film) => { video.src = URL.createObjectURL(film); }).catch(() => { files.delete(video); throw 0; }));
+        return files.get(video);
+      };
       const hero = document.getElementById('hero-film'), heroPause = hero.nextElementSibling;
       let heroStopped = still;
-      const heroPlay = () => { if (!hero.src) hero.src = `/assets/film/hero${small}.mp4`; hero.play().catch(() => {}); };
-      // A moment later, so the picture stays the page's "largest paint" and not the film.
-      hero.addEventListener('playing', () => { setTimeout(() => hero.classList.add('on'), 150); label(heroPause, true); });
+      let heroSeen = false;
+      const heroPlay = () => fetchFilm(hero, 'hero').then(() => { if (heroSeen && !heroStopped) return hero.play(); }).catch(() => {});
+      hero.addEventListener('playing', () => { hero.classList.add('on'); label(heroPause, true); });
       hero.addEventListener('pause', () => label(heroPause, false));
-      heroPause.addEventListener('click', () => { heroStopped = !hero.paused; if (heroStopped) hero.pause(); else heroPlay(); });
+      heroPause.addEventListener('click', () => { heroStopped = !hero.paused; if (heroStopped) hero.pause(); else { heroSeen = true; heroPlay(); } });
       if (still) label(heroPause, false);
-      const watch = () => setTimeout(() => seen(hero, '0px', (now) => { if (!now) hero.pause(); else if (!heroStopped) heroPlay(); }), 600);
-      if (document.readyState === 'complete') watch(); else addEventListener('load', watch, { once: true });
+      const afterLoad = (run) => { if (document.readyState === 'complete') run(); else addEventListener('load', run, { once: true }); };
+      afterLoad(() => setTimeout(() => seen(hero, '0px', (now) => { heroSeen = now; if (!now) hero.pause(); else if (!heroStopped) heroPlay(); }), 600));
 
       const box = document.getElementById('see-it'), film = document.getElementById('film'), pause = box.querySelector('.pause');
       const steps = [...box.querySelectorAll('li')];
@@ -790,24 +800,32 @@
         });
         raf = film.paused ? 0 : requestAnimationFrame(show);
       };
-      const load = () => { if (!film.src) film.src = `/assets/film/house${small}.mp4`; };
-      const play = () => { load(); film.play().catch(() => {}); };
+      let filmSeen = false, jumpTo = null; // jumpTo: a step clicked, maybe before the film is here
+      const load = () => fetchFilm(film, 'house').catch(() => {});
+      const play = () => fetchFilm(film, 'house').then(async () => {
+        if (jumpTo !== null) {
+          if (!film.readyState) await new Promise((ok) => film.addEventListener('loadedmetadata', ok, { once: true }));
+          film.currentTime = jumpTo; jumpTo = null;
+        }
+        if (filmSeen && !stopped) return film.play();
+      }).catch(() => {});
       film.addEventListener('playing', () => {
         box.classList.add('on'); label(pause, true);
         cancelAnimationFrame(raf); show();
       });
       film.addEventListener('pause', () => label(pause, false));
       film.addEventListener('seeked', () => { if (film.paused) show(); });
-      pause.addEventListener('click', () => { stopped = !film.paused; if (stopped) film.pause(); else play(); });
+      pause.addEventListener('click', () => { stopped = !film.paused; if (stopped) film.pause(); else { filmSeen = true; play(); } });
       steps.forEach((li, i) => li.addEventListener('click', () => {
-        stopped = false; load();
-        const jump = () => { film.currentTime = starts[i] + 0.05; play(); };
-        if (film.readyState) jump(); else { film.addEventListener('loadedmetadata', jump, { once: true }); film.load(); }
+        stopped = false; filmSeen = true; jumpTo = starts[i] + 0.05; play();
       }));
       steps[0].classList.add('on');
       if (still) label(pause, false);
-      else seen(box, '400px 0px', (now) => { if (now) load(); });
-      seen(film, '-15% 0px', (now) => { if (!now) film.pause(); else if (!stopped) play(); });
+      // The long film waits for the short one, and for a visitor who scrolls towards it.
+      afterLoad(() => setTimeout(() => {
+        if (!still) seen(box, '300px 0px', (now) => { if (now) load(); });
+        seen(film, '-15% 0px', (now) => { filmSeen = now; if (!now) film.pause(); else if (!stopped) play(); });
+      }, 700));
     })();
   </script>
   <script>
