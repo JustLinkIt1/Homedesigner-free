@@ -35,6 +35,8 @@ const COUNT_KEY = 'hd.importEdits.count';
 export const EDIT_GAP_MS = 500;
 /** How exact Count.last is. */
 const LAST_STEP_MS = 30_000;
+/** Here the count is over. Its note stays, so that another tab with the plan stops too. */
+const END = Math.max(...IMPORT_EDIT_STEPS);
 
 let count: Count | null = null;
 let lastEditAt = -Infinity;
@@ -60,6 +62,13 @@ function kept(storage: 'sessionStorage' | 'localStorage'): Count | null {
   }
 }
 
+/** The running count, from this tab or from another one in the same visit. */
+function resumed(): Count | null {
+  const mine = kept('sessionStorage'), other = mine ?? kept('localStorage');
+  const age = other ? Date.now() - other.last : -1;
+  return other && other.n < END && (mine || (age >= 0 && age < SAME_VISIT_MS)) ? other : null;
+}
+
 /** What a step changed: '' for nothing, `name:<id>` for one thing's name alone, else 'plan'. */
 export function stepOf(prev: Plan, next: Plan): string {
   const differ = (a: unknown, b: unknown): boolean => a !== b && JSON.stringify(a) !== JSON.stringify(b);
@@ -79,7 +88,9 @@ export function stepOf(prev: Plan, next: Plan): string {
 
 function edited(prev: Plan, next: Plan): void {
   try {
-    if (!count || holds > 0 || getActiveId() !== count.project) return;
+    if (holds > 0) return;
+    count ??= resumed(); // imported in another tab after this one was opened
+    if (!count || getActiveId() !== count.project) return;
     const step = stepOf(prev, next);
     if (!step) return;
     const now = Date.now();
@@ -96,8 +107,8 @@ function edited(prev: Plan, next: Plan): void {
     count.n += 1;
     count.last = now;
     if ((IMPORT_EDIT_STEPS as readonly number[]).includes(count.n)) trackEvent('import_edits', `${count.kind}:${count.n}`);
-    if (count.n >= IMPORT_EDIT_STEPS[IMPORT_EDIT_STEPS.length - 1]) count = null;
     keep();
+    if (count.n >= END) count = null;
   } catch { /* counting must never get in the way of an edit */ }
 }
 
@@ -153,9 +164,8 @@ export function noteFirstImport(sample: boolean): void {
 /** Call once at start-up. */
 export function initImportEdits(): void {
   if (Capacitor.isNativePlatform()) return;
-  const before = kept('localStorage');
-  const age = before ? Date.now() - before.last : -1;
-  count = kept('sessionStorage') ?? (age >= 0 && age < SAME_VISIT_MS ? before : null);
+  count = resumed();
+  if (count) keep(); // from here on it is this tab's too, however long it stays open
   planHooks.edited = edited;
   planHooks.replaced = replaced;
 }

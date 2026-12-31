@@ -179,7 +179,23 @@ try {
     check('and the tenth is sent once', (await got()) === 'own:10');
     m = first; edit(3);
     check('not again by the other tab', (await got()) === '');
+    m = second; edit(37);
+    check('50 is sent once', (await got()) === 'own:50');
+    m = first; edit(60);
+    check('and the other tab stops there too', (await got()) === '');
   }
+  { // The site was open in another tab before the import.
+    fresh(); const first = m, early = await load('i.mjs'); early.initImportEdits();
+    importPlan(); await got();
+    m = early; st().loadSnapshot({ walls: first.useDesign.getState().walls, rooms: [], furniture: [], openings: [] }); edit(1);
+    check('a tab from before the import counts too', (await got()) === 'own:1');
+    m = first;
+  }
+  fresh(); importPlan(); await got();
+  await newTab('j.mjs', 10); now += 25 * 60_000;
+  { const s = st(); m = await load('k.mjs'); m.initImportEdits(); m.useDesign.setState({ furniture: s.furniture, walls: s.walls }); }
+  edit(1);
+  check('opened in a new tab, looked at, loaded again after the 30 minutes: still this visit', (await got()) === 'own:1');
   fresh(); importPlan(); edit(1); await got();
   await newTab('f.mjs', 31); edit(60);
   check('a new visit, more than 30 minutes later, is not counted', (await got()) === '');
