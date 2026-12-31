@@ -13,7 +13,7 @@ function areaLabel(m2: number, imperial: boolean): { n: string; unit: string } {
   return imperial ? { n: String(Math.round((m2 * 10.7639) / 10) * 10), unit: 'sq ft' } : { n: String(m2), unit: 'm²' };
 }
 
-/** Templates: our two showcase homes, then the starter homes. Always free to open. */
+/** Templates: our showcase homes, then the starter homes. Always free to open. */
 export default function TemplatesTab({
   onShowcase, onSample, onProjects,
 }: {
@@ -95,7 +95,7 @@ export function TemplateDetail({
           </div>
         </div>
         <div className="hs-facts">
-          <div><b>{home.floors}</b><span>{t('floor')}</span></div>
+          <div><b>{home.floors}</b><span>{home.floors === 1 ? t('floor') : t('floors')}</span></div>
           <div><b>{home.bedrooms}</b><span>{t('bedrooms')}</span></div>
           <div><b>{home.bathrooms}</b><span>{t('bathrooms')}</span></div>
           <div><b>{area.n}</b><span>{area.unit}</span></div>
