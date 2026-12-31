@@ -55,6 +55,8 @@ import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
+import SelectionGlow, { type SelectionLook } from './SelectionGlow';
+import { LOOK } from './Furniture3D';
 import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
@@ -1844,6 +1846,8 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
       {!scope && !walkMode && !exploded && !armedTool() && <SelectionRing3D onEdit={embedded ? undefined : () => onEditSelection?.()} />}
       {!scope && !walkMode && !exploded && !armedTool() && <HeightHandle3D />}
       {!scope && !walkMode && !exploded && !armedTool() && (!embedded || pieceSelected) && <SelectionKeys />}
+
+      {!scope && LOOK !== 'box' && LOOK !== 'floor' && <SelectionGlow look={LOOK as SelectionLook} />}
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>

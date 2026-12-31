@@ -453,25 +453,32 @@ export default function Furniture3D({
           <meshBasicMaterial visible={false} />
         </mesh>
       )}
-      {selected && (
+      {selected && LOOK === 'box' && (
         // Editor chrome: left out of saved renders (see CaptureBridge).
         <mesh position={[0, h / 2 + 0.01, 0]} userData={{ overlay: true }}>
           <boxGeometry args={[w + 0.06, h + 0.06, d + 0.06]} />
           <meshBasicMaterial color="#4c8dff" wireframe transparent opacity={0.7} />
         </mesh>
       )}
+      {selected && LOOK === 'floor' && (
+        <group userData={{ overlay: true }} position={[0, 0.012 - mountY, 0]}>
+          <FloorRing w={w} d={d} />
+        </group>
+      )}
       {/* Not in photo renders that ask for the render models: those are path
           traced or shadow mapped, and a painted shadow would double up. */}
       {(FAKE_SHADE || (CONTACT_SHADE && shape !== 'tree' && !standsOpen(item.type, shape))) && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
-        <ItemShade
-          w={w}
-          d={d}
-          h={h}
-          rotationDeg={item.rotation}
-          contactOnly={CONTACT_SHADE}
-          at={[item.position.x * M, item.position.y * M]}
-          canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
-        />
+        <group userData={{ noOutline: true }}>
+          <ItemShade
+            w={w}
+            d={d}
+            h={h}
+            rotationDeg={item.rotation}
+            contactOnly={CONTACT_SHADE}
+            at={[item.position.x * M, item.position.y * M]}
+            canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
+          />
+        </group>
       )}
       {kitchenUnit ? (
         <KitchenUnit3D item={item} w={w} d={d} h={h} />
@@ -621,6 +628,35 @@ function FourLegs({
       ))}
     </>
   );
+}
+
+/** TRIAL: which selection look to show (?look=box|line|glow|tint|floor). */
+export const LOOK = new URLSearchParams(location.search).get('look') ?? 'line';
+
+/** TRIAL: a rounded ring of light on the floor round the piece. */
+function FloorRing({ w, d }: { w: number; d: number }) {
+  const parts = useMemo(() => {
+    const round = (grow: number, hole?: number) => {
+      const path = (g: number) => {
+        const [x, y] = [w / 2 + g, d / 2 + g], r = Math.min(x, y, 0.12 + g);
+        const s = new THREE.Shape();
+        s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0, false);
+        s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2, false);
+        s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI, false);
+        s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5, false);
+        return s;
+      };
+      const s = path(grow);
+      if (hole !== undefined) s.holes.push(path(hole));
+      return new THREE.ShapeGeometry(s, 16);
+    };
+    return [[round(0.06), 0.22], [round(0.085, 0.06), 1], [round(0.115, 0.085), 0.4], [round(0.15, 0.115), 0.18]] as const;
+  }, [w, d]);
+  return <>{parts.map(([g, o], i) => (
+    <mesh key={i} geometry={g} rotation={[-Math.PI / 2, 0, 0]} raycast={() => null}>
+      <meshBasicMaterial color="#4c8dff" transparent opacity={o} depthWrite={false} toneMapped={false} side={THREE.DoubleSide} />
+    </mesh>
+  ))}</>;
 }
 
 /** The plain rectangle a user shape without an outline is (local metres). */
