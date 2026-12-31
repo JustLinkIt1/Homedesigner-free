@@ -1925,6 +1925,12 @@ button.brand:hover .brand-name {
   line-height: 1.2;
   text-align: center;
 }
+.style-tile { flex-basis: 132px; }
+.style-tile .swap-visual { width: 120px; height: 80px; padding: 0; object-fit: cover; }
+.style-tile > span:not([class]) { min-height: 0; }
+.swap-picker header .style-close { padding: 0 9px; }
+.style-picker header .swap-done { position: relative; }
+.style-picker header .pro-tag-corner { top: -7px; right: 6px; }
 .swap-open { margin-bottom: 10px; }
 /* Several pieces chosen: the bar with what can be done with all of them. */
 .multi-dock {
@@ -4652,6 +4658,16 @@ button.brand:hover .brand-name {
   z-index: 7;
 }
 .walk-map svg { width: 100%; display: block; }
+.walk-door {
+  position: absolute; z-index: 9; left: 50%; transform: translateX(-50%);
+  bottom: calc(172px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 0 20px;
+  border-radius: 25px; border: 1px solid #ffffff5c; background: #1f5fd0; color: white;
+  font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 20px #101e3552;
+}
+.walk-door kbd { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; border: 1px solid #ffffff80; }
+.walk-door ~ .walk-hint, .walk-hint:has(~ .walk-door) { visibility: hidden; }
+@media (max-height: 500px) { .walk-door { bottom: 25px; } }
 .walk-hint {
   bottom: calc(168px + env(safe-area-inset-bottom));
   left: 50%;
@@ -5555,6 +5571,9 @@ button.brand:hover .brand-name {
   .swap-picker header button { min-height: 40px; }
   .swap-picker:has(.swap-all) .swap-back span { display: none; }
   .swap-tile { flex-basis: 96px; }
+  .style-tile { flex-basis: 132px; }
+  .style-picker:has(.swap-done) header strong { display: none; }
+  .style-picker:has(.swap-done) header .swap-back { margin-right: auto; }
   /* Paint and materials for the selected wall or floor: one sideways row that
      sits on the selection dock, so nothing has to be opened or scrolled down. */
   .mobile-material-strip {
@@ -8044,14 +8063,16 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 }
 
 
+.launch-row {position:absolute;z-index:5;top:14px;left:14px;display:flex;gap:8px}
 .room-launch {
-  position:absolute;z-index:5;top:14px;left:14px;display:flex;align-items:center;gap:8px;
+  display:flex;align-items:center;gap:8px;
   min-height:42px;padding:0 14px;background:var(--surface);color:var(--text);font-size:13px;
   border-radius:14px;border:1px solid var(--border);box-shadow:var(--shadow);font-weight:650;
 }
 .room-launch svg {color:var(--brand)}
-@media(max-width: 1024px), (pointer:coarse) {.room-launch {top:64px;left:12px}}
-.floating-floor-switcher.expanded ~ .room-launch {display:none}
+@media(max-width: 1024px), (pointer:coarse) {.launch-row {top:64px;left:12px}}
+.floating-floor-switcher.expanded ~ .launch-row {display:none}
+.style-launch[aria-pressed=true] {border-color:var(--brand);background:var(--brand-soft)}
 
 /* ---------- An imported plan that is not kept yet (KeepPlanBar, ImportDialog) ----------
    Calm on purpose: no red, no ticking clock. */

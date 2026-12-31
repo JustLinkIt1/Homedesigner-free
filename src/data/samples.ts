@@ -256,7 +256,7 @@ function familyHouse(): MaybeFloored {
       fur('modern_sofa', 430, 250, 90), // back to the kitchen wall, faces west
       fur('throw_pillows', 405, 250, 90),
       fur('tea_table', 300, 250),
-      fur('tv_stand', 32, 250, 90), // on the west wall, faces east
+      fur('tv_stand', 32, 250, 270), // on the west wall, faces east
       fur('lounge_chair', 300, 80, 25),
       fur('display_cabinet', 450, 25, 0),
       fur('floor_lamp', 545, 80),
@@ -549,9 +549,9 @@ function terraceHouse(): MaybeFloored {
     fur('pendant', 250, 630),
     fur('large_plant', 95, 500),
     // Rear bedroom.
-    fur('bed_double', 385, 175),
-    fur('nightstand', 275, 60),
-    fur('wardrobe', 455, 300, 90),
+    fur('bed_double', 381, 115),
+    fur('nightstand', 274, 32),
+    fur('wardrobe', 430, 298, 90),
     fur('ceiling_light', 360, 200),
     // Terrace (tiled, out back).
     fur('picnic_table', 100, 250),

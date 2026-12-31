@@ -3,7 +3,7 @@ import { FLOOR_BY_ID } from '../data/furnitureCatalog';
 import { topPicture } from '../lib/topPicture';
 import { MATERIAL_BY_ID, materialUrl } from '../data/materials';
 import { boundsOf } from '../lib/geometry';
-import { snapPiece } from '../lib/roomPlanner';
+import { settlePiece } from '../lib/roomPlanner';
 import { cornerFootprint } from '../lib/kitchenUnits';
 import { selectionTick } from '../lib/haptics';
 import type { FloorGeom, FurnitureItem, Point } from '../types';
@@ -36,7 +36,7 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
   const src = room.texture?.src ?? (floor?.texture && materialUrl(floor.texture));
   const size = room.texture?.scaleCm ?? (floor?.texture && MATERIAL_BY_ID[floor.texture]?.scaleCm) ?? 200;
   const drag = useRef<{ item?: FurnitureItem; start: Point; pointer: number }>();
-  const [preview, show] = useState<Point>();
+  const [preview, show] = useState<Point & { rotation: number }>();
   const lastTick = useRef(0);
   const locate = (e: PointerEvent<SVGSVGElement>) =>
     new DOMPoint(e.clientX, e.clientY).matrixTransform((frame.current ?? e.currentTarget).getScreenCTM()!.inverse());
@@ -58,10 +58,11 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       if (!d?.item || d.pointer !== e.pointerId) return;
       const p = locate(e);
       if (!preview && Math.hypot(p.x - d.start.x, p.y - d.start.y) < unit * 3) return;
-      const pos = snapPiece(geom, d.item, {
+      const to = settlePiece(geom, d.item, {
         x: d.item.position.x + p.x - d.start.x, y: d.item.position.y + p.y - d.start.y,
       });
-      if (!pos || (preview && pos.x === preview.x && pos.y === preview.y)) return;
+      const pos = to && { ...to.position, rotation: to.rotation };
+      if (!pos || (preview && pos.x === preview.x && pos.y === preview.y && pos.rotation === preview.rotation)) return;
       if (preview && e.timeStamp - lastTick.current > 140 &&
           (Math.abs(pos.x - preview.x) > 8 || Math.abs(pos.y - preview.y) > 8)) {
         selectionTick();
@@ -74,7 +75,7 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       const d = drag.current;
       if (!d || d.pointer !== e.pointerId) return;
       if (!d.item) place(locate(e));
-      else if (preview) place(preview, d.item);
+      else if (preview) place({ x: preview.x, y: preview.y }, { ...d.item, rotation: preview.rotation });
       cancel();
     }}>
     <defs>
@@ -103,8 +104,8 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       const socket = f.type === 'elec_socket' || f.type === 'elec_socket_double';
       const corner = f.type === 'kitchen_upper_corner';
       const upper = corner || f.type === 'wall_cabinet' || f.type === 'kitchen_wall_microwave';
-      const sprite = socket || upper ? undefined : topPicture(f.type);
-      return <g key={f.id} data-piece={f.id} transform={`translate(${p.x} ${p.y}) rotate(${f.rotation})`}>
+      const sprite = socket || upper ? undefined : topPicture(f.type, f.pose);
+      return <g key={f.id} data-piece={f.id} transform={`translate(${p.x} ${p.y}) rotate(${active && preview ? preview.rotation : f.rotation})`}>
         {corner ? <polygon points={cornerFootprint(f.width,f.depth,35,f.mirrored).map(p=>p.x+','+p.y).join(' ')}
           fill={f.color} fillOpacity={0.25} stroke={f.underLight?'#cb7c11':'#145e65'} strokeWidth={unit} strokeDasharray="5 3" /> :
         <rect x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth} rx={4 * unit}

@@ -2833,7 +2833,8 @@ await staleEditorPage.close();
   await gl.waitForTimeout(3000);
 
   const lost = await gl.evaluate(() => {
-    const canvas = [...document.querySelectorAll('canvas')].pop();
+    // The one three draws on: a still of the last view lies over it in a canvas of its own.
+    const canvas = document.querySelector('.stage-wrap canvas[data-engine]');
     const ctx = canvas?.getContext('webgl2') ?? canvas?.getContext('webgl');
     const ext = ctx?.getExtension('WEBGL_lose_context');
     if (!ext) return false;

@@ -35,7 +35,7 @@ export type ProTrigger =
   | 'projects:new' | 'projects:import' | 'projects:sample' | 'projects:duplicate'
   | 'multiFloor:add' | 'multiFloor:clone' | 'multiFloor:aiPlan'
   | 'pdfExport:pdf' | 'pdfExport:dxf' | 'pdfExport:ifc'
-  | 'catalog:item' | 'catalog:opening' | 'catalog:appliance' | 'catalog:uppers' | 'catalog:corner'
+  | 'catalog:item' | 'catalog:opening' | 'catalog:appliance' | 'catalog:uppers' | 'catalog:corner' | 'catalog:style'
   | 'cleanExport:saved' | 'cleanExport:render'
   /** AI plan dialog, balance below one plan: the "Pro includes N AI plans" card (1.22.86). */
   | 'aiPlans:short'

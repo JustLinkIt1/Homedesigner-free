@@ -3,7 +3,7 @@
 // opened in the editor and walked through: rooms tile the footprint, every
 // room is reachable, every opening sits on a real wall, and furniture is
 // inside its room, clear of doors and of other furniture.
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -271,6 +271,15 @@ const boxOf = (item) => {
   const d = turned ? item.width : item.depth;
   return { x0: item.position.x - w / 2, x1: item.position.x + w / 2, y0: item.position.y - d / 2, y1: item.position.y + d / 2 };
 };
+// A dining table without chairs (the middle of the room was the way through)
+// is what the three-bedroom plan on the home page used to show.
+if (existsSync('tools/floor-plans/3-bedroom-house-plan-13x9m.json')) {
+  const shown = JSON.parse(readFileSync('tools/floor-plans/3-bedroom-house-plan-13x9m.json', 'utf8'));
+  const seats = shown.floors[0].rooms.filter((r) => r.type === 'dining' || r.type === 'kitchen')
+    .map((r) => app.furnishFloor({ rooms: [r], openings: shown.floors[0].openings }, false).filter((f) => f.type === 'dining_chair').length);
+  check('every table in the home page plan has four chairs', seats.length === 2 && seats.every((n) => n === 4), seats.join());
+}
+
 // Stairs are reached through the stairwell door, so they may stand by it.
 const OVERLAY = new Set(['rug', 'ceiling_light', 'stairs']);
 const furnitureProblems = (blueprint, geom, level) => {

@@ -29,6 +29,7 @@ import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
 import SwapPicker from './components/SwapPicker';
+import StylePicker, { StyleLaunch } from './components/StylePicker';
 import { toggleMultiPick } from './lib/multiPick';
 import { useSwapPick } from './lib/swapPick';
 import MobileMaterialStrip from './components/MobileMaterialStrip';
@@ -1336,6 +1337,7 @@ export default function App() {
           )}
 
           {!walkMode && !drawing && drawer === null && <SwapPicker />}
+          {!walkMode && !drawing && drawer === null && <StylePicker />}
           {!coarsePointer && !walkMode && !drawing && (picking || selectedCount > 1) && <MobileSelectionDock onMore={() => setDrawer('props')} />}
           {/* Hidden while actively drawing: the floor buttons sit top-left and
               the centered "Tap points / Finish" pill would otherwise collide
@@ -1348,12 +1350,15 @@ export default function App() {
             <>
               <FloorSwitcher variant="floating" />
               {plannable.length > 0 && !pendingFurnitureType && !drawer && tool === 'select' && (
+                <div className="launch-row">
                 <button className="room-launch" onClick={() => {
                   const target = plannable.find(r => selection.kind === 'room' && r.id === selection.id) ?? plannable[0];
                   useDesign.getState().clearSelection();
                   setViewOpen(false);
                   setPlannerId(target.id);
                 }}><Sofa size={17} />{t('Room planner')}</button>
+                <StyleLaunch />
+                </div>
               )}
             </>
           )}

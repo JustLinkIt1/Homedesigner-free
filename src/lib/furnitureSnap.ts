@@ -1,6 +1,7 @@
 import { CATALOG_BY_TYPE } from '../data/furnitureCatalog';
-import type { FurnitureItem, Point, Wall } from '../types';
+import type { FurnitureItem, Opening, Point, Wall } from '../types';
 import { isWallPlaceable } from './furniturePlacement';
+import { KITCHEN_UNIT_BY_TYPE } from './kitchenUnits';
 
 /**
  * Where a piece settles while it is being dragged, shared by the 2D plan and
@@ -19,7 +20,7 @@ import { isWallPlaceable } from './furniturePlacement';
  * its -y side.
  */
 type Piece = Pick<FurnitureItem, 'type' | 'position' | 'rotation' | 'width' | 'depth'>
-  & Partial<Pick<FurnitureItem, 'id' | 'height' | 'elevation'>>;
+  & Partial<Pick<FurnitureItem, 'id' | 'height' | 'elevation' | 'mirrored'>>;
 
 export interface SnapGuide { from: Point; to: Point }
 export interface SnapResult {
@@ -55,19 +56,31 @@ const shapeOf = (f: Pick<Piece, 'type'>) => CATALOG_BY_TYPE[f.type]?.shape ?? 'b
 const CEILING = new Set(['pendant', 'ceiling_light', 'hung', 'spotlight', 'cove_light']);
 /** Canopies, drawn shapes and ceiling pieces pass freely over walls. */
 const IGNORES_WALLS = new Set([...CEILING, 'led_strip', 'tree', 'parasol', 'slab', 'disc']);
+/** ...but a projection screen hangs from the ceiling with its back to a wall. */
+const ignoresWalls = (f: Pick<Piece, 'type'>) => IGNORES_WALLS.has(shapeOf(f)) && !CATALOG_BY_TYPE[f.type]?.back;
 const BACK_SHAPES = new Set([
   'sofa', 'bed', 'crib', 'tv', 'fridge', 'toilet', 'bathtub', 'bookshelf', 'shelf', 'showcase', 'shoe_rack', 'mirror',
   'curtains', 'stove', 'sink', 'cabinets', 'counter', 'dishwasher', 'oven', 'microwave', 'hood', 'washer', 'vanity',
-  'exhaust_fan', 'ac_split', 'ac_outdoor', 'radiator', 'sconce', 'wall_art', 'ext_wall_light',
+  'kitchen_corner', 'kitchen_upper_corner', 'shower', 'exhaust_fan', 'ac_split', 'ac_outdoor', 'radiator', 'sconce', 'wall_art', 'ext_wall_light',
   'elec_socket', 'elec_socket_double', 'elec_switch', 'elec_data', 'elec_light', 'elec_panel',
 ]);
 const BACK_TYPES = new Set([
   'desk', 'metal_desk', 'console', 'walnut_console', 'sideboard', 'chest_of_drawers', 'dresser', 'dressing_table',
   'nightstand', 'wardrobe', 'wine_cabinet', 'display_cabinet', 'fireplace_modern', 'piano_upright', 'wood_stove',
-  'filing_cabinet', 'outdoor_bin',
+  'filing_cabinet', 'outdoor_bin', 'three_drawer_chest', 'wide_drawer_chest', 'six_drawer_dresser', 'low_media_console',
+  'classic_fireplace',
 ]);
 const ISLANDS = new Set(['island', 'shaker_island']);
 export const hasBack = (f: Pick<Piece, 'type'>) => !ISLANDS.has(f.type) && (!!CATALOG_BY_TYPE[f.type]?.back || BACK_TYPES.has(f.type) || BACK_SHAPES.has(shapeOf(f)));
+
+const CORNERS = new Set(['kitchen_corner_cabinet', 'kitchen_upper_corner']);
+/** The kitchen family a unit belongs to; an island stands free. */
+const unitOf = (f: Pick<Piece, 'type'>) => (ISLANDS.has(f.type) ? undefined : KITCHEN_UNIT_BY_TYPE[f.type]?.family);
+/** Often stands in the open as well: only a wall close by pulls it. */
+const MAY_STAND_FREE = new Set(['sofa', 'bed', 'crib', 'bathtub', 'chair', 'table', 'ottoman']);
+/** Cupboards, chests, appliances, kitchen units: they belong at a wall. */
+export const wantsWall = (f: Pick<Piece, 'type'>) =>
+  hasBack(f) && !MAY_STAND_FREE.has(shapeOf(f)) && CATALOG_BY_TYPE[f.type]?.category !== 'Outdoor';
 
 /** Dining, desk and garden chairs and stools. Armchairs are not pulled to tables. */
 export const isSeat = (f: Pick<Piece, 'type' | 'width'>) =>
@@ -196,6 +209,153 @@ export function clearOfWalls(piece: Piece, walls: Wall[]): Point {
   return wall && sameTurn(wall.rotation, piece.rotation) ? wall.position : piece.position;
 }
 
+/** The turn that puts a corner unit's back to `back` and its short side to `side`. */
+function cornerTurn(piece: Piece, back: Point, side: Point): number {
+  for (const [b, s] of [[back, side], [side, back]]) {
+    const [u] = axesOf(backTo(b));
+    if (dot(u, s) * (piece.mirrored ? 1 : -1) > 0.7) return backTo(b);
+  }
+  return backTo(back);
+}
+
+/** From the floor to the top, in cm: what a piece takes up of the height. */
+const tall = (f: Piece): [number, number] => {
+  const e = CATALOG_BY_TYPE[f.type];
+  const base = f.elevation || (isWallPlaceable(e) ? e?.mountY ?? 110 : CEILING.has(shapeOf(f)) ? Math.max(0, 260 - (f.height ?? 0)) : 0);
+  return [base, base + (f.height ?? e?.height ?? 0)];
+};
+const meets = (a: [number, number], b: [number, number]) => a[0] < b[1] - 1 && b[0] < a[1] - 1;
+
+/**
+ * Where a new piece with a back goes when it is put down near a wall: its back
+ * flush on the wall, in the nearest stretch that is free of other furniture,
+ * walls, doors and (for tall pieces) windows. It closes small gaps, so kitchen
+ * units stand side by side and a nightstand touches the bed; wall units line up
+ * with the units below them, and a corner unit goes into the corner. Null when
+ * no wall is near enough to be meant.
+ */
+export function wallPlace(
+  piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }, tapped?: Wall,
+): Pick<SnapResult, 'position' | 'rotation'> | null {
+  if (!hasBack(piece) || ignoresWalls(piece)) return null;
+  const family = unitOf(piece), height = tall(piece);
+  const near = piece.depth / 2 + (wantsWall(piece) ? 90 : 35);
+  const faces = (tapped ? [tapped] : scene.walls)
+    .map((w) => faceFrom(w, raw)).filter((f): f is Face => !!f && f.d <= near && f.s > -20 && f.s < f.len + 20 && f.wall.height > height[0])
+    .sort((a, b) => a.d - b.d);
+  if (!faces.length) return null;
+  const others = scene.furniture.filter((o) => o.id !== piece.id && !LAYERLESS(o));
+
+  if (CORNERS.has(piece.type)) {
+    let best: { position: Point; rotation: number; off: number } | null = null;
+    for (const a of faces) for (const wall of scene.walls) {
+      const b = faceFrom(wall, raw);
+      if (!b || wall === a.wall || Math.abs(dot(a.n, b.n)) > 0.05) continue;
+      const rotation = cornerTurn(piece, a.n, b.n);
+      const into = a.d - reach(piece, rotation, a.n), aside = b.d - reach(piece, rotation, b.n);
+      const position = plus(plus(raw, a.n, into), b.n, aside);
+      const off = Math.hypot(into, aside);
+      if (off > 150 || (best && best.off <= off) || !infront(faceFrom(a.wall, position) ?? a, 5) || !infront(faceFrom(wall, position) ?? b, 5)) continue;
+      const full = others.some((o) => meets(height, tall(o)) && [a.n, a.t].every((axis) =>
+        Math.abs(dot(minus(o.position, position), axis)) < reach(o, o.rotation, axis) + reach(piece, rotation, axis) - 2));
+      if (!full) best = { position, rotation, off };
+    }
+    if (best) return best;
+  }
+
+  let fallback: Pick<SnapResult, 'position' | 'rotation'> | null = null;
+  for (const face of faces) {
+    const { n, t, wall } = face;
+    const rotation = backTo(n), half = piece.width / 2;
+    const foot = plus(wall.start, n, -wall.thickness / 2); // where the face starts
+    const stand = (s: number) => ({ position: plus(plus(foot, t, s), n, -piece.depth / 2), rotation });
+    const at = clamp(face.s, 0, face.len);
+    fallback ??= stand(at);
+    // What is in the way in the strip along the wall, as stretches of it.
+    const taken: [number, number][] = [];
+    const strip = (points: Point[], pad = 0) => {
+      const rel = points.map((p) => minus(p, foot));
+      const out = rel.map((p) => -dot(p, n)), along = rel.map((p) => dot(p, t));
+      if (Math.max(...out) > 1 && Math.min(...out) < piece.depth - 1) taken.push([Math.min(...along) - pad, Math.max(...along) + pad]);
+    };
+    for (const o of others) {
+      if (!meets(height, tall(o))) continue;
+      const [u, v] = axesOf(o.rotation);
+      strip([[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([i, j]) => plus(plus(o.position, u, (i * o.width) / 2), v, (j * o.depth) / 2)));
+    }
+    for (const w of scene.walls) {
+      if (w === wall || w.height <= height[0]) continue;
+      const e = minus(w.end, w.start), len = Math.hypot(e.x, e.y);
+      if (len < 1 || Math.abs(dot(e, t)) > len * 0.98) continue; // the same wall going on
+      // Only the part of it that stands in the strip.
+      const a = -dot(minus(w.start, foot), n), b = -dot(minus(w.end, foot), n);
+      const cut = (d: number) => plus(w.start, e, clamp((d - a) / (b - a), 0, 1));
+      strip([cut(0), cut(piece.depth)], w.thickness / 2 / Math.max(0.2, Math.abs(dot(e, n)) / len));
+    }
+    for (const o of scene.openings ?? []) {
+      if (o.wallId !== wall.id || !meets(height, [o.sill, o.sill + o.height])) continue;
+      taken.push([o.offset * face.len - o.width / 2, o.offset * face.len + o.width / 2]);
+    }
+    const free = (s: number) => s >= 0 && s <= face.len && taken.every(([a, b]) => s + half <= a + 0.5 || s - half >= b - 0.5);
+    const ends = taken.flatMap(([a, b]) => [a - half, b + half]).filter(free);
+    const closest = (list: number[], within: number) => list.filter((s) => Math.abs(s - at) <= within)
+      .sort((a, b) => Math.abs(a - at) - Math.abs(b - at))[0];
+    if (family === 'wall' || family === 'base') {
+      const pair = others.filter((o) => unitOf(o) === (family === 'wall' ? 'base' : 'wall') && sameTurn(o.rotation, rotation)
+        && Math.abs(-dot(minus(o.position, foot), n) - o.depth / 2) < 8).map((o) => dot(minus(o.position, foot), t));
+      const over = closest(pair.filter(free), half);
+      if (over !== undefined) return stand(over);
+    }
+    const pull = family ? 45 : /night|bedside/.test(piece.type) ? 35 : 15;
+    const s = closest(ends, pull) ?? (free(at) ? at : closest(ends, Math.max(120, piece.width * 1.5)));
+    if (s !== undefined) return stand(s);
+  }
+  return fallback;
+}
+
+const front = (rotation: number): Point => { const a = (rotation * Math.PI) / 180; return { x: -Math.sin(a), y: Math.cos(a) }; };
+/** Does a wall stand between two points? Half walls and fences can be looked over. */
+const wallBetween = (a: Point, b: Point, walls: Wall[]) => walls.some((w) => {
+  if (w.height < 150) return false;
+  const side = (p: Point, q: Point, r: Point) => (q.x - p.x) * (r.y - p.y) - (q.y - p.y) * (r.x - p.x);
+  return side(a, b, w.start) * side(a, b, w.end) < 0 && side(w.start, w.end, a) * side(w.start, w.end, b) < 0;
+});
+
+/** A television, or a screen for a projector. */
+const isScreen = (f: Piece) => shapeOf(f) === 'tv' || CATALOG_BY_TYPE[f.type]?.model?.motion?.does === 'screen';
+/**
+ * "TVs should by default face towards a couch" (the Boss, 31 Dec 2026). A new
+ * television goes to the wall close by that looks at the nearest couch, or
+ * stands facing it where there is no such wall; a couch put down in the open
+ * turns to the television in the same way. Null when there is nothing to face.
+ */
+function facePlace(piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }): Pick<SnapResult, 'position' | 'rotation'> | null {
+  const tv = isScreen(piece), couch = shapeOf(piece) === 'sofa';
+  if (!tv && !couch) return null;
+  const away = (o: Piece) => Math.hypot(o.position.x - raw.x, o.position.y - raw.y);
+  const other = scene.furniture.filter((o) => o.id !== piece.id && (tv ? shapeOf(o) === 'sofa' : isScreen(o)) && away(o) > 60 && away(o) <= 700 && !wallBetween(raw, o.position, scene.walls))
+    .sort((a, b) => away(a) - away(b))[0];
+  if (!other) return null;
+  const d = away(other), to = { x: (other.position.x - raw.x) / d, y: (other.position.y - raw.y) / d };
+  if (dot(front(other.rotation), to) > -0.35) return null; // beside it or behind it
+  const near = piece.depth / 2 + (tv ? 90 : 35);
+  const walls = scene.walls.map((w) => faceFrom(w, raw)).filter((f): f is Face => !!f && f.d <= near && f.s > -20 && f.s < f.len + 20 && -dot(f.n, to) > 0.5)
+    .sort((a, b) => dot(a.n, to) - dot(b.n, to));
+  for (const f of walls) {
+    const at = wallPlace(piece, raw, scene, f.wall);
+    if (at) return at;
+  }
+  // In the open: square to the other one, on the side that looks at it most.
+  const rotation = [180, 90, 270].map((q) => (other.rotation + q) % 360).sort((a, b) => dot(front(b), to) - dot(front(a), to))[0];
+  return { position: raw, rotation };
+}
+
+/** Where a new piece goes when it is put down at `raw`: a chair at its table, a
+ *  television opposite the couch, a cupboard against its wall. Null: right where
+ *  it was put. */
+export const placePiece = (piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }, tapped?: Wall) =>
+  (tapped ? null : seatPlace(piece, raw, scene.furniture) ?? facePlace(piece, raw, scene)) ?? wallPlace(piece, raw, scene, tapped);
+
 interface Face { wall: Wall; n: Point; t: Point; d: number; s: number; len: number }
 /** The face of a wall that a point looks at: `n` points from the point to it. */
 function faceFrom(wall: Wall, p: Point, side?: number): Face | null {
@@ -215,10 +375,11 @@ const infront = (f: Face, half: number) => {
 };
 
 function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResult & { free: Point | null }) | null {
-  const shape = shapeOf(piece);
-  if (IGNORES_WALLS.has(shape)) return null;
+  if (ignoresWalls(piece)) return null;
   const back = hasBack(piece);
   const mounted = isWallPlaceable(CATALOG_BY_TYPE[piece.type]);
+  const eager = wantsWall(piece);
+  if (eager) tol = clamp(tol * 2.5, 30, 40);
   const [, front] = axesOf(piece.rotation);
   type Hit = { face: Face; rotation: number; gap: number; rank: number };
   const hits: Hit[] = [];
@@ -244,7 +405,7 @@ function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResu
     // bed placed along a wall must not swing round on the next small move.
     const home = faceFrom(wall, piece.position);
     const settled = !mounted && !!home && Math.abs(home.d - reach(piece, piece.rotation, home.n)) <= 3;
-    if (back && !settled && gap <= (mounted ? tol : 5)) hits.push({ face, rotation: wanted, gap: face.d - piece.depth / 2, rank: 1 });
+    if (back && !settled && gap <= (mounted || eager ? tol : 5)) hits.push({ face, rotation: wanted, gap: face.d - piece.depth / 2, rank: 1 });
     else if (Math.abs(gap) <= tol) hits.push({ face, rotation: piece.rotation, gap, rank: 2 });
   }
   if (!hits.length) return null;
@@ -254,8 +415,9 @@ function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResu
   let position = plus(raw, n, first.gap);
   let key = `wall:${first.face.wall.id}`;
   let free: Point | null = t;
-  if (!mounted) {
-    let corner: { move: number; id: string } | null = null;
+  let rotation = first.rotation;
+  if (!mounted || unitOf(piece)) {
+    let corner: { move: number; id: string; n: Point } | null = null;
     for (const wall of walls) {
       const face = faceFrom(wall, position);
       if (!face || wall === first.face.wall) continue;
@@ -264,15 +426,16 @@ function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResu
       const gap = face.d - reach(piece, first.rotation, face.n);
       if (gap > tol || gap < -(back ? reach(piece, first.rotation, face.n) : tol) || !infront(face, reach(piece, first.rotation, face.t))) continue;
       const move = gap / lean;
-      if (!corner || Math.abs(move) < Math.abs(corner.move)) corner = { move, id: wall.id };
+      if (!corner || Math.abs(move) < Math.abs(corner.move)) corner = { move, id: wall.id, n: face.n };
     }
     if (corner) {
       position = plus(position, t, corner.move);
       key += `+${corner.id}`;
       free = null;
+      if (CORNERS.has(piece.type)) rotation = cornerTurn(piece, n, corner.n);
     }
   }
-  return { position, rotation: first.rotation, key, guides: [], free: free && squareTo(first.rotation, backTo(n)) ? free : null };
+  return { position, rotation, key, guides: [], free: free && squareTo(first.rotation, backTo(n)) ? free : null };
 }
 
 const LAYERLESS = (f: Piece) => shapeOf(f) === 'rug' || CEILING.has(shapeOf(f));
@@ -282,13 +445,17 @@ function lineUp(piece: Piece, at: Point, rotation: number, axis: Point, others: 
   const perp = { x: -axis.y, y: axis.x };
   const mA = reach(piece, rotation, axis), mB = reach(piece, rotation, perp);
   let best: { move: number; cost: number; id: string; guide: SnapGuide } | null = null;
+  const family = unitOf(piece);
   for (const o of others) {
-    if (!squareTo(o.rotation, rotation) || (o.elevation ?? 0) > 0 !== (piece.elevation ?? 0) > 0) continue;
-    if (isWallPlaceable(CATALOG_BY_TYPE[o.type]) !== isWallPlaceable(CATALOG_BY_TYPE[piece.type])) continue;
+    if (!squareTo(o.rotation, rotation)) continue;
+    // Wall units line up with the units under them.
+    const above = !!family && !!unitOf(o) && family !== unitOf(o) && (family === 'wall' || unitOf(o) === 'wall');
+    if (!above && (o.elevation ?? 0) > 0 !== (piece.elevation ?? 0) > 0) continue;
+    if (!above && isWallPlaceable(CATALOG_BY_TYPE[o.type]) !== isWallPlaceable(CATALOG_BY_TYPE[piece.type])) continue;
     const rel = minus(o.position, at);
     const a = dot(rel, axis), b = dot(rel, perp);
     const hA = reach(o, o.rotation, axis), hB = reach(o, o.rotation, perp);
-    const loose = LAYERLESS(piece) || LAYERLESS(o);
+    const loose = above || LAYERLESS(piece) || LAYERLESS(o);
     const beside = Math.abs(b) - mB - hB; // < 0: they overlap across the axis
     if (beside > 250) continue;
     const consider = (move: number, weight: number, id: string, line: number) => {
@@ -303,7 +470,7 @@ function lineUp(piece: Piece, at: Point, rotation: number, axis: Point, others: 
       consider(a - k * (mA + hA), 1, 'side', a - k * hA);
     }
     consider(a, 1.3, 'centre', a);
-    if (!loose && beside < 120) {
+    if ((!loose || above) && beside < 120) {
       consider(a + hA - mA, 1.6, 'end', a + hA);
       consider(a - hA + mA, 1.6, 'start', a - hA);
     }
@@ -336,7 +503,7 @@ export function snapFurniture(
   const axes = wall ? (wall.free ? [wall.free] : []) : axesOf(rotation);
   const start = wall ? position : raw;
   for (const axis of axes) {
-    const hit = lineUp(piece, start, rotation, axis, others, tol * 0.6);
+    const hit = lineUp(piece, start, rotation, axis, others, tol * (unitOf(piece) ? 1.5 : 0.6));
     if (!hit) continue;
     // Set this axis exactly, whatever the grid did to it.
     position = plus(position, axis, dot(minus(start, position), axis) + hit.move);

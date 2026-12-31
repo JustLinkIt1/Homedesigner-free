@@ -6,7 +6,7 @@ import { requirePro } from '../lib/pro';
 import { useRemoteCatalog } from '../lib/remoteCatalog';
 import { isDiningTable, seatsAt } from '../lib/seating';
 import { swapChoices } from '../lib/swap';
-import { allChairs, closeSwap, useSwapPick } from '../lib/swapPick';
+import { allChairs, closeSwap, pickModel, useSwapPick } from '../lib/swapPick';
 import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
 import { FURNITURE_THUMBS, thumbUrl } from '../data/furnitureThumbs';
@@ -66,10 +66,7 @@ function Row({ id, type }: { id: string; type: string }) {
   }, []);
 
   const put = (next: string, both: boolean) => {
-    const st = useDesign.getState();
-    st.swapFurniture(both ? mates : [id], next, mine.current === st.furniture);
-    const after = useDesign.getState();
-    mine.current = next === first ? null : after.furniture;
+    mine.current = pickModel(both ? mates : [id], next, first, mine.current);
   };
   const pick = (next: string, locked: boolean) => {
     if (locked && !requirePro('catalog', 'catalog:item')) return;

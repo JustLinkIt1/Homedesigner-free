@@ -46,10 +46,12 @@ import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
 import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl } from '../../data/materials';
 import { useI18n } from '../../lib/i18n';
-import { hangOnWall, seatPlace } from '../../lib/furnitureSnap';
+import { hangOnWall, hasBack, placePiece, wallPlace } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
+import { isKitchenUnit } from '../../lib/kitchenUnits';
 import { startMultiPick } from '../../lib/multiPick';
 import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
+import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
@@ -770,6 +772,7 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
   const floors = useDesign((s) => s.floors);
   const activeFloorId = useDesign((s) => s.activeFloorId);
   const swappable = useCanSwap(item?.type);
+  const motion = usePieceMotion(item);
   const swapping = useSwapPick((s) => s.open);
   // While other models are tried out, nothing hangs in front of the piece.
   if (selection.kind !== 'furniture' || !item || !alone || swapping) return null;
@@ -800,6 +803,7 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
             }),
           },
           // Inside the chat window the bar below has its own chairs control.
+          ...(motion ? [{ id: 'motion' as const, run: motion.run, label: motion.label, moved: motion.moved }] : []),
           ...(onEdit && swappable ? [{ id: 'swap' as const, run: () => openSwap(item.id) }] : []),
           ...(onEdit && isDiningTable(item) ? [{ id: 'chairs' as const, run: () => moreChairs(item.id, t) }] : []),
           { id: 'duplicate', run: () => st.duplicateSelection() },
@@ -1257,8 +1261,11 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
   return null;
 }
 
-/** What decides how many lamps the chat's window draws. */
-function viewOf(s: { dollhouse: boolean; activeFloorId: string; floors: { id: string }[] }, canvasKey: number): string {
+/** What decides how many lamps are drawn: in the chat's window the storey and
+ *  the roof, in the app the style on trial (every style brings its own lamps). */
+type ViewState = { dollhouse: boolean; activeFloorId: string; floors: { id: string }[]; savedTick: number; styleTry: { id: string } | null };
+function viewOf(s: ViewState, canvasKey: number, embedded: boolean): string {
+  if (!embedded) return s.styleTry ? `${canvasKey}|${s.styleTry.id}|${s.savedTick}|${s.activeFloorId}` : `${canvasKey}|own`;
   return `${canvasKey}|${s.dollhouse}|${s.dollhouse ? s.activeFloorId : ''}|${s.floors.map((f) => f.id).join()}`;
 }
 
@@ -1266,10 +1273,10 @@ function viewOf(s: { dollhouse: boolean; activeFloorId: string; floors: { id: st
  *  own property let one frame through, and so did the frames already asked for,
  *  which are drawn even at 'never'; that one frame compiled everything.
  *  Compiling also empties the canvas, so a still of the old view covers it. */
-function HoldNewView({ known, canvasKey, still }: { known: ReadonlySet<string>; canvasKey: number; still: React.RefObject<HTMLCanvasElement> }) {
+function HoldNewView({ known, canvasKey, embedded, still }: { known: ReadonlySet<string>; canvasKey: number; embedded: boolean; still: React.RefObject<HTMLCanvasElement> }) {
   const get = useThree((s) => s.get);
   useEffect(() => useDesign.subscribe((s) => {
-    if (s.walkMode || known.has(viewOf(s, canvasKey))) return;
+    if (s.walkMode || known.has(viewOf(s, canvasKey, embedded))) return;
     const { gl, frameloop, setFrameloop, internal, advance } = get();
     if (frameloop === 'never') return; // held already: the still is the last view that was drawn
     setFrameloop('never');
@@ -1281,7 +1288,7 @@ function HoldNewView({ known, canvasKey, still }: { known: ReadonlySet<string>; 
     el.width = gl.domElement.width;
     el.height = gl.domElement.height;
     el.getContext('2d')?.drawImage(gl.domElement, 0, 0);
-  }), [known, canvasKey, still, get]);
+  }), [known, canvasKey, embedded, still, get]);
   return null;
 }
 
@@ -1383,17 +1390,18 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
   const [compiledKey, setCompiledKey] = useState(-1);
   // Another storey, the roof or another home brings its own lamps, and a new
   // number of lights gives every material a new shader. Drawn at once, that held
-  // the page still for 11 to 15 s on a weak PC. In the chat's window the picture
-  // before stays up until the new view is compiled. Never during a walk.
-  const viewKey = useDesign((s) => embedded ? viewOf(s, canvasKey) : '');
+  // the page still for 11 to 15 s on a weak PC. In the chat's window, and in the
+  // app when the home's style changes, the picture before stays up until the new
+  // view is compiled. Never during a walk.
+  const viewKey = useDesign((s) => viewOf(s, canvasKey, embedded));
   const [knownViews, setKnownViews] = useState<ReadonlySet<string>>(() => new Set());
   const stillRef = useRef<HTMLCanvasElement>(null);
   const opened = compiledKey === canvasKey;
-  const holding = embedded && opened && !walkMode && !knownViews.has(viewKey);
+  const holding = opened && !walkMode && !knownViews.has(viewKey);
   const compiled = opened && !holding;
   const markCompiled = useCallback(() => {
     setCompiledKey(canvasKey);
-    if (viewKey) setKnownViews((was) => new Set(was).add(viewKey));
+    setKnownViews((was) => new Set(was).add(viewKey));
   }, [canvasKey, viewKey]);
   // Graded device capability (+ user override) instead of a bare touch check, so
   // capable phones keep shadows instead of losing every effect at once.
@@ -1549,25 +1557,29 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
             ? tap.elevation - entry.height / 2
             : entry.mountY ?? 110;
           const maxBase = Math.max(0, wall.height - entry.height);
-          const { position, rotation } = hangOnWall(wall, tap.position, entry.depth);
+          // Kitchen wall units hang in one line, above the units below them.
+          const unit = isKitchenUnit(pending) && entry.mountY != null
+            ? wallPlace({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height, elevation: entry.mountY }, tap.position, st, wall)
+            : null;
+          const { position, rotation } = unit ?? hangOnWall(wall, tap.position, entry.depth);
           const id = st.addFurniture(pending, position, {
             rotation,
-            elevation: Math.max(0, Math.min(maxBase, preferredBase)),
+            elevation: Math.max(0, Math.min(maxBase, unit ? entry.mountY! : preferredBase)),
           });
           st.select({ kind: 'furniture', id });
           st.setPendingFurniture(null);
           st.setTool('select');
           notifyPlacementComplete(pending);
         }
-      } else if (!entry?.opening && tap.kind === 'room' && tap.position && !isWallPlaceable(entry)) {
+      } else if (entry && !entry.opening && tap.position && !isWallPlaceable(entry) && (tap.kind === 'room' || (tap.kind === 'wall' && hasBack(entry)))) {
+        const wall = tap.kind === 'wall' ? st.walls.find((w) => w.id === tap.id) : undefined;
         const elevation = isSurfacePlaceable(entry)
           ? supportElevationAt(tap.position, st.furniture)
           : 0;
-        // A chair put down near a table takes a free place at it.
-        const seat = entry && !elevation
-          ? seatPlace({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height }, tap.position, st.furniture)
-          : null;
-        const id = st.addFurniture(pending, seat?.position ?? tap.position, { elevation, rotation: seat?.rotation });
+        // A chair takes a free place at its table, a cupboard stands against its wall.
+        const at = elevation ? null
+          : placePiece({ type: pending, position: tap.position, rotation: 0, width: entry.width, depth: entry.depth, height: entry.height }, tap.position, st, wall);
+        const id = st.addFurniture(pending, at?.position ?? tap.position, { elevation, rotation: at?.rotation });
         st.select({ kind: 'furniture', id });
         st.setPendingFurniture(null);
         st.setTool('select');
@@ -1847,7 +1859,7 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
         </PostFXBoundary>
       )}
 
-      {embedded && opened && <HoldNewView known={knownViews} canvasKey={canvasKey} still={stillRef} />}
+      {opened && <HoldNewView known={knownViews} canvasKey={canvasKey} embedded={embedded} still={stillRef} />}
       <CompileGate key={viewKey} ready={compiled} onReady={markCompiled} composited={!noPost} />
       <CaptureBridge composerRef={composerRef} buildFinish={buildFinish} />
       <RenderedBeacon />
@@ -1884,9 +1896,9 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
     </Canvas>
     )}
 
-    {embedded && <canvas ref={stillRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', display: holding && !contextLost ? 'block' : 'none' }} />}
+    <canvas ref={stillRef} aria-hidden style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', pointerEvents: 'none', display: holding && !contextLost ? 'block' : 'none' }} />
     {holding && !contextLost && (
-      <div role="status" className="stage-holding" style={{ position: 'absolute', top: 12, left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, alignItems: 'center', padding: '8px 14px', borderRadius: 999, background: 'rgba(17,20,27,0.86)', color: '#fff', fontSize: 14, pointerEvents: 'none', zIndex: 5 }}><span className="spin" /> {t3('Loading 3D…')}</div>
+      <div role="status" className="stage-holding" style={{ position: 'absolute', top: embedded ? 12 : '38%', left: '50%', transform: 'translateX(-50%)', display: 'flex', gap: 8, alignItems: 'center', padding: '8px 14px', borderRadius: 999, background: 'rgba(17,20,27,0.86)', color: '#fff', fontSize: 14, pointerEvents: 'none', zIndex: 5 }}><span className="spin" /> {t3('Loading 3D…')}</div>
     )}
     {!contextLost && !opened && (
       <div className="stage-loading" style={{ background: 'var(--bg, #fff)' }}><span className="spin" /> {t3('Loading 3D…')}</div>
