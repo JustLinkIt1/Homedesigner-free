@@ -440,6 +440,13 @@ function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResu
 
 const LAYERLESS = (f: Piece) => shapeOf(f) === 'rug' || CEILING.has(shapeOf(f));
 
+/** The order pieces are drawn and picked in on a plan: rugs lie under everything
+ *  else, whenever they were added, so a table on a rug can be taken hold of. */
+export const rugsFirst = <T extends Pick<Piece, 'type'>>(furniture: T[]): T[] => {
+  const rug = (f: T) => CATALOG_BY_TYPE[f.type]?.shape === 'rug';
+  return furniture.some(rug) ? [...furniture.filter(rug), ...furniture.filter((f) => !rug(f))] : furniture;
+};
+
 /** Slide along `axis` so an edge or the centre lines up with a neighbour. */
 function lineUp(piece: Piece, at: Point, rotation: number, axis: Point, others: Piece[], tol: number) {
   const perp = { x: -axis.y, y: axis.x };

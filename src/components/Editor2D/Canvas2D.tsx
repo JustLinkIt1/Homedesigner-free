@@ -61,7 +61,7 @@ import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
 import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
-import { hangOnWall, placePiece, snapFurniture, wallPlace, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { hangOnWall, placePiece, rugsFirst, snapFurniture, wallPlace, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -2762,7 +2762,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           })}
 
           {/* Furniture */}
-          {furniture.map((f) => {
+          {rugsFirst(furniture).map((f) => {
             const sel = selection.kind === 'furniture' && selection.id === f.id;
             const entry = CATALOG_BY_TYPE[f.type];
             // Live dimensions/rotation while resizing or rotating this item.

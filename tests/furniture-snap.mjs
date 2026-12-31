@@ -102,10 +102,29 @@ try {
     // The room planner uses the same rules, but never leaves the room.
     const room = { id: 'r', name: 'Room', points: [{ x: 0, y: 0 }, { x: 600, y: 0 }, { x: 600, y: 500 }, { x: 0, y: 500 }] };
     const geom = { rooms: [room], walls, openings: [], furniture: [], background: null };
-    p = settlePiece(geom, item('wardrobe', 540, 250, 0, 'new'), { x: 540, y: 250 }, true);
+    p = settlePiece(geom, item('wardrobe', 540, 250, 0, 'new'), { x: 540, y: 250 }, { fresh: true });
     check('room planner: a new wardrobe turns to its wall', near(p, 595 - W.depth / 2, 250, 90), p);
-    p = settlePiece(geom, item('coffee_table', 300, 250, 0, 'new'), { x: 300, y: 250 }, true);
+    p = settlePiece(geom, item('coffee_table', 300, 250, 0, 'new'), { x: 300, y: 250 }, { fresh: true });
     check('room planner: a table in the open keeps its turn', p.rotation === 0 && Math.abs(p.position.x - 300) < 6, p);
+    // Dragged, it lands exactly where the main plan puts it, wherever that is
+    // inside the room: over the floor, along the walls, at the table.
+    const about = [item('dining_table', 300, 250, 0, 'table'), item('sofa', 300, 440, 180, 'sofa'), item('bookshelf', 80, 20, 0, 'shelf')];
+    const furnished = { ...geom, furniture: about };
+    let differs = 0, tried = 0;
+    for (const type of ['dining_chair', 'wardrobe', 'coffee_table', 'floor_lamp', 'sofa', 'rug']) for (const turn of [0, 90])
+      for (let x = 90; x <= 510; x += 7) for (let y = 90; y <= 410; y += 7) {
+        const one = item(type, 200, 150, turn, 'one');
+        const main = snapFurniture(one, { x, y }, { walls, furniture: about }, 16), here = settlePiece(furnished, one, { x, y }, { tol: 16 });
+        const half = Math.max(one.width, one.depth) / 2 + 5;
+        const m = main.position; // clear of the walls or flush on one: inside either way
+        if (main.key.includes('wall') || (m.x > half && m.x < 600 - half && m.y > half && m.y < 500 - half)) {
+          tried++;
+          if (!here || Math.abs(here.position.x - m.x) > 0.02 || Math.abs(here.position.y - m.y) > 0.02 || here.rotation !== main.rotation) differs++;
+        }
+      }
+    check(`room planner: ${tried} drags land where the main plan puts them`, tried > 5000 && differs === 0, { tried, differs });
+    p = settlePiece(geom, item('coffee_table', 300, 250), { x: 900, y: 250 });
+    check('room planner: a piece dragged out of the room stops at the wall', Math.abs(p.position.x - (595 - CATALOG_BY_TYPE.coffee_table.width / 2)) < 0.02 && p.position.y === 250, p);
   }
 
   // --- chairs at a table ---

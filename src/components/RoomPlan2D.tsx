@@ -4,6 +4,7 @@ import { topPicture } from '../lib/topPicture';
 import { MATERIAL_BY_ID, materialUrl } from '../data/materials';
 import { boundsOf } from '../lib/geometry';
 import { settlePiece } from '../lib/roomPlanner';
+import { rugsFirst, type SnapGuide } from '../lib/furnitureSnap';
 import { cornerFootprint } from '../lib/kitchenUnits';
 import { selectionTick } from '../lib/haptics';
 import type { FloorGeom, FurnitureItem, Point } from '../types';
@@ -13,7 +14,7 @@ const turned = (p: Point, deg: number): Point => {
   return { x: p.x * c - p.y * s, y: p.x * s + p.y * c };
 };
 
-export default function RoomPlan2D({ geom, angle = 0, selected, placing, select, place }: {
+export default function RoomPlan2D({ geom, angle = 0, selected, placing, select, place, drop }: {
   geom: FloorGeom;
   /** The way the room faces (lib/roomPlanner.ts roomAngle). The plan is drawn
    *  turned back by it, so the room sits square on the screen. */
@@ -21,7 +22,8 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
   selected?: FurnitureItem;
   placing: boolean;
   select: (id: string) => void;
-  place: (p: Point, moved?: FurnitureItem) => void;
+  place: (p: Point) => void;
+  drop: (moved: FurnitureItem, to: { position: Point; rotation: number }) => void;
 }) {
   const room = geom.rooms[0];
   // Everything drawn in plan space sits in one group turned by -angle. Its
@@ -36,13 +38,12 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
   const src = room.texture?.src ?? (floor?.texture && materialUrl(floor.texture));
   const size = room.texture?.scaleCm ?? (floor?.texture && MATERIAL_BY_ID[floor.texture]?.scaleCm) ?? 200;
   const drag = useRef<{ item?: FurnitureItem; start: Point; pointer: number }>();
-  const [preview, show] = useState<Point & { rotation: number }>();
-  const lastTick = useRef(0);
+  const [preview, show] = useState<Point & { rotation: number; guides: SnapGuide[] }>();
+  const lastKey = useRef('');
   const locate = (e: PointerEvent<SVGSVGElement>) =>
     new DOMPoint(e.clientX, e.clientY).matrixTransform((frame.current ?? e.currentTarget).getScreenCTM()!.inverse());
-  const cancel = () => { drag.current = undefined; show(undefined); };
+  const cancel = () => { drag.current = undefined; lastKey.current = ''; show(undefined); };
   const path = room.points.map(p => p.x + ',' + p.y).join(' ');
-  const guide = preview && (angle ? turned(preview, -angle) : preview);
   return <svg className="rp-plan" viewBox={[min.x - pad, min.y - pad, width + pad * 2, height + pad * 2].join(' ')}
     onPointerDown={e => {
       if (!e.isPrimary || e.button !== 0) return;
@@ -57,17 +58,20 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       const d = drag.current;
       if (!d?.item || d.pointer !== e.pointerId) return;
       const p = locate(e);
+      const m = frame.current?.getScreenCTM();
+      const zoom = m ? Math.hypot(m.a, m.b) : 1;
       if (!preview && Math.hypot(p.x - d.start.x, p.y - d.start.y) < unit * 3) return;
       const to = settlePiece(geom, d.item, {
         x: d.item.position.x + p.x - d.start.x, y: d.item.position.y + p.y - d.start.y,
+      }, {
+        // The main plan's magnets: about the same distance on screen at any zoom.
+        tol: e.pointerType === 'touch' ? Math.max(10, Math.min(28, 18 / zoom)) : Math.max(8, Math.min(22, 12 / zoom)),
+        free: e.altKey,
       });
-      const pos = to && { ...to.position, rotation: to.rotation };
+      const pos = to && { ...to.position, rotation: to.rotation, guides: to.guides };
       if (!pos || (preview && pos.x === preview.x && pos.y === preview.y && pos.rotation === preview.rotation)) return;
-      if (preview && e.timeStamp - lastTick.current > 140 &&
-          (Math.abs(pos.x - preview.x) > 8 || Math.abs(pos.y - preview.y) > 8)) {
-        selectionTick();
-        lastTick.current = e.timeStamp;
-      }
+      if (to.key && to.key !== lastKey.current) selectionTick();
+      lastKey.current = to.key;
       show(pos);
     }}
     onPointerCancel={cancel}
@@ -75,14 +79,13 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       const d = drag.current;
       if (!d || d.pointer !== e.pointerId) return;
       if (!d.item) place(locate(e));
-      else if (preview) place({ x: preview.x, y: preview.y }, { ...d.item, rotation: preview.rotation });
+      else if (preview) drop(d.item, { position: { x: preview.x, y: preview.y }, rotation: preview.rotation });
       cancel();
     }}>
     <defs>
       {src && <pattern id="rp-floor" width={size} height={size} patternUnits="userSpaceOnUse">
         <image href={src} width={size} height={size} preserveAspectRatio="none" />
       </pattern>}
-      <clipPath id="rp-clip"><polygon points={square.map(p => p.x + ',' + p.y).join(' ')} /></clipPath>
     </defs>
     <g ref={frame} transform={angle ? `rotate(${-angle})` : undefined}>
     <polygon points={path} data-floor="" fill={floor?.color ?? room.color} stroke="#ffffff85" strokeWidth={2 * unit} />
@@ -98,7 +101,7 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
             fill={o.type === 'door' ? '#f3e5cf' : '#8cd7ff'} stroke="#243449" strokeWidth={unit} />)}
       </g>;
     })}
-    {geom.furniture.map(f => {
+    {rugsFirst(geom.furniture).map(f => {
       const active = f.id === selected?.id;
       const p = active && preview ? preview : f.position;
       const socket = f.type === 'elec_socket' || f.type === 'elec_socket_double';
@@ -124,8 +127,8 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
           height={f.depth + 6 * unit} fill="#3878ff26" stroke="#1b65ff" strokeWidth={3 * unit} rx={5 * unit} />}
       </g>;
     })}
+    {preview?.guides.map(({ from, to }, i) => <path key={i} d={`M${from.x} ${from.y}L${to.x} ${to.y}`}
+      stroke="white" strokeWidth={1.5 * unit} strokeDasharray={5 * unit} pointerEvents="none" />)}
     </g>
-    {guide && <path d={`M${min.x} ${guide.y}H${max.x} M${guide.x} ${min.y}V${max.y}`}
-      stroke="white" strokeWidth={1.5 * unit} strokeDasharray={5 * unit} clipPath="url(#rp-clip)" pointerEvents="none" />}
   </svg>;
 }
