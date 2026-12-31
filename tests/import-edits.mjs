@@ -152,10 +152,44 @@ try {
   { const s = st(); m = await load('b.mjs'); m.initImportEdits(); m.useDesign.setState({ furniture: s.furniture, walls: s.walls }); } // the page was loaded again (Google sign-in)
   edit(1);
   check('a reload in the same tab goes on counting', (await got()) === 'own:10');
-  importPlan(); edit(1); await got();
-  sessionStorage.clear();
-  m = await load('c.mjs'); m.initImportEdits(); edit(60);
-  check('a new visit does not', (await got()) === '');
+  // The tab is closed and the plan opened again in a new one: the same visit for 30 minutes,
+  // as for the free changes (keepPlan.ts). Someone who did that was never counted (31 Dec 2026).
+  /** A new tab, `minutes` later: nothing in sessionStorage, the project opened from the list. */
+  const newTab = async (name, minutes) => {
+    const s = st(), id = m.projects.getActiveId();
+    localStorage.setItem(`homedesigner.project.${id}`, JSON.stringify({ walls: s.walls, rooms: s.rooms, furniture: s.furniture, openings: s.openings, background: s.background, projectName: 'x', floors: s.floors, floorGeom: s.floorGeom, activeFloorId: s.activeFloorId }));
+    sessionStorage.clear(); now += minutes * 60_000;
+    m = await load(name); m.initImportEdits();
+    st().loadSnapshot(m.projects.readProject(id));
+  };
+  fresh(); importPlan(); check('imported', (await got()) === 'own:0');
+  await newTab('c.mjs', 1); edit(1);
+  check('opened again in a new tab: the first change is counted', (await got()) === 'own:1');
+  edit(4); await newTab('d.mjs', 29); edit(4);
+  check('and it goes on from there, up to 30 minutes after the last change', (await got()) === '');
+  edit(1);
+  check('so the tenth is the tenth', (await got()) === 'own:10');
+  { // Two tabs with the same plan count together.
+    fresh(); importPlan(); edit(4); await got();
+    const first = m, tab = sessionStorage.getItem('hd.importEdits.count');
+    await newTab('e.mjs', 1); edit(4); const second = m;
+    m = first; sessionStorage.setItem('hd.importEdits.count', tab); edit(1);
+    check('two tabs: nine together, nothing sent yet', (await got()) === '' && JSON.parse(localStorage.getItem('hd.importEdits.count')).n === 9);
+    m = second; edit(1);
+    check('and the tenth is sent once', (await got()) === 'own:10');
+    m = first; edit(3);
+    check('not again by the other tab', (await got()) === '');
+  }
+  fresh(); importPlan(); edit(1); await got();
+  await newTab('f.mjs', 31); edit(60);
+  check('a new visit, more than 30 minutes later, is not counted', (await got()) === '');
+  fresh(); importPlan(); edit(1); await got();
+  await newTab('g.mjs', -5); edit(60);
+  check('nor with the clock set back', (await got()) === '');
+  fresh(); importPlan(); edit(1); await got();
+  localStorage.setItem('hd.importEdits.count', '{"kind":"own","n":"x"}');
+  await newTab('h.mjs', 1); edit(12);
+  check('an unreadable note counts for nothing and breaks nothing', (await got()) === '');
 
   fresh(); globalThis.__native = true;
   importPlan(); edit(12);

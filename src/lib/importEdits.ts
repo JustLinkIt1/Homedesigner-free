@@ -11,22 +11,30 @@
 // wall with the room it closes), and so is a name being typed. What the
 // importer, the AI or the app itself writes does not count (planHooks in
 // src/store/designStore.ts, holdImportEdits here). The count belongs to that one
-// project and ends with the visit (the tab), or when another plan takes its place.
+// project and ends with the visit, or when another plan takes its place. The visit is
+// the one the free changes have (keepPlan.ts): this tab, or any tab within 30 minutes
+// of the last change. Until 31 Dec 2026 it was the tab alone, so a plan opened again in
+// a new one used up its free changes without being counted here.
 import { Capacitor } from '@capacitor/core';
 import { IMPORT_EDIT_STEPS, trackEvent } from './events';
+import { SAME_VISIT_MS } from './heldPlans';
 import { getActiveId, readProject } from './projects';
 import { planHooks } from '../store/designStore';
 
 type Kind = 'own' | 'sample';
 type Hook<K extends keyof typeof planHooks> = Parameters<(typeof planHooks)[K]>;
 type Plan = Hook<'edited'>[0];
-interface Count { kind: Kind; n: number; project: string }
+/** `last`: the import or the last change (ms, to within half a minute). */
+interface Count { kind: Kind; n: number; project: string; last: number }
 
 /** Which kinds of first import this browser has had (localStorage). */
 const FIRST_KEY = 'hd.importEdits.first';
-/** The running count: it outlives a reload and the trip to Google sign-in (sessionStorage). */
+/** The running count. In sessionStorage it outlives a reload and the trip to Google
+ *  sign-in; in localStorage a closed tab, for as long as it is the same visit. */
 const COUNT_KEY = 'hd.importEdits.count';
 export const EDIT_GAP_MS = 500;
+/** How exact Count.last is. */
+const LAST_STEP_MS = 30_000;
 
 let count: Count | null = null;
 let lastEditAt = -Infinity;
@@ -34,10 +42,22 @@ let lastNamed = '';
 let holds = 0;
 
 function keep(): void {
+  for (const storage of ['sessionStorage', 'localStorage'] as const) {
+    try {
+      if (count) globalThis[storage].setItem(COUNT_KEY, JSON.stringify(count));
+      else globalThis[storage].removeItem(COUNT_KEY);
+    } catch { /* no storage: the count lives as long as the page */ }
+  }
+}
+
+function kept(storage: 'sessionStorage' | 'localStorage'): Count | null {
   try {
-    if (count) sessionStorage.setItem(COUNT_KEY, JSON.stringify(count));
-    else sessionStorage.removeItem(COUNT_KEY);
-  } catch { /* no storage: the count lives as long as the page */ }
+    const c = JSON.parse(globalThis[storage].getItem(COUNT_KEY) ?? 'null') as Partial<Count> | null;
+    if (!c || (c.kind !== 'own' && c.kind !== 'sample') || !Number.isInteger(c.n) || typeof c.project !== 'string') return null;
+    return { kind: c.kind, n: c.n as number, project: c.project, last: Number(c.last) || 0 };
+  } catch {
+    return null;
+  }
 }
 
 /** What a step changed: '' for nothing, `name:<id>` for one thing's name alone, else 'plan'. */
@@ -66,8 +86,15 @@ function edited(prev: Plan, next: Plan): void {
     const same = (now - lastEditAt < EDIT_GAP_MS && now >= lastEditAt) || (step !== 'plan' && step === lastNamed);
     lastEditAt = now;
     lastNamed = step;
-    if (same) return;
+    if (same) {
+      if (Math.abs(now - count.last) >= LAST_STEP_MS) { count.last = now; keep(); }
+      return;
+    }
+    // The same plan may be open in another tab, which has counted on.
+    const other = kept('localStorage');
+    if (other && other.project === count.project && other.kind === count.kind) count.n = Math.max(count.n, other.n);
     count.n += 1;
+    count.last = now;
     if ((IMPORT_EDIT_STEPS as readonly number[]).includes(count.n)) trackEvent('import_edits', `${count.kind}:${count.n}`);
     if (count.n >= IMPORT_EDIT_STEPS[IMPORT_EDIT_STEPS.length - 1]) count = null;
     keep();
@@ -115,7 +142,7 @@ export function noteFirstImport(sample: boolean): void {
     const project = getActiveId();
     if (had.includes(kind) || !project) return;
     localStorage.setItem(FIRST_KEY, [...had, kind].join());
-    count = { kind, n: 0, project };
+    count = { kind, n: 0, project, last: Date.now() };
     lastEditAt = -Infinity;
     lastNamed = '';
     keep();
@@ -126,10 +153,9 @@ export function noteFirstImport(sample: boolean): void {
 /** Call once at start-up. */
 export function initImportEdits(): void {
   if (Capacitor.isNativePlatform()) return;
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(COUNT_KEY) ?? 'null') as Count | null;
-    if (kept && (kept.kind === 'own' || kept.kind === 'sample') && Number.isInteger(kept.n) && typeof kept.project === 'string') count = kept;
-  } catch { /* nothing kept */ }
+  const before = kept('localStorage');
+  const age = before ? Date.now() - before.last : -1;
+  count = kept('sessionStorage') ?? (age >= 0 && age < SAME_VISIT_MS ? before : null);
   planHooks.edited = edited;
   planHooks.replaced = replaced;
 }
