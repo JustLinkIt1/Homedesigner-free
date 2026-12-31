@@ -394,6 +394,8 @@ export default function Furniture3D({
             const st = useDesign.getState();
             const pending = st.pendingFurnitureType;
             const pendingEntry = pending ? CATALOG_BY_TYPE[pending] : undefined;
+            // A couch tapped onto a rug stands on the floor there.
+            if (pending && entry?.shape === 'rug' && !isSurfacePlaceable(pendingEntry)) return;
             if (pending && isSurfacePlaceable(pendingEntry)) {
               e.stopPropagation();
               const position = { x: e.point.x / M, y: e.point.z / M };

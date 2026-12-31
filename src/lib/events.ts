@@ -207,7 +207,7 @@ export const PRO_WALL_FROM = [
   'projects:new', 'projects:import', 'projects:sample', 'projects:duplicate',
   'multiFloor:add', 'multiFloor:clone', 'multiFloor:aiPlan',
   'pdfExport:pdf', 'pdfExport:dxf', 'pdfExport:ifc',
-  'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner',
+  'catalog:item', 'catalog:opening', 'catalog:appliance', 'catalog:uppers', 'catalog:corner', 'catalog:style',
   'cleanExport:saved', 'cleanExport:render', 'aiPlans:short', '3d_exit', 'feed',
   'keepPlan:edits', 'keepPlan:shown', 'keepPlan:bar', 'keepPlan:locked',
   'multiFloor', 'pdfExport', 'catalog', 'projects', 'aiRender', 'cleanExport', 'voiceTour', 'aiPlans',

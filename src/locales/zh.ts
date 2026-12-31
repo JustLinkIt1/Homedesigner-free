@@ -1208,6 +1208,7 @@ export const ZH: Record<string, string> = {
   'Close door': '关门',
   'Home style': '全屋风格',
   'Keep this style': '保留此风格',
+  'With Pro, your whole home stays in the style you choose: furniture, floors and walls.': '使用 Pro，全屋的家具、地板和墙面都会保持你选择的风格。',
   'Your own style is back': '已恢复你的风格',
   'Scandinavian': '北欧',
   'Art Deco': '装饰艺术',

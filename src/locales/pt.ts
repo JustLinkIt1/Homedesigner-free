@@ -1273,6 +1273,7 @@ export const PT: Record<string, string> = {
   'Close door': 'Fechar porta',
   'Home style': 'Estilo da casa',
   'Keep this style': 'Manter este estilo',
+  'With Pro, your whole home stays in the style you choose: furniture, floors and walls.': 'Com o Pro, toda a sua casa fica no estilo escolhido: móveis, pisos e paredes.',
   'Your own style is back': 'O seu estilo voltou',
   'Scandinavian': 'Escandinavo',
   'Art Deco': 'Art déco',

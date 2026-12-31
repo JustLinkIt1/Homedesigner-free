@@ -68,7 +68,7 @@ export default function StylePicker() {
         {tried && <button className="swap-back" aria-label={t('Original')} onClick={() => end(false)}><Undo2 className="icon" /> <span>{t('Original')}</span></button>}
         {tried && (
           <button className="swap-done" onClick={() => {
-            if (!requirePro('catalog', 'catalog:item')) return;
+            if (!requirePro('catalog', 'catalog:style')) return;
             end(true);
             close();
           }}><Check className="icon" /> {t('Keep this style')}{!isPro && <ProTag />}</button>

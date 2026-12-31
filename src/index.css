@@ -1929,6 +1929,8 @@ button.brand:hover .brand-name {
 .style-tile .swap-visual { width: 120px; height: 80px; padding: 0; object-fit: cover; }
 .style-tile > span:not([class]) { min-height: 0; }
 .swap-picker header .style-close { padding: 0 9px; }
+.style-picker header .swap-done { position: relative; }
+.style-picker header .pro-tag-corner { top: -7px; right: 6px; }
 .swap-open { margin-bottom: 10px; }
 /* Several pieces chosen: the bar with what can be done with all of them. */
 .multi-dock {
@@ -5569,6 +5571,9 @@ button.brand:hover .brand-name {
   .swap-picker header button { min-height: 40px; }
   .swap-picker:has(.swap-all) .swap-back span { display: none; }
   .swap-tile { flex-basis: 96px; }
+  .style-tile { flex-basis: 132px; }
+  .style-picker:has(.swap-done) header strong { display: none; }
+  .style-picker:has(.swap-done) header .swap-back { margin-right: auto; }
   /* Paint and materials for the selected wall or floor: one sideways row that
      sits on the selection dock, so nothing has to be opened or scrolled down. */
   .mobile-material-strip {

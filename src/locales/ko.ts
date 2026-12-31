@@ -1208,6 +1208,7 @@ export const KO: Record<string, string> = {
   'Close door': '문 닫기',
   'Home style': '집 스타일',
   'Keep this style': '이 스타일 유지',
+  'With Pro, your whole home stays in the style you choose: furniture, floors and walls.': 'Pro를 사용하면 가구, 바닥, 벽까지 집 전체가 선택한 스타일로 유지됩니다.',
   'Your own style is back': '원래 스타일로 돌아왔어요',
   'Scandinavian': '스칸디나비아',
   'Art Deco': '아르데코',

@@ -1274,6 +1274,7 @@ export const TR: Record<string, string> = {
   'Close door': 'Kapıyı kapat',
   'Home style': 'Ev stili',
   'Keep this style': 'Bu stili koru',
+  'With Pro, your whole home stays in the style you choose: furniture, floors and walls.': 'Pro ile tüm evin seçtiğin stilde kalır: mobilyalar, zeminler ve duvarlar.',
   'Your own style is back': 'Kendi stilin geri geldi',
   'Scandinavian': 'İskandinav',
   'Art Deco': 'Art deco',

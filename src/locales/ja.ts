@@ -1208,6 +1208,7 @@ export const JA: Record<string, string> = {
   'Close door': 'ドアを閉める',
   'Home style': '家のスタイル',
   'Keep this style': 'このスタイルにする',
+  'With Pro, your whole home stays in the style you choose: furniture, floors and walls.': 'Proなら、家具・床・壁まで家全体を選んだスタイルのまま使えます。',
   'Your own style is back': '元のスタイルに戻しました',
   'Scandinavian': '北欧',
   'Art Deco': 'アールデコ',
