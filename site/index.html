@@ -995,8 +995,9 @@
       // Android's file window hides DWG and DXF when it is given a list.
       if (/android/i.test(navigator.userAgent)) input.removeAttribute('accept');
       // The contents, not the file itself: Safari can refuse to store a file.
-      const keep = async (file) => {
+      const keep = async (file, wanted) => {
         const data = await file.arrayBuffer();
+        if (!wanted()) return;
         await new Promise((done, fail) => {
           setTimeout(fail, 15000); // a browser that never answers
           const open = indexedDB.open('homedesigner-handoff', 1);
@@ -1013,18 +1014,30 @@
           };
         });
       };
+      let turn = 0; // the latest file chosen; an earlier one that arrives late is dropped
       const take = async (file) => {
         if (!file) return;
         if (!/^image\//.test(file.type) && !/\.(pdf|dxf|dwg|png|jpe?g|webp|gif|bmp|heic|heif)$/i.test(file.name)) {
           note.textContent = 'That file type does not work here. Use a PDF, a photo, DXF or DWG.';
           return;
         }
+        const mine = ++turn, wanted = () => mine === turn;
         note.textContent = '';
         box.classList.add('busy');
         pick.textContent = 'Opening your plan…';
         // Storage switched off or full: the app opens its own upload window and
         // says the plan has to be chosen again.
-        const kept = await keep(file).then(() => true, () => false);
+        // A file still in iCloud or Drive can take long to arrive, or never do. It is
+        // waited for without an end, but the button works again for another file.
+        const slow = setTimeout(() => {
+          if (!wanted()) return;
+          box.classList.remove('busy');
+          pick.textContent = 'Choose another file';
+          note.textContent = 'Still waiting for your file. It will open here once it has downloaded from iCloud or Google Drive.';
+        }, 10000);
+        const kept = await keep(file, wanted).then(() => true, () => false);
+        clearTimeout(slow);
+        if (!wanted()) return;
         location.href = pick.href + (kept ? '&file=1' : '&file=0');
       };
       pick.addEventListener('click', (e) => { e.preventDefault(); input.click(); });
@@ -1035,7 +1048,16 @@
       box.addEventListener('dragover', (e) => e.preventDefault());
       box.addEventListener('drop', (e) => { e.preventDefault(); depth = 0; box.classList.remove('over'); take(e.dataTransfer.files[0]); });
       // Back from the app: the button is itself again.
-      addEventListener('pageshow', () => { box.classList.remove('busy'); pick.textContent = 'Upload your floor plan'; });
+      addEventListener('pageshow', (e) => {
+        if (!e.persisted) return; // the first load, which can end after a file was chosen
+        turn++; box.classList.remove('busy'); pick.textContent = 'Upload your floor plan'; note.textContent = '';
+      });
+      // Gone on to another page while waiting: a late file does not pull them back.
+      document.addEventListener('submit', () => { turn++; });
+      document.addEventListener('click', (e) => {
+        const a = e.target.closest?.('a[href]');
+        if (a && a !== pick && !a.target && !a.getAttribute('href').startsWith('#')) turn++;
+      });
     })();
   </script>
   <script>
