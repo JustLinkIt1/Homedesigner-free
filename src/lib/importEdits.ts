@@ -62,11 +62,17 @@ function kept(storage: 'sessionStorage' | 'localStorage'): Count | null {
   }
 }
 
+/** `c`, or further if the same plan is open in another tab, which has counted on. */
+function caughtUp(c: Count): Count {
+  const other = kept('localStorage');
+  return other && other.project === c.project && other.kind === c.kind && other.n > c.n ? { ...c, n: other.n } : c;
+}
+
 /** The running count, from this tab or from another one in the same visit. */
 function resumed(): Count | null {
-  const mine = kept('sessionStorage'), other = mine ?? kept('localStorage');
-  const age = other ? Date.now() - other.last : -1;
-  return other && other.n < END && (mine || (age >= 0 && age < SAME_VISIT_MS)) ? other : null;
+  const mine = kept('sessionStorage'), found = mine ? caughtUp(mine) : kept('localStorage');
+  const age = found ? Date.now() - found.last : -1;
+  return found && found.n < END && (mine || (age >= 0 && age < SAME_VISIT_MS)) ? found : null;
 }
 
 /** What a step changed: '' for nothing, `name:<id>` for one thing's name alone, else 'plan'. */
@@ -97,15 +103,10 @@ function edited(prev: Plan, next: Plan): void {
     const same = (now - lastEditAt < EDIT_GAP_MS && now >= lastEditAt) || (step !== 'plan' && step === lastNamed);
     lastEditAt = now;
     lastNamed = step;
-    if (same) {
-      if (Math.abs(now - count.last) >= LAST_STEP_MS) { count.last = now; keep(); }
-      return;
-    }
-    // The same plan may be open in another tab, which has counted on.
-    const other = kept('localStorage');
-    if (other && other.project === count.project && other.kind === count.kind) count.n = Math.max(count.n, other.n);
+    if (same && Math.abs(now - count.last) < LAST_STEP_MS) return;
+    count = { ...caughtUp(count), last: now };
+    if (same) { keep(); return; }
     count.n += 1;
-    count.last = now;
     if ((IMPORT_EDIT_STEPS as readonly number[]).includes(count.n)) trackEvent('import_edits', `${count.kind}:${count.n}`);
     keep();
     if (count.n >= END) count = null;
@@ -113,6 +114,7 @@ function edited(prev: Plan, next: Plan): void {
 }
 
 function stop(): void {
+  count ??= resumed();
   if (!count) return;
   count = null;
   keep();
@@ -128,6 +130,7 @@ export function samePlanAsSaved(project: string, plan: Hook<'replaced'>[0]): boo
 /** Another plan goes into the counted project: over, unless it is that project being opened again. */
 function replaced(plan: Hook<'replaced'>[0]): void {
   try {
+    count ??= resumed();
     if (!count || getActiveId() !== count.project) return;
     if (!samePlanAsSaved(count.project, plan)) stop();
   } catch { stop(); }

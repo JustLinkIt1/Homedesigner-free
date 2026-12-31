@@ -181,14 +181,23 @@ try {
     check('not again by the other tab', (await got()) === '');
     m = second; edit(37);
     check('50 is sent once', (await got()) === 'own:50');
+    sessionStorage.setItem('hd.importEdits.count', tab); // the first tab, still at four, is loaded again
+    { const s = first.useDesign.getState(); m = await load('m.mjs'); m.initImportEdits(); m.useDesign.setState({ furniture: s.furniture, walls: s.walls }); edit(12); }
+    check('the other tab, loaded again, does not start from its old count', (await got()) === '');
     m = first; edit(60);
-    check('and the other tab stops there too', (await got()) === '');
+    check('and stops there too when it was not', (await got()) === '');
   }
   { // The site was open in another tab before the import.
     fresh(); const first = m, early = await load('i.mjs'); early.initImportEdits();
     importPlan(); await got();
-    m = early; st().loadSnapshot({ walls: first.useDesign.getState().walls, rooms: [], furniture: [], openings: [] }); edit(1);
+    const s = st(), id = m.projects.getActiveId();
+    localStorage.setItem(`homedesigner.project.${id}`, JSON.stringify({ walls: s.walls, rooms: s.rooms, furniture: s.furniture, openings: s.openings, background: s.background, projectName: 'x', floors: s.floors, floorGeom: s.floorGeom, activeFloorId: s.activeFloorId }));
+    m = early; st().loadSnapshot(m.projects.readProject(id)); edit(1);
     check('a tab from before the import counts too', (await got()) === 'own:1');
+    const late = await load('l.mjs'); sessionStorage.clear(); late.planHooks.edited = () => {}; late.initImportEdits(); sessionStorage.clear();
+    fresh(); importPlan(); await got();
+    m = late; sessionStorage.clear(); st().newProject(); edit(12);
+    check('and one that puts another plan in its place ends the count', (await got()) === '');
     m = first;
   }
   fresh(); importPlan(); await got();
