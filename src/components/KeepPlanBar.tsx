@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Clock } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
-import { heldState, keepPlanOn, openKeepWall, takeLockedNotice, useHeldPlans, useHeldState } from '../lib/keepPlan';
+import { changesLeft, heldState, keepPlanOn, openKeepWall, takeLockedNotice, useHeldPlans, useHeldState } from '../lib/keepPlan';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
 import { getActiveId } from '../lib/projects';
 import { useDesign } from '../store/designStore';
@@ -27,12 +27,13 @@ export default function KeepPlanBar() {
 
 function Bar() {
   const t = useI18n();
+  const left = useHeldPlans((s) => changesLeft(s.held[getActiveId() ?? '']));
   if (!useOpenPlanHeld()) return null;
   return (
     <div className="keep-bar" role="status">
       <Clock className="icon" />
       <p>
-        <b>{t(KEEP_PLAN_WORDS.notKept)}</b>
+        <b>{left === null ? t(KEEP_PLAN_WORDS.notKept) : t(KEEP_PLAN_WORDS.left).replace('{n}', String(left))}</b>
         <span className="keep-bar-more"> · {t(KEEP_PLAN_WORDS.thenLocked)}</span>
       </p>
       <button onClick={() => openKeepWall('keepPlan:bar')}>{t(KEEP_PLAN_WORDS.keep)}</button>

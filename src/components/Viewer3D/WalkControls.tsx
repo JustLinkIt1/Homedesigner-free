@@ -15,6 +15,10 @@ import {
 } from '../../lib/walkNavigation';
 import { isStairs } from '../../lib/stairs';
 import { useDesignBounds, M } from './DesignScene';
+import { crosses, doorInReach, useWalkDoors, walkDoors, type WalkDoor } from '../../lib/walkDoors';
+import { isMoved, motionOf, pieceInReach } from '../../lib/motion';
+import { movePiece } from '../../lib/usePieceMotion';
+import { useRemoteCatalog } from '../../lib/remoteCatalog';
 
 /**
  * First-person "walk through" controller for the 3D view.
@@ -100,6 +104,7 @@ export function WalkTouchControls({ moveRef, lookRef, wakeRef }: WalkInput) {
 
   const lookId = useRef<number | null>(null);
   const lookLast = useRef({ x: 0, y: 0 });
+  const lookFrom = useRef({ x: 0, y: 0, at: 0 });
 
   const JOY_R = 38; // px travel radius
 
@@ -134,6 +139,7 @@ export function WalkTouchControls({ moveRef, lookRef, wakeRef }: WalkInput) {
     if (lookId.current !== null) return;
     lookId.current = e.pointerId;
     lookLast.current = { x: e.clientX, y: e.clientY };
+    lookFrom.current = { x: e.clientX, y: e.clientY, at: e.timeStamp };
     (e.target as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onLookMove = (e: React.PointerEvent) => {
@@ -147,6 +153,9 @@ export function WalkTouchControls({ moveRef, lookRef, wakeRef }: WalkInput) {
   const onLookEnd = (e: React.PointerEvent) => {
     if (lookId.current !== e.pointerId) return;
     lookId.current = null;
+    // A tap that is not a look round opens or shuts the door in front.
+    const from = lookFrom.current;
+    if (e.type === 'pointerup' && e.timeStamp - from.at < 300 && Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) useWalkDoors.getState().toggle();
   };
 
   return (
@@ -208,7 +217,17 @@ export default function WalkControls({
 
   // Build padded collision segments from the current walls.
   const segs = useMemo(() => buildWalkWallSegments(walls, openings), [walls, openings]);
+  // Doors: a shut one is as solid as the wall, and the one in front can be moved.
+  const rooms = useDesign((s) => s.rooms);
+  const moved = useWalkDoors((s) => s.moved);
+  const doors = useMemo(() => walkDoors(walls, openings, rooms), [walls, openings, rooms]);
+  const solids = useMemo(() => [...segs, ...doors.filter((d) => !(moved[d.id] ?? d.open))], [segs, doors, moved]);
+  useEffect(() => () => useWalkDoors.getState().reset(), []);
+  useEffect(() => { invalidate(); }, [moved, invalidate]);
   const obstacles = useMemo(() => walkObstacles(floorGeom[activeFloorId]?.furniture ?? []), [floorGeom, activeFloorId]);
+  const { entries } = useRemoteCatalog();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `entries`: how pieces move comes with the online list
+  const movers = useMemo(() => (floorGeom[activeFloorId]?.furniture ?? []).filter((f) => motionOf(f.type)), [floorGeom, activeFloorId, entries]);
   const orderedFloors = useMemo(() => [...floors].sort((a, b) => a.elevation - b.elevation), [floors]);
   const activeIndex = orderedFloors.findIndex((floor) => floor.id === activeFloorId);
   const activeElevation = (orderedFloors[activeIndex]?.elevation ?? 0) * M;
@@ -291,20 +310,25 @@ export default function WalkControls({
         else setWalkMode(false);
         return;
       }
+      if (e.code === 'KeyE' && !e.repeat) useWalkDoors.getState().toggle();
       keys.current[e.code] = true;
       wakeRef.current?.();
     };
     const up = (e: KeyboardEvent) => {
       keys.current[e.code] = false;
     };
+    // With the pointer held for looking round, a click is the hand on the door.
+    const press = () => { if (document.pointerLockElement === gl.domElement) useWalkDoors.getState().toggle(); };
+    window.addEventListener('mousedown', press);
     window.addEventListener('keydown', down);
     window.addEventListener('keyup', up);
     return () => {
+      window.removeEventListener('mousedown', press);
       window.removeEventListener('keydown', down);
       window.removeEventListener('keyup', up);
       keys.current = {};
     };
-  }, [isTouch, wakeRef, setWalkMode]);
+  }, [isTouch, wakeRef, setWalkMode, gl]);
 
   const forward = useRef(new THREE.Vector3());
   const right = useRef(new THREE.Vector3());
@@ -392,7 +416,7 @@ export default function WalkControls({
       let [nx, nz] = slideFurniture(x, z, x + m.vx * dt, z + m.vz * dt, obstacles);
 
       // Wall collision, then clamp to building bounds.
-      [nx, nz] = resolveCollisions(nx, nz, segs);
+      [nx, nz] = resolveCollisions(nx, nz, solids);
       const margin = radius + 4;
       nx = Math.max(center[0] - margin, Math.min(center[0] + margin, nx));
       nz = Math.max(center[2] - margin, Math.min(center[2] + margin, nz));
@@ -411,6 +435,16 @@ export default function WalkControls({
     if (m.lift) wakeRef.current?.();
     camera.position.y = activeElevation + EYE_HEIGHT + m.lift;
     bridge.report?.(camera);
+    if (doors.length || movers.length) {
+      camera.getWorldDirection(forward.current);
+      const state = useWalkDoors.getState();
+      const isOpen = (d: WalkDoor) => state.moved[d.id] ?? d.open;
+      const d = doorInReach(camera.position.x, camera.position.z, forward.current.x, forward.current.z, doors, segs, isOpen, PLAYER_RADIUS);
+      const x = camera.position.x, z = camera.position.z;
+      const f = d ? null : pieceInReach(x, z, forward.current.x, forward.current.z, movers, (px, pz) => solids.some((s) => crosses(x, z, px, pz, s)));
+      const near = d ? { id: d.id, open: isOpen(d) } : f ? { id: f.id, open: isMoved(f), act: () => { movePiece(f.id, isMoved(f) ? 0 : 1); } } : null;
+      if (near?.id !== state.near?.id || near?.open !== state.near?.open) useWalkDoors.setState({ near });
+    } else if (useWalkDoors.getState().near) useWalkDoors.setState({ near: null });
 
     if (travelled > 0 && stairCooldown.current <= 0 && activeIndex >= 0) {
       const above = orderedFloors[activeIndex + 1];

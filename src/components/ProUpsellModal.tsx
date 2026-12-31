@@ -88,6 +88,7 @@ export const TRIGGER_COPY: Partial<Record<ProTrigger, { title: string; blurb: st
   'catalog:appliance': { title: 'Swap in this appliance', blurb: 'Pro unlocks every appliance and fixture in the catalog.' },
   'catalog:uppers': { title: 'Add wall cabinets to this kitchen', blurb: 'Wall cabinets are part of the full Pro catalog.' },
   'catalog:corner': { title: 'Add the corner unit', blurb: 'Corner units are part of the full Pro catalog.' },
+  'catalog:style': { title: 'Keep this style', blurb: 'With Pro, your whole home stays in the style you choose: furniture, floors and walls.' },
   'cleanExport:saved': { title: 'Save it without the watermark', blurb: 'With Pro, every render and photo you save or share has no watermark.' },
   'cleanExport:render': { title: 'AI renders without the watermark', blurb: 'With Pro, every render and photo you save or share has no watermark.' },
   // The AI plan dialog's Pro card: the same words as its feature copy (no new strings).

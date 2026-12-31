@@ -20,13 +20,14 @@ import { noteImportDone } from '../lib/appReview';
 import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { noteImportToHold, useWouldHoldImport } from '../lib/keepPlan';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
+import type { HandedPlan } from '../lib/planHandoff';
 import { openFirst3DAfterImport, skipFirst3D } from '../lib/first3d';
 import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
 import { useImportScaleCheck } from '../lib/importScaleCheck';
 import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, metresFromFeet } from '../lib/units';
 import { expectImportFile, type ReturnedImport } from '../lib/importReturn';
-import { isAndroidApp } from '../lib/platform';
+import { isAndroidApp, isPhoneWallsStep } from '../lib/platform';
 import { App } from '@capacitor/app';
 import ImportPickPhone from './ImportPickPhone';
 import Modal from './Modal';
@@ -50,12 +51,19 @@ const NO_FILE_WAIT_MS = 2000;
 /** Nothing drawn on this floor yet: only then does the canvas frame the picture itself. */
 const isBare = (d: { walls: unknown[]; rooms: unknown[]; furniture: unknown[] }) => d.walls.length + d.rooms.length + d.furniture.length === 0;
 
-export default function ImportDialog({ onClose, returned }: {
-  onClose: () => void;
+export default function ImportDialog({ file: chosen, onClose: onLeave, returned }: {
+  /** Chosen before this window opened, in the homepage's upload box. */
+  file?: HandedPlan;
+  /** `kept`: with a plan, or its picture to draw over. */
+  onClose: (kept: boolean) => void;
   /** Android closed the app behind the file window: what was chosen there. */
   returned?: ReturnedImport | null;
 }) {
+  const finished = useRef(false);
   const phone = isAndroidApp();
+  // The walls step as phones have it: one button, and a link to draw the walls yourself.
+  const phoneWalls = isPhoneWallsStep();
+  const onClose = () => onLeave(finished.current);
   // Narrow selection: this dialog only needs defaults + actions, so it must
   // not re-render on every design edit (it used to subscribe to everything).
   const s = useDesign(useShallow((st) => ({
@@ -78,7 +86,7 @@ export default function ImportDialog({ onClose, returned }: {
   const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>(returned?.read ? 'busy' : 'pick');
   const [drag, setDrag] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => (chosen === 'lost' ? t('The plan could not be read. Please try again.') : null));
   // Android app: the file window was closed without choosing a file.
   const [noFile, setNoFile] = useState(false);
 
@@ -381,10 +389,16 @@ export default function ImportDialog({ onClose, returned }: {
   }, []);
 
   // Closed without a plan, by whatever way: Cancel, the backdrop or the phone's back button.
-  const finished = useRef(false);
   const stageNow = useRef(stage);
   stageNow.current = stage;
   useEffect(() => () => { if (!finished.current) importStep(`left:${stageNow.current}`); }, []);
+  const taken = useRef(false);
+  useEffect(() => {
+    if (!chosen || chosen === 'lost' || taken.current) return;
+    taken.current = true;
+    void handleFile(chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the window opens
+  }, [chosen]);
 
   const recalibrate = () => {
     if (rendered) s.updateBackground({ scale: cmPerPx });
@@ -553,6 +567,8 @@ export default function ImportDialog({ onClose, returned }: {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {/* Right here, not last: on a small phone it was below the edge. */}
+              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               {keepNeedsPro && (
                 <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)} <small>{t(KEEP_PLAN_WORDS.importOwn)}</small></p>
               )}
@@ -571,7 +587,6 @@ export default function ImportDialog({ onClose, returned }: {
                   </p>
                 </div>
               )}
-              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               </>)}
               <input
                 ref={fileRef}
@@ -767,19 +782,20 @@ export default function ImportDialog({ onClose, returned }: {
         )}
 
         {/* import-foot: below 600 px the actions go full width and Cancel becomes a text link (index.css). */}
-        <div className={`modal-foot import-foot${phone && stage === 'raster' ? ' phone-walls' : ''}`}>
+        <div className={`modal-foot import-foot${phoneWalls && stage === 'raster' ? ' phone-walls' : ''}`}>
           <button className="btn import-cancel" onClick={onClose}>
             {t('Cancel')}
           </button>
           {stage === 'raster' && (
             <>
-              {/* Android app: a text link that cannot be taken for the tracing itself; 8 of 29 people
-                  took "Use as tracing background" for it (28 Dec 2026). It does the same thing. */}
+              {/* Phones: a text link that cannot be taken for the tracing itself; 8 of 29 people in the
+                  Android app and 5 of 23 on the website took "Use as tracing background" first
+                  (28 and 31 Dec 2026). It does the same thing. */}
               <button
-                className={phone ? 'import-draw-self' : 'btn'}
-                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phone && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
+                className={phoneWalls ? 'import-draw-self' : 'btn'}
+                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
               >
-                {phone ? t('Draw the walls myself') : t('Use as tracing background')}
+                {phoneWalls ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>
                 {count('wall') > 0 ? t('Trace {n} walls').replace('{n}', String(count('wall'))) : t('Auto-trace walls')}

@@ -80,6 +80,12 @@ await check('a plan that cannot be drawn goes back once, with its thinking uncha
   assert.deepEqual(c.asked[1].messages[1].content, wrong.content); assert.equal(c.asked[1].messages[2].content[0].is_error, true);
   const twice = claude(wrong, wrong, wrong); const r = await send(db, twice); assert.equal(r.body.error, 'failed'); assert.equal(twice.asked.length, 2);
 });
+await check('an answer that was cut off is asked for once more, simpler; the reason of a failure is kept', async () => {
+  const cut = { stop_reason: 'max_tokens', content: [{ type: 'tool_use', id: 't0', name: 'design_home', input: {} }] };
+  const c = claude(cut, tool('design_home', { ...HOME, reply: 'A simpler one.' })); const { body } = await send(fresh(), c);
+  assert.equal(body.reply, 'A simpler one.'); assert.equal(c.asked[1].messages.length, 1); assert.ok(c.asked[1].messages[0].content.includes('A two-bedroom cottage') && c.asked[1].messages[0].content.includes('cut off'));
+  const db = fresh(); const twice = await send(db, claude(cut, cut)); assert.deepEqual(twice.body, { error: 'failed', left: 3 }); assert.deepEqual(rows(db).map((r) => [r.outcome, r.kind]), [['failed', 'max_tokens']]);
+});
 await check('a kitchen by itself', async () => {
   const { body } = await send(fresh(), claude(tool('design_kitchen', { title: 'K', width_m: 4, depth_m: 3.4, doors: [{ side: 'bottom' }], windows: [{ side: 'top' }], kitchen: { layout: 'u_shape', fronts: '#1f3a5f' }, reply: 'Navy it is.' })));
   assert.equal(body.kind, 'kitchen'); assert.ok(await L.unpackPlan(body.plan));
@@ -102,7 +108,7 @@ await check('nonsense never reaches Claude', async () => {
 });
 await check('the longest request fits the input that is budgeted', () => {
   // Three characters a token is on the safe side for this mix of words and JSON.
-  const input = L.readInput({ message: 'm'.repeat(500), turns: Array(20).fill({ who: 'you', text: 't'.repeat(5000) }), design: { tool: 'design_home', args: { a: 'x'.repeat(5900) } }, storey: 's'.repeat(7000), capabilities: 'c'.repeat(4800) });
+  const input = L.readInput({ message: 'm'.repeat(500), turns: Array(20).fill({ who: 'you', text: 't'.repeat(5000) }), design: { tool: 'design_home', args: { a: 'x'.repeat(13900) } }, storey: 's'.repeat(7000), capabilities: 'c'.repeat(4800) });
   const c = claude({ stop_reason: 'end_turn', content: [{ type: 'text', text: 'ok' }] });
   return L.designChat(c, input, used(0, 0)).then(() => { const n = JSON.stringify([c.asked[0].system, c.asked[0].tools, c.asked[0].messages]).length; console.log(`   longest request: ${n} characters`); assert.ok(n / 3 <= L.MAX_INPUT_TOKENS, String(n)); });
 });

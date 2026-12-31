@@ -1,23 +1,25 @@
 /**
  * What the free design chat may spend. The Boss, 29 Dec 2026: a few free
- * messages per visitor, and never more than a fixed amount a day for everyone.
+ * messages per visitor, and never more than a fixed amount a day for everyone
+ * ($3 at first, $15 since the evening of that day).
  *
  * The most a message can cost is booked BEFORE Claude is asked, in one SQL
  * statement that also checks both limits, so visitors arriving together cannot
  * push the day over its limit. The real cost replaces it afterwards.
  */
 export const FREE_MESSAGES = 3;
-export const DAILY_BUDGET_USD = 3;
+export const DAILY_BUDGET_USD = 15;
 /** Failed messages are free for the visitor, not for us: this many tries in all. */
 export const MAX_TRIES = 8;
 
 /** Sonnet 5.6, $ per token. The fixed instructions are cached between the messages of one visitor. */
 export const CHAT_RATE = { input: 2e-6, cacheWrite: 2.5e-6, cacheRead: 0.1e-6, output: 10e-6 } as const;
-export const MAX_OUTPUT_TOKENS = 3000;
-/** A plan that cannot be drawn is sent back once to be corrected. */
+/** A detailed three-storey house needs about 5,000. At 3,000 every detailed wish was cut off and failed. */
+export const MAX_OUTPUT_TOKENS = 8000;
+/** A plan that cannot be drawn, or that did not fit into the answer, is asked for once more. */
 export const MAX_CALLS = 2;
 /** Upper bound of one call's input; design-chat.ts caps every part of it in characters. */
-export const MAX_INPUT_TOKENS = 14_000;
+export const MAX_INPUT_TOKENS = 17_000;
 export const MAX_COST_USD = MAX_CALLS * (MAX_INPUT_TOKENS * CHAT_RATE.cacheWrite + MAX_OUTPUT_TOKENS * CHAT_RATE.output);
 
 export interface ChatUsage {

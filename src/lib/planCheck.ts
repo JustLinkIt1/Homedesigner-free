@@ -45,6 +45,10 @@ const NOT_AN_OBSTACLE = new Set<Shape3D>([
   'pendant', 'ceiling_light', 'spotlight', 'led_strip', 'cove_light', 'elec_light',
   'rug', 'curtains', 'wall_art', 'mirror', 'sconce',
 ] as Shape3D[]);
+/** Built to be walked under. */
+const WALK_UNDER = new Set(['pergola', 'parasol']);
+/** A hob or a sink set into one of these is reached from its edge. */
+const HOLDS_UNITS = /^(counter|island|shaker_island)$/;
 
 const segDist = (p: Point, a: Point, b: Point): number => {
   const vx = b.x - a.x, vy = b.y - a.y;
@@ -128,7 +132,7 @@ export function standsInZone(zone: Point[], f: Pick<FurnitureItem, 'type' | 'pos
   const entry = CATALOG_BY_TYPE[f.type];
   const shape = (entry?.shape ?? 'box') as Shape3D;
   // Stairs meet doors by design, and anything hung on a wall is out of the way.
-  if (NOT_AN_OBSTACLE.has(shape) || entry?.mountY != null || String(shape).startsWith('stairs')) return false;
+  if (NOT_AN_OBSTACLE.has(shape) || WALK_UNDER.has(f.type) || entry?.mountY != null || String(shape).startsWith('stairs')) return false;
   // A shape lifted above door height (a roof slab, a canopy) is overhead.
   if (entry?.category === 'Shapes' && (f.elevation ?? 0) >= 200) return false;
   return overlaps(zone, footprint(f));
@@ -171,7 +175,11 @@ export function checkPlan(plan: FloorPlan): Finding[] {
   // --- What the furniture closes off (lib/walkway.ts).
   const closed = cutOff(plan);
   for (const id of closed.rooms) out.push({ code: 'room_cut_off', target: { kind: 'room', id } });
-  for (const id of closed.furniture) if (!blocking.has(id)) out.push({ code: 'no_way_to', target: { kind: 'furniture', id } });
+  const setIn = (id: string) => {
+    const f = plan.furniture.find((x) => x.id === id);
+    return !!f && plan.furniture.some((h) => h.id !== id && HOLDS_UNITS.test(h.type) && !closed.furniture.includes(h.id) && overlaps(footprint(h), footprint({ ...f, width: 10, depth: 10 })));
+  };
+  for (const id of closed.furniture) if (!blocking.has(id) && !setIn(id)) out.push({ code: 'no_way_to', target: { kind: 'furniture', id } });
 
   // --- Rooms nobody can get into: every side walled, and no door on any of them.
   const doorPoints = plan.openings

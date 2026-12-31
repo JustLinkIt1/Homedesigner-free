@@ -1,11 +1,13 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ArrowUpRight, Check, ChevronDown, Footprints, X } from 'lucide-react';
+import { ArrowUpRight, Check, ChevronDown, ChevronsDown, ChevronsUp, DoorClosed, DoorOpen, Footprints, X } from 'lucide-react';
 import type { Camera } from 'three';
 import { useDesign } from '../../store/designStore';
 import { useI18n } from '../../lib/i18n';
 import { boundsOf, pointInPolygon, polygonArea } from '../../lib/geometry';
 import { buildWalkWallSegments } from '../../lib/walkNavigation';
 import { formatArea } from '../../lib/units';
+import { useWalkDoors } from '../../lib/walkDoors';
+import { usePieceMotion } from '../../lib/usePieceMotion';
 import type { Room } from '../../types';
 import type { WalkPhoto } from '../../lib/walkPhotos';
 import WalkCamera, { CameraButton } from './WalkCamera';
@@ -26,6 +28,8 @@ export default function WalkHud({ bridge, touch, onRender }: { bridge: WalkBridg
   const floor = useDesign(s => s.floors.find(f => f.id === s.activeFloorId));
   const units = useDesign(s => s.units);
   const exit = useDesign(s => s.setWalkMode);
+  const door = useWalkDoors(s => s.near);
+  const piece = usePieceMotion(useDesign(s => (door?.act ? s.furniture.find(f => f.id === door.id) : undefined)));
   const marker = useRef<SVGGElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [current, setCurrent] = useState<Room>();
@@ -82,6 +86,11 @@ export default function WalkHud({ bridge, touch, onRender }: { bridge: WalkBridg
       <div className="walk-hint" hidden={open || camera}>{touch
         ? t('Left stick to move · drag the right side to look · Exit to leave')
         : t('Click to look · WASD / arrows to move · Shift to run · Esc to exit')}</div>
+      {door && !open && !camera && <button className="walk-door" onClick={() => useWalkDoors.getState().toggle()}>
+        {piece ? <>{piece.moved ? <ChevronsDown size={19} /> : <ChevronsUp size={19} />}{piece.label}</>
+          : <>{door.open ? <DoorClosed size={19} /> : <DoorOpen size={19} />}{door.open ? t('Close door') : t('Open door')}</>}
+        {!touch && <kbd>E</kbd>}
+      </button>}
       {onRender && <CameraButton active={camera} toggle={() => { setOpen(false); setCamera(!camera); }} />}
       {camera && onRender && <WalkCamera name={current ? roomName(current) : floorName} onRender={onRender} />}
       <div className="walk-top">

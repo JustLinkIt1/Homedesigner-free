@@ -1,7 +1,7 @@
 import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
-import { snapPiece } from '../../lib/roomPlanner';
-import { snapFurniture, snapGroup } from '../../lib/furnitureSnap';
+import { settlePiece } from '../../lib/roomPlanner';
+import { placePiece, snapFurniture, snapGroup } from '../../lib/furnitureSnap';
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import * as THREE from 'three';
 import { useThree, type ThreeEvent } from '@react-three/fiber';
@@ -23,7 +23,7 @@ import { sunModel } from '../../lib/sun';
 import { ItemShade } from './FakeShadows';
 import { useRoomShadeProps } from './roomShade';
 import type { FurnitureItem } from '../../types';
-import { isSurfacePlaceable, supportElevationAt } from '../../lib/furniturePlacement';
+import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { stairPlan, stairRailsFor, type StairPlan, type StairRail, type StairRailing, type StairShape } from '../../lib/stairs';
 import { pointInPolygon } from '../../lib/geometry';
@@ -32,6 +32,7 @@ import { METAL_RAILING_COLOR } from '../../lib/fence';
 import { clipGeometryBelowY, stairPostHeight } from '../../lib/stairCut';
 import { stairBodyGeometry } from '../../lib/stairBody';
 import { discCm, outlineCm } from '../../lib/shapeOutline';
+import { useSelectionGlow } from './SelectionGlow';
 import type { Point } from '../../types';
 
 const M = 0.01; // cm -> m
@@ -242,6 +243,7 @@ export default function Furniture3D({
   // live (no store churn); a single updateFurniture commit on release keeps
   // one undo entry per drag, matching the 2D editor.
   const groupRef = useRef<THREE.Group>(null);
+  useSelectionGlow(groupRef, selected);
   const controls = useThree((st) => st.controls) as { enabled: boolean } | null;
   const invalidate = useThree((st) => st.invalidate);
   const drag = useRef<{
@@ -312,15 +314,18 @@ export default function Furniture3D({
     if (!e.ray.intersectPlane(st.plane, hit)) return;
     // World position the group origin should take, then into parent space.
     const local = g.parent.worldToLocal(hit.sub(st.grab));
+    const raw = { x: local.x / M, y: local.z / M };
+    const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
+    const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
     if (scope) {
-      const point = snapPiece(scope.geom, item, { x: local.x / M, y: local.z / M });
-      if (!point) return;
-      g.position.set(point.x * M, mountY, point.y * M);
+      const to = settlePiece(scope.geom, item, raw, { tol, free });
+      if (!to) return;
+      g.position.set(to.position.x * M, mountY, to.position.y * M);
+      g.rotation.y = (-to.rotation * Math.PI) / 180;
+      if (to.key && to.key !== st.key) selectionTick();
+      st.key = to.key;
     } else {
       const { walls, furniture } = useDesign.getState();
-      const raw = { x: local.x / M, y: local.z / M };
-      const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
-      const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
       let key = '';
       if (st.pieces.length > 1) {
         const delta = { x: raw.x - item.position.x, y: raw.y - item.position.y };
@@ -393,12 +398,31 @@ export default function Furniture3D({
             const st = useDesign.getState();
             const pending = st.pendingFurnitureType;
             const pendingEntry = pending ? CATALOG_BY_TYPE[pending] : undefined;
+            // A couch tapped onto a rug stands on the floor there.
+            if (pending && entry?.shape === 'rug' && !isSurfacePlaceable(pendingEntry)) return;
             if (pending && isSurfacePlaceable(pendingEntry)) {
               e.stopPropagation();
               const position = { x: e.point.x / M, y: e.point.z / M };
               const id = st.addFurniture(pending, position, {
                 elevation: supportElevationAt(position, st.furniture),
               });
+              st.select({ kind: 'furniture', id });
+              st.setPendingFurniture(null);
+              st.setTool('select');
+              notifyPlacementComplete(pending);
+              return;
+            }
+            // A new chair tapped onto the table, or onto a chair there: it sits down at
+            // it. A cupboard tapped onto the one beside it goes next to it.
+            const at = { x: e.point.x / M, y: e.point.z / M };
+            const hung = isWallPlaceable(pendingEntry);
+            const spot = pending && pendingEntry && !scope && (!hung || isKitchenUnit(pending))
+              ? placePiece({ type: pending, position: at, rotation: 0, width: pendingEntry.width, depth: pendingEntry.depth, height: pendingEntry.height,
+                  ...(hung ? { elevation: pendingEntry.mountY } : {}) }, at, st)
+              : null;
+            if (pending && spot) {
+              e.stopPropagation();
+              const id = st.addFurniture(pending, spot.position, { rotation: spot.rotation, ...(hung ? { elevation: pendingEntry?.mountY } : {}) });
               st.select({ kind: 'furniture', id });
               st.setPendingFurniture(null);
               st.setTool('select');
@@ -433,25 +457,20 @@ export default function Furniture3D({
           <meshBasicMaterial visible={false} />
         </mesh>
       )}
-      {selected && (
-        // Editor chrome: left out of saved renders (see CaptureBridge).
-        <mesh position={[0, h / 2 + 0.01, 0]} userData={{ overlay: true }}>
-          <boxGeometry args={[w + 0.06, h + 0.06, d + 0.06]} />
-          <meshBasicMaterial color="#4c8dff" wireframe transparent opacity={0.7} />
-        </mesh>
-      )}
       {/* Not in photo renders that ask for the render models: those are path
           traced or shadow mapped, and a painted shadow would double up. */}
       {(FAKE_SHADE || (CONTACT_SHADE && shape !== 'tree' && !standsOpen(item.type, shape))) && !preferRenderModel && mountY < 0.05 && h > 0.08 && !entry?.opening && !CEILING_SHAPES.has(shape) && shape !== 'slab' && shape !== 'disc' && (
-        <ItemShade
-          w={w}
-          d={d}
-          h={h}
-          rotationDeg={item.rotation}
-          contactOnly={CONTACT_SHADE}
-          at={[item.position.x * M, item.position.y * M]}
-          canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
-        />
+        <group userData={{ noGlow: true }}>
+          <ItemShade
+            w={w}
+            d={d}
+            h={h}
+            rotationDeg={item.rotation}
+            contactOnly={CONTACT_SHADE}
+            at={[item.position.x * M, item.position.y * M]}
+            canopy={shape === 'tree' ? { height: h * 0.42 + (Math.max(w, d) / 2) * 0.62, radius: Math.max(w, d) / 2 } : undefined}
+          />
+        </group>
       )}
       {kitchenUnit ? (
         <KitchenUnit3D item={item} w={w} d={d} h={h} />

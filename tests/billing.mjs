@@ -732,7 +732,7 @@ const reset = (isPro) => {
   // Switched off, words not final: their copy is in lib/keepPlanWords.ts, untranslated until it may go live.
   const keepPlan = ['keepPlan:edits', 'keepPlan:shown', 'keepPlan:bar', 'keepPlan:locked'];
   check('trigger copy: every ProTrigger key has a headline and blurb',
-    keys.length === 24 && keepPlan.every((k) => keys.includes(k) && !copy.has(k)) && keys.every((k) => copy.has(k) || generic.includes(k) || keepPlan.includes(k)), keys.filter((k) => !copy.has(k) && !generic.includes(k) && !keepPlan.includes(k)).join(', '));
+    keys.length === 25 && keepPlan.every((k) => keys.includes(k) && !copy.has(k)) && keys.every((k) => copy.has(k) || generic.includes(k) || keepPlan.includes(k)), keys.filter((k) => !copy.has(k) && !generic.includes(k) && !keepPlan.includes(k)).join(', '));
   check('trigger copy: generic triggers carry no copy of their own', generic.every((k) => keys.includes(k) && !copy.has(k)));
   for (const lang of ['es', 'pt', 'pl', 'tr']) {
     const src = readFileSync(join(root, 'src/locales', lang + '.ts'), 'utf8');

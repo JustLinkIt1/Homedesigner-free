@@ -1,7 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
 import { useShallow } from 'zustand/react/shallow';
-import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy, UnfoldVertical } from 'lucide-react';
+import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy, UnfoldVertical, ListChecks } from 'lucide-react';
 import Toolbar from './components/Toolbar';
 import { floorBelowId } from './lib/floorUnderlay';
 import ToolDock from './components/ToolDock';
@@ -15,7 +15,7 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
-import KeepPlanBar, { KeepPlanLocked } from './components/KeepPlanBar';
+import KeepPlanBar, { KeepPlanLocked, useOpenPlanHeld } from './components/KeepPlanBar';
 import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
 import { nudgeWatermarkedExport } from './lib/watermarkNudge';
@@ -28,6 +28,10 @@ import { runHomeBack } from './lib/homeBack';
 import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
+import SwapPicker from './components/SwapPicker';
+import StylePicker, { StyleLaunch } from './components/StylePicker';
+import { toggleMultiPick } from './lib/multiPick';
+import { useSwapPick } from './lib/swapPick';
 import MobileMaterialStrip from './components/MobileMaterialStrip';
 import { useProStore } from './store/proStore';
 import { useProEntryPrice } from './components/useProEntryPrice';
@@ -48,8 +52,9 @@ import { capturePlanThumbnail } from './lib/thumb';
 import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi } from './lib/ui';
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
-import { drawingNeedsPro, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
+import { drawingNeedsPro, dropUnusedImport, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
 import { initNative } from './lib/native';
+import type { HandedPlan } from './lib/planHandoff';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities } from './lib/aiCapabilities';
 import { isWebGLAvailable } from './lib/webgl';
@@ -149,6 +154,9 @@ export default function App() {
   }, []);
   const selectedCount = useDesign((s) => s.selectedIds.length);
   const picking = useDesign((s) => s.multiPick);
+  // Opened from the Edit sheet of a phone: the sheet makes way for the row of models.
+  const swapping = useSwapPick((s) => s.open);
+  useEffect(() => { if (swapping) setDrawer(null); }, [swapping]);
   const selectedFurnitureType = useDesign((s) =>
     s.selection.kind === 'furniture'
       ? s.furniture.find((item) => item.id === s.selection.id)?.type ?? null
@@ -171,6 +179,15 @@ export default function App() {
     });
     return () => { live = false; };
   }, []);
+  /** The file the import window opens with (the homepage's upload box). */
+  const [importFile, setImportFile] = useState<HandedPlan>();
+  const openImport = (file?: HandedPlan) => { setImportFile(file); setShowImport(true); };
+  /** `kept`: it closed with a plan or a picture. If not, a project made only for this upload goes again. */
+  const closeImport = (kept: boolean) => {
+    setShowImport(false);
+    setImportFile(undefined);
+    if (!kept && dropUnusedImport()) setScreen('projects');
+  };
   const [showAbout, setShowAbout] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
@@ -218,6 +235,12 @@ export default function App() {
     const id = projects.getActiveId();
     if (screen === 'editor' && id && !mayOpenProject(id)) setScreen('projects');
   }, [screen, notPro]);
+  // Its free changes are used: once the Pro screen that said so is closed, the plan closes too.
+  const planLocked = useOpenPlanHeld()?.state === 'locked';
+  const upsellOpen = useProStore((s) => s.upsellOpen);
+  useEffect(() => {
+    if (planLocked && !upsellOpen) setScreen('projects');
+  }, [planLocked, upsellOpen]);
   // eslint-disable-next-line react-hooks/exhaustive-deps -- glRetry is the probe trigger
   const webglOk = useMemo(() => isWebGLAvailable(), [glRetry]);
   const drawing = useDraw((s) => s.active);
@@ -527,6 +550,7 @@ export default function App() {
       }
       if (st.showImport) {
         setShowImport(false);
+        if (dropUnusedImport()) setScreen('projects');
         return true;
       }
       const sel = useDesign.getState().selection;
@@ -684,7 +708,7 @@ export default function App() {
         <IntroVideo />
         <ProjectsScreen
           onOpenEditor={() => setScreen('editor')}
-          onImport={() => setShowImport(true)}
+          onImport={openImport}
           onHelp={() => setShowHelp(true)}
           onSettings={() => setShowSettings(true)}
           onAiPlan={() => setAiPlanOpen(true)}
@@ -692,7 +716,7 @@ export default function App() {
         {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
         {showImport && (
           <Suspense fallback={null}>
-            <ImportDialog key={returnedImport ? 'returned' : 'new'} onClose={() => setShowImport(false)} returned={returnedImport} />
+            <ImportDialog key={returnedImport ? 'returned' : 'new'} file={importFile} onClose={closeImport} returned={returnedImport} />
           </Suspense>
         )}
         <AboutDialog open={showAbout} onClose={() => setShowAbout(false)} />
@@ -739,7 +763,7 @@ export default function App() {
       <IntroVideo />
       <Toolbar
         exportAsked={exportAsked}
-        onImport={() => setShowImport(true)}
+        onImport={() => openImport()}
         onAbout={() => setShowAbout(true)}
         onHelp={() => setShowHelp(true)}
         onShoppingList={() => setShowList(true)}
@@ -987,6 +1011,10 @@ export default function App() {
                 >
                   <Ruler className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Measure')}</span>
                 </button>
+                <button className={`toggle pick-several ${picking || selectedCount > 1 ? 'on' : ''}`} aria-pressed={picking || selectedCount > 1} onClick={toggleMultiPick}
+                  data-tip={t('Choose several objects and move them together')} aria-label={t('Select several')}>
+                  <ListChecks className="icon" style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Select several')}</span>
+                </button>
                 <label className="toggle" data-tip={t('Lock objects so they cannot be moved')} aria-label={t('Lock objects so they cannot be moved')}>
                   <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
                   <FurnitureLockIcon style={{ width: 15, height: 15 }} /> <span className="hud-txt">{t('Lock')}</span>
@@ -1047,6 +1075,10 @@ export default function App() {
                   </label>
                   <button className="toggle" onClick={() => setWalkMode(true)} style={{ fontWeight: 600 }}>
                     <Footprints className="icon" style={{ width: 16, height: 16 }} /> {t('Walk through')}
+                  </button>
+                  <button className={`toggle pick-several ${picking || selectedCount > 1 ? 'on' : ''}`} aria-pressed={picking || selectedCount > 1} onClick={toggleMultiPick}
+                    data-tip={t('Choose several objects and move them together')} aria-label={t('Select several')}>
+                    <ListChecks className="icon" style={{ width: 15, height: 15 }} /> {t('Select several')}
                   </button>
                   <label className="toggle" data-tip={t('Lock objects so they cannot be moved')} aria-label={t('Lock objects so they cannot be moved')}>
                     <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
@@ -1218,6 +1250,10 @@ export default function App() {
                 {/* Phones: Lock stays directly visible beside View — buried in
                     the popover alone, testers reported "no lock button in 3D". */}
                 <div className="pill lock-pill-3d">
+                  <button className={`toggle pick-several ${picking || selectedCount > 1 ? 'on' : ''}`} aria-pressed={picking || selectedCount > 1} onClick={toggleMultiPick}
+                    data-tip={t('Choose several objects and move them together')} aria-label={t('Select several')}>
+                    <ListChecks className="icon" style={{ width: 15, height: 15 }} /> {t('Select')}
+                  </button>
                   <label className="toggle" data-tip={t('Lock objects so they cannot be moved')} aria-label={t('Lock objects so they cannot be moved')}>
                     <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
                     <FurnitureLockIcon style={{ width: 15, height: 15 }} /> {t('Lock')}
@@ -1320,6 +1356,9 @@ export default function App() {
             </>
           )}
 
+          {!walkMode && !drawing && drawer === null && <SwapPicker />}
+          {!walkMode && !drawing && drawer === null && <StylePicker />}
+          {!coarsePointer && !walkMode && !drawing && (picking || selectedCount > 1) && <MobileSelectionDock onMore={() => setDrawer('props')} />}
           {/* Hidden while actively drawing: the floor buttons sit top-left and
               the centered "Tap points / Finish" pill would otherwise collide
               with them on phones (and you never switch floors mid-draw). */}
@@ -1331,12 +1370,15 @@ export default function App() {
             <>
               <FloorSwitcher variant="floating" />
               {plannable.length > 0 && !pendingFurnitureType && !drawer && tool === 'select' && (
+                <div className="launch-row">
                 <button className="room-launch" onClick={() => {
                   const target = plannable.find(r => selection.kind === 'room' && r.id === selection.id) ?? plannable[0];
                   useDesign.getState().clearSelection();
                   setViewOpen(false);
                   setPlannerId(target.id);
                 }}><Sofa size={17} />{t('Room planner')}</button>
+                <StyleLaunch />
+                </div>
               )}
             </>
           )}
@@ -1413,7 +1455,7 @@ export default function App() {
 
       {showImport && (
         <Suspense fallback={null}>
-          <ImportDialog key={returnedImport ? 'returned' : 'new'} onClose={() => setShowImport(false)} returned={returnedImport} />
+          <ImportDialog key={returnedImport ? 'returned' : 'new'} file={importFile} onClose={closeImport} returned={returnedImport} />
         </Suspense>
       )}
 
