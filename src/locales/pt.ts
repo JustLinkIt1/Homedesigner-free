@@ -1269,6 +1269,8 @@ export const PT: Record<string, string> = {
   'Left stick to move · drag the right side to look · Exit to leave': 'Manche esquerdo para mover · arraste à direita para olhar · Sair para terminar',
   'Click to look · WASD / arrows to move · Shift to run · Esc to exit': 'Clique para olhar · WASD / setas para mover · Shift para correr · Esc para sair',
   'Exit walk': 'Sair do percurso',
+  'Open door': 'Abrir porta',
+  'Close door': 'Fechar porta',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'Novidades por e-mail',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

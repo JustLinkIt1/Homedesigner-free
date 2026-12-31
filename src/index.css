@@ -4652,6 +4652,16 @@ button.brand:hover .brand-name {
   z-index: 7;
 }
 .walk-map svg { width: 100%; display: block; }
+.walk-door {
+  position: absolute; z-index: 9; left: 50%; transform: translateX(-50%);
+  bottom: calc(172px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 0 20px;
+  border-radius: 25px; border: 1px solid #ffffff5c; background: #1f5fd0; color: white;
+  font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 20px #101e3552;
+}
+.walk-door kbd { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; border: 1px solid #ffffff80; }
+.walk-door ~ .walk-hint, .walk-hint:has(~ .walk-door) { visibility: hidden; }
+@media (max-height: 500px) { .walk-door { bottom: 25px; } }
 .walk-hint {
   bottom: calc(168px + env(safe-area-inset-bottom));
   left: 50%;

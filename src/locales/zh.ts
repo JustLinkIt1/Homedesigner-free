@@ -1204,6 +1204,8 @@ export const ZH: Record<string, string> = {
   'Left stick to move · drag the right side to look · Exit to leave': '左摇杆移动 · 拖动右侧环顾 · 点“退出”离开',
   'Click to look · WASD / arrows to move · Shift to run · Esc to exit': '点击环顾 · WASD / 方向键移动 · Shift 奔跑 · Esc 退出',
   'Exit walk': '退出漫游',
+  'Open door': '开门',
+  'Close door': '关门',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': '邮件通知',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

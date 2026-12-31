@@ -1204,6 +1204,8 @@ export const JA: Record<string, string> = {
   'Left stick to move · drag the right side to look · Exit to leave': '左スティックで移動・右側をドラッグで見回す・「終了」で戻る',
   'Click to look · WASD / arrows to move · Shift to run · Esc to exit': 'クリックで見回す・WASD／矢印キーで移動・Shiftで走る・Escで終了',
   'Exit walk': 'ウォークスルーを終了',
+  'Open door': 'ドアを開ける',
+  'Close door': 'ドアを閉める',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'メールでのお知らせ',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

@@ -1204,6 +1204,8 @@ export const KO: Record<string, string> = {
   'Left stick to move · drag the right side to look · Exit to leave': '왼쪽 스틱으로 이동 · 오른쪽을 드래그해 둘러보기 · 종료를 눌러 나가기',
   'Click to look · WASD / arrows to move · Shift to run · Esc to exit': '클릭해 둘러보기 · WASD / 방향키로 이동 · Shift로 달리기 · Esc로 종료',
   'Exit walk': '워크스루 종료',
+  'Open door': '문 열기',
+  'Close door': '문 닫기',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': '이메일 소식',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.

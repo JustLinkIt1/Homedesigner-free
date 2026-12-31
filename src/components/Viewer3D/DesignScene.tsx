@@ -5,6 +5,8 @@ import { RoomScope } from '../RoomScope';
 import { useFrame, useThree } from '@react-three/fiber';
 import { useGLTF } from '@react-three/drei';
 import { useCompileBeforeDraw } from './compileAsync';
+import { DoorFace, DoorPart, MODEL_HINGE, useSplitDoor } from './DoorMotion';
+import { useWalkDoors } from '../../lib/walkDoors';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { useDesign } from '../../store/designStore';
@@ -739,7 +741,8 @@ class DoorModelBoundary extends Component<{ fallback: ReactNode; children: React
   }
 }
 
-function FrontDoorModel({ file, w, h, outSide }: { file: string; w: number; h: number; outSide: 1 | -1 }) {
+function FrontDoorModel({ id, file, w, h, outSide }: { id: string; file: string; w: number; h: number; outSide: 1 | -1 }) {
+  const used = useWalkDoors((s) => s.moved[id] != null);
   const { scene } = useGLTF(`${import.meta.env.BASE_URL}models/doors/${file}.glb`);
   const model = useMemo(() => {
     const copy = scene.clone(true);
@@ -754,9 +757,27 @@ function FrontDoorModel({ file, w, h, outSide }: { file: string; w: number; h: n
   useCompileBeforeDraw(model, file);
   // The models face +Z outdoors; turn the door round when outdoors is -Z.
   return (
-    <group rotation={[0, outSide === 1 ? 0 : Math.PI, 0]} scale={[w / DOOR_MODEL_W, h / DOOR_MODEL_H, 1]}>
-      <primitive object={model} />
+    <group rotation={[0, outSide === 1 ? 0 : Math.PI, 0]}>
+      {used
+        ? <FrontDoorParts id={id} model={model} sx={w / DOOR_MODEL_W} sy={h / DOOR_MODEL_H} />
+        : <group scale={[w / DOOR_MODEL_W, h / DOOR_MODEL_H, 1]}><primitive object={model} /></group>}
     </group>
+  );
+}
+
+/** The same door once somebody has opened it: the leaf swings indoors from its hinge. */
+function FrontDoorParts({ id, model, sx, sy }: { id: string; model: THREE.Object3D; sx: number; sy: number }) {
+  const { frame, leaf } = useSplitDoor(model);
+  const { x, z } = MODEL_HINGE;
+  return (
+    <>
+      <group scale={[sx, sy, 1]}><primitive object={frame} /></group>
+      <group position={[x * sx, 0, z]}>
+        <DoorPart id={id} rest={0} pose={(g, open) => { g.rotation.y = open * 1.45; }}>
+          <group scale={[sx, sy, 1]}><group position={[-x, 0, -z]}><primitive object={leaf} /></group></group>
+        </DoorPart>
+      </group>
+    </>
   );
 }
 
@@ -765,7 +786,7 @@ function FrontDoorModel({ file, w, h, outSide }: { file: string; w: number; h: n
  *  face indoors). Mirror it so the hinge jamb and the opening side follow the door's
  *  Hinge and In / out flags the same way the 2D plan symbol does: unflipped, hinged
  *  at the wall-start jamb and opening to the wall's -Z side. */
-function FrontDoor({ file, cx, w, h, outSide, flipHinge, flipSwing }: { file: string; cx: number; w: number; h: number; outSide: 1 | -1; flipHinge?: boolean; flipSwing?: boolean }) {
+function FrontDoor({ id, file, cx, w, h, outSide, flipHinge, flipSwing }: { id: string; file: string; cx: number; w: number; h: number; outSide: 1 | -1; flipHinge?: boolean; flipSwing?: boolean }) {
   const native = outSide === 1 ? -1 : 1; // hinge x and opening z of the model once turned
   const sx = native === (flipHinge ? 1 : -1) ? 1 : -1;
   const sz = native === (flipSwing ? 1 : -1) ? 1 : -1;
@@ -779,7 +800,7 @@ function FrontDoor({ file, cx, w, h, outSide, flipHinge, flipSwing }: { file: st
     <group position={[cx, 0, 0]} scale={[sx, 1, sz]}>
       <DoorModelBoundary fallback={plain}>
         <Suspense fallback={plain}>
-          <FrontDoorModel file={file} w={w} h={h} outSide={outSide} />
+          <FrontDoorModel id={id} file={file} w={w} h={h} outSide={outSide} />
         </Suspense>
       </DoorModelBoundary>
     </group>
@@ -908,8 +929,12 @@ function GlazedLeaf({ x, w, h, outSide, steel = false, bars = steel }: { x: numb
   );
 }
 
+/** A garage door or shutter going up under its head. */
+const rollUp = (g: THREE.Group, open: number) => { g.scale.y = 1 - 0.93 * open; };
+
 function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: { opening: Opening; thickness: number; len: number; outSide: 1 | -1; exterior?: boolean }) {
   const { transmission } = useContext(ReflectionsContext);
+  const slid = useWalkDoors((s) => s.moved[o.id] != null); // a garden slider is drawn half open; opened by hand it goes all the way
   const centreCm = o.offset * len; // offset is a 0..1 fraction along the wall
   const cx = centreCm * M;
   const w = o.width * M;
@@ -920,11 +945,11 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
   // wall only has the gap.
   if (isBay(o)) return null;
   const frontDoor = o.type === 'door' && o.style ? FRONT_DOOR_MODELS[o.style] : undefined;
-  if (frontDoor) return <FrontDoor file={frontDoor} cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
+  if (frontDoor) return <FrontDoor id={o.id} file={frontDoor} cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
   // A door in an outside wall is a back door: shut, and half glazed. Drawn the
   // indoor way it was a bare slab standing open to the garden.
   if (o.type === 'door' && exterior && (!o.style || o.style === 'single')) {
-    return <FrontDoor file="front_glazed" cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
+    return <FrontDoor id={o.id} file="front_glazed" cx={cx} w={w} h={h} outSide={outSide} flipHinge={o.flipHinge} flipSwing={o.flipSwing} />;
   }
 
   // Both dark frames share the slim sections; only `black` carries glazing bars.
@@ -979,10 +1004,14 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
             <boxGeometry args={[w, 0.04, thickness * 0.5]} />
             <meshStandardMaterial color="#c9cdd2" roughness={0.6} metalness={0.2} />
           </mesh>
-          <mesh position={[o.flipHinge ? rightX - lw / 2 : leftX + lw / 2, h / 2, 0]} castShadow>
-            <boxGeometry args={[lw, h * 0.97, 0.035]} />
-            <meshStandardMaterial color="#b9a58c" roughness={0.6} />
-          </mesh>
+          <group position={[o.flipHinge ? rightX : leftX, 0, 0]}>
+            <DoorPart id={o.id} rest={1} pose={(g, open) => { g.scale.x = open + (1 - open) * (w / lw); }}>
+              <mesh position={[(o.flipHinge ? -lw : lw) / 2, h / 2, 0]} castShadow>
+                <boxGeometry args={[lw, h * 0.97, 0.035]} />
+                <meshStandardMaterial color="#b9a58c" roughness={0.6} />
+              </mesh>
+            </DoorPart>
+          </group>
         </group>
       );
     }
@@ -1000,13 +1029,20 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
         return (
           <group>
             {jambs}
-            <GlazedGarageDoor cx={cx} w={w} h={curtainH} z={z} face={face} />
+            <group position={[0, curtainH, 0]}>
+              <DoorPart id={o.id} rest={0} pose={rollUp}>
+                <group position={[0, -curtainH, 0]}><GlazedGarageDoor cx={cx} w={w} h={curtainH} z={z} face={face} /></group>
+              </DoorPart>
+            </group>
           </group>
         );
       }
       return (
         <group>
           {jambs}
+          <group position={[0, curtainH, 0]}>
+          <DoorPart id={o.id} rest={0} pose={rollUp}>
+          <group position={[0, -curtainH, 0]}>
           <mesh position={[cx, curtainH / 2, z]} castShadow receiveShadow>
             <boxGeometry args={[w * 0.995, curtainH, 0.04]} />
             <meshStandardMaterial color={garage ? '#e9e9e6' : '#b9bec4'} roughness={garage ? 0.55 : 0.4} metalness={garage ? 0.1 : 0.6} />
@@ -1017,6 +1053,9 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
               <meshStandardMaterial color={garage ? '#c9cac7' : '#8f959c'} roughness={0.6} />
             </mesh>
           ))}
+          </group>
+          </DoorPart>
+          </group>
           {!garage && (
             <mesh position={[cx, h - 0.09, z]} castShadow>
               <boxGeometry args={[w, 0.18, 0.2]} />
@@ -1034,17 +1073,21 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       return (
         <group>
           {jambs}
-          <group position={[leftX, 0, 0]} rotation={[0, -fold, 0]}>
-            <mesh position={[(seg * 0.96) / 2, h / 2, 0]} castShadow>
-              <boxGeometry args={[seg * 0.96, h * 0.98, 0.035]} />
-              <meshStandardMaterial color="#a9744f" roughness={0.6} />
-            </mesh>
+          <group position={[leftX, 0, 0]}>
+            <DoorPart id={o.id} rest={1} pose={(g, open) => { g.rotation.y = -fold * open; g.scale.x = 1.04 - 0.04 * open; }}>
+              <mesh position={[(seg * 0.96) / 2, h / 2, 0]} castShadow>
+                <boxGeometry args={[seg * 0.96, h * 0.98, 0.035]} />
+                <meshStandardMaterial color="#a9744f" roughness={0.6} />
+              </mesh>
+            </DoorPart>
           </group>
-          <group position={[rightX, 0, 0]} rotation={[0, Math.PI + fold, 0]}>
-            <mesh position={[(seg * 0.96) / 2, h / 2, 0]} castShadow>
-              <boxGeometry args={[seg * 0.96, h * 0.98, 0.035]} />
-              <meshStandardMaterial color="#96613f" roughness={0.6} />
-            </mesh>
+          <group position={[rightX, 0, 0]}>
+            <DoorPart id={o.id} rest={1} pose={(g, open) => { g.rotation.y = Math.PI + fold * open; g.scale.x = 1.04 - 0.04 * open; }}>
+              <mesh position={[(seg * 0.96) / 2, h / 2, 0]} castShadow>
+                <boxGeometry args={[seg * 0.96, h * 0.98, 0.035]} />
+                <meshStandardMaterial color="#96613f" roughness={0.6} />
+              </mesh>
+            </DoorPart>
           </group>
         </group>
       );
@@ -1066,11 +1109,10 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
         : <meshStandardMaterial color="#8d949b" roughness={0.35} metalness={0.75} />;
       const track = steel ? STEEL : '#7d848b';
       const leaf = (i: number) => {
-        const lx = cx + (i === 0 ? -w * 0.22 : w * 0.1);
         const z = (i === 0 ? -1 : 1) * dz;
         const half = pw / 2;
         return (
-          <group key={i} position={[lx, 0, z]}>
+          <DoorPart key={i} id={o.id} rest={1} pose={(g, open) => { g.position.set(cx + (i === 0 ? -w * 0.22 : w * (0.22 - open * (slid ? 0.42 : 0.12))), 0, z); }}>
             {/* glazing — the leaf itself, not a panel with a hole in it */}
             <mesh position={[0, ph / 2, 0]}>
               <boxGeometry args={[pw - bar * 2, ph - bar * 2, 0.012]} />
@@ -1105,7 +1147,7 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
               <boxGeometry args={[0.025, h * 0.16, 0.025]} />
               <meshStandardMaterial color="#3f4348" roughness={0.35} metalness={0.8} />
             </mesh>
-          </group>
+          </DoorPart>
         );
       };
       return (
@@ -1135,8 +1177,13 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
             <boxGeometry args={[w + 0.04, 0.04, thickness * 1.05]} />
             <meshStandardMaterial {...casing} />
           </mesh>
-          <GlazedLeaf x={cx - leaf / 2 - 0.003} w={leaf} h={h} outSide={outSide} steel={steel} bars={bars} />
-          <GlazedLeaf x={cx + leaf / 2 + 0.003} w={leaf} h={h} outSide={outSide} steel={steel} bars={bars} />
+          {([-1, 1] as const).map((side) => (
+            <group key={side} position={[cx + side * (leaf + 0.003), 0, 0]}>
+              <DoorPart id={o.id} rest={0} pose={(g, open) => { g.rotation.y = side * (o.flipSwing ? 1 : -1) * 1.45 * open; }}>
+                <GlazedLeaf x={-side * leaf / 2} w={leaf} h={h} outSide={outSide} steel={steel} bars={bars} />
+              </DoorPart>
+            </group>
+          ))}
         </group>
       );
     }
@@ -1148,19 +1195,25 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       return (
         <group>
           {jambs}
-          <group position={[leftX, 0, 0]} rotation={[0, (-Math.PI / 2.6) * swing, 0]}>
-            <mesh position={[leafLen / 2, h / 2, 0]} castShadow>
-              <boxGeometry args={[leafLen, h * 0.99, 0.04]} />
-              <meshStandardMaterial color="#a9744f" roughness={0.6} />
-            </mesh>
+          <group position={[leftX, 0, 0]}>
+            <DoorPart id={o.id} rest={1} pose={(g, open) => { g.rotation.y = (-Math.PI / 2.6) * swing * open; g.scale.x = 1.06 - 0.06 * open; }}>
+              <mesh position={[leafLen / 2, h / 2, 0]} castShadow>
+                <boxGeometry args={[leafLen, h * 0.99, 0.04]} />
+                <meshStandardMaterial color="#a9744f" roughness={0.6} />
+              </mesh>
+              <DoorFace w={leafLen} h={h} />
+            </DoorPart>
           </group>
           {/* right leaf: local +x points at the centre when closed (yaw PI),
               then swings open by the same angle in the opposite sense */}
-          <group position={[rightX, 0, 0]} rotation={[0, Math.PI + (Math.PI / 2.6) * swing, 0]}>
-            <mesh position={[leafLen / 2, h / 2, 0]} castShadow>
-              <boxGeometry args={[leafLen, h * 0.99, 0.04]} />
-              <meshStandardMaterial color="#a9744f" roughness={0.6} />
-            </mesh>
+          <group position={[rightX, 0, 0]}>
+            <DoorPart id={o.id} rest={1} pose={(g, open) => { g.rotation.y = Math.PI + (Math.PI / 2.6) * swing * open; g.scale.x = 1.06 - 0.06 * open; }}>
+              <mesh position={[leafLen / 2, h / 2, 0]} castShadow>
+                <boxGeometry args={[leafLen, h * 0.99, 0.04]} />
+                <meshStandardMaterial color="#a9744f" roughness={0.6} />
+              </mesh>
+              <DoorFace w={leafLen} h={h} />
+            </DoorPart>
           </group>
         </group>
       );
@@ -1175,11 +1228,14 @@ function OpeningMesh({ opening: o, thickness, len, outSide, exterior = false }: 
       <group>
         {jambs}
         {/* swung-open leaf, hinged at one jamb */}
-        <group position={[hingeX, 0, 0]} rotation={[0, (hingeLeft ? 0 : Math.PI) + openYaw, 0]}>
-          <mesh position={[leafLen / 2, h / 2, 0]} castShadow>
-            <boxGeometry args={[leafLen, h * 0.99, 0.04]} />
-            <meshStandardMaterial color="#a9744f" roughness={0.6} />
-          </mesh>
+        <group position={[hingeX, 0, 0]}>
+          <DoorPart id={o.id} rest={1} pose={(g, open) => { g.rotation.y = (hingeLeft ? 0 : Math.PI) + openYaw * open; g.scale.x = 1.04 - 0.04 * open; }}>
+            <mesh position={[leafLen / 2, h / 2, 0]} castShadow>
+              <boxGeometry args={[leafLen, h * 0.99, 0.04]} />
+              <meshStandardMaterial color="#a9744f" roughness={0.6} />
+            </mesh>
+            <DoorFace w={leafLen} h={h} />
+          </DoorPart>
         </group>
       </group>
     );

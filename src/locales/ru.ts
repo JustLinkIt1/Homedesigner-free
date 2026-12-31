@@ -1198,6 +1198,8 @@ export const RU: Record<string, string> = {
   'Left stick to move · drag the right side to look · Exit to leave': 'Левый джойстик — движение · проведите справа — обзор · «Завершить» — выход',
   'Click to look · WASD / arrows to move · Shift to run · Esc to exit': 'Щелчок — обзор · WASD / стрелки — движение · Shift — бег · Esc — выход',
   'Exit walk': 'Завершить прогулку',
+  'Open door': 'Открыть дверь',
+  'Close door': 'Закрыть дверь',
   // Product-email opt-in: card after sign-in and the Settings switch.
   'Product updates by email': 'Новости по почте',
   // Consent wording optin-v1-2026-11-28 (L1 switch label, L2 line under it). Changing either needs a new wording id.
