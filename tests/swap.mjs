@@ -18,7 +18,7 @@ const dir = mkdtempSync(join(tmpdir(), 'hd-swap-'));
 removeAtExit(dir);
 const outfile = join(dir, 'swap.mjs');
 await build({
-  stdin: { contents: "export * from './src/lib/swap'; export * from './src/lib/furnitureSnap'; export * from './src/lib/seating'; export * from './src/lib/furniturePlacement'; export { CATALOG_BY_TYPE, FURNITURE_CATALOG } from './src/data/furnitureCatalog'; export { useDesign } from './src/store/designStore';", resolveDir: process.cwd() },
+  stdin: { contents: "export * from './src/lib/swap'; export * from './src/lib/furnitureSnap'; export * from './src/lib/seating'; export * from './src/lib/furniturePlacement'; export { CATALOG_BY_TYPE, FURNITURE_CATALOG } from './src/data/furnitureCatalog'; export { useDesign, planHooks } from './src/store/designStore';", resolveDir: process.cwd() },
   define: { 'import.meta.env': '{"BASE_URL":"/"}' }, bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error', loader: { '.png': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' },
 });
 const mem = new Map();
@@ -91,9 +91,12 @@ const load = (furniture) => useDesign.setState({ walls, rooms, openings: [], fur
 load([table, item('sofa', 200, 550, 180)]);
 st().setChairs('dining_table', 4);
 let steps = st()._past.length;
+let counted = 0;
+m.planHooks.edited = () => { counted += 1; };
 st().swapFurniture(['sofa'], 'modern_sofa');
 st().swapFurniture(['sofa'], 'sofa_leather', true);
 st().swapFurniture(['sofa'], 'sofa_bed', true);
+check('trying three sofas counts as one of the free changes', counted === 1, counted);
 check('trying three sofas is one step to undo', st()._past.length === steps + 1 && st().furniture.find((f) => f.id === 'sofa').type === 'sofa_bed');
 st().undo();
 check('and undo brings the first one back', st().furniture.find((f) => f.id === 'sofa').type === 'sofa');

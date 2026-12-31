@@ -1005,7 +1005,7 @@ export const useDesign = create<DesignState>((set, get) => {
           const set2 = chairsAround(plan, id, seats.length);
           if (set2.placed) d.furniture = set2.furniture;
         }
-      });
+      }, before ? 'app' : 'user'); // trying five sofas is one change, not five
     },
 
     applyKitchenWorktop: (materialId) =>
