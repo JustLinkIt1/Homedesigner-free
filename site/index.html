@@ -771,15 +771,22 @@
       // The whole file first, then play: our host sends no parts of a file, and without
       // parts Safari won't play a film and no browser can jump inside one.
       const files = new Map();
-      const fetchFilm = (video, name) => {
-        if (!files.has(video)) files.set(video, fetch(`/assets/film/${name}${small}.mp4`).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
-          .then((film) => { video.src = URL.createObjectURL(film); }).catch(() => { files.delete(video); throw 0; }));
+      const fetchFilm = (video, name, again) => {
+        const url = `/assets/film/${name}${small}.mp4`;
+        if (!files.has(video)) files.set(video, fetch(url).then((r) => { if (!r.ok) throw new Error(r.status); return r.blob(); })
+          .then((film) => {
+            // A browser that can't play a film from memory gets the plain address instead.
+            video.addEventListener('error', () => { video.src = url; again(); }, { once: true });
+            video.src = URL.createObjectURL(film);
+          }).catch(() => { files.delete(video); throw new Error('no film'); }));
         return files.get(video);
       };
+      // A phone may refuse to start a film by itself (low power mode): then the button offers it.
+      const start = (video, button) => video.play().catch((e) => { if (e.name === 'NotAllowedError') label(button, false); });
       const hero = document.getElementById('hero-film'), heroPause = hero.nextElementSibling;
       let heroStopped = still;
       let heroSeen = false;
-      const heroPlay = () => fetchFilm(hero, 'hero').then(() => { if (heroSeen && !heroStopped) return hero.play(); }).catch(() => {});
+      const heroPlay = () => fetchFilm(hero, 'hero', heroPlay).then(() => { if (heroSeen && !heroStopped) start(hero, heroPause); }).catch(() => {});
       hero.addEventListener('playing', () => { hero.classList.add('on'); label(heroPause, true); });
       hero.addEventListener('pause', () => label(heroPause, false));
       heroPause.addEventListener('click', () => { heroStopped = !hero.paused; if (heroStopped) hero.pause(); else { heroSeen = true; heroPlay(); } });
@@ -801,13 +808,11 @@
         raf = film.paused ? 0 : requestAnimationFrame(show);
       };
       let filmSeen = false, jumpTo = null; // jumpTo: a step clicked, maybe before the film is here
-      const load = () => fetchFilm(film, 'house').catch(() => {});
-      const play = () => fetchFilm(film, 'house').then(async () => {
-        if (jumpTo !== null) {
-          if (!film.readyState) await new Promise((ok) => film.addEventListener('loadedmetadata', ok, { once: true }));
-          film.currentTime = jumpTo; jumpTo = null;
-        }
-        if (filmSeen && !stopped) return film.play();
+      const load = () => fetchFilm(film, 'house', () => play()).catch(() => {});
+      const play = () => fetchFilm(film, 'house', () => play()).then(() => {
+        const jump = () => { if (jumpTo !== null) film.currentTime = jumpTo; jumpTo = null; };
+        if (film.readyState) jump(); else film.addEventListener('loadedmetadata', jump, { once: true });
+        if (filmSeen && !stopped) start(film, pause);
       }).catch(() => {});
       film.addEventListener('playing', () => {
         box.classList.add('on'); label(pause, true);
