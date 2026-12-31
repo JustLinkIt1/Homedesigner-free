@@ -1073,7 +1073,7 @@ export const useDesign = create<DesignState>((set, get) => {
       commit((d) => {
         const i = d.furniture.findIndex((f) => f.id === id);
         if (i >= 0) d.furniture[i] = posed(d.furniture[i], pose);
-      }),
+      }, 'app'), // playing with it is not a change to the plan (free changes, import_edits)
 
     setChairs: (tableId, count) => {
       const { walls, rooms, openings, furniture } = get();

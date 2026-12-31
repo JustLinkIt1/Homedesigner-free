@@ -14,7 +14,7 @@ removeAtExit(dir);
 const outfile = join(dir, 'motion.mjs');
 await build({
   stdin: { contents: `export * from './src/lib/motion'; export { movePiece } from './src/lib/usePieceMotion'; export { pickModel } from './src/lib/swapPick'; export { swapPiece, swapKind } from './src/lib/swap'; export { styleKind } from './src/lib/restyle';
-    export { placePiece } from './src/lib/furnitureSnap'; export { cleanMotion } from './src/lib/remoteCatalog'; export { topPicture } from './src/lib/topPicture'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog'; export { useDesign } from './src/store/designStore';`, resolveDir: process.cwd() },
+    export { placePiece } from './src/lib/furnitureSnap'; export { cleanMotion } from './src/lib/remoteCatalog'; export { topPicture } from './src/lib/topPicture'; export { CATALOG_BY_TYPE } from './src/data/furnitureCatalog'; export { useDesign, planHooks } from './src/store/designStore';`, resolveDir: process.cwd() },
   define: { 'import.meta.env': '{"BASE_URL":"/"}' }, bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error',
   loader: { '.png': 'dataurl', '.webp': 'dataurl', '.svg': 'dataurl' },
 });
@@ -88,6 +88,15 @@ assert.deepEqual(st().furniture[0], sofa);
 m.useDesign.setState({ walls: [wall('w', 0, 140, 600, 140)] });
 assert.equal(m.movePiece(sofa.id, 1), false, 'not through a wall');
 assert.equal(st().furniture[0].pose, undefined);
+// Playing with it is none of the free changes; moving the whole sofa is one.
+m.useDesign.setState({ walls: [] });
+let changes = 0;
+m.planHooks.edited = () => { changes++; };
+assert.ok(m.movePiece(sofa.id, 1) && m.movePiece(sofa.id, 0));
+assert.equal(changes, 0);
+st().updateFurniture(sofa.id, { position: { x: 310, y: 300 } });
+assert.equal(changes, 1);
+m.planHooks.edited = () => {};
 
 // Another model in its place starts from the sofa, not from the bed; a bed someone opened stays through a style change.
 const swapped = m.swapPiece(m.posed(sofa, 1), 'sofa', []);
