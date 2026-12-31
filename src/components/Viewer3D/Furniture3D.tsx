@@ -314,16 +314,18 @@ export default function Furniture3D({
     if (!e.ray.intersectPlane(st.plane, hit)) return;
     // World position the group origin should take, then into parent space.
     const local = g.parent.worldToLocal(hit.sub(st.grab));
+    const raw = { x: local.x / M, y: local.z / M };
+    const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
+    const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
     if (scope) {
-      const to = settlePiece(scope.geom, item, { x: local.x / M, y: local.z / M });
+      const to = settlePiece(scope.geom, item, raw, { tol, free });
       if (!to) return;
       g.position.set(to.position.x * M, mountY, to.position.y * M);
       g.rotation.y = (-to.rotation * Math.PI) / 180;
+      if (to.key && to.key !== st.key) selectionTick();
+      st.key = to.key;
     } else {
       const { walls, furniture } = useDesign.getState();
-      const raw = { x: local.x / M, y: local.z / M };
-      const free = e.nativeEvent.altKey; // Alt: place it exactly where the mouse is
-      const tol = e.nativeEvent.pointerType === 'touch' ? 22 : 16;
       let key = '';
       if (st.pieces.length > 1) {
         const delta = { x: raw.x - item.position.x, y: raw.y - item.position.y };
