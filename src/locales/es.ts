@@ -798,6 +798,7 @@ export const ES: Record<string, string> = {
   'Estimated unit scale:': 'Escala de unidad estimada:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'por unidad de dibujo (autodetectada). Los muros se crearán como geometría editable.',
   'Use as tracing background': 'Usar como fondo para calcar',
+  'Draw the walls myself': 'Dibujar los muros a mano',
   'Trace {n} walls': 'Calcar {n} muros',
   'Auto-trace walls': 'Calcar muros automáticamente',
   'Import {n} walls': 'Importar {n} muros',

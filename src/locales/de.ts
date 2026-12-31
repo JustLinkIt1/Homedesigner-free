@@ -733,6 +733,7 @@ export const DE: Record<string, string> = {
   'Estimated unit scale:': 'Geschätzter Einheitenmaßstab:',
   'per drawing unit (auto-detected). Walls will be created as editable geometry.': 'pro Zeicheneinheit (automatisch erkannt). Wände werden als bearbeitbare Geometrie erstellt.',
   'Use as tracing background': 'Als Pausvorlage verwenden',
+  'Draw the walls myself': 'Wände selbst zeichnen',
   'Trace {n} walls': '{n} Wände nachzeichnen',
   'Auto-trace walls': 'Wände automatisch nachzeichnen',
   'Import {n} walls': '{n} Wände importieren',
