@@ -162,16 +162,15 @@ function layoutRoomLabel(points: Point[], nameText: string, zoom: number, units:
     }
     return lines;
   };
-  // Two lines at most: shrink a little (to 0.7 of the normal size) before giving up.
-  while (wrappedLines(nameFs) > 2 && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
+  const longestWord = (fs: number) => Math.max(...nameText.split(/\s+/).map((w) => measureTextPx(w, fs, true)));
+  // Two lines at most, and no word wider than the room: shrink a little (to 0.7
+  // of the normal size) before giving up. German room names are one long word.
+  while ((wrappedLines(nameFs) > 2 || longestWord(nameFs) > avail) && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
   // Konva falls back to breaking mid-WORD when a single word is wider
   // than the box, which turns a 2.4m hallway into "Hal / lwa / y". If
   // the longest word cannot fit, no honest label exists at this zoom —
   // drop it and let the user zoom in, rather than print debris.
-  const longestWordW = Math.max(
-    ...nameText.split(/\s+/).map((w) => measureTextPx(w, nameFs, true)),
-  );
-  if (longestWordW > avail) return null;
+  if (longestWord(nameFs) > avail) return null;
   const nameLines = Math.min(2, wrappedLines(nameFs));
   // Same rule for the area line: a truncated "1…" says nothing, so it
   // is shown only when it fits whole.

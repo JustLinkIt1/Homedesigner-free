@@ -3,7 +3,7 @@
 // and the numbers on the card match the drawing. Pure logic, no browser.
 //
 //   node tests/showcase.mjs
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { removeAtExit } from './temp-dir.mjs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -72,6 +72,24 @@ for (const h of SHOWCASE) {
   check(`${h.id}: the kitchen units stand side by side`, gaps.length === 0, gaps.join(', '));
 }
 for (const l of ['nordic', 'garden']) check(`${l}: small enough to ship`, readFileSync(join(root, `src/data/showcase/${l}.json`)).length < 90_000);
+
+// A German visitor must not read "Laundry" on the plan.
+const names = new Set();
+const collect = (o) => {
+  if (Array.isArray(o)) o.forEach(collect);
+  else if (o && typeof o === 'object') {
+    if (Array.isArray(o.rooms)) for (const r of o.rooms) if (r?.name) names.add(r.name);
+    Object.values(o).forEach(collect);
+  }
+};
+for (const f of readdirSync(join(root, 'src/data/showcase'))) if (f.endsWith('.json')) collect(JSON.parse(readFileSync(join(root, 'src/data/showcase', f), 'utf8')));
+check('the feature homes have named rooms', names.size > 30, String(names.size));
+for (const f of readdirSync(join(root, 'src/locales'))) {
+  if (f === 'index.ts') continue;
+  const text = readFileSync(join(root, 'src/locales', f), 'utf8');
+  const missing = [...names].filter((n) => !text.includes(`'${n}':`) && !text.includes(`"${n}":`) && !text.includes(`\n  ${n}:`));
+  check(`${f}: every room name is translated`, !missing.length, missing.join(', '));
+}
 
 console.log(failed ? `\n${failed} failed` : '\nFeature homes passed');
 process.exit(failed ? 1 : 0);
