@@ -38,8 +38,8 @@ try {
     })) }) };
     return isPhoneWallsStep();
   };
-  check('website on a phone, upright and sideways', on('web', 360, 640, true) && on('web', 390, 844, true) && on('web', 844, 390, true));
-  check('website on a desktop, also in a low window, and on a tablet: as before', !on('web', 1366, 768, false) && !on('web', 1366, 560, false) && !on('web', 768, 1024, true) && !on('web', 1024, 768, true));
+  check('website on a phone, upright and sideways', on('web', 360, 640, true) && on('web', 390, 844, true) && on('web', 844, 390, true) && on('web', 932, 430, true));
+  check('website on a desktop, also in a low window, and on a tablet: as before', !on('web', 1366, 768, false) && !on('web', 1366, 560, false) && !on('web', 768, 1024, true) && !on('web', 1024, 768, true) && !on('web', 960, 500, true));
   check('the iPhone app: as before, at any size', !on('ios', 390, 844, true) && !on('ios', 844, 390, true));
   check('the Android app: always', on('android', 360, 640, true) && on('android', 1024, 768, true));
 
