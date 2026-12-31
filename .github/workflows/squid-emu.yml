@@ -1,0 +1,60 @@
+name: Squid emulator
+on: { push: { branches: ['ci/hd-buy-*'] } }
+permissions: { contents: read }
+jobs:
+  emu:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy: { fail-fast: false, matrix: { include: [{ api: 34, part: 6, case: de-592, v: new, n: 1 }, { api: 34, part: 6, case: de-592, v: new, n: 2 }, { api: 34, part: 6, case: de-592, v: nofade, n: 1 }, { api: 34, part: 6, case: de-592, v: nofade, n: 2 }, { api: 34, part: 6, case: de-592, v: nosticky, n: 1 }, { api: 34, part: 6, case: de-592, v: nosticky, n: 2 }, { api: 34, part: 6, case: de-592, v: noshine, n: 1 }, { api: 34, part: 6, case: de-592, v: noshine, n: 2 }, { api: 34, part: 6, case: de-592, v: noring, n: 1 }, { api: 34, part: 6, case: de-592, v: noring, n: 2 }, { api: 34, part: 6, case: de-592, v: noblur, n: 1 }, { api: 34, part: 6, case: de-592, v: noblur, n: 2 }] } }
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      # Not our server: this run must not be counted.
+      - run: |
+          npm run build
+          cp fake.js dist/hd-fake.js
+          perl -0pi -e 's#<head>#<head><script src="/hd-fake.js"></script>#' dist/index.html
+          case '${{ matrix.v }}' in
+            new) S='' ;;
+            nofade) S='.pro-buybar::before{display:none!important}' ;;
+            nosticky) S='.pro-buybar{position:static!important}' ;;
+            noshine) S='.pro-buy::after{display:none!important}' ;;
+            noring) S='.pro-plan:focus,.pro-plan:focus-visible{outline:none!important}' ;;
+            noblur) S='.modal-backdrop,.modal{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}' ;;
+          esac
+          S="$S" perl -0pi -e 's#</head>#<style>$ENV{S}</style></head>#' dist/index.html; grep -o '<style>[^<]*</style></head>' dist/index.html
+          grep -c hd-fake dist/index.html
+          HD_DEBUG_BUILD=1 npx cap sync android
+        env: { VITE_CLOUD_SYNC_URL: 'https://sync.example.test' }
+      - run: |
+          keytool -genkeypair -keystore t.jks -storepass testtest -keypass testtest -alias t -keyalg RSA -dname CN=test
+          BT=$ANDROID_HOME/build-tools/36.0.0; H=$PWD
+          sg() { $BT/zipalign -f -p 4 "$(ls $1/android/app/build/outputs/apk/release/*.apk | head -1)" $H/$2; $BT/apksigner sign --ks $H/t.jks --ks-pass pass:testtest $H/$2; }
+          (cd android && ./gradlew assembleRelease --no-daemon); sg $H new.apk
+        env: { VITE_CLOUD_SYNC_URL: 'https://sync.example.test', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: 4096M
+          disable-animations: true
+          script: HOLD=1 V=${{ matrix.v }} CASE=${{ matrix.case }} PART=${{ matrix.part }} node emu.mjs
+      - if: failure()
+        run: free -m; sudo dmesg | tail -25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'emu-${{ matrix.v }}-${{ matrix.n }}', path: emu-out }
