@@ -118,6 +118,35 @@ function accentFace<T extends { id: string; face: { start: number; end: number }
   return best && best.len > 150 ? best : null;
 }
 
+type Box = [number, number, number, number, number, number];
+const box = (f: FurnitureItem): Box => {
+  const a = (f.rotation * Math.PI) / 180, cos = Math.abs(Math.cos(a)), sin = Math.abs(Math.sin(a));
+  const w = (cos * f.width + sin * f.depth) / 2, d = (sin * f.width + cos * f.depth) / 2;
+  const base = f.elevation ?? (isWallPlaceable(CATALOG_BY_TYPE[f.type]) ? CATALOG_BY_TYPE[f.type]?.mountY ?? 110 : 0);
+  return [f.position.x - w, f.position.x + w, f.position.y - d, f.position.y + d, base, base + f.height];
+};
+/** On the floor to walk around: no rug, curtain or lamp from the ceiling. */
+const SOFT = /^(rug|round rug|curtains|ceiling light)$/;
+const solid = (f: FurnitureItem) => f.height > 8 && !SOFT.test(styleKind(f) ?? '');
+/** How deep (cm) a piece stands in other pieces, and in walls. */
+function clash(f: FurnitureItem, furniture: FurnitureItem[], walls: Wall[]): { pieces: number; walls: number } {
+  const a = box(f);
+  const deep = (b: Box) => {
+    const x = Math.min(a[1], b[1]) - Math.max(a[0], b[0]), y = Math.min(a[3], b[3]) - Math.max(a[2], b[2]), z = Math.min(a[5], b[5]) - Math.max(a[4], b[4]);
+    return x > 1 && y > 1 && z > 3 ? Math.min(x, y) : 0;
+  };
+  let pieces = 0, inWalls = 0;
+  for (const o of furniture) if (o.id !== f.id && solid(o)) pieces += deep(box(o));
+  for (const w of walls) {
+    if (Math.abs(w.start.x - w.end.x) > 1 && Math.abs(w.start.y - w.end.y) > 1) continue; // a slanting wall: canStand looks after it
+    const t = w.thickness / 2;
+    inWalls += deep([Math.min(w.start.x, w.end.x) - t, Math.max(w.start.x, w.end.x) + t, Math.min(w.start.y, w.end.y) - t, Math.max(w.start.y, w.end.y) + t, 0, w.height]);
+  }
+  return { pieces, walls: inWalls };
+}
+/** No deeper than before, but for 3 cm. */
+const noWorse = (now: ReturnType<typeof clash>, was: ReturnType<typeof clash>) => now.pieces <= was.pieces + 3 && now.walls <= was.walls + 3;
+
 function furnish(geom: FloorGeom, style: HomeStyle): FurnitureItem[] {
   let all = geom.furniture;
   const plan = () => ({ walls: geom.walls, rooms: geom.rooms, openings: geom.openings, furniture: all });
@@ -132,10 +161,23 @@ function furnish(geom: FloorGeom, style: HomeStyle): FurnitureItem[] {
     const cost = (type: string) => list.indexOf(type) * 30 + (KEEPS_SIZE.has(kind) ? 0 : near(type) * 0.6);
     return [...list].sort((a, b) => cost(a) - cost(b));
   };
+  /** No deeper in a wall or another piece than the old one was. */
+  const free = (old: FurnitureItem, next: FurnitureItem) => noWorse(clash(next, all, geom.walls), clash(old, geom.furniture, geom.walls));
   /** It stands where the old one stood, and no door knocks against it that did not before. */
   const stands = (old: FurnitureItem, next: FurnitureItem) => {
     const was = { ...plan(), furniture: geom.furniture };
+    if (!free(old, next)) return false;
     return (canStand(plan(), next) || !canStand(was, old)) && (canStand(plan(), next, true) || !canStand(was, old, true));
+  };
+  /** Where the new piece stands: in the old one's place, else up to 40 cm along its wall, else (a little) in the door's way as before. */
+  const place = (old: FurnitureItem, next: FurnitureItem): FurnitureItem | null => {
+    if (stands(old, next)) return next;
+    const a = (next.rotation * Math.PI) / 180;
+    for (const by of [10, -10, 20, -20, 30, -30, 40, -40]) {
+      const slid = { ...next, position: { x: next.position.x + Math.cos(a) * by, y: next.position.y + Math.sin(a) * by } };
+      if (stands(old, slid)) return slid;
+    }
+    return next.width <= old.width + 25 && canStand(plan(), next) && free(old, next) ? next : null;
   };
   const dress = (f: FurnitureItem, type: string, kind: string): FurnitureItem => {
     let next = f.type === type ? f : swapPiece(f, type, geom.walls);
@@ -158,6 +200,7 @@ function furnish(geom: FloorGeom, style: HomeStyle): FurnitureItem[] {
       all = start;
       if (seats.length) all = all.filter((f) => !seats.includes(f));
       if (!canStand({ ...plan(), furniture: all }, next) && canStand({ ...plan(), furniture: start.filter((f) => !seats.includes(f)) }, table)) { all = start; continue; }
+      if (!noWorse(clash(next, all, geom.walls), clash(table, start.filter((f) => !seats.includes(f)), geom.walls))) { all = start; continue; }
       put(table, next);
       if (!seats.length) break;
       all = [...all, ...seats.map((f) => ({ ...f, position: next.position }))];
@@ -185,9 +228,9 @@ function furnish(geom: FloorGeom, style: HomeStyle): FurnitureItem[] {
       const good = group.every((old) => {
         const now = all.find((f) => f.id === old.id)!;
         const next = dress(now, type, kind);
-        const fits = next.type === now.type || FREE.has(kind) || stands(old, next);
-        if (fits) put(now, next);
-        return fits;
+        const at = next.type === now.type || FREE.has(kind) ? next : place(old, next);
+        if (at) put(now, at);
+        return !!at;
       });
       if (good) { wallTaken.add(type); break; }
       all = start;

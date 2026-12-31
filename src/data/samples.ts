@@ -549,9 +549,9 @@ function terraceHouse(): MaybeFloored {
     fur('pendant', 250, 630),
     fur('large_plant', 95, 500),
     // Rear bedroom.
-    fur('bed_double', 385, 175),
-    fur('nightstand', 275, 60),
-    fur('wardrobe', 455, 300, 90),
+    fur('bed_double', 381, 115),
+    fur('nightstand', 274, 32),
+    fur('wardrobe', 430, 298, 90),
     fur('ceiling_light', 360, 200),
     // Terrace (tiled, out back).
     fur('picnic_table', 100, 250),
