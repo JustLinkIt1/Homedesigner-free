@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useOutsidePress, guardedToggle, isActivationKey, newToggleGuard, notePress } from './lib/outsidePress';
+import { flushSync } from 'react-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { Minus, Plus, Maximize2, Grid3x3, Ruler, House, Footprints, Image as ImageIcon, Camera, ChevronDown, Sofa, SlidersHorizontal, Lightbulb, Fence, Sun, Moon, PenTool, X, Crown, Sparkles, RotateCcw, RotateCw, Play, Layers2, Palette, Trophy, UnfoldVertical, ListChecks } from 'lucide-react';
 import Toolbar from './components/Toolbar';
@@ -29,7 +30,7 @@ import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
 import SwapPicker from './components/SwapPicker';
-import StylePicker, { StyleLaunch } from './components/StylePicker';
+import StylePicker, { StyleLaunch, closeStylePicker } from './components/StylePicker';
 import { toggleMultiPick } from './lib/multiPick';
 import { useSwapPick } from './lib/swapPick';
 import MobileMaterialStrip from './components/MobileMaterialStrip';
@@ -355,6 +356,8 @@ export default function App() {
   // the thumbnail downscale in the background — the projects screen refreshes
   // itself when the write lands.
   const goHome = () => {
+    // A style that is only being tried does not go into the project's picture.
+    flushSync(() => { closeStylePicker(); });
     // Capture the plan while the 2D canvas is still mounted, THEN switch screens.
     capturePlanThumbnail();
     setScreen('projects');
@@ -553,8 +556,9 @@ export default function App() {
         if (dropUnusedImport()) setScreen('projects');
         return true;
       }
-      const sel = useDesign.getState().selection;
-      if (sel.id) {
+      if (closeStylePicker()) return true;
+      const { selection: sel, multiPick, selectedIds } = useDesign.getState();
+      if (sel.id || multiPick || selectedIds.length > 0) {
         useDesign.getState().clearSelection();
         return true;
       }
