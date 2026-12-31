@@ -3,7 +3,7 @@ import {
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
   AlignStartHorizontal, AlignCenterHorizontal, AlignEndHorizontal,
   AlignHorizontalDistributeCenter, AlignVerticalDistributeCenter, Crown,
-  ArrowLeftRight, ArrowUpDown, RotateCcw, RotateCw, Home, Minus, Plus, Replace,
+  ArrowLeftRight, ArrowUpDown, ChevronsDown, ChevronsUp, RotateCcw, RotateCw, Home, Minus, Plus, Replace,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -37,6 +37,8 @@ import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
 import { isDiningTable, seatsAt, seatsFor } from '../lib/seating';
 import { openingLabel } from '../lib/planSchedule';
 import { openSwap, useCanSwap } from '../lib/swapPick';
+import { movePiece, useLivePose, usePieceMotion } from '../lib/usePieceMotion';
+import { poseOf } from '../lib/motion';
 
 // Opening styles whose catalog entry is Pro — derived from the catalog's
 // `pro` flags so the Style dropdown gate can never drift from it.
@@ -680,6 +682,32 @@ function SwapButton({ id, type }: { id: string; type: string }) {
   );
 }
 
+/** A piece with moving parts: the button, and a slider to stop it anywhere between. */
+function MotionCard({ item }: { item: FurnitureItem }) {
+  const t = useI18n();
+  const motion = usePieceMotion(item);
+  const live = useLivePose((s) => (s.id === item.id ? s.pose : null));
+  useEffect(() => () => useLivePose.setState({ id: null }), [item.id]);
+  if (!motion) return null;
+  const settle = () => {
+    const { id, pose } = useLivePose.getState();
+    if (id !== item.id) return;
+    movePiece(item.id, pose);
+    useLivePose.setState({ id: null });
+  };
+  return (
+    <div className="prop-card">
+      <button className="btn block" onClick={motion.run}>{motion.moved ? <ChevronsDown className="icon" /> : <ChevronsUp className="icon" />} {motion.label}</button>
+      <div className="prop-row" style={{ marginTop: 10 }}>
+        <label>{t('Move by hand')}</label>
+        <input type="range" min={0} max={100} step={1} aria-label={t('Move by hand')} value={Math.round((live ?? poseOf(item)) * 100)}
+          onChange={(e) => useLivePose.setState({ id: item.id, pose: Number(e.target.value) / 100 })}
+          onPointerUp={settle} onKeyUp={settle} onBlur={settle} />
+      </div>
+    </div>
+  );
+}
+
 export default function PropertiesPanel({ open = false }: { open?: boolean }) {
   const s = useDesign(useShallow((st) => ({
     selection: st.selection,
@@ -1006,6 +1034,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
         {item && (
           <div className="props">
             <SwapButton id={item.id} type={item.type} />
+            <MotionCard item={item} />
             <div className="prop-card">
               <div className="prop-row">
                 <label>{t('Name')}</label>

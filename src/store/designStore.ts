@@ -37,6 +37,7 @@ import { structuralWalls, FENCE_HEIGHTS, DEFAULT_FENCE_STYLE, HALF_WALL_HEIGHT }
 import { DEFAULT_ROOF, normalizeRoofs, roofFloorId, roofOf } from '../lib/roof';
 import { SAMPLE_BY_ID, SAMPLES } from '../data/samples';
 import { toast } from '../lib/ui';
+import { posed } from '../lib/motion';
 import { t } from '../lib/i18n';
 import * as haptics from '../lib/haptics';
 import { recordRecent } from '../lib/recent';
@@ -217,6 +218,8 @@ interface DesignState extends DesignSnapshot {
   /** Wall tiles and splashbacks, on one wall or several, as one step to undo. */
   setWallPanels: (changes: { id: string; panels: Wall['panels'] }[]) => void;
   updateFurniture: (id: string, patch: Partial<FurnitureItem>) => void;
+  /** Moves a piece's own parts (lib/motion): a screen up, a sofa into a bed. */
+  setPose: (id: string, pose: number) => void;
   /** Sets this many chairs around a table, in place of the ones there. Returns how many found a place. */
   setChairs: (tableId: string, count: number) => number;
   /** `type` is a catalog key (door, double_door, sliding_door, window, french_window…). */
@@ -1064,6 +1067,12 @@ export const useDesign = create<DesignState>((set, get) => {
       commit((d) => {
         const i = d.furniture.findIndex((f) => f.id === id);
         if (i >= 0) d.furniture[i] = { ...d.furniture[i], ...patch };
+      }),
+
+    setPose: (id, pose) =>
+      commit((d) => {
+        const i = d.furniture.findIndex((f) => f.id === id);
+        if (i >= 0) d.furniture[i] = posed(d.furniture[i], pose);
       }),
 
     setChairs: (tableId, count) => {

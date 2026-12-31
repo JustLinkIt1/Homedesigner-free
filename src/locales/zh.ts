@@ -1734,4 +1734,13 @@ export const ZH: Record<string, string> = {
   'Choose several objects and move them together': '选择多个物品并一起移动',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': '已选中桌子和椅子。拖动其中一个即可全部移动，也可点按更多物品。',
   'Tap the objects you want, then drag one to move them all.': '点按想要的物品，然后拖动其中一个即可全部移动。',
+  'Projector Screen': '投影幕布',
+  'Fold-Out Sofa Bed': '折叠沙发床',
+  'Raise screen': '升起幕布',
+  'Lower screen': '降下幕布',
+  'Unfold bed': '展开床',
+  'Fold up': '折叠收起',
+  'Move by hand': '手动移动',
+  'The bed needs more room in front of the sofa.': '沙发前需要更多空间才能展开床。',
+  '{name} is in the way.': '{name}挡住了。',
 };

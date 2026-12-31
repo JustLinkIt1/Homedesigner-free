@@ -15,7 +15,10 @@ import {
 } from '../../lib/walkNavigation';
 import { isStairs } from '../../lib/stairs';
 import { useDesignBounds, M } from './DesignScene';
-import { doorInReach, useWalkDoors, walkDoors, type WalkDoor } from '../../lib/walkDoors';
+import { crosses, doorInReach, useWalkDoors, walkDoors, type WalkDoor } from '../../lib/walkDoors';
+import { isMoved, motionOf, pieceInReach } from '../../lib/motion';
+import { movePiece } from '../../lib/usePieceMotion';
+import { useRemoteCatalog } from '../../lib/remoteCatalog';
 
 /**
  * First-person "walk through" controller for the 3D view.
@@ -222,6 +225,9 @@ export default function WalkControls({
   useEffect(() => () => useWalkDoors.getState().reset(), []);
   useEffect(() => { invalidate(); }, [moved, invalidate]);
   const obstacles = useMemo(() => walkObstacles(floorGeom[activeFloorId]?.furniture ?? []), [floorGeom, activeFloorId]);
+  const { entries } = useRemoteCatalog();
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `entries`: how pieces move comes with the online list
+  const movers = useMemo(() => (floorGeom[activeFloorId]?.furniture ?? []).filter((f) => motionOf(f.type)), [floorGeom, activeFloorId, entries]);
   const orderedFloors = useMemo(() => [...floors].sort((a, b) => a.elevation - b.elevation), [floors]);
   const activeIndex = orderedFloors.findIndex((floor) => floor.id === activeFloorId);
   const activeElevation = (orderedFloors[activeIndex]?.elevation ?? 0) * M;
@@ -429,12 +435,15 @@ export default function WalkControls({
     if (m.lift) wakeRef.current?.();
     camera.position.y = activeElevation + EYE_HEIGHT + m.lift;
     bridge.report?.(camera);
-    if (doors.length) {
+    if (doors.length || movers.length) {
       camera.getWorldDirection(forward.current);
       const state = useWalkDoors.getState();
       const isOpen = (d: WalkDoor) => state.moved[d.id] ?? d.open;
       const d = doorInReach(camera.position.x, camera.position.z, forward.current.x, forward.current.z, doors, segs, isOpen, PLAYER_RADIUS);
-      if (d?.id !== state.near?.id || (d && isOpen(d) !== state.near?.open)) useWalkDoors.setState({ near: d && { id: d.id, open: isOpen(d) } });
+      const x = camera.position.x, z = camera.position.z;
+      const f = d ? null : pieceInReach(x, z, forward.current.x, forward.current.z, movers, (px, pz) => solids.some((s) => crosses(x, z, px, pz, s)));
+      const near = d ? { id: d.id, open: isOpen(d) } : f ? { id: f.id, open: isMoved(f), act: () => { movePiece(f.id, isMoved(f) ? 0 : 1); } } : null;
+      if (near?.id !== state.near?.id || near?.open !== state.near?.open) useWalkDoors.setState({ near });
     } else if (useWalkDoors.getState().near) useWalkDoors.setState({ near: null });
 
     if (travelled > 0 && stairCooldown.current <= 0 && activeIndex >= 0) {

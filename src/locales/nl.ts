@@ -1734,4 +1734,13 @@ export const NL: Record<string, string> = {
   'Choose several objects and move them together': 'Kies meerdere objecten en verplaats ze samen',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': 'Tafel en stoelen geselecteerd. Sleep er één om alles te verplaatsen, of tik meer objecten aan.',
   'Tap the objects you want, then drag one to move them all.': 'Tik de gewenste objecten aan en sleep er één om alles te verplaatsen.',
+  'Projector Screen': 'Projectiescherm',
+  'Fold-Out Sofa Bed': 'Uitklapbare slaapbank',
+  'Raise screen': 'Scherm omhoog',
+  'Lower screen': 'Scherm omlaag',
+  'Unfold bed': 'Bed uitklappen',
+  'Fold up': 'Inklappen',
+  'Move by hand': 'Met de hand bewegen',
+  'The bed needs more room in front of the sofa.': 'Het bed heeft meer ruimte nodig voor de bank.',
+  '{name} is in the way.': '{name} staat in de weg.',
 };

@@ -51,6 +51,7 @@ import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../l
 import { isKitchenUnit } from '../../lib/kitchenUnits';
 import { startMultiPick } from '../../lib/multiPick';
 import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
+import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
@@ -771,6 +772,7 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
   const floors = useDesign((s) => s.floors);
   const activeFloorId = useDesign((s) => s.activeFloorId);
   const swappable = useCanSwap(item?.type);
+  const motion = usePieceMotion(item);
   const swapping = useSwapPick((s) => s.open);
   // While other models are tried out, nothing hangs in front of the piece.
   if (selection.kind !== 'furniture' || !item || !alone || swapping) return null;
@@ -801,6 +803,7 @@ function SelectionRing3D({ onEdit }: { onEdit?: () => void }) {
             }),
           },
           // Inside the chat window the bar below has its own chairs control.
+          ...(motion ? [{ id: 'motion' as const, run: motion.run, label: motion.label, moved: motion.moved }] : []),
           ...(onEdit && swappable ? [{ id: 'swap' as const, run: () => openSwap(item.id) }] : []),
           ...(onEdit && isDiningTable(item) ? [{ id: 'chairs' as const, run: () => moreChairs(item.id, t) }] : []),
           { id: 'duplicate', run: () => st.duplicateSelection() },

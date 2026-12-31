@@ -27,7 +27,8 @@ const CORNERS = new Set(['sofa_sectional_l', 'sectional_sofa', 'modern_wide_sofa
 const INDOORS = new Set(['bench', 'teak_table', 'rope_chair']);
 
 /** The list in a style a piece looks in: swapKind, told apart where a home would notice. */
-export function styleKind(f: Pick<FurnitureItem, 'type' | 'width' | 'depth'>): string | null {
+export function styleKind(f: Pick<FurnitureItem, 'type' | 'width' | 'depth' | 'pose'>): string | null {
+  if (f.pose) return null; // folded out: it stays, with the room it takes
   const e = CATALOG_BY_TYPE[f.type];
   if (!e || STAYS.has(f.type) || isKitchenUnit(f.type) || (e.category === 'Outdoor' && !INDOORS.has(f.type)) || /^(outdoor|patio|ext)_/.test(f.type)) return null;
   const kind = swapKind(e);

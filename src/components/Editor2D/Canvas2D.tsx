@@ -58,6 +58,7 @@ const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import { startMultiPick } from '../../lib/multiPick';
 import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
+import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import { hangOnWall, placePiece, snapFurniture, wallPlace, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
@@ -370,6 +371,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     return { id: f.id, type: f.type, live: !!live, half, x: p.x * zoom + pan.x, y: p.y * zoom + pan.y };
   }, [selection.kind, selection.id, furniture, furnEdit, zoom, pan]);
   const swappable = useCanSwap(ringAnchor?.type);
+  const motion = usePieceMotion(ringAnchor ? s.furniture.find((f) => f.id === ringAnchor.id) : undefined);
   const swapping = useSwapPick((st) => st.open);
   // Body-dragging a piece of furniture: the id is set once (to hide its handles)
   // and the node is moved by Konva alone, WITHOUT per-frame React re-renders —
@@ -2837,6 +2839,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     shapeOutline={f.outline}
                     tinted={f.tinted}
                     raised={(f.elevation ?? 0) > 0}
+                    pose={f.pose}
                   />
                 </Group>
                 {editing && !multi && draggingFurnId !== f.id && showDimensions && (
@@ -3083,6 +3086,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           x={Math.max(120, Math.min(size.w - 120, ringAnchor.x))}
           y={ringAnchor.y + ringAnchor.half + 92 < size.h - 70 ? ringAnchor.y + ringAnchor.half + 48 : Math.max(30, ringAnchor.y - ringAnchor.half - 62)}
           actions={[
+            ...(motion ? [{ id: 'motion' as const, run: motion.run, label: motion.label, moved: motion.moved }] : []),
             ...(swappable ? [{ id: 'swap' as const, run: () => openSwap(ringAnchor.id) }] : []),
             ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
             { id: 'more', run: startMultiPick },
@@ -3110,6 +3114,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                 rotation: norm360(snapAngleTo(deg, 15, 5)),
               }),
             },
+            ...(motion ? [{ id: 'motion' as const, run: motion.run, label: motion.label, moved: motion.moved }] : []),
             ...(swappable ? [{ id: 'swap' as const, run: () => openSwap(ringAnchor.id) }] : []),
             ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
             { id: 'duplicate', run: () => s.duplicateSelection() },
@@ -3356,6 +3361,7 @@ function ContextMenu({
   const s = useDesign();
   const t = useI18n();
   const swappable = useCanSwap(menu.kind === 'furniture' ? s.furniture.find((f) => f.id === menu.id)?.type : undefined);
+  const motion = usePieceMotion(menu.kind === 'furniture' ? s.furniture.find((f) => f.id === menu.id) : undefined);
 
   // Keep the menu on screen and grow it from the corner nearest the tap.
   // It is placed with its top-left ON the tap point, so near the right or
@@ -3448,6 +3454,7 @@ function ContextMenu({
         <>
           {(menu.kind === 'furniture' || menu.kind === 'wall' || menu.kind === 'opening') &&
             item(t('Duplicate'), () => s.duplicateSelection(), { sub: '⌘D' })}
+          {!multi && motion && item(motion.label, motion.run)}
           {menu.kind === 'furniture' && !multi && swappable && item(t('Swap'), () => openSwap(menu.id))}
           {menu.kind === 'furniture' && item(t('Select more'), startMultiPick)}
           {menu.kind === 'furniture' && item(t('Copy'), () => s.copySelection(), { sub: '⌘C' })}
@@ -3850,7 +3857,7 @@ function hexLuma(hex: string): number {
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
   plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
-  height, mirrored = false, shapeOutline, raised = false, tinted = false,
+  height, mirrored = false, shapeOutline, raised = false, tinted = false, pose,
 }: {
   type: string;
   shape: Shape3D;
@@ -3875,11 +3882,13 @@ function FurnitureItemGraphic({
   /** Stairs: their step count follows the height. */
   height?: number;
   mirrored?: boolean;
+  /** Moving parts: a sofa folded out has its own picture. */
+  pose?: number;
 }) {
   // Modular kitchen units are drawn, not photographed: the old sprites were
   // renders of models they no longer use, and could not show the worktop.
   const kitchenUnit = isKitchenUnit(type);
-  const picture = plain || kitchenUnit ? undefined : topPicture(type);
+  const picture = plain || kitchenUnit ? undefined : topPicture(type, pose);
   const img = useHtmlImage(picture);
   const outline = selected ? (
     <Rect

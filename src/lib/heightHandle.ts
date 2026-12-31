@@ -20,7 +20,7 @@ const WALL_HUNG_DEPTH_CM = 15;
  * to ceiling is still a comfortable drag.
  */
 export const MAX_CM_PER_PX = 0.75;
-const CEILING = new Set(['pendant', 'ceiling_light', 'spotlight', 'elec_light']);
+const CEILING = new Set(['pendant', 'ceiling_light', 'spotlight', 'elec_light', 'hung']);
 
 /** Where an object's base is now, in cm above its storey's floor. */
 export function baseElevation(item: FurnitureItem): number {

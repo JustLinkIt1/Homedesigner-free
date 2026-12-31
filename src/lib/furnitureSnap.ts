@@ -56,6 +56,8 @@ const shapeOf = (f: Pick<Piece, 'type'>) => CATALOG_BY_TYPE[f.type]?.shape ?? 'b
 const CEILING = new Set(['pendant', 'ceiling_light', 'hung', 'spotlight', 'cove_light']);
 /** Canopies, drawn shapes and ceiling pieces pass freely over walls. */
 const IGNORES_WALLS = new Set([...CEILING, 'led_strip', 'tree', 'parasol', 'slab', 'disc']);
+/** ...but a projection screen hangs from the ceiling with its back to a wall. */
+const ignoresWalls = (f: Pick<Piece, 'type'>) => IGNORES_WALLS.has(shapeOf(f)) && !CATALOG_BY_TYPE[f.type]?.back;
 const BACK_SHAPES = new Set([
   'sofa', 'bed', 'crib', 'tv', 'fridge', 'toilet', 'bathtub', 'bookshelf', 'shelf', 'showcase', 'shoe_rack', 'mirror',
   'curtains', 'stove', 'sink', 'cabinets', 'counter', 'dishwasher', 'oven', 'microwave', 'hood', 'washer', 'vanity',
@@ -219,7 +221,7 @@ function cornerTurn(piece: Piece, back: Point, side: Point): number {
 /** From the floor to the top, in cm: what a piece takes up of the height. */
 const tall = (f: Piece): [number, number] => {
   const e = CATALOG_BY_TYPE[f.type];
-  const base = f.elevation ?? (isWallPlaceable(e) ? e?.mountY ?? 110 : 0);
+  const base = f.elevation || (isWallPlaceable(e) ? e?.mountY ?? 110 : CEILING.has(shapeOf(f)) ? Math.max(0, 260 - (f.height ?? 0)) : 0);
   return [base, base + (f.height ?? e?.height ?? 0)];
 };
 const meets = (a: [number, number], b: [number, number]) => a[0] < b[1] - 1 && b[0] < a[1] - 1;
@@ -235,7 +237,7 @@ const meets = (a: [number, number], b: [number, number]) => a[0] < b[1] - 1 && b
 export function wallPlace(
   piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }, tapped?: Wall,
 ): Pick<SnapResult, 'position' | 'rotation'> | null {
-  if (!hasBack(piece) || IGNORES_WALLS.has(shapeOf(piece))) return null;
+  if (!hasBack(piece) || ignoresWalls(piece)) return null;
   const family = unitOf(piece), height = tall(piece);
   const near = piece.depth / 2 + (wantsWall(piece) ? 90 : 35);
   const faces = (tapped ? [tapped] : scene.walls)
@@ -319,6 +321,8 @@ const wallBetween = (a: Point, b: Point, walls: Wall[]) => walls.some((w) => {
   return side(a, b, w.start) * side(a, b, w.end) < 0 && side(w.start, w.end, a) * side(w.start, w.end, b) < 0;
 });
 
+/** A television, or a screen for a projector. */
+const isScreen = (f: Piece) => shapeOf(f) === 'tv' || CATALOG_BY_TYPE[f.type]?.model?.motion?.does === 'screen';
 /**
  * "TVs should by default face towards a couch" (the Boss, 31 Dec 2026). A new
  * television goes to the wall close by that looks at the nearest couch, or
@@ -326,10 +330,10 @@ const wallBetween = (a: Point, b: Point, walls: Wall[]) => walls.some((w) => {
  * turns to the television in the same way. Null when there is nothing to face.
  */
 function facePlace(piece: Piece, raw: Point, scene: { walls: Wall[]; furniture: Piece[]; openings?: Opening[] }): Pick<SnapResult, 'position' | 'rotation'> | null {
-  const tv = shapeOf(piece) === 'tv', couch = shapeOf(piece) === 'sofa';
+  const tv = isScreen(piece), couch = shapeOf(piece) === 'sofa';
   if (!tv && !couch) return null;
   const away = (o: Piece) => Math.hypot(o.position.x - raw.x, o.position.y - raw.y);
-  const other = scene.furniture.filter((o) => o.id !== piece.id && shapeOf(o) === (tv ? 'sofa' : 'tv') && away(o) > 60 && away(o) <= 700 && !wallBetween(raw, o.position, scene.walls))
+  const other = scene.furniture.filter((o) => o.id !== piece.id && (tv ? shapeOf(o) === 'sofa' : isScreen(o)) && away(o) > 60 && away(o) <= 700 && !wallBetween(raw, o.position, scene.walls))
     .sort((a, b) => away(a) - away(b))[0];
   if (!other) return null;
   const d = away(other), to = { x: (other.position.x - raw.x) / d, y: (other.position.y - raw.y) / d };
@@ -371,8 +375,7 @@ const infront = (f: Face, half: number) => {
 };
 
 function atWall(piece: Piece, raw: Point, walls: Wall[], tol: number): (SnapResult & { free: Point | null }) | null {
-  const shape = shapeOf(piece);
-  if (IGNORES_WALLS.has(shape)) return null;
+  if (ignoresWalls(piece)) return null;
   const back = hasBack(piece);
   const mounted = isWallPlaceable(CATALOG_BY_TYPE[piece.type]);
   const eager = wantsWall(piece);

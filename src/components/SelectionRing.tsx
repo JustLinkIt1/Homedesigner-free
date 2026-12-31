@@ -1,5 +1,5 @@
-import { useRef } from 'react';
-import { Armchair, Copy, ListChecks, Replace, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Armchair, ChevronsDown, ChevronsUp, Copy, ListChecks, Replace, RotateCw, SlidersHorizontal, Trash2 } from 'lucide-react';
 import { useI18n } from '../lib/i18n';
 import { tapLight } from '../lib/haptics';
 
@@ -18,8 +18,11 @@ import { tapLight } from '../lib/haptics';
  * edge, which is most of the time on a phone.
  */
 export interface SelectionAction {
-  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit' | 'chairs' | 'swap';
+  id: 'rotate' | 'duplicate' | 'more' | 'delete' | 'edit' | 'chairs' | 'swap' | 'motion';
   run: () => void;
+  /** Only for 'motion', whose name says what it does next. */
+  label?: string;
+  moved?: boolean;
   /** Optional press-and-drag behaviour, in addition to tapping.
    *
    *  Rotate uses it: a tester asked to "rotate how i want", and free rotation
@@ -48,7 +51,8 @@ const BUTTON = 44; // must match .sel-ring button in index.css
 const EDGE = 10;
 const BOTTOM_RESERVE = 96;
 
-const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal, chairs: Armchair, swap: Replace };
+const Icon = { rotate: RotateCw, duplicate: Copy, more: ListChecks, delete: Trash2, edit: SlidersHorizontal, chairs: Armchair, swap: Replace, motion: ChevronsUp };
+const glyph = (a: SelectionAction) => (a.id === 'motion' && a.moved ? ChevronsDown : Icon[a.id]);
 const labels = (t: (text: string) => string): Record<SelectionAction['id'], string> => ({
   rotate: t('Rotate — drag to set any angle'),
   duplicate: t('Duplicate'),
@@ -57,6 +61,7 @@ const labels = (t: (text: string) => string): Record<SelectionAction['id'], stri
   edit: t('Edit'),
   chairs: t('Chairs'),
   swap: t('Swap'),
+  motion: '',
 });
 
 /** The same actions for a mouse in the 2D plan, where the handles around the
@@ -67,10 +72,10 @@ export function SelectionRow({ x, y, actions }: { x: number; y: number; actions:
   return (
     <div className="sel-row" style={{ left: x, top: y }} role="toolbar" aria-label={t('Selection actions')} onPointerDown={(e) => e.stopPropagation()}>
       {actions.map((action, i) => {
-        const Glyph = Icon[action.id];
+        const Glyph = glyph(action), name = action.label ?? label[action.id];
         return (
-          <button key={action.id} className={action.id === 'delete' ? 'danger' : ''} aria-label={label[action.id]} data-tip={i ? label[action.id] : undefined} onClick={action.run}>
-            <Glyph className="icon" />{i === 0 && <span>{label[action.id]}</span>}
+          <button key={action.id} className={action.id === 'delete' ? 'danger' : ''} aria-label={name} data-tip={i ? name : undefined} onClick={action.run}>
+            <Glyph className="icon" />{i === 0 && <span>{name}</span>}
           </button>
         );
       })}
@@ -103,6 +108,21 @@ export default function SelectionRing({
   const t = useI18n();
   const dragRef = useRef<{ id: string; moved: boolean } | null>(null);
   const draggedRef = useRef(false);
+  const host = useRef<HTMLDivElement>(null);
+  /** In 3D nothing says how much room there is: look once it stands, and move it onto the screen. */
+  const [nudge, setNudge] = useState(0);
+  const kinds = actions.map((a) => a.id + (a.label ?? '')).join();
+  useEffect(() => {
+    if (bounds) return;
+    const wait = window.setTimeout(() => {
+      const parts = [...(host.current?.querySelectorAll('button, .ring-name') ?? [])].map((el) => el.getBoundingClientRect());
+      if (!parts.length) return;
+      const left = Math.min(...parts.map((r) => r.left)), right = Math.max(...parts.map((r) => r.right));
+      const by = Math.max(0, EDGE - left) - Math.max(0, right - (window.innerWidth - EDGE));
+      if (Math.abs(by) > 1) setNudge((n) => Math.max(-110, Math.min(110, n + by)));
+    }, 120);
+    return () => window.clearTimeout(wait);
+  }, [bounds, kinds]);
   if (!actions.length) return null;
 
   const label = labels(t);
@@ -126,33 +146,33 @@ export default function SelectionRing({
     return { dx: Math.cos(deg) * radius, dy: Math.sin(deg) * radius };
   });
   const half = BUTTON / 2;
-  // The word beside the Swap button must stay on the screen too.
-  const named = actions.findIndex((a) => a.id === 'swap');
-  const minX = Math.min(...offsets.map((o) => o.dx), ...(named >= 0 ? [offsets[named].dx - 12 - 8 * label.swap.length - 14] : []));
+  // The words beside the Swap button and the moving parts' own must stay on the screen too.
+  const names = actions.flatMap((a, i) => (a.id === 'swap' || a.id === 'motion' ? [offsets[i].dx - 12 - 8 * (a.label ?? label[a.id]).length - 14] : []));
+  const minX = Math.min(...offsets.map((o) => o.dx), ...names);
   const maxX = Math.max(...offsets.map((o) => o.dx));
   const minY = Math.min(...offsets.map((o) => o.dy));
   const maxY = Math.max(...offsets.map((o) => o.dy));
   const shiftX = bounds
     ? Math.max(0, EDGE + half - (x + minX)) - Math.max(0, (x + maxX) + half - (bounds.w - EDGE))
-    : 0;
+    : nudge;
   const shiftY = bounds
     ? Math.max(0, EDGE + half - (y + minY))
       - Math.max(0, (y + maxY) + half - (bounds.h - BOTTOM_RESERVE))
     : 0;
 
   return (
-    <div className="sel-ring" style={{ left: x, top: y }} role="toolbar" aria-label={t('Selection actions')}>
+    <div ref={host} className="sel-ring" style={{ left: x, top: y }} role="toolbar" aria-label={t('Selection actions')}>
       {actions.map((action, i) => {
         const dx = offsets[i].dx + shiftX;
         const dy = offsets[i].dy + shiftY;
-        const Glyph = Icon[action.id];
+        const Glyph = glyph(action), name = action.label ?? label[action.id];
         return (
           <button
             key={action.id}
             className={action.id === danger ? 'danger' : ''}
             style={{ transform: `translate(-50%, -50%) translate(${dx}px, ${dy}px)` }}
-            aria-label={label[action.id]}
-            data-tip={label[action.id]}
+            aria-label={name}
+            data-tip={name}
             onPointerDown={(e) => {
               e.stopPropagation();
               if (!action.drag) return;
@@ -203,7 +223,7 @@ export default function SelectionRing({
             }}
           >
             <Glyph className="icon" />
-            {action.id === 'swap' && <span className="ring-name">{label.swap}</span>}
+            {(action.id === 'swap' || action.id === 'motion') && <span className="ring-name">{name}</span>}
           </button>
         );
       })}

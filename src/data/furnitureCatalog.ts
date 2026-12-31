@@ -87,6 +87,22 @@ export type Shape3D =
   | 'window_sliding'
   | 'window_casement';
 
+/** How the parts of a model move, from the way it is put down (0) to the other end (1). */
+export interface ModelMotion {
+  /** Names the button: a screen goes up and down, a bed folds out of a sofa. */
+  does: 'screen' | 'bed';
+  /** From one end to the other. */
+  seconds: number;
+  /** A clip in the model, played from its start to `seconds`... */
+  clip?: string;
+  /** ...or named parts, each over its own stretch of the time (seconds). */
+  parts?: { node: string; property: 'position.x' | 'position.y' | 'position.z' | 'rotation.x' | 'rotation.y' | 'rotation.z'; from: number; to: number; start: number; end: number }[];
+  /** How much further forward (cm) it reaches at the other end. */
+  reach?: number;
+  /** Seen from straight above at the other end, for the 2D plan. */
+  topUrl?: string;
+}
+
 export interface CatalogEntry {
   type: string;
   name: string;
@@ -135,6 +151,8 @@ export interface CatalogEntry {
     topUrl?: string;
     /** Lightweight catalogue tile rendered from the real cloud model. */
     thumbnailUrl?: string;
+    /** Moving parts, and what they do. */
+    motion?: ModelMotion;
     source?: {
       name: string;
       url: string;

@@ -3,6 +3,7 @@ import {
   CATALOG_BY_TYPE,
   FURNITURE_CATALOG,
   type CatalogEntry,
+  type ModelMotion,
   type Shape3D,
 } from '../data/furnitureCatalog';
 import { stallTolerantTimeout } from './stallTimeout';
@@ -184,6 +185,7 @@ function validateModel(value: unknown, manifestUrl: URL): NonNullable<CatalogEnt
     : undefined;
   const thumbnailUrl = sameOriginUrl(value.thumbnailUrl, manifestUrl);
   const topUrl = sameOriginUrl(value.topUrl, manifestUrl);
+  const motion = cleanMotion(value.motion, manifestUrl);
   const isPicture = (url: string) => /\.(?:png|jpe?g|webp)$/i.test(new URL(url).pathname);
   return {
     url: modelUrl,
@@ -195,7 +197,29 @@ function validateModel(value: unknown, manifestUrl: URL): NonNullable<CatalogEnt
     ...(renderUrl?.toLowerCase().endsWith('.glb') ? { renderUrl, renderBytes, renderSha256 } : {}),
     ...(thumbnailUrl && isPicture(thumbnailUrl) ? { thumbnailUrl } : {}),
     ...(topUrl && isPicture(topUrl) ? { topUrl } : {}),
+    ...(motion ? { motion } : {}),
     source,
+  };
+}
+
+const MOVES = new Set(['position.x', 'position.y', 'position.z', 'rotation.x', 'rotation.y', 'rotation.z']);
+export function cleanMotion(value: unknown, manifestUrl: URL): ModelMotion | undefined {
+  if (!isRecord(value) || (value.does !== 'screen' && value.does !== 'bed')) return undefined;
+  const within = (n: unknown, low: number, high: number): n is number => typeof n === 'number' && Number.isFinite(n) && n >= low && n <= high;
+  const { does, seconds } = value;
+  if (!within(seconds, 0.2, 20)) return undefined;
+  const clip = cleanText(value.clip, 80) ?? undefined;
+  const parts = Array.isArray(value.parts) ? value.parts.slice(0, 12).flatMap((p): NonNullable<ModelMotion['parts']> => {
+    const node = isRecord(p) ? cleanText(p.node, 80) : null;
+    return isRecord(p) && node && MOVES.has(p.property as string) && within(p.from, -20, 20) && within(p.to, -20, 20) && within(p.start, 0, seconds) && within(p.end, 0, seconds) && p.end > p.start
+      ? [{ node, property: p.property as NonNullable<ModelMotion['parts']>[number]['property'], from: p.from, to: p.to, start: p.start, end: p.end }] : [];
+  }) : [];
+  if (!clip && !parts.length) return undefined;
+  const topUrl = sameOriginUrl(value.topUrl, manifestUrl);
+  return {
+    does, seconds, ...(clip ? { clip } : {}), ...(parts.length ? { parts } : {}),
+    ...(within(value.reach, 1, 400) ? { reach: value.reach } : {}),
+    ...(topUrl && /\.(?:png|jpe?g|webp)$/i.test(new URL(topUrl).pathname) ? { topUrl } : {}),
   };
 }
 

@@ -104,7 +104,7 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
       const socket = f.type === 'elec_socket' || f.type === 'elec_socket_double';
       const corner = f.type === 'kitchen_upper_corner';
       const upper = corner || f.type === 'wall_cabinet' || f.type === 'kitchen_wall_microwave';
-      const sprite = socket || upper ? undefined : topPicture(f.type);
+      const sprite = socket || upper ? undefined : topPicture(f.type, f.pose);
       return <g key={f.id} data-piece={f.id} transform={`translate(${p.x} ${p.y}) rotate(${active && preview ? preview.rotation : f.rotation})`}>
         {corner ? <polygon points={cornerFootprint(f.width,f.depth,35,f.mirrored).map(p=>p.x+','+p.y).join(' ')}
           fill={f.color} fillOpacity={0.25} stroke={f.underLight?'#cb7c11':'#145e65'} strokeWidth={unit} strokeDasharray="5 3" /> :

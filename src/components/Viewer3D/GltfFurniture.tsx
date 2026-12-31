@@ -1,8 +1,11 @@
-import { Component, Suspense, useEffect, useMemo, type ReactNode } from 'react';
+import { Component, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import { useCompileBeforeDraw } from './compileAsync';
 import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import type { FurnitureItem } from '../../types';
+import { atRest, partAt, poseOf } from '../../lib/motion';
+import { useLivePose } from '../../lib/usePieceMotion';
 import { CATALOG_BY_TYPE, type CatalogEntry } from '../../data/furnitureCatalog';
 import { MODEL_CORRECTIONS, MODEL_FILE, MODEL_YAW, MODEL_FIT } from '../../data/furnitureModels';
 
@@ -56,14 +59,40 @@ export function hasModel(type: string): boolean {
   return !!modelDefinition(type);
 }
 
+/** Hundredths of a centimetre: the same piece keeps the same size through every pose. */
+const near = (n: number) => Math.round(n * 100) / 100;
+const REDUCED = typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** Shows a model at a pose, 0 to 1: its own clip, or its named parts. */
+function poser(node: THREE.Object3D, motion: NonNullable<NonNullable<CatalogEntry['model']>['motion']>, clips: THREE.AnimationClip[]): (pose: number) => void {
+  const clip = motion.clip ? clips.find((c) => c.name === motion.clip) : undefined;
+  const mixer = clip && new THREE.AnimationMixer(node);
+  if (mixer) { const action = mixer.clipAction(clip); action.setLoop(THREE.LoopOnce, 1); action.clampWhenFinished = true; action.play(); }
+  const parts = (motion.parts ?? []).flatMap((part) => {
+    const at = node.getObjectByName(THREE.PropertyBinding.sanitizeNodeName(part.node));
+    return at ? [{ part, at }] : [];
+  });
+  return (pose) => {
+    mixer?.setTime(pose * motion.seconds);
+    for (const { part, at } of parts) {
+      const [what, axis] = part.property.split('.') as ['position' | 'rotation', 'x' | 'y' | 'z'];
+      at[what][axis] = partAt(part, pose, motion.seconds);
+    }
+  };
+}
+
 /**
  * Renders a real glTF model normalized to the item's footprint: uniformly
  * scaled to fit width×depth (aspect preserved), recentred, and dropped so its
  * base sits on the floor. The parent group owns world position + rotation.
  */
-export default function GltfFurniture({ item, preferRender = false }: { item: FurnitureItem; preferRender?: boolean }) {
-  const def = modelDefinition(item.type, preferRender)!;
-  const { scene } = useGLTF(def.url);
+export default function GltfFurniture({ item: placed, preferRender = false }: { item: FurnitureItem; preferRender?: boolean }) {
+  const def = modelDefinition(placed.type, preferRender)!;
+  // A model with moving parts is fitted once, as it is put down: measured again
+  // while it moves, a screen would leave its ceiling and a sofa its wall.
+  const rest = atRest(placed);
+  const item = def.motion ? { ...rest, width: near(rest.width), depth: near(rest.depth), height: near(rest.height) } : placed;
+  const { scene, animations } = useGLTF(def.url);
 
   const { node, owned } = useMemo(() => {
     const owned: THREE.Material[] = [];
@@ -159,10 +188,27 @@ export default function GltfFurniture({ item, preferRender = false }: { item: Fu
   // The cache owns the original materials and textures. Dispose only our copies.
   useEffect(() => () => { owned.forEach(material => material.dispose()); }, [owned]);
 
+  // Every copy moves on its own; frames are asked for only while it does.
+  const show = useMemo(() => (def.motion ? poser(node, def.motion, animations) : null), [node, def.motion, animations]);
+  const live = useLivePose((s) => (s.id === placed.id ? s.pose : null));
+  const want = live ?? poseOf(placed);
+  const now = useRef(want);
+  const invalidate = useThree((s) => s.invalidate);
+  useLayoutEffect(() => { if (live != null) now.current = live; show?.(now.current); }, [show, live]);
+  useEffect(() => { if (show) invalidate(); }, [show, want, invalidate]);
+  useFrame((_, delta) => {
+    if (!show || !def.motion || now.current === want) return;
+    const step = REDUCED ? 1 : Math.min(delta, 0.1) / def.motion.seconds;
+    now.current = want > now.current ? Math.min(want, now.current + step) : Math.max(want, now.current - step);
+    show(now.current);
+    if (now.current !== want) invalidate();
+  });
+
   useCompileBeforeDraw(node, def.url);
 
   return (
-    <group rotation={[0, def.yaw ?? 0, 0]}>
+    // Folded out, the piece's middle lies further forward; its back stays on the wall.
+    <group position={[0, 0, def.motion ? (rest.depth - placed.depth) * M / 2 : 0]} rotation={[0, def.yaw ?? 0, 0]}>
       <primitive object={node} />
     </group>
   );

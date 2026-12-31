@@ -1734,4 +1734,13 @@ export const JA: Record<string, string> = {
   'Choose several objects and move them together': '複数のオブジェクトを選んでまとめて移動',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': 'テーブルと椅子を選択しました。1つをドラッグするとまとめて動きます。ほかの物もタップで追加できます。',
   'Tap the objects you want, then drag one to move them all.': '動かしたい物をタップし、1つをドラッグするとまとめて動きます。',
+  'Projector Screen': 'プロジェクタースクリーン',
+  'Fold-Out Sofa Bed': '折りたたみソファベッド',
+  'Raise screen': 'スクリーンを上げる',
+  'Lower screen': 'スクリーンを下げる',
+  'Unfold bed': 'ベッドを広げる',
+  'Fold up': 'たたむ',
+  'Move by hand': '手で動かす',
+  'The bed needs more room in front of the sofa.': 'ソファの前にベッドを広げる場所が足りません。',
+  '{name} is in the way.': '{name}が邪魔になっています。',
 };

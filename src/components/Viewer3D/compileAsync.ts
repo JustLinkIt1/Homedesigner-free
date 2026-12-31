@@ -20,6 +20,26 @@ type CompileGl = THREE.WebGLRenderer & {
   compileAsync?: (s: THREE.Object3D, c: THREE.Camera, t?: THREE.Object3D | null) => Promise<unknown>;
 };
 
+/**
+ * three's own compileAsync asks a material for its program without looking
+ * whether it still has one. A piece swapped or removed meanwhile has none: it
+ * threw inside a timer, the promise never settled, and what waited for it
+ * stayed hidden. Here such a material is simply done.
+ */
+function linked(gl: CompileGl, materials: Set<THREE.Material>): Promise<void> {
+  return new Promise((resolve) => {
+    const check = () => {
+      for (const m of [...materials]) {
+        const program = (gl.properties.get(m) as { currentProgram?: { isReady: () => boolean } }).currentProgram;
+        if (!program || program.isReady()) materials.delete(m);
+      }
+      if (materials.size) setTimeout(check, 10); else resolve();
+    };
+    // Without the parallel compile extension isReady() blocks: let the frame go first.
+    if (gl.extensions.has('KHR_parallel_shader_compile')) check(); else setTimeout(check, 10);
+  });
+}
+
 export function canCompileAsync(gl: THREE.WebGLRenderer): boolean {
   return typeof (gl as CompileGl).compileAsync === 'function';
 }
@@ -31,7 +51,7 @@ export function compileAsync(gl: THREE.WebGLRenderer, obj: THREE.Object3D, camer
   if (rt) gl.setRenderTarget(rt);
   try {
     // The synchronous part (program creation) runs inside this call, under the target above.
-    return (gl as CompileGl).compileAsync!(obj, camera, target);
+    return linked(gl as CompileGl, new Set(gl.compile(obj, camera, target as THREE.Scene | null)));
   } finally {
     if (rt) { gl.setRenderTarget(prev); rt.dispose(); }
   }

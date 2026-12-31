@@ -1734,4 +1734,13 @@ export const RU: Record<string, string> = {
   'Choose several objects and move them together': 'Выберите несколько предметов и двигайте их вместе',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': 'Стол и стулья выбраны. Потяните любой предмет, чтобы сдвинуть все, или коснитесь других.',
   'Tap the objects you want, then drag one to move them all.': 'Коснитесь нужных предметов, затем потяните один, чтобы сдвинуть все.',
+  'Projector Screen': 'Экран для проектора',
+  'Fold-Out Sofa Bed': 'Раскладной диван-кровать',
+  'Raise screen': 'Поднять экран',
+  'Lower screen': 'Опустить экран',
+  'Unfold bed': 'Разложить кровать',
+  'Fold up': 'Сложить',
+  'Move by hand': 'Двигать вручную',
+  'The bed needs more room in front of the sofa.': 'Кровати нужно больше места перед диваном.',
+  '{name} is in the way.': 'Мешает: {name}.',
 };

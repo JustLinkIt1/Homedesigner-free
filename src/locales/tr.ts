@@ -1800,4 +1800,13 @@ export const TR: Record<string, string> = {
   'Choose several objects and move them together': 'Birden fazla nesne seçip birlikte taşıyın',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': 'Masa ve sandalyeler seçildi. Hepsini taşımak için birini sürükleyin veya başka nesnelere dokunun.',
   'Tap the objects you want, then drag one to move them all.': 'İstediğiniz nesnelere dokunun, sonra hepsini taşımak için birini sürükleyin.',
+  'Projector Screen': 'Projeksiyon perdesi',
+  'Fold-Out Sofa Bed': 'Açılır yataklı kanepe',
+  'Raise screen': 'Perdeyi kaldır',
+  'Lower screen': 'Perdeyi indir',
+  'Unfold bed': 'Yatağı aç',
+  'Fold up': 'Katla',
+  'Move by hand': 'Elle hareket ettir',
+  'The bed needs more room in front of the sofa.': 'Yatak için kanepenin önünde daha fazla yer gerekiyor.',
+  '{name} is in the way.': '{name} yolda duruyor.',
 };

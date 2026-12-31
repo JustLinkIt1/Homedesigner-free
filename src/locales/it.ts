@@ -1734,4 +1734,13 @@ export const IT: Record<string, string> = {
   'Choose several objects and move them together': 'Scegli più oggetti e spostali insieme',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': 'Tavolo e sedie selezionati. Trascinane uno per spostarli tutti o tocca altri oggetti.',
   'Tap the objects you want, then drag one to move them all.': 'Tocca gli oggetti che vuoi, poi trascinane uno per spostarli tutti.',
+  'Projector Screen': 'Schermo per proiettore',
+  'Fold-Out Sofa Bed': 'Divano letto apribile',
+  'Raise screen': 'Alza lo schermo',
+  'Lower screen': 'Abbassa lo schermo',
+  'Unfold bed': 'Apri il letto',
+  'Fold up': 'Richiudi',
+  'Move by hand': 'Muovi a mano',
+  'The bed needs more room in front of the sofa.': 'Il letto ha bisogno di più spazio davanti al divano.',
+  '{name} is in the way.': '{name} è d’intralcio.',
 };

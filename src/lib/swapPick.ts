@@ -12,6 +12,16 @@ export const openSwap = (id: string): void => {
   useSwapPick.setState({ open: true });
 };
 export const closeSwap = (): void => useSwapPick.setState({ open: false });
+/** Puts another model in place. `mark` is the furniture as the row last left it:
+ *  while it still stands so, the pick replaces the last one; a piece moved in
+ *  between keeps its new place. Returns the next mark. */
+export function pickModel(ids: string[], type: string, first: string, mark: unknown): unknown {
+  const st = useDesign.getState(), mine = mark === st.furniture;
+  st.swapFurniture(ids, type, mine);
+  const after = useDesign.getState().furniture;
+  if (!mine && after === st.furniture) return null; // nothing changed: not the row's doing
+  return type === first ? null : after;
+}
 /** Is there anything to swap this kind of piece for? */
 export function useCanSwap(type: string | undefined): boolean {
   const { entries } = useRemoteCatalog();

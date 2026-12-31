@@ -5,6 +5,7 @@ import { CATALOG_BY_TYPE, type CatalogEntry } from '../data/furnitureCatalog';
 import type { FurnitureItem, Point, Wall } from '../types';
 import { isWallPlaceable, topOf } from './furniturePlacement';
 import { clearOfWalls, hasBack, isDesk, isSeat } from './furnitureSnap';
+import { atRest } from './motion';
 import { isKitchenUnit, swapTargets, swapUnit } from './kitchenUnits';
 
 /** What a piece is to the person living with it: a sofa, a dining chair, a rug. Null: nothing to swap it for. */
@@ -71,8 +72,9 @@ export const canSwap = (type: string, entries: readonly CatalogEntry[]): boolean
 
 /** The same piece as another model: same place, same way round. A back stays on
  *  its wall and a chair keeps its front at the table; the rest keeps its middle. */
-export function swapPiece(item: FurnitureItem, type: string, walls: Wall[]): FurnitureItem {
-  if (item.type === type) return item;
+export function swapPiece(placed: FurnitureItem, type: string, walls: Wall[]): FurnitureItem {
+  if (placed.type === type) return placed;
+  const item = atRest(placed); // a sofa folded out goes back first
   if (isKitchenUnit(item.type)) return swapUnit(item, type) ?? item;
   const entry = CATALOG_BY_TYPE[type], old = CATALOG_BY_TYPE[item.type];
   if (!entry) return item;

@@ -1734,4 +1734,13 @@ export const KO: Record<string, string> = {
   'Choose several objects and move them together': '여러 물건을 골라 함께 옮기기',
   'Table and chairs selected. Drag one to move them all, or tap more objects.': '테이블과 의자를 선택했습니다. 하나를 끌면 모두 움직이고, 다른 물건도 탭해 추가할 수 있습니다.',
   'Tap the objects you want, then drag one to move them all.': '원하는 물건을 탭한 뒤 하나를 끌면 모두 움직입니다.',
+  'Projector Screen': '프로젝터 스크린',
+  'Fold-Out Sofa Bed': '펼치는 소파 베드',
+  'Raise screen': '스크린 올리기',
+  'Lower screen': '스크린 내리기',
+  'Unfold bed': '침대 펼치기',
+  'Fold up': '접기',
+  'Move by hand': '직접 움직이기',
+  'The bed needs more room in front of the sofa.': '소파 앞에 침대를 펼칠 공간이 더 필요합니다.',
+  '{name} is in the way.': '{name}이(가) 방해가 됩니다.',
 };

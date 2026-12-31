@@ -47,7 +47,7 @@ const nearest = (x: number, z: number, s: WalkWallSegment) => {
   const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1e-9)));
   return { x: s.ax + dx * t, z: s.az + dz * t };
 };
-const crosses = (x: number, z: number, px: number, pz: number, s: WalkWallSegment) => {
+export const crosses = (x: number, z: number, px: number, pz: number, s: WalkWallSegment) => {
   const side = (ax: number, az: number, bx: number, bz: number, cx: number, cz: number) => (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
   return side(x, z, px, pz, s.ax, s.az) * side(x, z, px, pz, s.bx, s.bz) < 0
     && side(s.ax, s.az, s.bx, s.bz, x, z) * side(s.ax, s.az, s.bx, s.bz, px, pz) < 0;
@@ -75,7 +75,8 @@ export function doorInReach(x: number, z: number, fx: number, fz: number, doors:
 interface WalkDoorState {
   /** Doors someone opened or shut on this walk; the rest stand as drawn. */
   moved: Record<string, boolean>;
-  near: { id: string; open: boolean } | null;
+  /** `act`: a piece of furniture with moving parts (lib/motion), which moves itself. */
+  near: { id: string; open: boolean; act?: () => void } | null;
   toggle: () => void;
   reset: () => void;
 }
@@ -84,7 +85,8 @@ export const useWalkDoors = create<WalkDoorState>((set, get) => ({
   near: null,
   toggle: () => {
     const { near, moved } = get();
-    if (near) set({ moved: { ...moved, [near.id]: !near.open }, near: { ...near, open: !near.open } });
+    if (near?.act) near.act();
+    else if (near) set({ moved: { ...moved, [near.id]: !near.open }, near: { ...near, open: !near.open } });
   },
   reset: () => set({ moved: {}, near: null }),
 }));
