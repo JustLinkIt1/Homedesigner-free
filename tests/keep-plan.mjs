@@ -166,6 +166,16 @@ try {
   await wipe(); m = await start('edits', { native: true }); m.fresh(); check('never in the apps', !m.keep.mayTryImport() && !m.keep.holdExtraImport());
   await wipe(); m = await start('off'); m.fresh(); check('nor with the switch off', !m.keep.mayTryImport() && !m.keep.holdExtraImport());
 
+  // `import_edits` (importEdits.ts) and the free changes count the same, also when the plan
+  // is left and opened again in a new tab (31 Dec 2026: someone used all ten and was not counted).
+  await wipe(); m = await start('edits'); m.fresh(); m.load();
+  { const id = m.id(), both = () => [m.readHeld()[id].edits, JSON.parse(localStorage.getItem('hd.importEdits.count')).n].join();
+    const reopen = async (minutes) => { m = await nextVisit('edits', minutes * MIN); const open = m.keep.mayOpenProject(id); m.st().loadSnapshot(m.projects.readProject(id)); return open; };
+    check('left right after the import and opened again in a new tab', await reopen(1) && both() === '0,0');
+    m.edit(4); check('four changes: both say four', both() === '4,4', both());
+    check('left again, back after 29 minutes', await reopen(29)); m.edit(6);
+    check('six more: both say ten', both() === '10,10', both()); }
+
   // The visit, with changes left.
   await wipe(); m = await start('edits'); m.fresh(); m.load(); m.edit(4);
   await m.save();

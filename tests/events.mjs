@@ -804,7 +804,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     const taps = [
       [`https://${own}/app/?utm_source=seo&utm_campaign=upload-free&start=import`, 'app:seo:upload-free'],
       [`https://${own}/app/`, 'app'],
-      [`https://www.${own}/app/?plan=fp3bedhouse13x9&utm_source=website&utm_campaign=home-example`, 'app:website:home-example'],
+      [`https://www.${own}/app/?home=courtyard&utm_source=website&utm_campaign=home-example`, 'app:website:home-example'],
       [`https://${own}/app/index.html?utm_source=seo`, 'app:seo'],
       [`https://${own}/app/?utm_campaign=${'c'.repeat(90)}`, `app:${'c'.repeat(60)}`],
       ['https://play.google.com/store/apps/details?id=com.homedesigner.app&referrer=utm_source%3Dwebsite', 'play'],
