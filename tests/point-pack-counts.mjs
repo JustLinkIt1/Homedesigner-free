@@ -94,18 +94,17 @@ try {
     check(new Intl.PluralRules('pl').select(n) === 'many', `pl: ${n} ${PL.points}`);
   }
 
-  // --- the free-grant line: only on the untouched 400 ----------------------
-  check(app.FREE_GRANTS.includes(worker.FREE_GRANT_POINTS) && app.FREE_GRANTS.includes(worker.APP_GRANT_POINTS), 'app and worker agree on the grant');
+  // --- the free-grant line: only on the untouched 300 ----------------------
+  check(app.FREE_GRANTS.includes(worker.FREE_GRANT_POINTS) && app.FREE_GRANTS.includes(worker.APP_GRANT_POINTS), 'app and worker agree on the grants');
   check(worker.FEATURES.plan_design.points === worker.FREE_GRANT_POINTS && worker.FEATURES.plan_chat.points * 3 === worker.FREE_GRANT_POINTS, 'grant = 1 plan or 3 changes');
-  const fresh = { balance: 400, features, lifetime: { granted: 400, purchased: 0, spent: 0 } };
+  check(app.isUntouchedFreeGrant({ balance: 400, features, lifetime: { granted: 400, purchased: 0, spent: 0 } }), 'a store-app account, with 400: the line too');
+  const fresh = { balance: 300, features, lifetime: { granted: 300, purchased: 0, spent: 0 } };
   check(app.isUntouchedFreeGrant(fresh), 'fresh grant shows the line');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 400, purchased: 0, spent: 100 } }), 'after an edit: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 2400, lifetime: { granted: 400, purchased: 2000, spent: 0 } }), 'after a purchase: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 400, lifetime: { granted: 400, purchased: 2000, spent: 2000 } }), 'back at 400 after spending: hidden');
-  check(!app.isUntouchedFreeGrant({ balance: 400, features }), 'no lifetime block: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer one plan or three changes: hidden');
-  check(app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 300, purchased: 0, spent: 0 } }), 'a newer account with 300: shown');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 200, lifetime: { granted: 300, purchased: 0, spent: 100 } }), '300, after an edit: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 200, lifetime: { granted: 300, purchased: 0, spent: 100 } }), 'after an edit: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 2300, lifetime: { granted: 300, purchased: 2000, spent: 0 } }), 'after a purchase: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 300, purchased: 2000, spent: 2000 } }), 'back at 300 after spending: hidden');
+  check(!app.isUntouchedFreeGrant({ balance: 300, features }), 'no lifetime block: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer 1 or 3: hidden');
   check(!app.isUntouchedFreeGrant(null), 'no points state: hidden');
   check(!app.isUntouchedFreeGrant({ balance: 0, features, lifetime: { granted: 0, purchased: 0, spent: 0 } }), 'no grant yet: hidden');
 

@@ -1,3 +1,4 @@
+import type { jsPDF } from 'jspdf';
 import type { Point } from '../types';
 import type { Units } from './units';
 import { boundsOf } from './geometry';
@@ -13,7 +14,7 @@ const ink = '#182b3d', dim = '#526778', accent = '#006e73', rule = '#b7c8ce';
 const pt = (x: number, y: number) => ({ x, y });
 const pad = (n: number) => String(n).padStart(2, '0');
 
-export function kitchenSheets(faces: Face[], units: Units): Sheet[] {
+export function kitchenSheets(faces: Face[], units: Units, name = ''): Sheet[] {
   const sheets: Sheet[] = [];
   const imperial = units === 'imperial';
   const fmt = (n: number) => String(Number((imperial ? n / 2.54 : n).toFixed(imperial ? 2 : 1)));
@@ -30,7 +31,7 @@ export function kitchenSheets(faces: Face[], units: Units): Sheet[] {
   const begin = (title: string, face?: string) => {
     page = { title, face, lines: [], labels: [] };
     sheets.push(page);
-    label('HomeDesigner    /    KITCHEN', 32, 31, 10, accent, true);
+    label('HomeDesigner    /    ' + (name || 'KITCHEN'), 32, 31, 10, accent, true);
     label(title, 32, 60, 21, ink, true);
     label(imperial ? 'INCHES' : 'CENTIMETRES', W-32, 34, 10, dim, true, 'right');
     label('K' + pad(sheets.length), W-32, 60, 17, accent, true, 'right');
@@ -86,6 +87,7 @@ export function kitchenSheets(faces: Face[], units: Units): Sheet[] {
       corners.forEach((a,i)=>line(a,corners[(i+1)%corners.length],upper?1:0.9,upper?accent:ink,upper));
       const local = (dx: number,dy: number) => map(at(item.position,face.u,item.width*dx,item.depth*dy));
       const kind = KITCHEN_UNIT_BY_TYPE[item.type]?.kind;
+      const mark = local(0,-.22); // behind the unit's number, whichever way the wall runs
       if (upper && item.integratedHood) {
         for(const y of [-.32,-.22,-.12]) line(local(-.34,y),local(.34,y),.8,accent);
       }
@@ -99,12 +101,12 @@ export function kitchenSheets(faces: Face[], units: Units): Sheet[] {
           ring.forEach((a,i)=>line(a,ring[(i+1)%16],0.7,dim));
         }
       } else if (kind==='oven_tower') {
-        label('OV',c.x,c.y-4,9,accent,true,'center');
+        label('OV',mark.x,mark.y+3,9,accent,true,'center');
       } else if (item.type==='fridge' || kind==='fridge_tall') {
         line(local(-.4,.4),local(.4,.4),1.3,dim);
-        label('FF',c.x,c.y-4,9,accent,true,'center');
+        label('FF',mark.x,mark.y+3,9,accent,true,'center');
       } else if (kind==='dishwasher') {
-        label('DW',c.x,c.y-3,9,accent,true,'center');
+        label('DW',mark.x,mark.y+3,9,accent,true,'center');
       }
       if (!upper && item.width*scale>17) {
         // Keep the cabinet number clear of the dashed upper corner return.
@@ -255,17 +257,22 @@ export function sheetSvg(sheets: Sheet[]) {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H*sheets.length}" viewBox="0 0 ${W} ${H*sheets.length}" font-family="Arial,sans-serif"><rect width="100%" height="100%" fill="white"/>${body}</svg>`;
 }
 
+/** One sheet on the PDF's current A4 landscape page. */
+export function drawSheet(pdf: jsPDF, {lines,labels}: Sheet) {
+  for (const {a,b,color,width,dashed} of lines) {
+    pdf.setLineWidth(width).setDrawColor(color).setLineDashPattern(dashed?[4,3]:[],0).line(a.x,a.y,b.x,b.y);
+  }
+  for (const l of labels) {
+    pdf.setFont('helvetica',l.bold?'bold':'normal').setFontSize(l.size).setTextColor(l.color).text(l.text,l.x,l.y,{align:l.align});
+  }
+}
+
 export async function sheetPdf(sheets: Sheet[]) {
   const { jsPDF } = await import('jspdf');
   const pdf = new jsPDF({orientation:'landscape',unit:'pt',format:'a4',compress:true});
-  sheets.forEach(({lines,labels},i)=>{
+  sheets.forEach((sheet,i)=>{
     if(i) pdf.addPage('a4','landscape');
-    for (const {a,b,color,width,dashed} of lines) {
-      pdf.setLineWidth(width).setDrawColor(color).setLineDashPattern(dashed?[4,3]:[],0).line(a.x,a.y,b.x,b.y);
-    }
-    for (const l of labels) {
-      pdf.setFont('helvetica',l.bold?'bold':'normal').setFontSize(l.size).setTextColor(l.color).text(l.text,l.x,l.y,{align:l.align});
-    }
+    drawSheet(pdf, sheet);
   });
   return pdf.output('datauristring');
 }

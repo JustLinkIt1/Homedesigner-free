@@ -31,6 +31,8 @@ import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
 import SwapPicker from './components/SwapPicker';
 import TryBar from './components/TryBar';
+import WorkBar from './components/WorkBar';
+import { anyWork } from './lib/wallWork';
 import { chatLines, startAiTalk, assistantOf, useAiSide, wantsReopen } from './lib/aiTalk';
 import { walkStart } from './lib/walkView';
 import StylePicker, { StyleLaunch, closeStylePicker } from './components/StylePicker';
@@ -47,7 +49,7 @@ import { Toaster, ConfirmHost } from './components/Overlays';
 import UpdateBanner from './components/UpdateBanner';
 import EmailOptinCard from './components/EmailOptinCard';
 import TooltipHost from './components/TooltipHost';
-import { useDesign } from './store/designStore';
+import { AI_TRY, useDesign } from './store/designStore';
 import { CATALOG_BY_TYPE } from './data/furnitureCatalog';
 import { TOOLS } from './data/tools';
 import { isStairShape } from './lib/stairs';
@@ -57,11 +59,11 @@ import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi 
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
 import { drawingNeedsPro, dropUnusedImport, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
-import { initNative } from './lib/native';
+import { initNative, isNative } from './lib/native';
 import type { HandedPlan } from './lib/planHandoff';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
 import { loadAiCapabilities, useAiCapabilities } from './lib/aiCapabilities';
-import { takeTry } from './lib/aiTry';
+import { keepTry, takeTry } from './lib/aiTry';
 import { isWebGLAvailable } from './lib/webgl';
 import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
@@ -251,12 +253,21 @@ export default function App() {
     setAiChatOpen(true);
   };
   useEffect(() => { if (screen !== 'editor') setAiChatOpen(false); }, [screen]);
-  // Back from paying, with a change of the AI bar that waited for Pro.
+  // Pro has come while a change of the AI bar was on trial, with the bar open or not: it stays.
+  // Or they are back from paying, and it waited for them.
   useEffect(() => {
     if (!isPro || screen !== 'editor') return;
+    const st = useDesign.getState();
+    if (st.styleTry?.id === AI_TRY) { st.endHomeStyle(true); return; }
     const waiting = takeTry(projects.getActiveId());
-    if (waiting && !useDesign.getState().styleTry) useDesign.getState().applyHomeEdit(waiting);
+    if (waiting) st.applyHomeEdit(waiting);
   }, [isPro, screen]);
+  useEffect(() => {
+    if (isNative()) return; // there the payment never leaves the app
+    const leaving = () => keepTry(projects.getActiveId());
+    window.addEventListener('pagehide', leaving);
+    return () => window.removeEventListener('pagehide', leaving);
+  }, []);
   // Lifting storeys apart needs at least two, and every home opens in one piece.
   useEffect(() => { if (floorCount < 2 || screen !== 'editor') setExploded(false); }, [floorCount, screen, setExploded]);
   const [exportAsked, setExportAsked] = useState(0);
@@ -686,6 +697,14 @@ export default function App() {
   const lightingGuard = useRef(newToggleGuard());
   const viewGuard = useRef(newToggleGuard());
 
+  /** A photo or an AI render is of the home after the work, not of the marks on its walls. */
+  const asFinished = (open: () => void) => {
+    const st = useDesign.getState();
+    if (st.workView !== 'all' || !anyWork(st.floorGeom)) return open();
+    st.setWorkView('after');
+    setTimeout(open, 300); // the 3D view draws it first
+  };
+
   /** Renders and saves the 3D picture; true when it was saved. */
   const handleRender = async (scale = renderScale): Promise<boolean> => {
     if (rendering) return false;
@@ -896,7 +915,7 @@ export default function App() {
           ) : (
             <Suspense fallback={<div className="stage-loading"><span className="spin" /> {t('Loading 3D…')}</div>}>
               <Scene3D
-                onRender={photo => { setReference(photo); setAiRenderOpen(true); }}
+                onRender={photo => { setReference(photo); asFinished(() => setAiRenderOpen(true)); }}
                 onEditSelection={() => {
                   setDrawer('props');
                 }}
@@ -1373,7 +1392,7 @@ export default function App() {
                       {accountsAvailable() && <button role="menuitem" onClick={() => {
                         setRenderMenuOpen(false);
                         // Open to every account: the dialog prices it (watermark or not) and offers Pro.
-                        setAiRenderOpen(true);
+                        asFinished(() => setAiRenderOpen(true));
                       }}><Sparkles className="icon" /> {t('AI render')}</button>}
                       {/* Photo mode folded in here as the top quality tier —
                           it used to be its own button next to this one. */}
@@ -1381,7 +1400,7 @@ export default function App() {
                         role="menuitem"
                         onClick={() => {
                           setRenderMenuOpen(false);
-                          setPhotoMode(true);
+                          asFinished(() => setPhotoMode(true));
                         }}
                       >
                         <Camera className="icon" /> {t('Photo mode')}
@@ -1433,6 +1452,7 @@ export default function App() {
           {!walkMode && !drawing && drawer === null && <SwapPicker />}
           {!walkMode && !drawing && drawer === null && <StylePicker />}
           {!walkMode && !aiChatOpen && <TryBar />}
+          {!walkMode && !drawing && drawer === null && <WorkBar view={view} />}
           {!coarsePointer && !walkMode && !drawing && (picking || selectedCount > 1) && <MobileSelectionDock onMore={() => setDrawer('props')} />}
           {/* Hidden while actively drawing: the floor buttons sit top-left and
               the centered "Tap points / Finish" pill would otherwise collide

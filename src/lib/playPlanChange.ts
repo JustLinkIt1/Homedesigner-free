@@ -29,8 +29,9 @@ function lamps(home: AiHome, dollhouse: boolean): Map<string, string> {
 /**
  * Put a change on screen (`commit` writes it to the store) and play it: walls and
  * furniture go from `before` to `after` on the storey that is shown. The edit is
- * committed first; this only shows frames. Stops (and leaves the committed plan
- * alone) the moment anything else changes the plan. Returns a way to end it early.
+ * committed first; this only shows frames, and the store knows where they lead
+ * (`playing`): whatever saves, undoes or changes storey puts the finished plan in
+ * place first, and the playing stops there. Returns a way to end it early.
  */
 export function playChange(before: AiHome, after: AiHome, commit: () => void): () => void {
   const in3d = heldView.shown && !useDesign.getState().walkMode;
@@ -56,8 +57,8 @@ export function playChange(before: AiHome, after: AiHome, commit: () => void): (
   const from = before.floorGeom[after.activeFloorId] ?? NOTHING;
   const change = homeChange(from, goal);
   const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const past = store._past, floor = store.activeFloorId;
-  const mine = () => { const now = useDesign.getState(); return now._past === past && now.activeFloorId === floor; };
+  const floor = store.activeFloorId;
+  const mine = () => useDesign.getState().playing === goal;
   const light = () => {
     if (!lightLater) return;
     lightLater = false;
@@ -80,8 +81,17 @@ export function playChange(before: AiHome, after: AiHome, commit: () => void): (
 
   let raf = 0, guard = 0, lamp = 0, stopped = false, t0 = 0, last = 0, slow = 0, drawn = 0;
   const show = (t: number) => useDesign.getState().previewGeom(changeFrame(from, goal, change, t, plain, in3d));
-  const stop = () => { stopped = true; cancelAnimationFrame(raf); clearTimeout(guard); };
-  const finish = () => { if (stopped) return; stop(); if (mine()) useDesign.getState().previewGeom(goal); lamp = window.setTimeout(light, AFTERGLOW_MS + GLOW_FADE_MS); };
+  // A hand on the plan ends it: what is dragged must be where it belongs. Looking around in 3D may go on, and so may typing the next wish.
+  const touched = (e: Event) => {
+    const at = e.target instanceof Element ? e.target : null;
+    if (at?.closest('.ai-bar') || (in3d && e.type === 'pointerdown' && at?.tagName === 'CANVAS')) return;
+    finish();
+  };
+  const stop = () => {
+    stopped = true; cancelAnimationFrame(raf); clearTimeout(guard);
+    window.removeEventListener('pointerdown', touched, true); window.removeEventListener('keydown', touched, true);
+  };
+  const finish = () => { if (stopped) return; stop(); if (mine()) useDesign.getState().settlePreview(); lamp = window.setTimeout(light, AFTERGLOW_MS + GLOW_FADE_MS); };
   const frame = () => {
     if (stopped) return;
     // Undo, a new edit or another storey: the customer has moved on.
@@ -111,12 +121,15 @@ export function playChange(before: AiHome, after: AiHome, commit: () => void): (
     show(0);
     raf = requestAnimationFrame(frame);
   };
+  useDesign.getState().startPlaying(goal);
+  window.addEventListener('pointerdown', touched, true);
+  window.addEventListener('keydown', touched, true);
   if (!wait) start();
   else {
     const asked = performance.now();
     const ready = () => {
       if (stopped) return;
-      if (!mine()) { stop(); return; }
+      if (!mine()) { stop(); light(); return; }
       if (!heldView.ready && performance.now() - asked < 30_000) { raf = requestAnimationFrame(ready); return; }
       start();
     };

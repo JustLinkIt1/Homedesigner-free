@@ -23,7 +23,7 @@ export const OURS = {
   free: 'Draw, import and furnish your first project, walk through it in 3D, export a PNG with a small watermark. On the web, free 3D lasts 3 minutes. No credits, no ads, no account needed.',
   upload: 'Free: PDF, image or DXF, walls traced for you. No points used.',
   export: 'PNG free (small watermark). PDF, DXF and IFC with Pro.',
-  ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan or three AI edits after a free Google sign-in; more as one-time point packs. On the web and Android.',
+  ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan or three AI edits after a free Google sign-in; more with Pro. On the web and Android.',
   paid: 'Pro: more projects and floors, the full catalog, PDF/DXF/IFC export, no watermark. One-time purchase on the web; monthly, yearly or one-time on Android.',
   platforms: 'Web, iPhone, iPad and Android.',
 };
@@ -189,7 +189,7 @@ export const RIVALS = [
     different: [
       'Upload your own plan for free, as often as you like, in your project.',
       'Save your plan as a PNG for free (with a small watermark).',
-      'AI with no subscription: free points to start, then one-time point packs.',
+      'AI with no subscription: free points to start, then more with Pro as a one-time payment.',
       'iPhone, iPad and Android apps as well as the browser version.',
     ],
     faq: [

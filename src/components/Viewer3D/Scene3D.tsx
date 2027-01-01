@@ -44,7 +44,7 @@ import { onSceneTexture } from '../../lib/sceneTextures';
 import OpeningPopover from './OpeningPopover';
 import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
-import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl } from '../../data/materials';
+import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl, swatchUrl } from '../../data/materials';
 import { useI18n } from '../../lib/i18n';
 import { hangOnWall, hasBack, placePiece, wallPlace } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
@@ -58,6 +58,8 @@ import SelectionRing from '../SelectionRing';
 import SelectionGlow from './SelectionGlow';
 import ChangeSparks from './ChangeSparks';
 import { heldView } from '../../lib/changeGlow';
+import { WorkChoice } from '../WorkBar';
+import { shownWalls, viewNow } from '../../lib/wallWork';
 import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
@@ -128,6 +130,7 @@ function SurfacePopover({ tap, onClose }: { tap: SurfaceTap; onClose: () => void
         </button>
       </div>
       <div className="pp-scroll">
+        {wall && <WorkChoice wall={wall} />}
         <div className="mat-group-title">{tap.kind === 'wall' ? t('Paint') : t('Basic')}</div>
         <div className="pp-swatches">
           {tap.kind === 'wall'
@@ -163,7 +166,7 @@ function SurfacePopover({ tap, onClose }: { tap: SurfaceTap; onClose: () => void
                     <button
                       key={m.id}
                       className={`pp-swatch ${activeSrc === src ? 'on' : ''}`}
-                      style={{ backgroundImage: `url(${src})`, backgroundSize: 'cover' }}
+                      style={{ backgroundImage: `url(${swatchUrl(m.id)})`, backgroundSize: 'cover' }}
                       data-tip={t(m.name)} aria-label={t(m.name)}
                       onClick={() => pickMaterial(m)}
                     />
@@ -703,7 +706,7 @@ const SNAP_RADIUS_CM = 30;
 export function snapDraftPoint(raw: Point, draft: Point[]): Point {
   const st = useDesign.getState();
   const prev = draft.length ? draft[draft.length - 1] : null;
-  const els = buildSnapElements({ walls: st.walls, draft, prev, radius: SNAP_RADIUS_CM, guides: true });
+  const els = buildSnapElements({ walls: shownWalls(st.walls, viewNow(st)), draft, prev, radius: SNAP_RADIUS_CM, guides: true });
   const hit = nearestSnap(els, raw);
   if (hit && hit.kind !== 'guide') return { ...hit.point };
   const p = hit ? { ...hit.point } : { ...raw };
@@ -722,7 +725,7 @@ export function snapCornerPoint(raw: Point, other: Point, orig: Point): Point {
   const st = useDesign.getState();
   let best: Point | null = null;
   let bd = SNAP_RADIUS_CM;
-  for (const w of st.walls) {
+  for (const w of shownWalls(st.walls, viewNow(st))) {
     for (const q of [w.start, w.end]) {
       if (Math.hypot(q.x - orig.x, q.y - orig.y) < 5) continue;
       const d = Math.hypot(q.x - raw.x, q.y - raw.y);

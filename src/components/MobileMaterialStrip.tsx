@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { FLOOR_MATERIALS, OUTDOOR_MATERIALS } from '../data/furnitureCatalog';
-import { MATERIAL_GROUPS, WALL_PAINTS, floorMaterials, materialUrl, wallMaterials } from '../data/materials';
+import { MATERIAL_GROUPS, WALL_PAINTS, floorMaterials, materialUrl, swatchUrl, wallMaterials } from '../data/materials';
 import { tapLight } from '../lib/haptics';
 import { useI18n } from '../lib/i18n';
 import { floorThumbnail } from '../lib/texturePaint';
@@ -82,7 +82,7 @@ export default function MobileMaterialStrip() {
             return {
               key: m.id,
               name: m.name,
-              style: { backgroundImage: `url(${src})` },
+              style: { backgroundImage: `url(${swatchUrl(m.id)})` },
               active: texture?.src === src,
               apply: () => paint(color, { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness }),
             };
@@ -127,7 +127,7 @@ export default function MobileMaterialStrip() {
             return {
               key: m.id,
               name: m.name,
-              style: { backgroundImage: `url(${src})` },
+              style: { backgroundImage: `url(${swatchUrl(m.id)})` },
               active: room.texture?.src === src,
               apply: () => s.updateRoom(room.id, {
                 floorMaterial: '',

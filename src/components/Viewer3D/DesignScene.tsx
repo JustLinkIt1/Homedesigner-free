@@ -21,6 +21,7 @@ import { wallFaceAt, finishForFace } from '../../lib/wallFaces';
 import { exteriorFaces, exteriorRanges, exteriorSideAt } from '../../lib/exteriorFaces';
 import { bayParts, isBay } from '../../lib/bayWindow';
 import { openingFloors } from '../../lib/openingFloors';
+import { newWallPaint, shownFloors, viewNow, WORK_COLOR } from '../../lib/wallWork';
 import { isFence, isHalfWall, structuralWalls, fenceRunBoxes, METAL_FENCES } from '../../lib/fence';
 import { buildStoreyRoof, type RoofLight } from '../../lib/roofGeometry';
 import { buildBarrelTiles, BARREL_TILE_HEIGHT } from '../../lib/roofTiles';
@@ -96,6 +97,8 @@ function wallSpans(wall: Wall, openings: Opening[], height = wall.height): Span[
   return spans;
 }
 
+/** Flat in reality: paper, and polished stone, whose veins would glitter as bumps. */
+const isFlat = (src: string) => /\/(paper|marble)_/.test(src);
 const isPaper = (texture?: { src: string }) => !!texture?.src.includes('/paper_');
 
 /** Per-wall fade data shared with the single dollhouse useFrame loop. */
@@ -136,7 +139,7 @@ function wallMaterial(color: string, texture?: CustomTexture, shade?: Partial<Ro
     // Synthesised relief (see textures.ts) — brick/plaster/stone gain real depth
     // for zero APK bytes. Skipped on the low tier, where the Sobel pass isn't
     // worth the CPU.
-    if (RELIEF && !texture.src.includes('/paper_')) {
+    if (RELIEF && !isFlat(texture.src)) {
       const nrm = derivedNormalTexture(texture.src, 1);
       nrm.repeat.copy(map.repeat);
       material.normalMap = nrm;
@@ -220,6 +223,30 @@ function WallFaceSpan({
       castShadow
       receiveShadow
     />
+  );
+}
+
+/** A wall that comes out, in the view with the marks: a yellow pane where it stands. */
+function ComesOut({ wall, rooms, onTap }: { wall: Wall; rooms: Room[]; onTap?: (tap: SurfaceTap) => void }) {
+  const len = dist(wall.start, wall.end) * M, h = wall.height * M, t = wall.thickness * M * 0.9;
+  const box = useMemo(() => new THREE.BoxGeometry(len, h, t), [len, h, t]);
+  const edges = useMemo(() => new THREE.EdgesGeometry(box), [box]);
+  useEffect(() => () => { box.dispose(); edges.dispose(); }, [box, edges]);
+  return (
+    <group
+      position={[((wall.start.x + wall.end.x) / 2) * M, h / 2, ((wall.start.y + wall.end.y) / 2) * M]}
+      rotation={[0, -Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x), 0]}
+    >
+      <mesh geometry={box} renderOrder={3} onClick={onTap ? (e) => {
+        if (e.delta > 4) return;
+        e.stopPropagation();
+        const position = { x: e.point.x / M, y: e.point.z / M };
+        onTap({ kind: 'wall', id: wall.id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, position, elevation: e.point.y / M, wallFace: wallFaceAt(wall, rooms, position) });
+      } : undefined}>
+        <meshBasicMaterial color={WORK_COLOR.remove} transparent opacity={0.34} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+      <lineSegments geometry={edges} renderOrder={4}><lineBasicMaterial color="#a16207" toneMapped={false} /></lineSegments>
+    </group>
   );
 }
 
@@ -1903,7 +1930,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
   // image textures — the procedural canvas ones are already flat by design.
   const reliefSrc = room.texture?.src ?? (builtInId ? materialUrl(builtInId) : null);
   const normal = useMemo(
-    () => (RELIEF && reliefSrc ? derivedNormalTexture(reliefSrc, 1) : null),
+    () => (RELIEF && reliefSrc && !isFlat(reliefSrc) ? derivedNormalTexture(reliefSrc, 1) : null),
     [reliefSrc],
   );
   useEffect(() => {
@@ -1962,7 +1989,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
 function useVisibleFloors() {
   const scope = useContext(RoomScope);
   const floors = useDesign(s => scope?.floors ?? s.floors);
-  const floorGeom = useDesign(s => scope?.floorGeom ?? s.floorGeom);
+  const floorGeom = useDesign(s => shownFloors(scope?.floorGeom ?? s.floorGeom, viewNow(s)));
   return { floors, floorGeom };
 }
 
@@ -2327,12 +2354,14 @@ function FloorContent({
         isFence(w) ? (
           // Fences take no part in the dollhouse fade — they are already open,
           // so there is no near-side face to dissolve to see past.
-          <FenceMesh key={w.id} wall={w} openings={openingsByWall.get(w.id) ?? []} onTap={onTap} />
+          <FenceMesh key={w.id} wall={w.work ? { ...w, color: WORK_COLOR[w.work] } : w} openings={openingsByWall.get(w.id) ?? []} onTap={onTap} />
+        ) : w.work === 'remove' ? (
+          <ComesOut key={w.id} wall={w} rooms={geom.rooms} onTap={onTap} />
         ) : (
           <WallMesh
             key={w.id}
-            wall={w}
-            furniture={w.panels?.some(p=>p.auto) ? furniture : undefined}
+            wall={w.work === 'new' ? newWallPaint(w) : w}
+            furniture={w.work ? undefined : w.panels?.some(p=>p.auto) ? furniture : undefined}
             rooms={geom.rooms}
             openings={openingsByWall.get(w.id) ?? []}
             center={center}

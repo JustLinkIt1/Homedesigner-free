@@ -1,3 +1,4 @@
+import { shownWalls, viewNow } from '../../lib/wallWork';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, ChevronsDown, ChevronsUp, DoorClosed, DoorOpen, Footprints, X } from 'lucide-react';
 import type { Camera } from 'three';
@@ -24,7 +25,7 @@ export default function WalkHud({ bridge, touch, onRender }: { bridge: WalkBridg
   const [camera, setCamera] = useState(!!walkStart.camera && !!onRender);
   const t = useI18n();
   const rooms = useDesign(s => s.rooms);
-  const walls = useDesign(s => s.walls);
+  const walls = useDesign(s => shownWalls(s.walls, viewNow(s)));
   const openings = useDesign(s => s.openings);
   const floor = useDesign(s => s.floors.find(f => f.id === s.activeFloorId));
   const units = useDesign(s => s.units);

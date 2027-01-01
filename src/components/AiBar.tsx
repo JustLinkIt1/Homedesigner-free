@@ -13,6 +13,7 @@ import { boundsOf } from '../lib/geometry';
 import { useI18n, useLang } from '../lib/i18n';
 import { capabilityBrief, roomLabels } from '../lib/planChat';
 import { playChange } from '../lib/playPlanChange';
+import { isLockedPlan } from '../lib/keepPlan';
 import { getActiveId } from '../lib/projects';
 import { useAuthStore } from '../store/authStore';
 import { AI_TRY, useDesign } from '../store/designStore';
@@ -24,7 +25,7 @@ type Answer = HomeAnswer & { kind: 'change' | 'ask' | 'answer' | 'none'; reply: 
 /** What the free points of a new account are worth here (workers/design-sync/src/points.ts). */
 const FREE_AI_CHANGES = 3;
 /** The server allows this many characters for the home (MAX_ASSIST_HOME_CHARS), with a line of its own added. */
-const MAX_HOME_CHARS = 6900;
+const MAX_HOME_CHARS = 9900;
 const MAX_REQUEST_CHARS = 500;
 const TIMEOUT_MS = 90_000;
 const TIP_KEY = 'homedesigner.aiBar.sideways';
@@ -99,8 +100,6 @@ function Session({ onClose, onMore, roomId }: Props) {
     wasTrying.current = trying;
     mine.current = false;
   }, [trying, isPro, setLines]);
-  // Pro bought while it is on screen: it stays.
-  useEffect(() => { if (isPro && useDesign.getState().styleTry?.id === AI_TRY) useDesign.getState().endHomeStyle(true); }, [isPro]);
 
   const cost = points?.features.plan_chat?.points;
   const available = points?.available?.plan_assist === true;
@@ -120,6 +119,10 @@ function Session({ onClose, onMore, roomId }: Props) {
 
   const ask = (wanted: string) => run(async () => {
     const start = homeNow(), project = getActiveId();
+    /** The home as it is now, seen from the storey the question was asked on: that is the one the answer is about. */
+    const asked = (): AiHome => { const now = homeNow(); return now.floorGeom[start.activeFloorId] ? { ...now, activeFloorId: start.activeFloorId } : now; };
+    // Nowhere to put the answer: another project, the storey deleted, or the last free change was used meanwhile.
+    const gone = () => getActiveId() !== project || !useDesign.getState().floorGeom[start.activeFloorId] || isLockedPlan(project);
     const describe = (home: AiHome) => {
       const geom = home.floorGeom[home.activeFloorId];
       const open = roomId && geom?.rooms.some((r) => r.id === roomId) ? roomLabels(geom).get(roomId) : undefined;
@@ -158,23 +161,23 @@ function Session({ onClose, onMore, roomId }: Props) {
       if (alive.current) setLines((all) => [...all, { who: 'ai', text: answer.reply, choices: answer.choices }]);
       return;
     }
-    if (!alive.current || getActiveId() !== project) { void giveBack(); return; }
+    if (!alive.current || gone()) { void giveBack(); return; }
 
     const allowPro = useProStore.getState().isPro;
     let parts: HomeAnswer[] = [answer];
     // Worked out again from the home as it is: it may be edited by hand in the meantime.
     const apply = (home: AiHome) => applyAnswers(home, parts, { allowPro });
-    let out = apply(homeNow());
+    let out = apply(asked());
     let reply = answer.reply, choices = answer.choices;
     if (out.refused.length) {
       const again = await aiJson<Partial<Answer>>('/v1/ai/assistant', {
         ...describe(out.home), ...common, again: key, applied: out.changed, failed: out.refused.map((r) => `- ${r}`).join('\n').slice(0, 880),
       }, TIMEOUT_MS).catch(() => null);
-      if (!alive.current || getActiveId() !== project) { if (!out.changed) void giveBack(); return; }
+      if (!alive.current || gone()) { void giveBack(); return; }
       if (again?.reply && again.kind !== 'none') {
         reply = again.reply;
         choices = again.choices ?? [];
-        if (again.kind === 'change') { parts = [answer, { ops: again.ops ?? [], storeys: again.storeys ?? [] }]; out = apply(homeNow()); } else out.refused = [];
+        if (again.kind === 'change') { parts = [answer, { ops: again.ops ?? [], storeys: again.storeys ?? [] }]; out = apply(asked()); } else out.refused = [];
       }
     }
     // The answer was written before the app tried it: what did not work is never told as done.

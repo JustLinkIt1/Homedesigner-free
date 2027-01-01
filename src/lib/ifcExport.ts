@@ -298,6 +298,12 @@ export function buildIfc(input: IfcExportInput): string {
         `IFCWALL(${guid(`wall|${wall.id}`)},$,${str('Wall')},$,$,${wallPl},${shape(prism(ring, wall.height * M))},$,.STANDARD.)`,
       );
       contained.push(wallId);
+      // Renovation: the wall's status, as building programs read it.
+      if (wall.work) {
+        const status = st.add(`IFCPROPERTYENUMERATEDVALUE('Status',$,(IFCLABEL('${wall.work === 'remove' ? 'DEMOLISH' : 'NEW'}')),$)`);
+        const pset = st.add(`IFCPROPERTYSET(${guid(`pset|${wall.id}`)},$,'Pset_WallCommon',$,${list([status])})`);
+        st.add(`IFCRELDEFINESBYPROPERTIES(${guid(`prel|${wall.id}`)},$,$,$,${list([wallId])},${pset})`);
+      }
 
       const t = wall.thickness * M;
       for (const op of g.openings) {

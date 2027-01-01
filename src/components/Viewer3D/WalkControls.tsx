@@ -1,3 +1,4 @@
+import { shownFloors, shownWalls, viewNow } from '../../lib/wallWork';
 import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { PointerLockControls } from '@react-three/drei';
@@ -207,10 +208,10 @@ export default function WalkControls({
     lookRef.current = { x: 0, y: 0 };
   }, [moveRef, lookRef]);
   const { center, radius } = useDesignBounds();
-  const walls = useDesign((s) => s.walls);
+  const walls = useDesign((s) => shownWalls(s.walls, viewNow(s)));
   const openings = useDesign((s) => s.openings);
   const floors = useDesign((s) => s.floors);
-  const floorGeom = useDesign((s) => s.floorGeom);
+  const floorGeom = useDesign((s) => shownFloors(s.floorGeom, viewNow(s)));
   const activeFloorId = useDesign((s) => s.activeFloorId);
   const setActiveFloor = useDesign((s) => s.setActiveFloor);
   const setWalkMode = useDesign((s) => s.setWalkMode);

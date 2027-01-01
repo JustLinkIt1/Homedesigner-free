@@ -1,14 +1,10 @@
 import { Crown, Undo2 } from 'lucide-react';
-import { keepTry } from '../lib/aiTry';
-import { homeNow } from '../lib/homeNow';
 import { useI18n } from '../lib/i18n';
 import { requirePro } from '../lib/pro';
-import { getActiveId } from '../lib/projects';
 import { AI_TRY, useDesign } from '../store/designStore';
 
-/** Pro keeps what is on trial. The card payment on the website leaves the page, so the home waits for the way back. */
+/** Pro keeps what is on trial. Bought now or later, App.tsx keeps it the moment Pro is there. */
 export function keepWhatIsTried(what: 'storey' | 'style'): boolean {
-  keepTry(getActiveId(), homeNow());
   if (!requirePro(what === 'style' ? 'catalog' : 'multiFloor', what === 'style' ? 'catalog:style' : 'multiFloor:add')) return false;
   useDesign.getState().endHomeStyle(true);
   return true;

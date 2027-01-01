@@ -19,7 +19,8 @@ export interface PlanShot {
   url: string;
   pxPerCm: number;
 }
-type PlanCaptureFn = () => PlanShot | null;
+/** `houseOnly` frames walls and rooms; otherwise every piece of furniture is in the picture too. */
+type PlanCaptureFn = (houseOnly?: boolean) => PlanShot | null;
 export const planCapture: { current: PlanCaptureFn | null } = { current: null };
 
 // 3D zoom: a component inside the Canvas registers a dolly function so the

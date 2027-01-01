@@ -1,3 +1,4 @@
+import { WorkChoice } from './WorkBar';
 import {
   SlidersHorizontal, Sparkles, Trash2, MousePointer2, Copy, Boxes, Image as ImageIcon,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
@@ -30,7 +31,7 @@ import type { CustomTexture, FacadeStyle, FenceStyle, FurnitureItem, OpeningStyl
 
 import { NumberInput } from './NumberInput';
 import { SplashbackCard, WallTilesCard } from './WallTiles';
-import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, WALL_PAINTS } from '../data/materials';
+import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, swatchUrl, WALL_PAINTS } from '../data/materials';
 import { hasFronts, hasWorktop, swapTargets, worktopId } from '../lib/kitchenUnits';
 import { isStairs, stairFitHeight, stairTurns, type StairRailing } from '../lib/stairs';
 import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
@@ -439,7 +440,7 @@ function ExteriorCard() {
               <button
                 key={m.id}
                 className="pp-swatch"
-                style={{ backgroundImage: `url(${src})`, backgroundSize: 'cover' }}
+                style={{ backgroundImage: `url(${swatchUrl(m.id)})`, backgroundSize: 'cover' }}
                 data-tip={t(m.name)} aria-label={t(m.name)}
                 onClick={() =>
                   run(m.color, { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness })
@@ -878,6 +879,10 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
               <NumberRow label={t('Height (cm)')} value={wall.height} min={isFence(wall) ? 40 : isHalfWall(wall) ? 1 : 100} max={isHalfWall(wall) ? 200 : 400}
                 onChange={(v) => s.updateWall(wall.id, { height: v })} />
             </div>
+            <div className="prop-card">
+              <div className="prop-title">{t('Renovation')}</div>
+              <WorkChoice wall={wall} />
+            </div>
             <HalfWallCard wall={wall} />
             <FenceCard wall={wall} />
             {!isFence(wall) && (
@@ -916,7 +921,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                           <button
                             key={m.id}
                             className={`swatch ${displayedWallTexture?.src === src ? 'active' : ''}`}
-                            style={{ backgroundImage: `url(${src})` }}
+                            style={{ backgroundImage: `url(${swatchUrl(m.id)})` }}
                             onClick={() => paintSelectedWall(displayedWallColor, { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness })}
                             data-tip={t(m.name)} aria-label={t(m.name)}
                           >
@@ -1001,7 +1006,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                           <button
                             key={m.id}
                             className={`swatch ${room.texture?.src === src ? 'active' : ''}`}
-                            style={{ backgroundImage: `url(${src})` }}
+                            style={{ backgroundImage: `url(${swatchUrl(m.id)})` }}
                             onClick={() => s.updateRoom(room.id, { floorMaterial: '', color: m.color, texture: { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness } })}
                             data-tip={t(m.name)} aria-label={t(m.name)}
                           >
@@ -1260,7 +1265,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                     <button
                       key={m.id}
                       className={`swatch ${worktopId(item) === m.id ? 'active' : ''}`}
-                      style={{ backgroundColor: m.color, backgroundImage: `url(${materialUrl(m.id)})` }}
+                      style={{ backgroundColor: m.color, backgroundImage: `url(${swatchUrl(m.id)})` }}
                       onClick={() => s.updateFurniture(item.id, { worktop: m.id })}
                       data-tip={t(m.name)} aria-label={t(m.name)}
                     >

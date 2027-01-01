@@ -1,3 +1,4 @@
+import { shownWalls } from '../../lib/wallWork';
 import { useMemo } from 'react';
 import { Group, Line, Text, Rect } from 'react-konva';
 import { useDesign } from '../../store/designStore';
@@ -32,7 +33,7 @@ interface Props {
 const NO_BOXES: Box[] = [];
 
 export default function DimensionsLayer({ zoom, onEditWall, labelBoxes = NO_BOXES }: Props) {
-  const walls = useDesign((s) => s.walls);
+  const walls = useDesign((s) => shownWalls(s.walls, s.workView));
   const rooms = useDesign((s) => s.rooms);
   const units = useDesign((s) => s.units);
 

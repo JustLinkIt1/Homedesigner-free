@@ -227,8 +227,7 @@ export default function Toolbar({
       } else {
         const pages = await exportPlanPDF(s.projectName);
         if (pages > 0) {
-          if (pages > 1) toast.success(`${t('PDF exported — one page per floor')} (${pages})`);
-          else toast.success(t('Plan exported as PDF'));
+          toast.success(`${t('Plan exported as PDF')} (${pages})`);
           trackEvent('export', 'pdf');
           notePathStep(5);
         } else toast.info(t('Nothing to export yet — add walls or rooms first'));
@@ -299,7 +298,8 @@ export default function Toolbar({
                   <FileImage className="icon" /> {t('PNG image')}
                 </button>
                 <button role="menuitem" onClick={() => runExport('pdf')}>
-                  <FileText className="icon" /> {t('PDF document')}
+                  <FileText className="icon" />
+                  <span className="exp-what">{t('PDF document')}<small>{t('Plans, line drawings, kitchen, lists')}</small></span>
                   {!isPro && <span className="pro-tag">PRO</span>}
                 </button>
                 <button role="menuitem" onClick={() => { setExportOpen(false); setDrawing(true); }}>
