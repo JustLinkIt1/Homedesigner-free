@@ -1,0 +1,61 @@
+name: Squid emulator
+on: { push: { branches: ['ci/hd-emu43-*'] } }
+permissions: { contents: read }
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+      - run: npm ci
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      # Not our server: this run must not be counted. Old = 1.23.40 as it is live, new = this commit; only the store is handed out and Google Play stands in.
+      - run: |
+          keytool -genkeypair -keystore t.jks -storepass testtest -keypass testtest -alias t -keyalg RSA -dname CN=test
+          H=$PWD; BT=$ANDROID_HOME/build-tools/36.0.0; git worktree add -q ../old accf8c93; (cd ../old && PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 npm ci > /dev/null)
+          one() { cd $1; sed -i 's/^if (import.meta.env.DEV) {/if (true) {/' src/main.tsx; grep -c '^if (true) {' src/main.tsx; if [ "$2" = new.apk ]; then sed -i 's/^if (true) {/if (true) { void import(".\/store\/authStore").then((m) => { (window as unknown as { useAuthStore: unknown }).useAuthStore = m.useAuthStore; });/' src/main.tsx; sed -i "s/const token = await getGoogleIdToken();/const token = 'test'; void getGoogleIdToken;/" src/lib/aiRender.ts; grep -c 'useAuthStore = m' src/main.tsx; fi; npm run build > build.log 2>&1 || { tail -30 build.log; exit 1; }
+            cp $H/fake.js dist/hd-fake.js; if [ "$2" = new.apk ]; then cat $H/aifake.js >> dist/hd-fake.js; fi; perl -0pi -e 's#<head>#<head><script src="/hd-fake.js"></script>#' dist/index.html; HD_DEBUG_BUILD=1 npx cap sync android > /dev/null
+            (cd android && ./gradlew assembleRelease --no-daemon -q); $BT/zipalign -f -p 4 "$(ls android/app/build/outputs/apk/release/*.apk | head -1)" $H/$2; $BT/apksigner sign --ks $H/t.jks --ks-pass pass:testtest $H/$2; cd $H; }
+          one $H/../old old.apk; one $H new.apk; ls -l *.apk; (cd ../old/android && ./gradlew --stop) || true
+        env: { VITE_CLOUD_SYNC_URL: 'https://sync.example.test', PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - uses: actions/upload-artifact@v4
+        with: { name: apks, path: '*.apk' }
+  emu:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy: { fail-fast: false, matrix: { include: [{ api: 35, size: '360', ram: 4096 }, { api: 34, size: '412', ram: 4096 }] } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: apks }
+      - run: mkdir pw && cd pw && npm init -y > /dev/null && npm i playwright@$(node -p "require('../package.json').devDependencies.playwright.replace(/[^0-9.]/g,'')") > /dev/null && cd .. && ln -s pw/node_modules node_modules
+        env: { PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: '1' }
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          ram-size: ${{ matrix.ram }}M
+          disable-animations: true
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -gpu swangle_indirect
+          script: API=${{ matrix.api }} SIZE=${{ matrix.size }} QUICK=1 ONLY=backs node emu34.mjs
+      - if: failure()
+        run: free -m; sudo dmesg | tail -25
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'emu-${{ matrix.api }}-${{ matrix.size }}-${{ matrix.ram }}', path: emu-out }
