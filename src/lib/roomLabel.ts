@@ -43,8 +43,9 @@ export function layoutRoomLabel(points: Point[], nameText: string, zoom: number,
   // what is left: "Room 1" stood on the plan as "R…" (1 Jan 2027).
   const roomFor = (w: number): number => w + Math.min(padX, w * 0.03);
   // What Konva can put on one line there. Counting with less planned two lines for a name
-  // that just fits on one, and left an empty line under it.
-  const perLine = roomFor(avail) * 0.999;
+  // that just fits on one, and left an empty line under it. Not for Chinese and Japanese:
+  // they may need that width themselves (see above), and an empty line beats a cut name.
+  const perLine = /[぀-ヿ㐀-鿿]/.test(nameText) ? avail : roomFor(avail) * 0.999;
   // At the default fit-the-whole-plan zoom a 5m room is only ~70
   // screen px wide, and "Sitting Room" needs ~85px at 13px bold. It
   // does not fit on one line at any honest size, so it wraps rather

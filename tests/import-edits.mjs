@@ -43,6 +43,7 @@ export * as projects from '${root}/src/lib/projects.ts';
 export { noteFirstImport, initImportEdits, holdImportEdits } from '${root}/src/lib/importEdits.ts';
 export { noteDrawMyself, initImportDraw } from '${root}/src/lib/importDraw.ts';
 export { importWallsFound } from '${root}/src/lib/importSteps.ts';
+export { pickModel } from '${root}/src/lib/swapPick.ts';
 export { flush, trackEvent, IMPORT_EDITS_DETAILS } from '${root}/src/lib/events.ts';
 export { HD_EVENT_NAMES, HD_EVENT_DETAILS } from '${root}/workers/design-sync/src/hd-events.ts';`);
 const load = async (name) => {
@@ -248,6 +249,15 @@ try {
   globalThis.__platform = 'ios'; m = await load('draw-ios.mjs'); m.initImportDraw(); fresh(); st().setBackground(picture); m.noteDrawMyself(true); draw(0); m.importWallsFound(7);
   check('the iPhone app sends neither and keeps no note', (await steps()) === '' && localStorage.getItem('hd.importDraw') === null);
   globalThis.__platform = 'web'; globalThis.__native = false;
+
+  // Swapping in the row says so once (src/lib/swapPick.ts); taking the same piece again does not.
+  {
+    m = await load('swap.mjs'); fresh(); st().addFurniture('sofa', { x: 0, y: 0 }); const id = st().furniture[0].id;
+    const tools = async () => { for (let i = 0; i < 5; i++) await m.flush(); return sent.splice(0).filter((e) => e.event === 'design_tool').map((e) => e.detail).join(); };
+    m.pickModel([id], 'sofa', 'sofa', null); check('the same piece again: no swap', (await tools()) === '');
+    let mark = m.pickModel([id], 'modern_sofa', 'sofa', null); m.pickModel([id], 'sofa_loveseat', 'sofa', mark); check('two swaps: said once', st().furniture[0].type !== 'sofa' && (await tools()) === 'swap', st().furniture[0].type);
+    m.trackEvent('design_tool', 'japandi'); m.trackEvent('design_tool'); check('design_tool carries nothing else', (await tools()) === '');
+  }
 
   m.trackEvent('import_edits', 'own:7'); m.trackEvent('import_edits', 'my house'); m.trackEvent('import_edits');
   check('nothing but the fixed details can be sent', (await got()) === '');

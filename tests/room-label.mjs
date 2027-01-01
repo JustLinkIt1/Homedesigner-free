@@ -68,6 +68,11 @@ for (const [what, by] of [['Chrome', 0], ['Safari, a hair wider', 1e-7], ['Chrom
   each((l, at) => { const exact = Math.max(l.boxW / 1.03, l.boxW - 6 * (l.nameFs / 13)); if (lines(l, exact + 1e-6).length !== lines(l, l.boxW).length) moved.push(at); });
   check('where the width was right before, the name breaks as it did', moved.length === 0, `${moved.length}: ${moved[0]}`);
 }
+for (const name of ['ウォークインクローゼット 1', 'マスターベッドルーム 1', '客厅 餐厅']) {
+  wider = 0.018; let n = 0; const cut = [];
+  for (let w = 34; w < 220; w += 0.25) { const l = layoutRoomLabel(room(w, 90), name, 1, 'metric'); if (!l) continue; n++; const shown = lines(l, l.boxW).join(' '); if (shown !== name) cut.push(`${w}: ${shown}`); }
+  check(`${name}: in full at every width, measured 1.8% wider (${n} plates)`, n > 300 && cut.length === 0, `${cut.length}: ${cut[0]}`);
+}
 for (const by of [0, 1e-7, -1e-7]) {
   wider = by; let n = 0; const wrong = [];
   for (const name of [...NAMES, 'Garden path', 'Sala de estar', 'Kitchen & Dining Room']) for (const zoom of ZOOMS) for (let w = 160; w <= 1000; w += 40) {
