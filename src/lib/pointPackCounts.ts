@@ -13,7 +13,7 @@
 // so a pack or price change that lands on a 1 or 2-4 count fails loudly.
 
 /** The worker's FREE_GRANT_POINTS (workers/design-sync/src/points.ts). */
-export const FREE_GRANT_POINTS = 400;
+export const FREE_GRANT_POINTS = 300;
 
 export interface PackWork { plans: number; edits: number }
 
@@ -62,8 +62,9 @@ export function packWorkLine(template: string, work: PackWork): string {
 /**
  * The free-grant line is shown only while the account holds exactly the free
  * grant and nothing has happened to it: no spend, no purchase, and the grant
- * still buys exactly one AI plan plus one AI edit at today's prices. Needs the
- * worker's `lifetime` block; without it (or on any doubt) the line stays hidden.
+ * still buys exactly one AI plan, or three AI changes, at today's prices. Needs
+ * the worker's `lifetime` block; without it (or on any doubt) the line stays
+ * hidden. Accounts from before 1 January 2027 hold 400 and see no line.
  */
 export function isUntouchedFreeGrant(state: {
   balance: number;
@@ -78,6 +79,5 @@ export function isUntouchedFreeGrant(state: {
     && granted === FREE_GRANT_POINTS
     && purchased === 0
     && spent === 0
-    && planCost !== undefined && editCost !== undefined
-    && planCost + editCost === FREE_GRANT_POINTS;
+    && planCost === FREE_GRANT_POINTS && editCost !== undefined && editCost * 3 === FREE_GRANT_POINTS;
 }

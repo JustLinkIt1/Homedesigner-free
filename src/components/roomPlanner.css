@@ -22,16 +22,35 @@
 .rp-plan {height:100%;width:100%;touch-action:none;display:block}
 .rp-plan [data-piece] {cursor:grab}
 .rp-history {position:absolute;top:12px;left:14px; background:#142235ec; color:white;box-shadow:0 3px 12px #11203430}
-.rp button.rp-drawing {position:absolute;top:12px;right:14px;background:#142235ec;color:white;padding:0 12px;max-width:56%}
+.rp-tools {position:absolute;top:12px;right:14px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:7px;max-width:calc(100% - 128px)}
+.rp .rp-tools button {background:#142235ec;color:white;padding:0 12px;box-shadow:0 3px 12px #11203430}
+.rp .rp-ai {padding:0 11px;border-color:#296aea;color:var(--brand)}
+.rp .rp-ai[aria-pressed=true] {color:white}
+.rp .rp-swap {padding:0 12px}
+.rp-shelf {position:relative;display:flex;align-items:center;gap:4px;flex:none;max-width:44%;height:36px;padding:0 10px;border-radius:10px;background:var(--bg);font-size:13px;font-weight:600;cursor:pointer}
+.rp-shelf span {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-samples button {position:relative}
+.rp-samples .rp-visual {height:46px;width:74px;color:var(--text-2)}
+.rp .rp-furnish {color:white;background:linear-gradient(140deg,#296aea,#5a8cff)}
+.rp-samples .rp-look img {width:84px;height:48px;object-fit:cover;border-radius:7px}
+.rp-samples .pro-tag {position:absolute;top:3px;right:3px}
+.rp-kinds strong {flex:none;font-size:13px}
+.rp-kinds button {padding:0 13px;background:var(--bg)}
+.rp-own {position:relative;width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;color:white;cursor:pointer;background:conic-gradient(#e5484d,#f5a623,#5bb98b,#4c8dff,#8e5bd6,#e5484d)}
+.rp-own input {position:absolute;inset:0;width:100%;height:100%;opacity:0;padding:0;cursor:pointer}
+.rp-glow {stroke:#4c8dff;filter:drop-shadow(0 0 6px #4c8dff) drop-shadow(0 0 12px #4c8dff);transition:opacity .7s;animation:rp-glow 1.3s ease-out}
+.rp-glow.off {opacity:0}
+@keyframes rp-glow {from {stroke:#dbe8ff;opacity:.2} 30% {stroke:#dbe8ff;opacity:1}}
+@media(prefers-reduced-motion:reduce) {.rp-glow {animation:none}}
 .rp-hint {position:absolute; bottom:10px; left:50%; transform:translateX(-50%); width:max-content;max-width:92%;background:#102338ed;
   color:white;border-radius:20px; font-size:13px;font-weight:600;padding:9px 15px;text-align:center; pointer-events:none}
-.rp footer {padding:10px 14px;display:flex;flex-direction:column;gap:8px;height:196px;justify-content:center;min-width:0}
+.rp footer {padding:10px 14px;display:flex;flex-direction:column;gap:8px;height:212px;justify-content:center;min-width:0}
 .rp-strip {display:flex;gap:7px;overflow-x:auto;align-items:center;justify-content:safe center;scrollbar-width:thin;touch-action:pan-x}
 .rp nav button {padding:0 12px;background:var(--bg)}
 .rp-search,.rp-edit {width:100%;max-width:540px;align-self:center}
 .rp input {width:100%;height:36px;border-radius:10px;padding:0 12px;background:var(--bg);color:inherit; border:1px solid var(--border)}
 .rp-samples button {width:92px;height:79px;flex-direction:column;line-height:1.1; font-size:11px; background:var(--bg);padding:4px;overflow:hidden}
-.rp-samples img,.rp-samples span {height:40px; width:66px;object-fit:contain;display:grid;place-items:center; font-size:26px;
+.rp-samples img,.rp-samples span:not(.pro-tag) {height:46px; width:74px;object-fit:contain;display:grid;place-items:center; font-size:26px;
   border-radius:7px;background-size:cover; overflow:hidden; flex:none}
 .rp-samples i {width:100%; height:58%;align-self:start}
 .rp-edit {justify-content:center}
@@ -58,3 +77,30 @@
   .rp-size button {min-width:32px}
 }
 @media(max-width:365px) { .rp-size button {min-width:30px;padding:0} .rp-size {font-size:12px} }
+
+/* The AI bar in the planner: a column beside the room, a sheet in the tools' place on an upright phone. */
+.rp .ai-bar {position:static;transform:none;min-height:0;width:auto;max-width:none;height:auto;box-shadow:none;padding-top:0}
+.rp .ai-bar button {min-height:0;min-width:0;border-radius:10px;background:transparent}
+.rp .ai-bar .ai-bar-choice {border:1px solid var(--brand);border-radius:999px;justify-content:flex-start;font-weight:500;font-size:14px}
+.rp .ai-bar .ai-bar-undo {border:1px solid var(--border)}
+.rp .ai-bar .btn.primary {background:var(--brand);color:white;min-height:40px;padding:0 14px}
+@media (min-width:760px) and (min-height:541px) {
+  .rp-with-ai {grid-template-columns:minmax(0,1fr) 340px}
+  .rp-with-ai header {grid-column:1/-1}
+  .rp-with-ai>.ai-bar {grid-area:2/2/4/3;border-left:1px solid var(--border)}
+  .rp-with-ai.ai-left {grid-template-columns:340px minmax(0,1fr)}
+  .rp-with-ai.ai-left>.rp-stage,.rp-with-ai.ai-left>footer {grid-column:2}
+  .rp-with-ai.ai-left>.ai-bar {grid-column:1;border-left:0;border-right:1px solid var(--border)}
+}
+@media (max-width:759px) and (min-height:541px) {
+  .rp-with-ai {grid-template-rows:auto minmax(0,1fr) min(46dvh,400px)}
+  .rp-with-ai>footer {display:none}
+}
+@media (max-height:540px) {
+  .rp-with-ai>footer {display:none}
+  .rp-with-ai>.ai-bar {grid-area:2/2/3/3}
+  .rp-with-ai.ai-left {grid-template-columns:min(42%,355px) minmax(0,1fr)}
+  .rp-with-ai.ai-left>.rp-stage {grid-column:2}
+  .rp-with-ai.ai-left>header {grid-area:1/1/2/2}
+  .rp-with-ai.ai-left>.ai-bar {grid-column:1}
+}

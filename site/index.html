@@ -335,7 +335,8 @@
     .example .view > video { inset:1px; width:calc(100% - 2px); height:calc(100% - 2px); opacity:0; transition:opacity .6s ease; }
     .example .view::after { content:""; position:absolute; inset:0; box-shadow:inset 0 0 0 1px #0b111d; pointer-events:none; }
     .example .view > video.on { opacity:1; }
-    .drop { margin-top:22px; padding:20px 16px; text-align:center; background:rgba(61,139,255,.07); border:2px dashed #3d6fb8; border-radius:16px; }
+    .intro .go { display:flex; width:max-content; margin-top:22px; min-height:50px; padding:0 26px; font-size:17px; }
+    .drop { margin-top:18px; padding:20px 16px; text-align:center; background:rgba(61,139,255,.07); border:2px dashed #3d6fb8; border-radius:16px; }
     .drop.over { background:rgba(61,139,255,.18); border-color:#6ba6ff; }
     .intro .drop .btn { min-height:48px; font-size:16px; }
     .drop p { margin:10px 0 0; font-size:13.5px; line-height:1.45; color:#a9b5c9; }
@@ -370,12 +371,13 @@
       .intro > div:first-child { display:contents; }
       .intro .hero-badge { align-self:center; }
       .intro .example { order:1; margin-top:20px; }
-      .intro .drop { order:2; }
-      .intro .ask { order:3; }
-      .intro p.sub { order:4; }
-      .intro .ctas { order:5; }
-      .intro .note { order:6; }
-      .intro .formats { order:7; }
+      .intro .go { order:2; width:auto; justify-content:center; margin-top:16px; min-height:52px; }
+      .intro .drop { order:3; }
+      .intro .ask { order:4; }
+      .intro p.sub { order:5; }
+      .intro .ctas { order:6; }
+      .intro .note { order:7; }
+      .intro .formats { order:8; }
       .intro h1 { font-size:clamp(30px,8.35vw,46px); }
       .intro .ctas, .formats { justify-content:center; }
       .intro .hero-badge { margin-bottom:16px; }
@@ -386,6 +388,7 @@
       .intro .play-badge { width:134px; }
       .intro .ctas { gap:8px; margin-top:16px; }
       .intro .btn { font-size:13px; padding:9px 12px; }
+      .intro .btn.go { font-size:17px; }
       .example figcaption, .example .open-plan { padding:10px 12px; font-size:12px; }
       .formats { gap:8px 14px; font-size:13px; }
     }
@@ -458,6 +461,7 @@
           </a>
           <h1>Turn your floor plan<br /> <span class="accent">into a 3D home</span></h1>
           <p class="sub">A home designer that's free to start on the web, iPhone, iPad and Android. Upload a PDF, photo, DXF or DWG file, or <a href="/floor-plan-maker/">draw a floor plan from scratch</a>. Set the scale with one measurement, arrange furniture and walk through your home in 3D. In the browser, 3D is free for 3 minutes; Pro removes the limit.</p>
+          <a class="btn primary go" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Start designing free →</a>
           <!-- The upload: the file waits in this browser's own storage while the app opens (src/lib/planHandoff.ts). It is sent nowhere. -->
           <div class="drop" id="drop">
             <p class="drop-here">Drop your floor plan here</p>
@@ -485,7 +489,6 @@
             <p class="ask-small">3 free messages, no sign-up. AI can make mistakes. <a href="/privacy.html">Privacy</a></p>
           </form>
           <div class="ctas">
-            <a class="btn primary" href="./app/?utm_source=website&amp;utm_campaign=home-hero">Start designing free →</a>
             <span class="stores">
             <a class="play-badge-link" href="https://play.google.com/store/apps/details?id=com.homedesigner.app&amp;referrer=utm_source%3Dwebsite%26utm_medium%3Dhome%26utm_campaign%3Dhome" target="_blank" rel="noopener" aria-label="Get HomeDesigner on Google Play">
               <img class="play-badge" src="./assets/google-play-badge.png" alt="Get it on Google Play" width="734" height="219" />

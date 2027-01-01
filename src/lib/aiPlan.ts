@@ -557,6 +557,35 @@ export function furnishFloor(floor: BlueprintFloor, allowPro: boolean, stairs = 
   });
 }
 
+/** One storey of a blueprint as plan data, its corner at `at`. */
+export function storeyFromBlueprint(
+  floor: BlueprintFloor, opts: { at: { x: number; y: number }; allowPro: boolean; furnished: boolean; stairs: boolean },
+): FloorGeom {
+  const moved: BlueprintFloor = {
+    rooms: floor.rooms.map((r) => ({ ...r, x: r.x + opts.at.x, y: r.y + opts.at.y })),
+    openings: floor.openings.map((o) => ({ ...o, x: o.x + opts.at.x, y: o.y + opts.at.y })),
+  };
+  const walls = wallsFor(moved.rooms);
+  return {
+    walls, background: null,
+    openings: moved.openings.map((spec) => openingFor(spec, walls)).filter((o): o is Opening => !!o),
+    rooms: moved.rooms.map(roomFor),
+    furniture: opts.furnished ? furnishFloor(moved, opts.allowPro, opts.stairs) : opts.stairs ? furnishFloor(moved, opts.allowPro, true).filter((f) => f.type === 'stairs') : [],
+  };
+}
+
+const roomFor = (room: BlueprintRoom): Room => ({
+  id: uid(),
+  name: room.name,
+  points: [
+    { x: room.x, y: room.y }, { x: room.x + room.w, y: room.y },
+    { x: room.x + room.w, y: room.y + room.h }, { x: room.x, y: room.y + room.h },
+  ],
+  floorMaterial: FLOORING[room.type]?.[0] ?? 'oak',
+  color: FLOORING[room.type]?.[1] ?? '#f6f1e5',
+  auto: false,
+});
+
 const FLOOR_NAMES = ['Ground floor', 'Upper floor', 'Upper floor 2'];
 
 /**
@@ -580,17 +609,7 @@ export function blueprintToSnapshot(
   plan.floors.forEach((floor, level) => {
     const walls = wallsFor(floor.rooms);
     const openings = floor.openings.map((spec) => openingFor(spec, walls)).filter((o): o is Opening => !!o);
-    const rooms: Room[] = floor.rooms.map((room) => ({
-      id: uid(),
-      name: room.name,
-      points: [
-        { x: room.x, y: room.y }, { x: room.x + room.w, y: room.y },
-        { x: room.x + room.w, y: room.y + room.h }, { x: room.x, y: room.y + room.h },
-      ],
-      floorMaterial: FLOORING[room.type]?.[0] ?? 'oak',
-      color: FLOORING[room.type]?.[1] ?? '#f6f1e5',
-      auto: false,
-    }));
+    const rooms = floor.rooms.map(roomFor);
     const id = uid();
     const name = FLOOR_NAMES[level] ?? `Floor ${level + 1}`;
     floors.push({ id, name: opts.floorName ? opts.floorName(name) : name, elevation: level * STOREY_RISE });
