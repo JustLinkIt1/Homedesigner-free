@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { useDesign } from '../store/designStore';
+import { trackDesignTool } from './events';
 import { t } from './i18n';
 import { swapChoices } from './swap';
 import { useRemoteCatalog } from './remoteCatalog';
@@ -20,6 +21,7 @@ export function pickModel(ids: string[], type: string, first: string, mark: unkn
   st.swapFurniture(ids, type, mine);
   const after = useDesign.getState().furniture;
   if (!mine && after === st.furniture) return null; // nothing changed: not the row's doing
+  trackDesignTool('swap');
   return type === first ? null : after;
 }
 /** Is there anything to swap this kind of piece for? */
