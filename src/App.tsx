@@ -234,6 +234,7 @@ export default function App() {
     if (!aiChatOpen) trackEvent('ai_chat_opened', from);
     setDrawer(null);
     setViewOpen(false);
+    if (useDesign.getState().tool === 'mark') useDesign.getState().setTool('select'); // its bar makes room for this one
     setAiChatOpen(true);
   };
   useEffect(() => { if (screen !== 'editor') setAiChatOpen(false); }, [screen]);
