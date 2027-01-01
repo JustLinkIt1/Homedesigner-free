@@ -31,12 +31,12 @@ export function StyleLaunch() {
   const can = useDesign((s) => canRestyle(s.rooms, s.furniture));
   if (!can && !open) return null;
   return (
-    <button className="room-launch style-launch" aria-pressed={open} onClick={() => {
+    <button className="room-launch style-launch" aria-label={t('Home style')} aria-pressed={open} onClick={() => {
       closeSwap();
       useDesign.getState().clearSelection();
       if (open) useDesign.getState().endHomeStyle(false);
       useStylePick.setState({ open: !open });
-    }}><Palette size={17} />{t('Home style')}</button>
+    }}><Palette size={17} /><span>{t('Home style')}</span></button>
   );
 }
 

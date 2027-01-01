@@ -38,7 +38,19 @@ check('its right edge is clear of the 300px Properties panel',
 const button = body(':root.ios-app .mobile-selection-dock button');
 check('its buttons are at least 44px', button.includes('min-width: 44px') && button.includes('min-height: 44px'));
 check('Room planner ends above the first tool (14 + 42 < 64)',
-  body(':root.ios-app .tool-dock').includes('--dock-top: 64px') && body(':root.ios-app .tool-dock ~ .room-launch').includes('top: 14px'));
+  body(':root.ios-app .tool-dock').includes('--dock-top: 64px') && body(':root.ios-app .tool-dock ~ .launch-row').includes('top: 14px'));
+check('the row with Room planner and Home style is what the rules move, beside the tools in App.tsx',
+  !/ios-app \.tool-dock[^{]*~ \.room-launch/.test(css) && read('src/App.tsx').includes('<div className="launch-row">')
+  && /\.launch-row \{[^}]*position: ?absolute/.test(css) && css.includes(':root.ios-app .tool-dock.has-plan ~ .launch-row {'));
+check('Home style as an icon only still has its name',
+  css.includes(':root.ios-app .tool-dock ~ .launch-row .style-launch span {') && /style-launch" aria-label=\{t\('Home style'\)\}/.test(read('src/components/StylePicker.tsx')));
+const several = body(':root.ios-app .mobile-selection-dock.multi-dock');
+check('Select several: the bar is as tall as its buttons, not stretched over the plan',
+  ['left: auto', 'bottom: auto', 'transform: none'].every((x) => several.includes(x)) && read('src/components/MobileSelectionDock.tsx').includes('mobile-selection-dock multi-dock'));
+check('in 3D that bar stands below Room planner and Home style (64 + 42 < 114)',
+  body(':root.ios-app .body:not(:has(.tool-dock)) .mobile-selection-dock').includes('top: 114px'));
+check('with an imported plan the bar starts after the four columns of tools, as Room planner does (258)',
+  body(':root.ios-app .body:has(.tool-dock.has-plan) .mobile-selection-dock').includes('258px') && body(':root.ios-app .tool-dock.has-plan ~ .launch-row').includes('left: 258px'));
 
 const sheet = body(':root.ios-app .sidebar.catalog:has(.catalog-preview)');
 check('a tapped piece: the sheet has room for its button above the home bar, and stops below the toolbar',

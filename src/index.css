@@ -8350,7 +8350,7 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   :root.ios-app .tool-dock {
     --dock-top: 64px;
   }
-  :root.ios-app .tool-dock ~ .room-launch {
+  :root.ios-app .tool-dock ~ .launch-row {
     top: 14px;
   }
   /* The actions for what is selected: a small bar over the plan. Without this
@@ -8370,6 +8370,17 @@ div.hs-try { grid-template-columns: 36px 1fr; }
     border-radius: 16px;
     background: var(--surface);
     box-shadow: var(--shadow-md);
+  }
+  /* Several pieces: `.multi-dock` places its bar at the bottom, in the middle. With
+     the top and right set here that stretched it over the plan. */
+  :root.ios-app .mobile-selection-dock.multi-dock {
+    left: auto;
+    bottom: auto;
+    transform: none;
+  }
+  /* 3D has no tools: Room planner and Home style stand at 64px there, the bar below them. */
+  :root.ios-app .body:not(:has(.tool-dock)) .mobile-selection-dock {
+    top: 114px;
   }
   :root.ios-app .mobile-selection-dock button {
     display: inline-flex;
@@ -8447,18 +8458,33 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   :root.ios-app .tool-dock {
     --dock-top: 14px;
   }
-  :root.ios-app .tool-dock ~ .room-launch {
+  :root.ios-app .tool-dock ~ .launch-row {
     left: 202px;
+  }
+  /* No room for both names beside the tools: Home style is its icon. */
+  :root.ios-app .tool-dock ~ .launch-row .style-launch span {
+    display: none;
   }
   :root.ios-app .body .tool-dock.has-plan {
     grid-template-columns: repeat(4, 1fr);
   }
-  :root.ios-app .tool-dock.has-plan ~ .room-launch {
+  :root.ios-app .tool-dock.has-plan ~ .launch-row {
     left: 258px;
   }
   :root.ios-app .mobile-selection-dock {
     right: 374px;
     max-width: calc(100% - 374px - 202px);
+  }
+  :root.ios-app .body:not(:has(.tool-dock)) .mobile-selection-dock {
+    max-width: calc(100% - 374px - 12px);
+  }
+  /* Four columns of tools with an imported plan: the bar starts after them. The
+     Properties panel beside it already says how many are selected. */
+  :root.ios-app .body:has(.tool-dock.has-plan) .mobile-selection-dock {
+    max-width: calc(100% - 374px - 258px);
+  }
+  :root.ios-app .body:has(.tool-dock.has-plan) .mobile-selection-dock .dock-count {
+    display: none;
   }
   :root.ios-app .mobile-selection-dock button {
     flex-direction: column;

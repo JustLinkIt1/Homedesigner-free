@@ -702,7 +702,7 @@ function MotionCard({ item }: { item: FurnitureItem }) {
         <label>{t('Move by hand')}</label>
         <input type="range" min={0} max={100} step={1} aria-label={t('Move by hand')} value={Math.round((live ?? poseOf(item)) * 100)}
           onChange={(e) => useLivePose.setState({ id: item.id, pose: Number(e.target.value) / 100 })}
-          onPointerUp={settle} onKeyUp={settle} onBlur={settle} />
+          onPointerUp={settle} onPointerCancel={settle} onKeyUp={settle} onBlur={settle} />
       </div>
     </div>
   );
