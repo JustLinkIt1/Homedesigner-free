@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { Crown } from 'lucide-react';
 import { isNative } from '../lib/native';
 import { PlayBilling } from '../lib/playBilling';
-import { STORE_TIMEOUT_MS, withTimeout } from '../lib/pro';
+import { requirePro, STORE_TIMEOUT_MS, withTimeout } from '../lib/pro';
+import { useProStore } from '../store/proStore';
 import {
   aiJson, buyPlayPoints, restorePlayPoints,
   type PointPack, type PointsState,
@@ -12,6 +13,19 @@ import { withPointBalanceRefresh } from '../lib/pointPurchases';
 import { packWork, packWorkLine } from '../lib/pointPackCounts';
 import { trackAiPoints, type AiPointsSource } from '../lib/events';
 
+/** What Pro brings for the AI, in work rather than points, and the way to it. */
+export function AiProOffer({ points, title, onSeePro }: { points: PointsState | null; title?: string; onSeePro?: () => void }) {
+  const t = useI18n();
+  const bundle = points?.proBundle;
+  const work = bundle && packWork(bundle, points.features);
+  return <div className="ai-pro-offer">
+    <strong><Crown className="icon" /> {title ?? t('Do more with Pro')}</strong>
+    {work && <span>{t('Pro includes {n} AI changes, or {plans} whole AI plans.').replace('{n}', String(work.edits)).replace('{plans}', String(work.plans))}</span>}
+    <span>{t('Plus every project, every floor and plan export.')}</span>
+    <button className="btn primary" onClick={onSeePro ?? (() => requirePro('aiPlans'))}>{t('See Pro')}</button>
+  </div>;
+}
+
 export default function AiPointPacks({
   points,
   busy,
@@ -19,7 +33,7 @@ export default function AiPointPacks({
   onRefresh,
   expanded = false,
   short = false,
-  proOffer = null,
+  onSeePro,
   source,
 }: {
   points: PointsState | null;
@@ -30,19 +44,18 @@ export default function AiPointPacks({
   /** AI plan dialog, balance below one plan: a fixed card (no fold) that says
    *  so, with each pack leading on what it buys. */
   short?: boolean;
-  /** Short card only, for an account without Pro when the server says what
-   *  Pro's bundle holds: Pro leads the card and the packs follow as the
-   *  top-up (1.22.86). `onOpen` opens the Pro sheet. */
-  proOffer?: { plans: number; onOpen: () => void } | null;
+  /** Opens the Pro sheet, where a dialog has more to do than that. */
+  onSeePro?: () => void;
   /** Which dialog shows the packs: the `<src>` of the ai_points event. */
   source: AiPointsSource;
 }) {
   const t = useI18n();
+  const isPro = useProStore((s) => s.isPro);
   const native = isNative();
   const [prices, setPrices] = useState<Record<string, string>>({});
   const packs = points?.packs;
   useEffect(() => {
-    if (!native || !packs) return;
+    if (!native || !packs || !isPro) return;
     let cancelled = false;
     void Promise.all(packs.map(async pack => {
       try {
@@ -57,13 +70,13 @@ export default function AiPointPacks({
       }
     })).then(entries => { if (!cancelled) setPrices(Object.fromEntries(entries)); });
     return () => { cancelled = true; };
-  }, [native, packs]);
+  }, [native, packs, isPro]);
 
   // Rendered open (`expanded`, or the fixed `short` card): the pack list is
   // visible from the start.
   useEffect(() => {
-    if (expanded || short) trackAiPoints('packs_open', source);
-  }, [expanded, short, source]);
+    if (isPro && (expanded || short)) trackAiPoints('packs_open', source);
+  }, [isPro, expanded, short, source]);
 
   const buy = async (pack: PointPack) => {
     if (native) {
@@ -79,6 +92,18 @@ export default function AiPointPacks({
     }
     window.location.assign(url.href);
   };
+
+  const restore = native && <button className="btn" disabled={busy} onClick={() => run(async () => {
+    await withPointBalanceRefresh(restorePlayPoints, onRefresh);
+  })}>{t('Restore point purchases')}</button>;
+
+  // Without Pro there is one way to more AI, and that is Pro (the Boss, 1 Jan
+  // 2027). Point packs are the top-up for people who have it.
+  if (!isPro) return <section className="ai-packs-short">
+    {short && <h3>{t('Not enough AI points for this plan')}</h3>}
+    <AiProOffer points={points} onSeePro={onSeePro} />
+    {restore}
+  </section>;
 
   const packList = <>
     <div className="ai-point-packs">{points?.packs.map(pack => {
@@ -105,20 +130,12 @@ export default function AiPointPacks({
           : <><span>{price}</span>{work && <span className="ai-pack-work">{workLine}</span>}</>}
       </button>;
     })}</div>
-    {native && <button className="btn" disabled={busy} onClick={() => run(async () => {
-      await withPointBalanceRefresh(restorePlayPoints, onRefresh);
-    })}>{t('Restore point purchases')}</button>}
+    {restore}
   </>;
 
   // Short of a plan: a fixed section, so the offer cannot be folded away.
   if (short) return <section className="ai-packs-short">
     <h3>{t('Not enough AI points for this plan')}</h3>
-    {proOffer && <div className="ai-pro-offer">
-      <strong><Crown className="icon" /> {t('Pro includes {plans} AI plans').replace('{plans}', String(proOffer.plans))}</strong>
-      <span>{t('Plus every project, every floor and plan export.')}</span>
-      <button className="btn primary" disabled={busy} onClick={proOffer.onOpen}>{t('See Pro')}</button>
-    </div>}
-    {proOffer && <h4>{t('Or buy AI points')}</h4>}
     <p>{t('One-time purchase — no subscription')}</p>
     {packList}
   </section>;

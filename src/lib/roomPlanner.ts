@@ -1,4 +1,4 @@
-import type { FloorGeom, FurnitureItem, Point, Room, Wall, WallFaceRange } from '../types';
+import type { FloorGeom, FurnitureItem, Point, Room, Wall, WallFaceFinish, WallFaceRange } from '../types';
 import { placePiece, snapFurniture, type SnapResult } from './furnitureSnap';
 import { boundsOf, pointInPolygon, polygonArea } from './geometry';
 import { withFaceFinish } from './wallFaces';
@@ -33,9 +33,10 @@ export function roomFaces(w: Wall, room: Room): WallFaceRange[] {
   return joined;
 }
 
-export function paintRoomFace(wall: Wall, room: Room, color: string) {
+export function paintRoomFace(wall: Wall, room: Room, paint: string | Pick<WallFaceFinish, 'color' | 'texture'>) {
+  const finish = typeof paint === 'string' ? { color: paint } : paint;
   let next = wall;
-  for (const face of roomFaces(wall, room)) next = { ...next, faceFinishes: withFaceFinish(next, face, { color }) };
+  for (const face of roomFaces(wall, room)) next = { ...next, faceFinishes: withFaceFinish(next, face, finish) };
   return next;
 }
 

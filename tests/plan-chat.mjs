@@ -352,8 +352,11 @@ for (const s of SAMPLES) {
   check('the capability list the app sends fits the server cap with room to grow', capabilityBrief().length <= chat.MAX_CHAT_CAPABILITY_CHARS - 300, `${capabilityBrief().length}`);
   // 1.22.81 (EXEC cycle 639): room for about 40 more catalogue types (about 14 characters each) on top of the margin.
   check('the capability cap has room for 40 more catalogue types', chat.MAX_CHAT_CAPABILITY_CHARS - capabilityBrief().length >= 300 + 40 * 14, `${capabilityBrief().length} of ${chat.MAX_CHAT_CAPABILITY_CHARS}`);
-  const dialog = readFileSync(join(root, 'src/components/AiChatDialog.tsx'), 'utf-8');
-  check('app and server agree on the plan text cap', dialog.includes(`const MAX_PLAN_CHARS = ${chat.MAX_CHAT_PLAN_CHARS};`));
+  // The app asks the assistant (ai-assistant.ts); this route stays for the store apps that are already installed.
+  const bar = readFileSync(join(root, 'src/components/AiBar.tsx'), 'utf-8'), assistant = readFileSync(join(root, 'workers/design-sync/src/ai-assistant.ts'), 'utf-8');
+  const cap = (source, name) => Number(new RegExp(`${name} = ([0-9_]+);`).exec(source)?.[1].replaceAll('_', ''));
+  check('the home the app sends fits the server, with room for the line about Pro', cap(bar, 'MAX_HOME_CHARS') <= cap(assistant, 'MAX_ASSIST_HOME_CHARS') - 60, `${cap(bar, 'MAX_HOME_CHARS')} of ${cap(assistant, 'MAX_ASSIST_HOME_CHARS')}`);
+  check('app and server agree on the length of a request', cap(bar, 'MAX_REQUEST_CHARS') === cap(assistant, 'MAX_ASSIST_REQUEST_CHARS'));
   // The instructions as sent, plus every capped input at its cap, plus labels and the Pro line.
   const system = chat.chatPrompt('', '', '', 'en', [], true).system.length;
   const inputTokens = (system + 200 + chat.MAX_CHAT_CAPABILITY_CHARS + chat.MAX_CHAT_PLAN_CHARS + chat.MAX_CHAT_REQUEST_CHARS + chat.MAX_CHAT_HISTORY_CHARS + 6 * 12) / 3.5;

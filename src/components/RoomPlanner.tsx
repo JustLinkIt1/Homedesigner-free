@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Fan, Minus, Plus, Redo2, RotateCcw, RotateCw, Trash2, Undo2, X } from 'lucide-react';
+import { ArrowLeftRight, Camera, Check, ChevronDown, Fan, Footprints, Minus, Palette, Plus, Redo2, RotateCcw, RotateCw, Sparkles, Trash2, Undo2, WandSparkles, X } from 'lucide-react';
 import { useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
 import { useI18n } from '../lib/i18n';
@@ -8,11 +8,11 @@ import { polygonArea } from '../lib/geometry';
 import { isolateRoom, roomAngle, refitPiece, settlePiece, turnInRoom } from '../lib/roomPlanner';
 import { useRemoteCatalog } from '../lib/remoteCatalog';
 import { catalogEntryMatches } from '../lib/catalogSearch';
-import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../lib/furniturePlacement';
+import { isSurfacePlaceable, supportElevationAt } from '../lib/furniturePlacement';
 import { selectionTick, tapMedium } from '../lib/haptics';
 import { CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, type CatalogEntry } from '../data/furnitureCatalog';
-import { topPicture } from '../lib/topPicture';
-import { materialUrl } from '../data/materials';
+import { WALL_PAINTS, floorMaterials, materialUrl, wallMaterials, type Material } from '../data/materials';
+import { HOME_STYLES } from '../data/homeStyles';
 import { ROOM_STYLES } from '../data/roomStyles';
 import type { FurnitureItem, Point, Room } from '../types';
 import { RoomScope } from './RoomScope';
@@ -22,20 +22,57 @@ import { isUnit } from '../lib/kitchenDrawing';
 import { swapTargets } from '../lib/kitchenUnits';
 import { requirePro } from '../lib/pro';
 import Free3DClock, { open3DWall } from './Free3DClock';
+import AiBar from './AiBar';
+import ProTag from './ProTag';
+import { CatalogVisual } from './CatalogSidebar';
+import { FURNITURE_THUMBS, thumbUrl } from '../data/furnitureThumbs';
+import SwapPicker from './SwapPicker';
+import TryBar from './TryBar';
+import { closeSwap, openSwap, useCanSwap } from '../lib/swapPick';
+import { useAiSide } from '../lib/aiTalk';
+import { applyHome, type AiHome } from '../lib/aiHome';
+import { homeNow } from '../lib/homeNow';
+import { playChange } from '../lib/playPlanChange';
+import { ROOM_TYPES, roomLabels, roomTypeOf } from '../lib/planChat';
+import { restyleRoom } from '../lib/restyle';
 
 const KitchenDrawings = lazy(() => import('./KitchenDrawings'));
 const Scene3D = lazy(() => import('./Viewer3D/Scene3D'));
 const paints = ['#fcf9ef','#d4c3a9','#c7957b','#a55b46','#e9c2c6','#b7c5ad','#547668','#294453','#68749c','#303136'];
+const wallColors = [...new Set([...paints, ...WALL_PAINTS])];
+const textureOf = (m: Material) => ({ src: materialUrl(m.id), scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness });
+/** The catalogue's part for each kind of room: what the objects open on. */
+const SHELF: Record<string, string> = { bedroom: 'Bedroom', bathroom: 'Bathroom', toilet: 'Bathroom', kitchen: 'Kitchen', dining: 'Dining', living: 'Living', office: 'Office' };
+const KIND_NAMES: Record<string, string> = { bedroom: 'Bedroom', bathroom: 'Bathroom', toilet: 'Toilet', kitchen: 'Kitchen', dining: 'Dining room', living: 'Living room', office: 'Office', hallway: 'Hallway', utility: 'Utility', storage: 'Storage', playroom: 'Playroom' };
+
+/** Any colour: taken when the picker closes, so trying shades is one step to undo. */
+function OwnColor({ value, pick, label }: { value: string; pick: (color: string) => void; label: string }) {
+  const input = useRef<HTMLInputElement>(null);
+  const latest = useRef(pick);
+  useLayoutEffect(() => { latest.current = pick; });
+  useEffect(() => {
+    const el = input.current;
+    const done = () => { if (el) latest.current(el.value); };
+    el?.addEventListener('change', done);
+    return () => el?.removeEventListener('change', done);
+  }, []);
+  return <label className="rp-own" title={label}><Palette size={17} /><input ref={input} type="color" defaultValue={/^#[0-9a-f]{6}$/i.test(value) ? value : '#d4c3a9'} aria-label={label} /></label>;
+}
 const tabs = ['Objects', 'Room styles', 'Flooring', 'Wall paint'] as const;
 const floorStyle = (id: string) => {
   const mat = FLOOR_BY_ID[id];
   return { backgroundColor: mat?.color, backgroundImage: mat?.texture ? 'url(' + materialUrl(mat.texture) + ')' : undefined };
 };
 
-export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimited3D }: {
+export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimited3D, walk, ai, setAi }: {
   room: Room; rooms: Room[]; choose: (id: string) => void; close: () => void; webgl: boolean;
   /** The competition home: 3D time is not counted (App.tsx). */
   unlimited3D: boolean;
+  /** A walk that begins in this room, and comes back here. */
+  walk: (start: { roomId: string; camera?: boolean }) => void;
+  /** Is the AI bar open; null where there is none. */
+  ai: boolean | null;
+  setAi: (on: boolean) => void;
 }) {
   const t = useI18n();
   const floor = useDesign(s => s.activeFloorId);
@@ -53,6 +90,12 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
   const [pending, arm] = useState<CatalogEntry>();
   const [notice, setNotice] = useState('');
   const [drawing, setDrawing] = useState(false);
+  const kind = roomTypeOf(null, room.name);
+  const [shelf, setShelf] = useState(() => (kind && SHELF[kind]) || 'All');
+  useEffect(() => { setShelf((kind && SHELF[kind]) || 'All'); }, [room.id, kind]);
+  /** Asking what kind of room it is, before furnishing one whose name doesn't say. */
+  const [askKind, setAskKind] = useState(false);
+  const side = useAiSide(s => s.side);
   const isPro = useProStore(s => s.isPro);
   const catalog = useRemoteCatalog();
   const geom = useMemo(() => isolateRoom(room, { walls, openings, furniture }), [room, walls, openings, furniture]);
@@ -62,19 +105,46 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
   const angle = useMemo(() => roomAngle(room.points), [room.points]);
   const selected = selection.kind === 'furniture' ? geom.furniture.find(f => f.id === selection.id) : undefined;
   const alternatives = selected ? swapTargets(selected.type) : [];
+  const canSwap = useCanSwap(selected?.type);
   const store = useDesign.getState();
   const floors = useMemo(() => [{ id: floor, elevation: 0, name: room.name }], [floor, room.name]);
   const floorGeom = useMemo(() => ({ [floor]: geom }), [floor, geom]);
   const select = (id: string) => { arm(undefined); store.select({ kind: 'furniture', id }); };
-  const cancel = () => { arm(undefined); store.clearSelection(); };
-  const matches = catalog.entries.filter(e => !e.opening && !isWallPlaceable(e) && (isPro || !e.pro)
-    && e.type !== 'shape_block' && catalogEntryMatches(e, query, t));
+  const cancel = () => { arm(undefined); closeSwap(); store.clearSelection(); };
+  const objects = catalog.entries.filter(e => !e.opening && e.category !== 'Stairs' && e.category !== 'Shapes');
+  const shelves = ['All', ...new Set(objects.map(e => e.category))];
+  // A search looks everywhere; what needs Pro stands last, with its tag.
+  const matches = objects.filter(e => (query.trim() ? catalogEntryMatches(e, query, t) : shelf === 'All' || e.category === shelf))
+    .sort((a, b) => (isPro ? 0 : Number(!!a.pro) - Number(!!b.pro)));
   useEffect(() => {
     if (!notice) return;
     const timer = setTimeout(() => setNotice(''), 1500);
     return () => clearTimeout(timer);
   }, [notice]);
 
+  /** One tap that changes the whole room, shown the way the assistant's changes are. */
+  const play = (after: AiHome, trying = false) => {
+    cancel();
+    playChange(homeNow(), after, () => { if (trying) store.tryHomeEdit(after, false); else store.applyHomeEdit(after); });
+    tapMedium();
+  };
+  const furnish = (style: string | null) => {
+    if (!style) { setAskKind(true); return; }
+    setAskKind(false);
+    const home = homeNow();
+    const out = applyHome(home, { ops: [{ op: 'furnish_room', room: roomLabels(home.floorGeom[home.activeFloorId]).get(room.id) ?? room.name, style }], storeys: [] }, { allowPro: isPro });
+    if (!out.changed) { setNotice(t('This room is too small or too unusual to furnish by itself')); return; }
+    play(out.home);
+    setNotice(t('Room furnished'));
+  };
+  const restyle = (id: string) => {
+    const style = HOME_STYLES.find(s => s.id === id)!;
+    // Without Pro each look starts from the customer's own room, as Home style does.
+    if (!isPro && store.styleTry) store.endHomeStyle(false);
+    const home = homeNow(), now = home.floorGeom[home.activeFloorId], own = now.rooms.find(r => r.id === room.id);
+    if (!own) return;
+    play({ ...home, floorGeom: { ...home.floorGeom, [home.activeFloorId]: restyleRoom(now, own, style) } }, !isPro);
+  };
   const invalid = () => setNotice(t('Choose a spot with more space'));
   const place = (raw: Point, moved = selected) => {
     const entry = pending ?? (moved && CATALOG_BY_TYPE[moved.type]);
@@ -117,8 +187,9 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
       ...(patch.width || patch.depth ? { resized: true } : {}) });
     selectionTick();
   };
-  const palette = (paint: (color: string) => void) => <div className="rp-strip rp-colors">
-    {paints.map(color => <button key={color} style={{ backgroundColor: color }} aria-label={t('Colour') + ' ' + color}
+  const palette = (paint: (color: string) => void, colors = paints, value = selected?.color ?? '') => <div className="rp-strip rp-colors">
+    <OwnColor value={value} label={t('Your own colour')} pick={color => { paint(color); selectionTick(); }} />
+    {colors.map(color => <button key={color} style={{ backgroundColor: color }} aria-label={t('Colour') + ' ' + color}
       aria-pressed={selected?.color === color} onClick={() => { paint(color); selectionTick(); }} />)}
   </div>;
   // Fine turns, counted from the room's own angle so "square to the wall" is
@@ -136,7 +207,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
       onClick={() => change({ [key]: selected[key] + 5 })}><Plus size={15} /></button>
   </div>;
 
-  return <section className="rp" aria-label={t('Room planner')}>
+  return <section className={`rp${ai ? ` rp-with-ai ai-${side}` : ''}`} aria-label={t('Room planner')}>
     <header>
       <label><strong>{t(room.name || 'Room')} <ChevronDown size={16} /></strong>
         <small>{t('Room planner')} · {formatArea(Math.abs(polygonArea(room.points)), units)}</small>
@@ -146,6 +217,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
       </label>
       <div className="rp-switch">{(['2d','3d'] as const).map(mode => <button key={mode} aria-pressed={view === mode}
         disabled={mode === '3d' && !webgl} onClick={() => setView(mode)}>{mode.toUpperCase()}</button>)}</div>
+      {ai !== null && <button className="rp-ai" aria-pressed={ai} aria-label={t('AI assistant')} onClick={() => setAi(!ai)}><Sparkles size={17} />{t('AI')}</button>}
       <button className="rp-done" aria-label={t('Done')} onClick={close}><Check size={20} /></button>
     </header>
     <div className="rp-stage">
@@ -158,8 +230,14 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
         <button aria-label={t('Undo')} disabled={!undo || undo === before.undo} onClick={store.undo}><Undo2 size={18} /></button>
         <button aria-label={t('Redo')} disabled={!redo || redo === before.redo} onClick={store.redo}><Redo2 size={18} /></button>
       </div>
-      {(geom.furniture.some(f=>isUnit(f.type)) || room.name==='Kitchen') &&
-        <button className="rp-drawing" onClick={()=>setDrawing(true)}>{t('Kitchen drawings')}</button>}
+      <div className="rp-tools">
+        {webgl && <button onClick={() => walk({ roomId: room.id })}><Footprints size={17} />{t('Walk through')}</button>}
+        {webgl && <button aria-label={t('Take photo')} onClick={() => walk({ roomId: room.id, camera: true })}><Camera size={18} /></button>}
+        {(geom.furniture.some(f=>isUnit(f.type)) || room.name==='Kitchen') &&
+          <button className="rp-drawing" onClick={()=>setDrawing(true)}>{t('Kitchen drawings')}</button>}
+      </div>
+      <SwapPicker />
+      {!ai && <TryBar />}
       {(notice || pending || selected) && <div className="rp-hint" role="status">{notice || (pending
         ? t('Tap a floor to place {item}').replace('{item}', t(pending.name)) : t('Drag or tap the floor to move'))}</div>}
     </div>
@@ -183,6 +261,7 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
             onClick={()=>store.updateFurniture(selected.id,{integratedHood:!selected.integratedHood})}><Fan size={16}/></button>}
           {['wall_cabinet','kitchen_upper_corner','kitchen_wall_microwave'].includes(selected.type) && <button aria-pressed={!!selected.underLight} aria-label={t('Under-cabinet LED')}
             onClick={() => store.updateFurniture(selected.id, { underLight: !selected.underLight })}>LED</button>}
+          {canSwap && !alternatives.length && <button className="rp-swap" onClick={() => openSwap(selected.id)}><ArrowLeftRight size={17} />{t('Swap')}</button>}
           <button aria-label={t('Rotate 90°')} onClick={() => change({ rotation: turnInRoom(selected.rotation, angle, 90) })}><RotateCw size={18} /></button>
           <button aria-label={t('Delete object')} onClick={() => { store.deleteById('furniture', selected.id); cancel(); }}><Trash2 size={18} /></button>
           <button aria-label={t('Done')} onClick={cancel}><Check size={20} /></button>
@@ -195,19 +274,29 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
         {tab === 'Objects' && <>
           <div className="rp-search">
             <input placeholder={t('Search objects…')} value={query} onChange={e => search(e.target.value)} />
+            <label className="rp-shelf"><span>{t(shelf)}</span><ChevronDown size={15} />
+              <select aria-label={t('Objects')} value={shelf} onChange={e => { search(''); setShelf(e.target.value); }}>
+                {shelves.map(s => <option key={s} value={s}>{t(s)}</option>)}
+              </select></label>
             {(pending || query) && <button aria-label={t('Cancel')} onClick={() => { cancel(); search(''); }}><X size={16} /></button>}
           </div>
-          <div className="rp-strip rp-samples" key={query}>
+          {askKind ? <div className="rp-strip rp-kinds"><strong>{t('What kind of room is it?')}</strong>
+            {ROOM_TYPES.filter(k => KIND_NAMES[k]).map(k => <button key={k} onClick={() => furnish(k)}>{t(KIND_NAMES[k])}</button>)}</div> :
+          <div className="rp-strip rp-samples" key={query + shelf}>
+            {!query && <button className="rp-furnish" onClick={() => furnish(kind)}><WandSparkles size={24} />{t('Furnish this room')}</button>}
             {!matches.length && <small>{t('No objects match')} {query}</small>}
             {matches.map(e => <button key={e.type} data-type={e.type} aria-pressed={pending === e} onClick={() => {
+              if (e.pro && !isPro && !requirePro('catalog', 'catalog:item')) return;
               arm(pending === e ? undefined : e); setNotice(''); selectionTick();
             }}>
-              {topPicture(e.type) ? <img loading="lazy" src={e.model?.thumbnailUrl ?? topPicture(e.type)} alt="" /> : <span>{e.icon}</span>}
-              {t(e.name)}
+              {!e.model?.thumbnailUrl && FURNITURE_THUMBS.has(e.type) ? <img loading="lazy" src={thumbUrl(e.type)} alt="" /> : <CatalogVisual entry={e} className="rp-visual" />}
+              {t(e.name)}{!!e.pro && !isPro && <ProTag />}
             </button>)}
-          </div>
+          </div>}
         </>}
         {tab === 'Room styles' && <div className="rp-strip rp-samples">
+          {HOME_STYLES.map(style => <button key={style.id} className="rp-look" data-look={style.id} onClick={() => restyle(style.id)}>
+            <img loading="lazy" src={`${import.meta.env.BASE_URL}styles/${style.id}.webp`} alt="" />{t(style.name)}</button>)}
           {ROOM_STYLES.map(style => <button key={style.id} onClick={() => {
             store.finishRoom(room.id, style.wallColor, style.id); setNotice(t('Style applied')); tapMedium();
           }}><span style={floorStyle(style.floorMaterial)}><i style={{ background: style.wallColor }} /></span>{t(style.name)}</button>)}
@@ -216,10 +305,21 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
           {FLOOR_MATERIALS.map(mat => <button key={mat.id} aria-pressed={room.floorMaterial === mat.id}
             onClick={() => { store.updateRoom(room.id, { floorMaterial: mat.id, texture: undefined }); selectionTick(); }}>
             <span style={floorStyle(mat.id)} />{t(mat.name)}</button>)}
+          {floorMaterials().map(m => <button key={m.id} aria-pressed={room.texture?.src === materialUrl(m.id)}
+            onClick={() => { store.updateRoom(room.id, { floorMaterial: '', color: m.color, texture: textureOf(m) }); selectionTick(); }}>
+            <span style={{ backgroundImage: `url(${materialUrl(m.id)})` }} />{t(m.name)}</button>)}
         </div>}
-        {tab === 'Wall paint' && palette(color => store.finishRoom(room.id, color))}
+        {tab === 'Wall paint' && <>
+          {palette(color => store.finishRoom(room.id, color), wallColors, geom.walls[0]?.faceFinishes?.[0]?.color ?? '')}
+          <div className="rp-strip rp-samples">
+            {[...wallMaterials()].sort((a, b) => Number(b.group === 'Wallpaper') - Number(a.group === 'Wallpaper')).map(m => <button key={m.id}
+              onClick={() => { store.finishRoom(room.id, { color: m.color, texture: textureOf(m) }); selectionTick(); }}>
+              <span style={{ backgroundImage: `url(${materialUrl(m.id)})` }} />{t(m.name)}</button>)}
+          </div>
+        </>}
       </>}
     </footer>
+    {ai && <AiBar key={room.id} roomId={room.id} onClose={() => setAi(false)} />}
     {drawing && <Suspense fallback={null}><KitchenDrawings roomId={room.id} close={()=>setDrawing(false)} /></Suspense>}
   </section>;
 }

@@ -8,7 +8,7 @@ import { requirePro } from '../lib/pro';
 import { canRestyle } from '../lib/restyle';
 import { closeSwap } from '../lib/swapPick';
 import { toast } from '../lib/ui';
-import { useDesign } from '../store/designStore';
+import { AI_TRY, useDesign } from '../store/designStore';
 import { useProStore } from '../store/proStore';
 import ProTag from './ProTag';
 
@@ -48,7 +48,7 @@ export function StyleLaunch() {
 export default function StylePicker() {
   const t = useI18n();
   const open = useStylePick((s) => s.open);
-  const tried = useDesign((s) => s.styleTry?.id ?? null);
+  const tried = useDesign((s) => (s.styleTry && s.styleTry.id !== AI_TRY ? s.styleTry.id : null));
   const isPro = useProStore((s) => s.isPro);
   const strip = useRef<HTMLDivElement>(null);
   /** The buttons here end a try on purpose; anything else that ends it is told. */

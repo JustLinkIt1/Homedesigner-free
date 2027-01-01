@@ -20,7 +20,7 @@ const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
   // The design chat is off here, so the drawing code it brings along is not needed.
   writeFileSync(join(dir, 'drawing.mjs'), 'export const DESIGN_INPUT = { properties: {}, required: [] }, KITCHEN_INPUT = DESIGN_INPUT; export class PlanProblem extends Error {} export const draw = async () => { throw new PlanProblem("off"); };');
-  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask', 'design-chat', 'design-chat-limits']) {
+  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'ai-assistant', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask', 'design-chat', 'design-chat-limits']) {
     let source = readFileSync(`workers/design-sync/src/${name}.ts`, 'utf8');
     // Google sign-in and the entitlement lookup are replaced; everything after them is the real handler.
     if (name === 'index') source += '\nexport function testHooks(auth, pro) { authenticate = auth; isProSubject = pro; }';

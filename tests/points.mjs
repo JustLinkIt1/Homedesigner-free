@@ -40,7 +40,7 @@ const mod = await import(pathToFileURL(out).href);
 
 const {
   FEATURES, PACKS, USD_PER_POINT, PLAY_FEE_RATE, PRO_DISCOUNT,
-  FREE_GRANT_POINTS, MAX_FREE_GRANTS_PER_MONTH, erasePoints, erasedTag,
+  FREE_GRANT_POINTS, freeGrantFor, MAX_FREE_GRANTS_PER_MONTH, erasePoints, erasedTag,
   PRO_BUNDLE_POINTS, PRO_BUNDLE_MAX_COST_USD, grantProPoints, packWorkCounts,
   assertPricingIsSolvent, pointsFor,
   spendPoints, refundPoints, grantFreePoints, readAccount, readLiability, runMetered,
@@ -183,6 +183,8 @@ console.log('Free grant (G10)');
   const first = await grantFreePoints(db, 'subject-a');
   check('first grant pays out', first.granted === FREE_GRANT_POINTS, `granted ${first.granted}`);
   check('first grant sets the balance', first.balance === FREE_GRANT_POINTS);
+  const old = await grantFreePoints(db, 'subject-app', freeGrantFor('https://localhost'));
+  check('an account started in a store app gets what that app promises, one on the website the new grant', old.balance === 400 && freeGrantFor('capacitor://localhost') === 400 && freeGrantFor('https://homedesignerapp.com') === FREE_GRANT_POINTS && freeGrantFor(null) === FREE_GRANT_POINTS);
 
   const second = await grantFreePoints(db, 'subject-a');
   check('second grant to the same subject pays nothing', second.granted === 0);
