@@ -2,19 +2,31 @@
 // The card payment on the website can leave the page, so the home on trial is put
 // aside as the page goes, and is there again when they come back. It is good for the
 // plan as it was left: the first change after that, and it is forgotten.
-import { AI_TRY, useDesign } from '../store/designStore';
+import { AI_TRY, useDesign, type DesignSnapshot } from '../store/designStore';
 import type { AiHome } from './aiHome';
 import { homeNow } from './homeNow';
 
 const KEY = 'homedesigner.aiTry.v1';
 
-interface Kept { project: string | null; home: AiHome }
+/** `plan` is the plan the try was made on, as it is saved. Only on that plan may the try be put back. */
+interface Kept { project: string | null; home: AiHome; plan: string }
+
+/** A plan to compare with: every storey with all that stands in it. Without the picture under it, which can be large. */
+function planOf(d: Pick<DesignSnapshot, 'floors' | 'floorGeom' | 'activeFloorId' | 'walls' | 'rooms' | 'furniture' | 'openings'>): string {
+  return JSON.stringify(d.floors.map((f) => {
+    const g = f.id === d.activeFloorId ? d : d.floorGeom[f.id];
+    return [f, g?.walls, g?.rooms, g?.furniture, g?.openings];
+  }));
+}
 
 /** Call as the page is left: what is on trial now, or nothing. */
 export function keepTry(project: string | null): void {
   try {
-    if (useDesign.getState().styleTry?.id !== AI_TRY) { sessionStorage.removeItem(KEY); return; }
-    sessionStorage.setItem(KEY, JSON.stringify({ project, home: homeNow() } satisfies Kept));
+    const trying = useDesign.getState().styleTry;
+    // None on screen: the one that still waits goes on waiting, over a second way out as well.
+    const kept: Kept | null = trying?.id === AI_TRY ? { project, home: homeNow(), plan: planOf(trying.base) } : waiting.kept;
+    if (kept) sessionStorage.setItem(KEY, JSON.stringify(kept));
+    else sessionStorage.removeItem(KEY);
   } catch { /* too big for the tab: they ask once more */ }
 }
 
@@ -28,9 +40,11 @@ try {
 // Anything done to a plan since, even if it was closed and opened again after that: the new work counts, not the old try.
 const stopWatching = useDesign.subscribe((s) => { if (s._past.length) { waiting.kept = null; stopWatching(); } });
 
-/** Pro is here: the waiting home of this project, if nothing was done to the plan since. */
+/** Pro is here: the waiting home of this project, if the plan is still the one it was tried on.
+ *  Another plan can have come in its place without a step to undo: a file, an AI plan, another tab. */
 export function takeTry(project: string | null): AiHome | null {
   const kept = waiting.kept;
   waiting.kept = null;
-  return kept && kept.project === project && !useDesign.getState().styleTry && kept.home?.floorGeom?.[kept.home.activeFloorId] ? kept.home : null;
+  const now = useDesign.getState();
+  return kept && kept.project === project && !now.styleTry && kept.plan === planOf(now) && kept.home?.floorGeom?.[kept.home.activeFloorId] ? kept.home : null;
 }
