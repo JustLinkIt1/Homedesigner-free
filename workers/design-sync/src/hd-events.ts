@@ -59,6 +59,9 @@ export const HD_EVENT_NAMES = new Set([
   // came of it, and whether the design was taken to the app. Never a word of
   // what was typed or drawn.
   'design_chat',
+  // 1 Jan 2027: a Home style was tried, or furniture swapped, once per visit each.
+  // Only that it happened; never which one, the home or its name.
+  'design_tool',
 ]);
 /** 1.23.13 pro_wall_action details from the buy tap's own retry (app
  * src/lib/events.ts PRO_WALL_ACTIONS keeps the same list; tests/hd-events.mjs
@@ -103,6 +106,8 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'open', 'sent', 'home', 'kitchen', 'change', 'answer',
     'failed', 'slow_down', 'busy_day', 'used_up', 'to_app', 'export',
   ]),
+  // App src/lib/events.ts DESIGN_TOOL_DETAILS keeps the same list.
+  design_tool: new Set(['home_style', 'swap']),
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
   // App src/lib/events.ts IMPORT_STEP_DETAILS keeps the same list.
