@@ -12,8 +12,9 @@
 // "many" forms, right for every count today's packs make. The test pins that,
 // so a pack or price change that lands on a 1 or 2-4 count fails loudly.
 
-/** The worker's FREE_GRANT_POINTS (workers/design-sync/src/points.ts). */
-export const FREE_GRANT_POINTS = 400;
+/** What a new account gets (the worker's FREE_GRANT_POINTS, workers/design-sync/src/points.ts):
+ * 400 points, and 300 for the newer ones. */
+export const FREE_GRANTS: readonly unknown[] = [400, 300];
 
 export interface PackWork { plans: number; edits: number }
 
@@ -62,7 +63,7 @@ export function packWorkLine(template: string, work: PackWork): string {
 /**
  * The free-grant line is shown only while the account holds exactly the free
  * grant and nothing has happened to it: no spend, no purchase, and the grant
- * still buys exactly one AI plan plus one AI edit at today's prices. Needs the
+ * still buys one AI plan, or three AI changes, at today's prices. Needs the
  * worker's `lifetime` block; without it (or on any doubt) the line stays hidden.
  */
 export function isUntouchedFreeGrant(state: {
@@ -74,10 +75,10 @@ export function isUntouchedFreeGrant(state: {
   const { granted, purchased, spent } = state.lifetime;
   const planCost = state.features?.plan_design?.points;
   const editCost = state.features?.plan_chat?.points;
-  return state.balance === FREE_GRANT_POINTS
-    && granted === FREE_GRANT_POINTS
+  return FREE_GRANTS.includes(granted)
+    && state.balance === granted
     && purchased === 0
     && spent === 0
     && planCost !== undefined && editCost !== undefined
-    && planCost + editCost === FREE_GRANT_POINTS;
+    && planCost === 300 && editCost === 100;
 }
