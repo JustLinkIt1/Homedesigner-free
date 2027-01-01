@@ -8126,6 +8126,16 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 }
 .room-launch svg {color:var(--brand)}
 @media(max-width: 1024px), (pointer:coarse) {.launch-row {top:64px;left:12px;flex-wrap:wrap;right:60px}}
+/* Where the single column of tools reaches up to these buttons, they start beside
+   it. Lower windows put the tools below them (see "Low windows" at .tool-dock),
+   higher ones leave them free. An imported plan has one more tool, and its bar
+   takes 40px. */
+@media (min-width: 881px) and (min-height: 763px) and (max-height: 890px) {
+  .stage-wrap:has(.tool-dock:not(.has-plan)) .launch-row {left:150px}
+}
+@media (min-width: 881px) and (min-height: 811px) and (max-height: 978px) {
+  .stage-wrap:has(.tool-dock.has-plan) .launch-row {left:150px}
+}
 .floating-floor-switcher.expanded ~ .launch-row {display:none}
 .style-launch[aria-pressed=true] {border-color:var(--brand);background:var(--brand-soft)}
 
