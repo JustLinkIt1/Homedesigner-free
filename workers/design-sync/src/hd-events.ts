@@ -114,6 +114,9 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
     'left:pick', 'left:busy', 'left:raster', 'left:dxf',
     'back:file', 'back:no_file', 'back:lost',
+    // 1 Jan 2027, once per import: how many walls were found, in four steps and never the
+    // number, and that the person then drew a first wall over the picture themselves.
+    'walls:0', 'walls:1-5', 'walls:6-20', 'walls:21plus', 'drew_wall',
   ]),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
