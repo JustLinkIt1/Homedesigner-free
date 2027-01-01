@@ -4,7 +4,7 @@ import { PointerLockControls } from '@react-three/drei';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
 import { ChevronUp } from 'lucide-react';
-import { approachVelocity, EYE_HEIGHT, firstRoom, PLAYER_RADIUS, roomView, slideFurniture, WALK_SPEED, walkFov, walkObstacles } from '../../lib/walkView';
+import { approachVelocity, EYE_HEIGHT, firstRoom, walkStart, PLAYER_RADIUS, roomView, slideFurniture, WALK_SPEED, walkFov, walkObstacles } from '../../lib/walkView';
 import type { Room } from '../../types';
 import type { WalkBridge } from './WalkHud';
 import {
@@ -284,7 +284,8 @@ export default function WalkControls({
   }, [activeElevation, bridge, camera, center, invalidate, lookRef, moveRef, obstacles, segs, walls, openings]);
 
   useLayoutEffect(() => {
-    bridge.visit?.(firstRoom(useDesign.getState().rooms));
+    const { rooms: all } = useDesign.getState();
+    bridge.visit?.(all.find((r) => r.id === walkStart.roomId) ?? firstRoom(all));
   }, [bridge, camera]);
 
   useEffect(() => {

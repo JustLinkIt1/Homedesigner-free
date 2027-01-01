@@ -6,6 +6,7 @@ import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Shape, Image as KIm
 import Konva from 'konva';
 import { Check, Ruler } from 'lucide-react';
 import { useDesign } from '../../store/designStore';
+import ChangeGlow2D from './ChangeGlow2D';
 import { useHtmlImage } from '../../lib/useHtmlImage';
 import {
   dist,
@@ -380,8 +381,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       const k = Math.min(1, (len * 0.5) / (a + b));
       return [a * k, b * k];
     };
-    const [padL, padR] = pads(size.w, 84, narrow ? 92 : 84);
-    const [padT, padB] = pads(size.h, narrow ? 120 : 84, narrow ? 130 : 96);
+    // With the AI bar open there is less room: the tools would cover the left of
+    // the plan, and a phone has put its buttons away (index.css, .ai-open).
+    const bar = !!document.querySelector('.ai-open'), phone = window.innerWidth <= 880;
+    const [padL, padR] = pads(size.w, bar && !phone ? 190 : 84, bar && phone ? 74 : narrow ? 92 : 84);
+    const [padT, padB] = bar && phone ? pads(size.h, size.w > size.h ? 76 : 112, 62) : pads(size.h, narrow ? 120 : 84, narrow ? 130 : 96);
     const availW = size.w - padL - padR;
     const availH = size.h - padT - padB;
     const z = Math.max(0.05, Math.min(2, Math.min(availW / bw, availH / bh)));
@@ -2994,6 +2998,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               listening={false}
             />
           )}
+
+          <ChangeGlow2D zoom={zoom} />
 
           {/* Tape measure (live A→cursor, or frozen A→B) */}
           {tool === 'measure' && (measureSeg || (measureA && cursor)) && (

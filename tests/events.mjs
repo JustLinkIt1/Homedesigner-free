@@ -292,7 +292,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(/source: AiPointsSource;/.test(packs), 'AiPointPacks takes a required source');
   check(/trackAiPoints\('pack_tap', source\);\s*run\(\(\) => buy\(pack\)\);/.test(packs), 'a pack tap sends pack_tap:<source> before the purchase flow');
   check(/onToggle=\{\(event\) => \{\s*if \(event\.currentTarget\.open\) trackAiPoints\('packs_open', source\);/.test(packs)
-    && /if \(expanded \|\| short\) trackAiPoints\('packs_open', source\);/.test(packs), 'packs_open fires when the list is opened or rendered open');
+    && /if \(isPro && \(expanded \|\| short\)\) trackAiPoints\('packs_open', source\);/.test(packs), 'packs_open fires when the list is opened or rendered open');
   // 1.22.82: the plan dialog's short card is a fixed section (no fold), so its packs_open comes from the mount effect alone.
   check(/if \(short\) return <section className="ai-packs-short">/.test(packs) && packs.split("trackAiPoints('packs_open', source)").length - 1 === 2
     && packs.split("trackAiPoints('pack_tap', source)").length - 1 === 1, 'the short card shares the one pack_tap and the mount packs_open');
@@ -312,7 +312,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     check(call >= 0 && rej > call && ok > rej && claim > ok && buy.split('onSheet').length - 1 === 3,
       'pack_sheet is decided right after PlayBilling.purchase settles, by the shared rule, before the claim');
   }
-  const callers = { plan: 'AiPlanDialog', chat: 'AiChatDialog', design: 'AiDesignDialog', render: 'AiRenderDialog', account: 'AccountPointsDialog' };
+  const callers = { plan: 'AiPlanDialog', chat: 'AiBar', design: 'AiDesignDialog', render: 'AiRenderDialog', account: 'AccountPointsDialog' };
   for (const [source, file] of Object.entries(callers)) {
     const tsx = readFileSync(`src/components/${file}.tsx`, 'utf8');
     check(tsx.includes(`source="${source}"`), `${file} passes source="${source}"`);

@@ -23,7 +23,7 @@ export const OURS = {
   free: 'Draw, import and furnish your first project, walk through it in 3D, export a PNG with a small watermark. On the web, free 3D lasts 3 minutes. No credits, no ads, no account needed.',
   upload: 'Free: PDF, image or DXF, walls traced for you. No points used.',
   export: 'PNG free (small watermark). PDF, DXF and IFC with Pro.',
-  ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan and one AI edit after a free Google sign-in; more as one-time point packs. On the web and Android.',
+  ai: 'AI plan from a description and AI edits in plain words. Free points for one AI plan or three AI edits after a free Google sign-in; more as one-time point packs. On the web and Android.',
   paid: 'Pro: more projects and floors, the full catalog, PDF/DXF/IFC export, no watermark. One-time purchase on the web; monthly, yearly or one-time on Android.',
   platforms: 'Web, iPhone, iPad and Android.',
 };
@@ -194,7 +194,7 @@ export const RIVALS = [
     ],
     faq: [
       ['Is Maket free?', 'It gives 30 one-time credits, enough for about one plan and one render; downloads are for paid plans (Homeowner $20/month on 9 December 2026).'],
-      ['Can HomeDesigner make a floor plan with AI?', 'Yes. Describe your home and the AI draws a plan you can edit wall by wall. Free points cover one AI plan and one AI edit after a free Google sign-in.'],
+      ['Can HomeDesigner make a floor plan with AI?', 'Yes. Describe your home and the AI draws a plan you can edit wall by wall. Free points cover one AI plan or three AI edits after a free Google sign-in.'],
     ],
   },
 ];

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Floor plans in Claude and other AI assistants | HomeDesigner</title>
+    <meta name="description" content="Add HomeDesigner to Claude: describe a home and get a floor plan to scale, see it furnished in 3D and walk through it, right in the conversation." />
+    <link rel="canonical" href="https://homedesignerapp.com/assistants/" />
+    <style>
+      /* Same plain look as the terms and privacy pages. */
+      :root { color-scheme: light dark; }
+      body {
+        font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+        max-width: 680px;
+        margin: 0 auto;
+        padding: 40px 20px 80px;
+        line-height: 1.65;
+        color: #1c2026;
+        background: #f6f5f2;
+      }
+      @media (prefers-color-scheme: dark) {
+        body { color: #e8e8e4; background: #17191d; }
+        a { color: #8ab0ff; }
+      }
+      h1 { font-size: 1.7rem; margin-bottom: 0.2rem; }
+      h2 { font-size: 1.15rem; margin-top: 2rem; }
+      .updated { color: #777; font-size: 0.9rem; }
+      ul { padding-left: 1.2rem; }
+      li { margin: 0.35rem 0; }
+      img { width: 100%; height: auto; border-radius: 12px; display: block; margin: 1.1rem 0 0.4rem; }
+      code { overflow-wrap: anywhere; }
+      .go { display: inline-block; background: #1f5fd6; color: #fff; text-decoration: none; padding: 0.6rem 1rem; border-radius: 10px; font-weight: 600; }
+      .box {
+        border-left: 3px solid #8ab0ff; padding: 0.6rem 0 0.6rem 0.9rem;
+        margin: 1.1rem 0; background: rgba(138, 176, 255, 0.08);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>HomeDesigner in Claude and other AI assistants</h1>
+    <p>
+      Describe a home and get a floor plan to scale. See it furnished in 3D, walk through the rooms and
+      change it, without leaving the conversation.
+    </p>
+    <img src="/assets/assistant-house.webp" width="1290" height="780" alt="The HomeDesigner window in a conversation: a family house in 3D with buttons for 2D, floors, kitchen, walk inside, roof and evening" />
+    <p class="updated">The window in the conversation. Real picture, drawn from "a two-storey family house with four bedrooms and a garage".</p>
+
+    <h2>Add it to Claude</h2>
+    <p><a class="go" href="https://claude.ai/customize/connectors?modal=add-custom-connector&amp;connectorName=HomeDesigner&amp;connectorUrl=https%3A%2F%2Fmcp.homedesignerapp.com%2Fmcp">Add HomeDesigner to Claude</a></p>
+    <p>
+      Claude opens with the name and the address filled in; check them and confirm. To do it by hand,
+      add a custom connector in Claude with the address <code>https://mcp.homedesignerapp.com/mcp</code>.
+      There is no sign-in. Claude's free plan has room for one connector of this kind.
+    </p>
+
+    <h2>Other assistants</h2>
+    <p>
+      Any assistant that can add a remote MCP server can use the same address. Without the 3D window you
+      still get the plan described in words.
+    </p>
+
+    <h2>Try one of these</h2>
+    <ul>
+      <li>"Plan me a small two-bedroom cottage, about 80 m², with an open kitchen and living room."</li>
+      <li>"A two-storey family house with four bedrooms and a garage."</li>
+      <li>Share a photo of a floor plan with its measurements: "Turn my flat into 3D please."</li>
+      <li>"A big kitchen with an island and navy fronts."</li>
+      <li>Then change it: "Make the kitchen bigger and swap the two small bedrooms for one big one."</li>
+    </ul>
+
+    <h2>What you can do in the window</h2>
+    <ul>
+      <li>Switch between 2D and 3D, change floors, take the roof off, see it in the evening.</li>
+      <li>Walk through the rooms, move furniture, paint walls and floors.</li>
+      <li>Change the kitchen: shape, fronts, worktop, handles, appliances and island.</li>
+    </ul>
+
+    <h2>What it costs</h2>
+    <p>
+      Designing in the conversation is free. "Open in HomeDesigner" takes the plan to our web app, where you can try a few more changes for free. Going on from there, saving and exporting need HomeDesigner Pro, which is a separate purchase on our website.
+    </p>
+
+    <h2>If something is off</h2>
+    <ul>
+      <li><strong>Wrong sizes?</strong> Sizes read from a picture can be off. Say the right measurement and ask for the plan again.</li>
+      <li><strong>Nothing was drawn?</strong> Ask for it by name: "Draw it with HomeDesigner."</li>
+      <li><strong>Slow or no 3D?</strong> Switch to 2D. 3D needs a browser with WebGL.</li>
+      <li><strong>Lost a change?</strong> The window does not save, and a new drawing starts without what you moved by hand.</li>
+      <li><strong>Limits:</strong> up to three floors, and rooms are rectangles. The plans are for ideas, not for building permits.</li>
+    </ul>
+    <p>Still stuck? <a href="/support/">Write to us</a>.</p>
+
+    <h2>Your data</h2>
+    <p>
+      Our server gets the plan to draw, sends the drawing back and keeps nothing. More in the
+      <a href="/privacy#chatgpt">Privacy Policy</a>.
+    </p>
+
+    <p class="updated" style="margin-top:2.5rem">
+      <a href="/">homedesignerapp.com</a> · <a href="/app/">Open the app</a>
+    </p>
+  </body>
+</html>

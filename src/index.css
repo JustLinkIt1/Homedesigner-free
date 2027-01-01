@@ -7310,11 +7310,6 @@ input[type='checkbox']:disabled {
   pointer-events: none;
 }
 
-/* The AI's answer after a plan edit (AiChatDialog): on phones it stands clear
-   above the Build / Objects / Edit bar (.mobile-tabs). */
-.ai-chat-peek { bottom: calc(16px + var(--safe-bottom)); }
-@media (max-width: 880px) { .ai-chat-peek { bottom: calc(80px + var(--safe-bottom)); } }
-
 /* Product-email opt-in (spec hd-email-optin, 28 Nov 2026).
    The card after sign-in is not a dialog: no scrim, nothing behind it blocked.
    It sits above dialogs (sign-in often starts inside Settings) and below toasts.
@@ -8223,7 +8218,7 @@ div.hs-try { grid-template-columns: 36px 1fr; }
   border-radius:14px;border:1px solid var(--border);box-shadow:var(--shadow);font-weight:650;
 }
 .room-launch svg {color:var(--brand)}
-@media(max-width: 1024px), (pointer:coarse) {.launch-row {top:64px;left:12px}}
+@media(max-width: 1024px), (pointer:coarse) {.launch-row {top:64px;left:12px;flex-wrap:wrap;right:60px}}
 .floating-floor-switcher.expanded ~ .launch-row {display:none}
 .style-launch[aria-pressed=true] {border-color:var(--brand);background:var(--brand-soft)}
 
@@ -8556,4 +8551,80 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 .pro-classic .pro-wait small {
   font-size: 12.5px;
   opacity: 0.85;
+
+/* The AI assistant beside the plan (AiBar): a bar on the right, a sheet under
+   the plan on an upright phone, a narrow bar beside it on one lying down. */
+.ai-open .sidebar.right:not(.ai-bar) { display: none; }
+.ai-open.ai-left .sidebar.right:not(.ai-bar) { display: flex; }
+.ai-open.ai-left .sidebar:not(.right) { display: none; }
+@media (min-width: 1500px) { .ai-open .sidebar.right:not(.ai-bar), .ai-open.ai-left .sidebar:not(.right) { display: flex; } }
+.ai-left .sidebar.ai-bar { order: -1; border-left: 0; border-right: 1px solid var(--border); }
+.try-bar { position: absolute; z-index: 30; left: 50%; bottom: 74px; transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; width: max-content; max-width: calc(100% - 24px); padding: 9px 12px; border-radius: 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); box-shadow: var(--shadow); font-size: 13.5px; }
+.try-bar button { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 12px; border-radius: 10px; font-weight: 600; }
+.try-bar .icon { width: 16px; height: 16px; }
+.mobile-tabs .mt-ai { color: var(--brand); }
+.ai-bar { width: 340px; }
+.ai-bar-head { display: flex; align-items: center; gap: 4px; padding: 10px 8px 10px 14px; border-bottom: 1px solid var(--border); }
+.ai-bar-head > .icon { width: 18px; height: 18px; color: var(--brand); flex: none; }
+.ai-bar-head strong { flex: 1; margin-left: 4px; font-size: 15px; }
+.ai-bar-head button, .ai-bar-tip button { display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; color: var(--text-2); flex: none; }
+.ai-bar-head button:hover, .ai-bar-tip button:hover { background: var(--surface-2); }
+.ai-bar-head button .icon, .ai-bar-tip .icon { width: 18px; height: 18px; flex: none; }
+.ai-bar-tip { display: none; align-items: center; gap: 8px; padding: 4px 6px 4px 14px; background: var(--brand-soft); color: var(--text); font-size: 13px; line-height: 1.35; }
+.ai-bar-tip span { flex: 1; }
+.ai-bar-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 14px; display: flex; flex-direction: column; gap: 12px; font-size: 14px; line-height: 1.45; }
+.ai-bar-log p { margin: 0; }
+.ai-bar-hello { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.ai-bar-hello p { color: var(--text-2); margin-bottom: 4px; }
+.ai-bar-line { max-width: 92%; display: flex; flex-direction: column; align-items: flex-start; gap: 7px; overflow-wrap: anywhere; }
+.ai-bar-line.you { align-self: flex-end; }
+.ai-bar-line.you p { background: var(--brand); color: #fff; padding: 8px 12px; border-radius: 14px 14px 4px 14px; }
+.ai-bar-line.ai > p { background: var(--surface-2); padding: 9px 12px; border-radius: 14px 14px 14px 4px; }
+.ai-bar-line.failed > p { color: var(--danger, #c0392b); }
+.ai-bar-line ul { margin: 0; padding-left: 18px; color: var(--text-2); font-size: 13px; }
+.ai-bar-choice { text-align: left; padding: 8px 13px; border: 1px solid var(--brand); border-radius: 999px; color: var(--text); background: var(--surface); font-size: 14px; line-height: 1.3; }
+.ai-bar-choice:hover { background: var(--brand-soft); }
+.ai-bar-undo { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 9px; color: var(--text-2); font-size: 13px; border: 1px solid var(--border); }
+.ai-bar-undo:hover { background: var(--surface-2); color: var(--text); }
+.ai-bar-undo .icon { width: 15px; height: 15px; }
+.ai-bar-undone { color: var(--text-2); font-size: 13px; }
+.ai-bar-try, .ai-bar-pro { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 11px 13px; border: 1px solid var(--border); border-radius: 12px; font-size: 13.5px; }
+.ai-bar-pro strong { display: flex; align-items: center; gap: 7px; font-size: 14.5px; }
+.ai-bar-busy { display: flex; align-items: center; gap: 5px; color: var(--text-2); font-size: 13px; }
+.ai-bar-busy i { width: 7px; height: 7px; border-radius: 50%; background: var(--brand); animation: ai-bar-dot 1.1s infinite ease-in-out; }
+.ai-bar-busy i:nth-child(2) { animation-delay: .15s; }
+.ai-bar-busy i:nth-child(3) { animation-delay: .3s; }
+.ai-bar-busy span { margin-left: 4px; }
+@keyframes ai-bar-dot { 0%, 70%, 100% { opacity: .25; } 35% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .ai-bar-busy i { animation: none; } }
+.ai-bar-foot { border-top: 1px solid var(--border); padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+.ai-bar-foot form { display: flex; align-items: flex-end; gap: 8px; }
+.ai-bar-foot textarea { flex: 1; min-width: 0; resize: none; border: 1px solid var(--border-strong); border-radius: 12px; padding: 9px 11px; background: var(--surface); color: var(--text); font: inherit; font-size: 16px; line-height: 1.35; }
+.ai-bar-foot textarea:focus { outline: 2px solid var(--brand); outline-offset: -1px; }
+.ai-bar-foot form .btn { width: 42px; height: 42px; padding: 0; border-radius: 12px; display: grid; place-items: center; flex: none; }
+.ai-bar-foot p { margin: 0; font-size: 12.5px; color: var(--text-2); }
+.ai-bar-foot .ai-bar-more { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0; border: 0; background: none; color: var(--brand); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.ai-bar-more .icon { width: 15px; height: 15px; }
+.ai-bar-privacy { font-size: 11.5px; }
+
+@media (max-width: 880px) and (orientation: portrait) {
+  .sidebar.ai-bar { top: auto; left: 0; right: 0; bottom: 0; width: 100%; max-width: none; height: 46dvh; z-index: 72; transform: none; border-left: 0; border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; padding-top: 0; }
+  .ai-open .stage-wrap { margin-bottom: calc(46dvh - 16px); }
+  .ai-bar-side { display: none !important; }
+  .ai-open .launch-row, .ai-open .zoom-buttons, .ai-open .hud, .ai-open .hud-3d, .ai-open .pro-chip { display: none; }
+  .ai-open .mobile-tabs { display: none; }
+  .ai-bar-head { padding: 4px 6px 4px 14px; }
+  .ai-bar-tip { display: flex; }
+  .ai-bar-log { padding: 10px 14px; gap: 9px; }
+  .ai-bar-foot { padding: 8px 12px 8px; gap: 4px; }
+  .ai-bar-foot textarea { height: 44px; }
+}
+@media (orientation: landscape) and (max-height: 520px), (orientation: landscape) and (max-width: 880px) {
+  .sidebar.ai-bar { position: relative; inset: auto; width: min(320px, 42vw); max-width: none; height: auto; transform: none; box-shadow: none; padding-top: 0; }
+  .ai-open .mobile-tabs, .ai-open .sidebar:not(.ai-bar), .ai-open .launch-row, .ai-open .zoom-buttons, .ai-open .hud, .ai-open .hud-3d, .ai-open .pro-chip { display: none; }
+  .ai-bar-head { padding: 2px 4px 2px 12px; }
+  .ai-bar-log { padding: 8px 12px; gap: 8px; }
+  .ai-bar-foot { padding: 6px 10px; gap: 2px; }
+  .ai-bar-foot textarea { height: 42px; }
+  .ai-bar:has(.ai-bar-line) .ai-bar-privacy { display: none; }
 }

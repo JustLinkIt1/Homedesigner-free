@@ -150,8 +150,8 @@ check('Copy storey takes the real walls and floors', st().floors.length === 2 &&
 st().loadSample('open-plan');
 { // the AI chat: what it reads and what it writes back is the settled design
   st().tryHomeStyle('industrial', false); const seen = st().settledDesign(); check('the AI chat reads the real home', st().styleTry === null && seen.furniture.every((f, i) => f.type === st().furniture[i].type) && styled(seen.furniture) === 0);
-  const chat = readFileSync('src/components/AiChatDialog.tsx', 'utf8');
-  check('both times it reads', chat.split('useDesign.getState().settledDesign()').length === 3 && !/walls: useDesign\.getState\(\)/.test(chat)); }
+  const now = readFileSync('src/lib/homeNow.ts', 'utf8'), bar = readFileSync('src/components/AiBar.tsx', 'utf8');
+  check('every time it reads, except for its own change on trial', now.includes('st.styleTry?.id === AI_TRY ? st : st.settledDesign()') && bar.split('homeNow()').length > 3 && !bar.includes('useDesign.getState().furniture')); }
 const bar = readFileSync('src/components/Toolbar.tsx', 'utf8');
 check('the only way to a project file asks for the settled design', bar.includes('exportProject(useDesign.getState().settledDesign(), since)') && bar.split('exportProject(').length === 2);
 st().tryHomeStyle('industrial', false);
