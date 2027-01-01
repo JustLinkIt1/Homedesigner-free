@@ -582,7 +582,7 @@ const LampWaits = createContext(false);
 function LampLight({
   position, intensity, distance, color = '#ffe9c0', castShadow = false,
 }: { position: [number, number, number]; intensity: number; distance: number; color?: string; castShadow?: boolean }) {
-  const on = useDesign((s) => s.lightsOn) && !useContext(LampWaits);
+  const waits = useContext(LampWaits), lit = useDesign((s) => s.lightsOn), on = lit && !waits;
   const sunTime = useDesign((s) => s.sunTime);
   const inside = useCameraInside();
   const outdoors = useDesign((s) => !s.dollhouse && !s.walkMode) && !inside;

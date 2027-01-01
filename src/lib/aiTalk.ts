@@ -1,6 +1,7 @@
 // What is said in the AI bar, and where the bar stands. Kept outside the bar
 // (components/AiBar), so closing it, or going in and out of the Room planner,
 // does not lose the conversation. Never saved: it is gone with the page.
+import { useCallback } from 'react';
 import { create } from 'zustand';
 import type { NeedsPro } from './aiHome';
 
@@ -54,7 +55,8 @@ export function chatLines(): Line[] {
 }
 export function useAiTalk(of: string): [Line[], (next: (lines: Line[]) => Line[]) => void] {
   const lines = useTalk((s) => (s.of === of ? s.lines : NONE));
-  return [lines, (next) => useTalk.setState((s) => ({ ...s, of, lines: next(s.of === of ? s.lines : NONE) }))];
+  const set = useCallback((next: (lines: Line[]) => Line[]) => useTalk.setState((s) => ({ ...s, of, lines: next(s.of === of ? s.lines : NONE) })), [of]);
+  return [lines, set];
 }
 
 const SIDE_KEY = 'homedesigner.aiBar.side';

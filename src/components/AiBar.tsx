@@ -98,7 +98,7 @@ function Session({ onClose, onMore, roomId }: Props) {
     }
     wasTrying.current = trying;
     mine.current = false;
-  }, [trying, isPro]);
+  }, [trying, isPro, setLines]);
   // Pro bought while it is on screen: it stays.
   useEffect(() => { if (isPro && useDesign.getState().styleTry?.id === AI_TRY) useDesign.getState().endHomeStyle(true); }, [isPro]);
 
