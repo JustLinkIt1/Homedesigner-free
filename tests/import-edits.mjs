@@ -43,6 +43,7 @@ export * as projects from '${root}/src/lib/projects.ts';
 export { noteFirstImport, initImportEdits, holdImportEdits } from '${root}/src/lib/importEdits.ts';
 export { noteDrawMyself, initImportDraw } from '${root}/src/lib/importDraw.ts';
 export { importWallsFound } from '${root}/src/lib/importSteps.ts';
+export { pickModel } from '${root}/src/lib/swapPick.ts';
 export { flush, trackEvent, IMPORT_EDITS_DETAILS } from '${root}/src/lib/events.ts';
 export { HD_EVENT_NAMES, HD_EVENT_DETAILS } from '${root}/workers/design-sync/src/hd-events.ts';`);
 const load = async (name) => {
@@ -249,6 +250,15 @@ try {
   check('the iPhone app sends neither and keeps no note', (await steps()) === '' && localStorage.getItem('hd.importDraw') === null);
   globalThis.__platform = 'web'; globalThis.__native = false;
 
+  // Swapping in the row says so once (src/lib/swapPick.ts); taking the same piece again does not.
+  {
+    m = await load('swap.mjs'); fresh(); st().addFurniture('sofa', { x: 0, y: 0 }); const id = st().furniture[0].id;
+    const tools = async () => { for (let i = 0; i < 5; i++) await m.flush(); return sent.splice(0).filter((e) => e.event === 'design_tool').map((e) => e.detail).join(); };
+    m.pickModel([id], 'sofa', 'sofa', null); check('the same piece again: no swap', (await tools()) === '');
+    let mark = m.pickModel([id], 'modern_sofa', 'sofa', null); m.pickModel([id], 'sofa_loveseat', 'sofa', mark); check('two swaps: said once', st().furniture[0].type !== 'sofa' && (await tools()) === 'swap', st().furniture[0].type);
+    m.trackEvent('design_tool', 'japandi'); m.trackEvent('design_tool'); check('design_tool carries nothing else', (await tools()) === '');
+  }
+
   m.trackEvent('import_edits', 'own:7'); m.trackEvent('import_edits', 'my house'); m.trackEvent('import_edits');
   check('nothing but the fixed details can be sent', (await got()) === '');
   check('the events server takes exactly these', m.HD_EVENT_NAMES.has('import_edits') && [...m.HD_EVENT_DETAILS.import_edits].sort().join() === [...m.IMPORT_EDITS_DETAILS].sort().join() && m.IMPORT_EDITS_DETAILS.length === 8);
@@ -260,7 +270,7 @@ try {
   check('main.tsx starts it', /^if \(!chatRequested\) initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
   const privacy = readFileSync('public/privacy.html', 'utf8');
   const names = [...readFileSync('src/lib/events.ts', 'utf8').match(/export type HdEventName =([^;]+);/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1]);
-  check('the privacy page has the right number of events', privacy.includes('twenty-two fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 22, String(names.length));
+  check('the privacy page has the right number of events', privacy.includes('twenty-three fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 23, String(names.length));
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }
