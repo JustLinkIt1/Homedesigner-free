@@ -118,7 +118,7 @@ try {
     const steps = [...HD_EVENT_DETAILS.import_step];
     const n = count();
     for (let i = 0; i < steps.length; i += 12) await post({ ...good, install: '2c8d5ea1-4f63-4b79-8a12-7e3f9b6d8c45', events: steps.slice(i, i + 12).map((detail) => ({ event: 'import_step', detail })) }, T);
-    check(steps.length === 35 && count() === n + 35, 'import_step: all 35 fixed details are stored');
+    check(steps.length === 40 && count() === n + 40, 'import_step: all 40 fixed details are stored');
   }
   for (const detail of ['fail', 'fail:Invalid', 'file:plan.pdf', 'file', 'left:', 'open:1']) {
     await bad({ ...good, events: [{ event: 'import_step', detail }] }, `import_step ${detail} is refused`);
