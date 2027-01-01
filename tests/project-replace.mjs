@@ -102,7 +102,7 @@ try {
   const { readFileSync } = await import('node:fs');
   const screen = readFileSync(new URL('../src/components/ProjectsScreen.tsx', import.meta.url), 'utf8');
   check('the import wall offers the delete exit too, and imports after it (1.23.10)',
-    screen.includes("requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))"));
+    screen.includes("requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport(file)))"));
   check('a confirmed delete is counted on web and Android (1.23.10)', screen.includes("trackProWallDelete('delete_confirm', from)"));
   check('the new-project wall still offers the replace exit', screen.includes("replaceExit('projects:new'"));
 }
