@@ -1,0 +1,25 @@
+name: Squid room names in Safari's engine
+on: { push: { branches: ['ci/hd-rn-*'] } }
+permissions: { contents: read }
+jobs:
+  names:
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npx playwright install webkit chromium
+      - run: |
+          b() { sed -i '' 's/^if (import.meta.env.DEV) {/if (true) {/' src/main.tsx; npx vite build --outDir "$1" --emptyOutDir > /dev/null; git checkout -q src/main.tsx; }
+          b /tmp/new; git checkout -q 55cb023b -- src; b /tmp/old
+      - name: Before and after
+        run: |
+          export PW_ROOT="$PWD/package.json" OUT="$PWD/shots"
+          node .github/names.mjs webkit /tmp/old old || true
+          MUST=1 node .github/names.mjs webkit /tmp/new new
+          SIZES=1366x768 node .github/names.mjs chromium /tmp/old old; SIZES=1366x768 MUST=1 node .github/names.mjs chromium /tmp/new new
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: names, path: shots }
