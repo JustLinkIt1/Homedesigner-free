@@ -452,12 +452,12 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     ...PRO_WALL_FROM.map((f) => `later:${f}`), 'later:other', ...PRO_WALL_FROM.map((f) => `close:${f}`), 'close:other', 'replace:projects:new', 'replace:projects:import',
     'delete_shown:projects:new', 'delete_shown:projects:import', 'delete_tap:projects:new', 'delete_tap:projects:import', 'delete_confirm:projects:new', 'delete_confirm:projects:import',
     ...PRO_WALL_FROM.map((f) => `sheet:${f}`), 'sheet:other', 'open_play_store'].join(),
-    'pro_wall_action has exactly the 341 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11; try count and rescues since 1.23.13; open_play_store since 1.23.15)');
-  check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 34, 'sheet:<wall> covers the same 34 walls as buy_tap');
+    'pro_wall_action has exactly the 345 details (plain buy_tap kept for old apps; feed wall and blocked/api_v3 since 1.22.95; delete choice since 1.23.10; close since cycle 701; network stage since 1.23.11; try count and rescues since 1.23.13; open_play_store since 1.23.15)');
+  check(PRO_WALL_ACTIONS.filter((d) => d.startsWith('sheet:')).length === 35, 'sheet:<wall> covers the same 35 walls as buy_tap');
   check([...PRO_WALL_ACTIONS, ...mod.AI_POINTS_DETAILS].every((d) => !/cancel|paid|success|pending|bought|purchased|refund|price|lifetime|monthly|yearly/i.test(d)),
     'no pro_wall_action or ai_points detail names a cancel, a purchase result, a plan or a price');
   check(mod.PRO_WALL_REPLACE_FROM.join() === 'projects:new,projects:import', 'replace:<wall> only for the projects:new and projects:import walls');
-  check(PRO_WALL_FROM.length === 33 && PRO_WALL_FROM.includes('feed'), 'later covers 33 walls (feed since 1.22.95)');
+  check(PRO_WALL_FROM.length === 34 && PRO_WALL_FROM.includes('feed'), 'later covers 34 walls (feed since 1.22.95)');
   {
     // PRO_WALL_FROM must match what pro_wall_shown can carry: every ProTrigger, every ProFeature, and 'direct'.
     const proSrc = readFileSync('src/lib/pro.ts', 'utf8');
@@ -1031,7 +1031,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
     const taps = [
       [`https://${own}/app/?utm_source=seo&utm_campaign=upload-free&start=import`, 'app:seo:upload-free'],
       [`https://${own}/app/`, 'app'],
-      [`https://www.${own}/app/?plan=fp3bedhouse13x9&utm_source=website&utm_campaign=home-example`, 'app:website:home-example'],
+      [`https://www.${own}/app/?home=courtyard&utm_source=website&utm_campaign=home-example`, 'app:website:home-example'],
       [`https://${own}/app/index.html?utm_source=seo`, 'app:seo'],
       [`https://${own}/app/?utm_campaign=${'c'.repeat(90)}`, `app:${'c'.repeat(60)}`],
       ['https://play.google.com/store/apps/details?id=com.homedesigner.app&referrer=utm_source%3Dwebsite', 'play'],

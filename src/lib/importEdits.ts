@@ -11,22 +11,32 @@
 // wall with the room it closes), and so is a name being typed. What the
 // importer, the AI or the app itself writes does not count (planHooks in
 // src/store/designStore.ts, holdImportEdits here). The count belongs to that one
-// project and ends with the visit (the tab), or when another plan takes its place.
+// project and ends with the visit, or when another plan takes its place. The visit is
+// the one the free changes have (keepPlan.ts): this tab, or any tab within 30 minutes
+// of the last change. Until 31 Dec 2026 it was the tab alone, so a plan opened again in
+// a new one used up its free changes without being counted here.
 import { Capacitor } from '@capacitor/core';
 import { IMPORT_EDIT_STEPS, trackEvent } from './events';
+import { SAME_VISIT_MS } from './heldPlans';
 import { getActiveId, readProject } from './projects';
 import { planHooks } from '../store/designStore';
 
 type Kind = 'own' | 'sample';
 type Hook<K extends keyof typeof planHooks> = Parameters<(typeof planHooks)[K]>;
 type Plan = Hook<'edited'>[0];
-interface Count { kind: Kind; n: number; project: string }
+/** `last`: the import or the last change (ms, to within half a minute). */
+interface Count { kind: Kind; n: number; project: string; last: number }
 
 /** Which kinds of first import this browser has had (localStorage). */
 const FIRST_KEY = 'hd.importEdits.first';
-/** The running count: it outlives a reload and the trip to Google sign-in (sessionStorage). */
+/** The running count. In sessionStorage it outlives a reload and the trip to Google
+ *  sign-in; in localStorage a closed tab, for as long as it is the same visit. */
 const COUNT_KEY = 'hd.importEdits.count';
 export const EDIT_GAP_MS = 500;
+/** How exact Count.last is. */
+const LAST_STEP_MS = 30_000;
+/** Here the count is over. Its note stays, so that another tab with the plan stops too. */
+const END = Math.max(...IMPORT_EDIT_STEPS);
 
 let count: Count | null = null;
 let lastEditAt = -Infinity;
@@ -34,10 +44,35 @@ let lastNamed = '';
 let holds = 0;
 
 function keep(): void {
+  for (const storage of ['sessionStorage', 'localStorage'] as const) {
+    try {
+      if (count) globalThis[storage].setItem(COUNT_KEY, JSON.stringify(count));
+      else globalThis[storage].removeItem(COUNT_KEY);
+    } catch { /* no storage: the count lives as long as the page */ }
+  }
+}
+
+function kept(storage: 'sessionStorage' | 'localStorage'): Count | null {
   try {
-    if (count) sessionStorage.setItem(COUNT_KEY, JSON.stringify(count));
-    else sessionStorage.removeItem(COUNT_KEY);
-  } catch { /* no storage: the count lives as long as the page */ }
+    const c = JSON.parse(globalThis[storage].getItem(COUNT_KEY) ?? 'null') as Partial<Count> | null;
+    if (!c || (c.kind !== 'own' && c.kind !== 'sample') || !Number.isInteger(c.n) || typeof c.project !== 'string') return null;
+    return { kind: c.kind, n: c.n as number, project: c.project, last: Number(c.last) || 0 };
+  } catch {
+    return null;
+  }
+}
+
+/** `c`, or further if the same plan is open in another tab, which has counted on. */
+function caughtUp(c: Count): Count {
+  const other = kept('localStorage');
+  return other && other.project === c.project && other.kind === c.kind && other.n > c.n ? { ...c, n: other.n } : c;
+}
+
+/** The running count, from this tab or from another one in the same visit. */
+function resumed(): Count | null {
+  const mine = kept('sessionStorage'), found = mine ? caughtUp(mine) : kept('localStorage');
+  const age = found ? Date.now() - found.last : -1;
+  return found && found.n < END && (mine || (age >= 0 && age < SAME_VISIT_MS)) ? found : null;
 }
 
 /** What a step changed: '' for nothing, `name:<id>` for one thing's name alone, else 'plan'. */
@@ -59,22 +94,27 @@ export function stepOf(prev: Plan, next: Plan): string {
 
 function edited(prev: Plan, next: Plan): void {
   try {
-    if (!count || holds > 0 || getActiveId() !== count.project) return;
+    if (holds > 0) return;
+    count ??= resumed(); // imported in another tab after this one was opened
+    if (!count || getActiveId() !== count.project) return;
     const step = stepOf(prev, next);
     if (!step) return;
     const now = Date.now();
     const same = (now - lastEditAt < EDIT_GAP_MS && now >= lastEditAt) || (step !== 'plan' && step === lastNamed);
     lastEditAt = now;
     lastNamed = step;
-    if (same) return;
+    if (same && Math.abs(now - count.last) < LAST_STEP_MS) return;
+    count = { ...caughtUp(count), last: now };
+    if (same) { keep(); return; }
     count.n += 1;
     if ((IMPORT_EDIT_STEPS as readonly number[]).includes(count.n)) trackEvent('import_edits', `${count.kind}:${count.n}`);
-    if (count.n >= IMPORT_EDIT_STEPS[IMPORT_EDIT_STEPS.length - 1]) count = null;
     keep();
+    if (count.n >= END) count = null;
   } catch { /* counting must never get in the way of an edit */ }
 }
 
 function stop(): void {
+  count ??= resumed();
   if (!count) return;
   count = null;
   keep();
@@ -90,6 +130,7 @@ export function samePlanAsSaved(project: string, plan: Hook<'replaced'>[0]): boo
 /** Another plan goes into the counted project: over, unless it is that project being opened again. */
 function replaced(plan: Hook<'replaced'>[0]): void {
   try {
+    count ??= resumed();
     if (!count || getActiveId() !== count.project) return;
     if (!samePlanAsSaved(count.project, plan)) stop();
   } catch { stop(); }
@@ -115,7 +156,7 @@ export function noteFirstImport(sample: boolean): void {
     const project = getActiveId();
     if (had.includes(kind) || !project) return;
     localStorage.setItem(FIRST_KEY, [...had, kind].join());
-    count = { kind, n: 0, project };
+    count = { kind, n: 0, project, last: Date.now() };
     lastEditAt = -Infinity;
     lastNamed = '';
     keep();
@@ -126,10 +167,8 @@ export function noteFirstImport(sample: boolean): void {
 /** Call once at start-up. */
 export function initImportEdits(): void {
   if (Capacitor.isNativePlatform()) return;
-  try {
-    const kept = JSON.parse(sessionStorage.getItem(COUNT_KEY) ?? 'null') as Count | null;
-    if (kept && (kept.kind === 'own' || kept.kind === 'sample') && Number.isInteger(kept.n) && typeof kept.project === 'string') count = kept;
-  } catch { /* nothing kept */ }
+  count = resumed();
+  if (count) keep(); // from here on it is this tab's too, however long it stays open
   planHooks.edited = edited;
   planHooks.replaced = replaced;
 }

@@ -186,6 +186,8 @@ export interface Period {
 export interface DesignChatNumbers {
   opened: number; sent: number; designed: number; toApp: number; wall: number; checkout: number; paid: number;
   messages: number; failed: number; costUsd: number;
+  /** Missing from a worker of before 30 Dec 2026. */
+  dailyLimitUsd?: number;
 }
 
 export interface Dashboard {
@@ -500,7 +502,7 @@ const PRO_PLACES: Record<string, string> = {
   'projects:new': 'Start another project', 'projects:import': 'Import another plan', 'projects:sample': 'Open a sample home', 'projects:duplicate': 'Copy a project',
   'multifloor:add': 'Add a floor', 'multifloor:clone': 'Copy a floor', 'multifloor:aiplan': 'AI plan for more floors',
   'pdfexport:pdf': 'Export as PDF', 'pdfexport:dxf': 'Export as DXF', 'pdfexport:ifc': 'Export as IFC',
-  'catalog:item': 'A Pro piece of furniture', 'catalog:opening': 'A Pro door or window', 'catalog:appliance': 'A Pro appliance', 'catalog:uppers': 'Wall cabinets', 'catalog:corner': 'Corner cabinets',
+  'catalog:item': 'A Pro piece of furniture', 'catalog:opening': 'A Pro door or window', 'catalog:appliance': 'A Pro appliance', 'catalog:uppers': 'Wall cabinets', 'catalog:corner': 'Corner cabinets', 'catalog:style': 'Keep a home style',
   'cleanexport:saved': 'Save without the watermark', 'cleanexport:render': 'AI render without the watermark', 'aiplans:short': 'No AI plans left',
   'keepplan:edits': 'Keep an imported plan: after 10 changes', 'keepplan:shown': 'Keep an imported plan: on opening it', 'keepplan:bar': 'Keep an imported plan: line in the editor', 'keepplan:locked': 'Keep an imported plan: locked after the visit',
 };

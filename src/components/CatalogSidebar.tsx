@@ -75,7 +75,7 @@ function CatalogItem({
   );
 }
 
-function CatalogVisual({ entry, className }: { entry: CatalogEntry; className: string }) {
+export function CatalogVisual({ entry, className }: { entry: CatalogEntry; className: string }) {
   return entry.model?.thumbnailUrl ? (
     <img
       className={`${className} ci-thumbnail`}

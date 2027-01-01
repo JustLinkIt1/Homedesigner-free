@@ -187,7 +187,7 @@ class RoomKit {
       const window = o.kind === 'window' || o.kind === 'small_window';
       // Space a door needs to open and be walked through; a window only
       // rules out tall pieces standing in front of it.
-      const reach = window ? 45 : o.kind === 'open' ? 70 : 95;
+      const reach = window ? 45 : o.kind === 'open' ? 80 : 95;
       const half = o.width / 2 + (window ? 0 : 10);
       const zone: Box = o.vertical
         ? { x0: side === 'W' ? room.x : room.x + room.w - reach, x1: side === 'W' ? room.x + reach : room.x + room.w, y0: o.y - half, y1: o.y + half }
@@ -359,7 +359,36 @@ function seating(kit: RoomKit, sides: Side[], t = [0.5, 0.3, 0.7]): void {
   if (!kit.wallAt('floor_lamp', sofa.side, sofa.along + beside)) kit.wallAt('floor_lamp', sofa.side, sofa.along - beside);
 }
 
+/** How far from its usual place a table may move to get all its chairs, cm. */
+const TABLE_REACH = 160;
+
+/** A table and four chairs. In the middle of a room with wide openings the chairs
+ *  would stand in the way through, so the table moves, or turns, to the nearest
+ *  place where all four fit; failing that, where most do. */
 function diningSet(kit: RoomKit, x: number, y: number, turned: boolean): boolean {
+  const start = kit.mark();
+  const seated = () => kit.items.length - start[0] - 1;
+  let best = { seats: -1, x, y, turned };
+  const attempt = (spot: { x: number; y: number; turned: boolean }): boolean => {
+    if (tableWithChairs(kit, spot.x, spot.y, spot.turned)) {
+      if (seated() === 4) return true;
+      if (seated() > best.seats) best = { ...spot, seats: seated() };
+    }
+    kit.rollback(start);
+    return false;
+  };
+  if (attempt({ x, y, turned })) return true;
+  const spots: { x: number; y: number; turned: boolean; cost: number }[] = [];
+  for (let dx = -TABLE_REACH; dx <= TABLE_REACH; dx += 5) for (let dy = -TABLE_REACH; dy <= TABLE_REACH; dy += 5) {
+    for (const turn of [turned, !turned]) spots.push({ x: x + dx, y: y + dy, turned: turn, cost: Math.hypot(dx, dy) + (turn === turned ? 0 : 30) });
+  }
+  spots.sort((a, b) => a.cost - b.cost);
+  if (spots.some(attempt)) return true;
+  if (best.seats >= 2) return tableWithChairs(kit, best.x, best.y, best.turned);
+  return tableWithChairs(kit, x, y, turned);
+}
+
+function tableWithChairs(kit: RoomKit, x: number, y: number, turned: boolean): boolean {
   if (!kit.free('dining_table', x, y, turned ? 90 : 0)) return false;
   for (const across of [-1, 1]) for (const along of [-40, 40]) {
     // A chair's back faces away from the table. 45 (half the table) + 25 (half

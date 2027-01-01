@@ -15,6 +15,19 @@ export const IOS_WIDE = '(min-width: 881px)';
 export const propsBesidePlan = (): boolean => isIosApp() && window.matchMedia(IOS_WIDE).matches;
 
 /**
+ * Whether the import window's walls step looks the way phones have it: "Trace n walls" as the
+ * only button, "Draw the walls myself" as a link, and then the picture framed on the canvas.
+ * The Android app, and the website and the iPhone app in a phone-sized window (index.css changes to the narrow
+ * layout at the same 599 px), and on a phone held sideways: a touch screen no taller than 480 px.
+ * A small tablet held sideways is taller, so tablets and the iPad keep the two buttons.
+ */
+export function isPhoneWallsStep(): boolean {
+  if (isAndroidApp()) return true;
+  return typeof window !== 'undefined' && !!window.matchMedia
+    && window.matchMedia('(max-width: 599px), (pointer: coarse) and (max-height: 480px)').matches;
+}
+
+/**
  * Accounts and everything that needs one (AI tools, AI points, cloud sync,
  * community posting) run on Google sign-in. The first iOS release ships
  * without accounts: Apple requires Sign in with Apple next to Google, and

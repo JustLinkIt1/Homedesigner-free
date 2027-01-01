@@ -96,10 +96,16 @@ check('deleting an unclaimed sample drops its recorded key', !(gone in JSON.pars
 
 const src = readFileSync(join(root, 'src/components/ProjectsScreen.tsx'), 'utf8');
 check('openSample no longer calls requirePro', !/projects:sample'\)/.test(src) && !/openSample[\s\S]{0,300}requirePro/.test(src));
-const importCard = src.slice(src.indexOf("key: '__import'"), src.indexOf("key: '__import'") + 900); // 900 since 1.23.10: the gate line names the delete exit
-const importGate = importCard.indexOf("if (projects.nextProjectNeedsPro() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport()))) return;");
-check('an import is gated like New, before its project is made',
-  importGate > 0 && importGate < importCard.indexOf("projects.createProject('Imported plan')"));
+const importStart = src.slice(src.indexOf('const beginImport = '), src.indexOf('// Every way to start a project of your own'));
+const importGate = importStart.indexOf("if (extra && !mayTryImport() && !requirePro('projects', 'projects:import', replaceExit('projects:import', 'Imported plan', () => onImport(file)))) return;");
+check('an import is gated like New, before its project is made, except where it can be held (lib/keepPlan.ts)',
+  importGate > 0 && importGate < importStart.indexOf("projects.createProject('Imported plan')") && importStart.includes('const extra = projects.nextProjectNeedsPro()'));
+check('one that cannot be held after all does not stay', /if \(extra && mayTryImport\(\) && !holdExtraImport\(\)\) \{[^}]*deleteProject\(id\);[^}]*requirePro\('projects', 'projects:import'\)/.test(importStart));
+{ const arrive = src.slice(src.indexOf("searchParams.get('start') !== 'import'"), src.indexOf("searchParams.get('start') !== 'import'") + 900);
+  check('?start=import opens the import, never the chooser with its PRO tags', arrive.includes('importNow.current(') && !arrive.includes('setStartOpen')); }
+{ const home = readFileSync(join(root, 'site/index.html'), 'utf8'), handoff = readFileSync(join(root, 'src/lib/planHandoff.ts'), 'utf8');
+  const [, db, store, key] = handoff.match(/DB = '([^']+)';\s*const STORE = '([^']+)';\s*const KEY = '([^']+)'/);
+  check("the homepage's upload box and the app name the waiting file alike", home.includes(`indexedDB.open('${db}', 1)`) && home.includes(`createObjectStore('${store}')`) && home.includes(`Date.now() }, '${key}')`) && home.includes("'&file=1' : '&file=0'") && home.includes('start=import&amp;utm_source=website&amp;utm_campaign=home-upload')); }
 check('new project is gated on the own-project count (lib/keepPlan.ts drawingNeedsPro)', /drawingNeedsPro\(\) && !requirePro\('projects', 'projects:new', replaceExit\('projects:new', 'Untitled home', \(\) => then\?\.\(\)\)\)\)/.test(src));
 // Part 59: the replace exit is offered only for one own project and never creates one.
 const exit = src.slice(src.indexOf('const replaceExit = '), src.indexOf('const newProject = '));

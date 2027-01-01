@@ -29,7 +29,7 @@ import { CORNER_RUN_DEPTH } from '../../lib/symbols';
 import DimensionsLayer, { DimensionPlate } from './DimensionsLayer';
 import { useCanvasColors, DRAWING_PAPER, DRAWING_WALL } from './useCanvasColors';
 import { boxAround, clearLabelCentre, dimensionObstacles, type Box as LabelBox } from './annotationLayout';
-import SelectionRing from '../SelectionRing';
+import SelectionRing, { SelectionRow } from '../SelectionRing';
 import { drawBridge, useDraw, useStraightenUi, toast } from '../../lib/ui';
 import { needsStraighten, roughlyPerpendicular, scaleDisagreement, scaleFromSegment } from '../../lib/scaleCheck';
 import { useImportScaleCheck } from '../../lib/importScaleCheck';
@@ -57,9 +57,13 @@ import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } fr
 const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import { startMultiPick } from '../../lib/multiPick';
+import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
+import { usePieceMotion } from '../../lib/usePieceMotion';
 import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
-import { hangOnWall, snapFurniture, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { hangOnWall, placePiece, rugsFirst, snapFurniture, wallPlace, snapGroup, type SnapGuide } from '../../lib/furnitureSnap';
+import { backgroundCorners } from '../../lib/backgroundCorners';
+import { isPhoneWallsStep } from '../../lib/platform';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
 import { isStairs } from '../../lib/stairs';
@@ -161,16 +165,15 @@ function layoutRoomLabel(points: Point[], nameText: string, zoom: number, units:
     }
     return lines;
   };
-  // Two lines at most: shrink a little (to 0.7 of the normal size) before giving up.
-  while (wrappedLines(nameFs) > 2 && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
+  const longestWord = (fs: number) => Math.max(...nameText.split(/\s+/).map((w) => measureTextPx(w, fs, true)));
+  // Two lines at most, and no word wider than the room: shrink a little (to 0.7
+  // of the normal size) before giving up. German room names are one long word.
+  while ((wrappedLines(nameFs) > 2 || longestWord(nameFs) > avail) && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
   // Konva falls back to breaking mid-WORD when a single word is wider
   // than the box, which turns a 2.4m hallway into "Hal / lwa / y". If
   // the longest word cannot fit, no honest label exists at this zoom —
   // drop it and let the user zoom in, rather than print debris.
-  const longestWordW = Math.max(
-    ...nameText.split(/\s+/).map((w) => measureTextPx(w, nameFs, true)),
-  );
-  if (longestWordW > avail) return null;
+  if (longestWord(nameFs) > avail) return null;
   const nameLines = Math.min(2, wrappedLines(nameFs));
   // Same rule for the area line: a truncated "1…" says nothing, so it
   // is shown only when it fits whole.
@@ -365,8 +368,13 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     if (!f) return null;
     const live = furnEdit && furnEdit.id === f.id ? furnEdit : null;
     const p = live ? live.position : f.position;
-    return { id: f.id, x: p.x * zoom + pan.x, y: p.y * zoom + pan.y };
+    const a = ((live ? live.rotation : f.rotation) * Math.PI) / 180, { width, depth } = live ?? f;
+    const half = ((Math.abs(Math.sin(a)) * width + Math.abs(Math.cos(a)) * depth) / 2) * zoom;
+    return { id: f.id, type: f.type, live: !!live, half, x: p.x * zoom + pan.x, y: p.y * zoom + pan.y };
   }, [selection.kind, selection.id, furniture, furnEdit, zoom, pan]);
+  const swappable = useCanSwap(ringAnchor?.type);
+  const motion = usePieceMotion(ringAnchor ? s.furniture.find((f) => f.id === ringAnchor.id) : undefined);
+  const swapping = useSwapPick((st) => st.open);
   // Body-dragging a piece of furniture: the id is set once (to hide its handles)
   // and the node is moved by Konva alone, WITHOUT per-frame React re-renders —
   // re-rendering the whole scene every drag frame made moving objects choppy on
@@ -413,21 +421,30 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // where the last fit left it. Once someone has zoomed or panned, the view is
   // theirs: the phone keyboard opening over a number field shrinks the canvas,
   // and re-fitting for that threw away the zoom they had just set up.
-  const lastFit = useRef({ req: 0, w: 0, h: 0, x: 0, y: 0, zoom: 0 });
+  // `picture`: that fit framed only a plan picture. Once something is drawn over it, or a wall is
+  // being drawn, a resize (the keyboard over a length field) must not jump to the first wall.
+  const lastFit = useRef({ req: 0, w: 0, h: 0, x: 0, y: 0, zoom: 0, picture: false });
   useEffect(() => {
     if (s.fitRequest === 0 || size.w === 0) return;
     const f = lastFit.current;
     if (s.fitRequest === f.req) {
       if (size.w === f.w && size.h === f.h) return;
+      if (f.picture && (draft.length > 0 || walls.length + rooms.length + furniture.length > 0)) return;
       const now = useDesign.getState();
       if (now.pan.x !== f.x || now.pan.y !== f.y || now.zoom !== f.zoom) return;
     }
-    lastFit.current = { ...f, req: s.fitRequest, w: size.w, h: size.h };
+    lastFit.current = { ...f, req: s.fitRequest, w: size.w, h: size.h, picture: false };
     const pts = [
       ...walls.flatMap((w) => [w.start, w.end]),
       ...rooms.flatMap((r) => r.points),
       ...furniture.map((f) => f.position),
     ];
+    // Only a plan picture so far ("Draw the walls myself" on phones): frame that, or a phone
+    // shows an empty grid, because a new project's view starts right of a phone's edge.
+    if (pts.length === 0 && background && isPhoneWallsStep()) {
+      pts.push(...backgroundCorners(background));
+      lastFit.current.picture = true;
+    }
     if (pts.length === 0) return;
     const { min, max } = boundsOf(pts);
     const bw = Math.max(1, max.x - min.x);
@@ -456,7 +473,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
     // Read back what the store kept (it may clamp), so "untouched" compares
     // like with like.
     const kept = useDesign.getState();
-    lastFit.current = { req: s.fitRequest, w: size.w, h: size.h, x: kept.pan.x, y: kept.pan.y, zoom: kept.zoom };
+    lastFit.current = { ...lastFit.current, x: kept.pan.x, y: kept.pan.y, zoom: kept.zoom };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [s.fitRequest, size.w, size.h]);
 
@@ -1017,15 +1034,24 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
         let elevation: number | undefined;
         if (isWallPlaceable(catalogEntry)) {
           const hit = nearestWall(p);
-          if (!hit || hit.dist >= Math.max(hit.wall.thickness * 2, 55 / zoom)) {
+          // A wall cabinet is often tapped onto the unit it goes above.
+          if (!hit || hit.dist >= Math.max(hit.wall.thickness * 2, isKitchenUnit(type) ? 80 : 55 / zoom)) {
             toast.info(tr('Tap a wall to place this object.'));
             return;
           }
           // On the face of the wall that was tapped, not in the middle of it.
-          ({ position, rotation } = hangOnWall(hit.wall, p, catalogEntry.depth));
           elevation = catalogEntry.mountY ?? 110;
+          const { width, depth, height } = catalogEntry;
+          ({ position, rotation } = (isKitchenUnit(type)
+            && wallPlace({ type, position: p, rotation, width, depth, height, elevation }, p, s))
+            || hangOnWall(hit.wall, p, depth));
         } else if (isSurfacePlaceable(catalogEntry)) {
           elevation = supportElevationAt(position, s.furniture);
+        } else if (catalogEntry) {
+          // A chair takes a free place at its table, a cupboard stands against its wall.
+          const { width, depth, height } = catalogEntry;
+          const at = placePiece({ type, position: p, rotation, width, depth, height }, p, s);
+          if (at) ({ position, rotation } = at);
         }
         const id = s.addFurniture(type, position, { rotation, elevation });
         s.select({ kind: 'furniture', id });
@@ -2748,7 +2774,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           })}
 
           {/* Furniture */}
-          {furniture.map((f) => {
+          {rugsFirst(furniture).map((f) => {
             const sel = selection.kind === 'furniture' && selection.id === f.id;
             const entry = CATALOG_BY_TYPE[f.type];
             // Live dimensions/rotation while resizing or rotating this item.
@@ -2824,6 +2850,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                     shapeOutline={f.outline}
                     tinted={f.tinted}
                     raised={(f.elevation ?? 0) > 0}
+                    pose={f.pose}
                   />
                 </Group>
                 {editing && !multi && draggingFurnId !== f.id && showDimensions && (
@@ -3064,7 +3091,22 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
           thing you had just selected. Single furniture selection only: a
           multi-selection has no one anchor, and walls/rooms/openings are edited
           through Properties where their own controls live. */}
-      {IS_COARSE && tool === 'select' && !multi && !s.multiPick && draft.length === 0 && ringAnchor &&
+      {!IS_COARSE && tool === 'select' && !multi && !s.multiPick && !swapping && !menu && draft.length === 0 && ringAnchor && !ringAnchor.live &&
+        draggingFurnId !== ringAnchor.id && !isStairs(s.furniture.find((item) => item.id === ringAnchor.id)) && (
+        <SelectionRow
+          x={Math.max(120, Math.min(size.w - 120, ringAnchor.x))}
+          y={ringAnchor.y + ringAnchor.half + 92 < size.h - 70 ? ringAnchor.y + ringAnchor.half + 48 : Math.max(30, ringAnchor.y - ringAnchor.half - 62)}
+          actions={[
+            ...(motion ? [{ id: 'motion' as const, run: motion.run, label: motion.label, moved: motion.moved }] : []),
+            ...(swappable ? [{ id: 'swap' as const, run: () => openSwap(ringAnchor.id) }] : []),
+            ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
+            { id: 'more', run: startMultiPick },
+            { id: 'duplicate', run: () => s.duplicateSelection() },
+            { id: 'delete', run: () => s.deleteSelected() },
+          ]}
+        />
+      )}
+      {IS_COARSE && tool === 'select' && !multi && !s.multiPick && !swapping && draft.length === 0 && ringAnchor &&
         !isStairs(s.furniture.find((item) => item.id === ringAnchor.id)) && (
         <SelectionRing
           x={ringAnchor.x}
@@ -3083,6 +3125,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                 rotation: norm360(snapAngleTo(deg, 15, 5)),
               }),
             },
+            ...(motion ? [{ id: 'motion' as const, run: motion.run, label: motion.label, moved: motion.moved }] : []),
+            ...(swappable ? [{ id: 'swap' as const, run: () => openSwap(ringAnchor.id) }] : []),
             ...(s.furniture.some((f) => f.id === ringAnchor.id && isDiningTable(f)) ? [{ id: 'chairs' as const, run: () => moreChairs(ringAnchor.id, tr) }] : []),
             { id: 'duplicate', run: () => s.duplicateSelection() },
             { id: 'more', run: startMultiPick },
@@ -3327,6 +3371,8 @@ function ContextMenu({
 }) {
   const s = useDesign();
   const t = useI18n();
+  const swappable = useCanSwap(menu.kind === 'furniture' ? s.furniture.find((f) => f.id === menu.id)?.type : undefined);
+  const motion = usePieceMotion(menu.kind === 'furniture' ? s.furniture.find((f) => f.id === menu.id) : undefined);
 
   // Keep the menu on screen and grow it from the corner nearest the tap.
   // It is placed with its top-left ON the tap point, so near the right or
@@ -3419,7 +3465,9 @@ function ContextMenu({
         <>
           {(menu.kind === 'furniture' || menu.kind === 'wall' || menu.kind === 'opening') &&
             item(t('Duplicate'), () => s.duplicateSelection(), { sub: '⌘D' })}
-          {menu.kind === 'furniture' && IS_COARSE && item(t('Select more'), startMultiPick)}
+          {!multi && motion && item(motion.label, motion.run)}
+          {menu.kind === 'furniture' && !multi && swappable && item(t('Swap'), () => openSwap(menu.id))}
+          {menu.kind === 'furniture' && item(t('Select more'), startMultiPick)}
           {menu.kind === 'furniture' && item(t('Copy'), () => s.copySelection(), { sub: '⌘C' })}
           {menu.kind === 'furniture' && !multi && (
             <>
@@ -3820,7 +3868,7 @@ function hexLuma(hex: string): number {
 // lights…) and any still-loading sprite fall back to the clean line symbol.
 function FurnitureItemGraphic({
   plain = false, type, shape, width, depth, color, worktopColor, symbolColor, outlineColor, selected, selectionColor, zoom, dashed,
-  height, mirrored = false, shapeOutline, raised = false, tinted = false,
+  height, mirrored = false, shapeOutline, raised = false, tinted = false, pose,
 }: {
   type: string;
   shape: Shape3D;
@@ -3845,11 +3893,13 @@ function FurnitureItemGraphic({
   /** Stairs: their step count follows the height. */
   height?: number;
   mirrored?: boolean;
+  /** Moving parts: a sofa folded out has its own picture. */
+  pose?: number;
 }) {
   // Modular kitchen units are drawn, not photographed: the old sprites were
   // renders of models they no longer use, and could not show the worktop.
   const kitchenUnit = isKitchenUnit(type);
-  const picture = plain || kitchenUnit ? undefined : topPicture(type);
+  const picture = plain || kitchenUnit ? undefined : topPicture(type, pose);
   const img = useHtmlImage(picture);
   const outline = selected ? (
     <Rect

@@ -2,7 +2,7 @@
 // Shift with a mouse in 2D and 3D, "Select more" on a phone, and what a
 // dragged chair and sofa do near a table and a wall.
 //
-//   node tests/group-move.mjs            (GROUP_PORT, SHOTS and PART=2d|3d|phone are optional)
+//   node tests/group-move.mjs            (GROUP_PORT, SHOTS and PART=2d|3d|phone|swap are optional)
 import { spawn } from 'node:child_process';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -183,6 +183,57 @@ try {
   await page.context().close();
   }
 
+  // ---- the visible controls: Select several, Swap, a chair that finds its place ----
+  if (part('swap')) {
+  const page = await open({ viewport: { width: 1280, height: 800 } });
+  await furnish(page, 0.8, { x: 120, y: 120 });
+  await page.waitForTimeout(400);
+  const type = (id) => S(page, (id) => window.useDesign.getState().furniture.find((f) => f.id === id)?.type, id);
+  const several = page.getByRole('button', { name: 'Select several' });
+  const pick = (id) => S(page, (id) => window.useDesign.getState().select({ kind: 'furniture', id }), id);
+  for (const view of ['2d', '3d']) {
+    if (view === '3d') {
+      await S(page, () => { window.useDesign.getState().clearSelection(); window.useDesign.getState().setView('3d'); });
+      await page.waitForSelector('.stage-wrap canvas', { timeout: 60000 });
+      await page.waitForTimeout(5000);
+      await page.locator('.coach-skip').click({ timeout: 1500 }).catch(() => {});
+    }
+    check(`${view}: "Select several" is in the bar without selecting anything first`, await several.isVisible());
+    await pick('t');
+    await several.click();
+    check(`${view}: on a dining table it takes the chairs along`, (await picked(page)) === 'c1,c2,c3,t', await picked(page));
+    check(`${view}: a bar counts them, on a computer too`, (await page.locator('.multi-dock .dock-count').innerText()).includes('4'));
+    await shot(page, `${view}-several`);
+    await page.locator('.multi-dock button', { hasText: 'Done' }).click();
+    check(`${view}: Done ends it`, (await picked(page)) === '' && !(await page.locator('.multi-dock').count()));
+
+    await pick('so');
+    await page.locator('.sel-ring button[aria-label="Swap"], .sel-row button[aria-label="Swap"]').click({ timeout: 30000, force: true });
+    const steps = await undoSteps(page);
+    check(`${view}: Swap shows sofas, the present one marked`, (await page.locator('.swap-tile').count()) > 4 && (await page.locator('.swap-tile.on').count()) === 1);
+    const next = view === '2d' ? 'sofa_loveseat' : 'sofa_bed';
+    await page.locator('.swap-tile[data-type="sofa_leather"]').click();
+    await page.locator(`.swap-tile[data-type="${next}"]`).click();
+    check(`${view}: a tap swaps it, and trying two is one undo step`, (await type('so')) === next && (await undoSteps(page)) === steps + 1, await type('so'));
+    await shot(page, `${view}-swap`);
+    await page.locator('.swap-done').click();
+    check(`${view}: the row closes`, !(await page.locator('.swap-picker').count()));
+    await page.keyboard.press('Control+z');
+    check(`${view}: undo brings the sofa back`, (await type('so')) === 'sofa', await type('so'));
+    if (view === '2d') {
+      // A new chair, tapped down beside the table.
+      const v = await S(page, () => { const st = window.useDesign.getState(); st.clearSelection(); st.setTool('furniture'); st.setPendingFurniture('dining_chair'); return { ...st.pan, z: st.zoom }; });
+      const b = await page.locator('.konvajs-content').boundingBox();
+      await page.mouse.click(b.x + v.x + 450 * v.z, b.y + v.y + 330 * v.z);
+      await page.waitForTimeout(200);
+      const c = await S(page, () => { const f = window.useDesign.getState().furniture; return f.length === 7 ? [f[6].position.x, f[6].position.y, f[6].rotation] : null; });
+      check('2d: a chair put down by the table takes the free place and faces it', !!c && near(c, 440, 310, 180) || !!c && c[2] === 180 && Math.abs(c[1] - 310) < 6 && c[0] > 400, c);
+      await S(page, () => { const st = window.useDesign.getState(); st.setPendingFurniture(null); st.setTool('select'); st.undo(); });
+    }
+  }
+  await page.context().close();
+  }
+
   // ---- a phone ----
   if (part('phone')) {
   const phone = await open({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
@@ -197,7 +248,7 @@ try {
   await phone.waitForTimeout(600);
   const ring = await phone.evaluate(() => [...document.querySelectorAll('.sel-ring button')].map((el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, r.width]; }));
   const apart = Math.min(...ring.flatMap((q, i) => ring.slice(i + 1).map((w) => Math.hypot(q[0] - w[0], q[1] - w[1]))));
-  check('the round menu has five buttons that do not overlap', ring.length === 5 && apart >= ring[0][2], { n: ring.length, apart });
+  check('the round menu has six buttons that do not overlap', ring.length === 6 && apart >= ring[0][2], { n: ring.length, apart });
   check('...all on the screen', ring.every((q) => q[0] > 22 && q[0] < 368), ring);
   await shot(phone, 'phone-ring');
   await phone.getByRole('button', { name: 'Select more' }).tap();

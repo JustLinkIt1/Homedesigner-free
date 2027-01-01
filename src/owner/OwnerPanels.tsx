@@ -116,8 +116,8 @@ function DesignChatCard({ chat }: { chat: DesignChatNumbers }) {
   const share = (value: number) => (chat.opened > 0 ? `${Math.round((value / chat.opened) * 100)}%` : undefined);
   return (
     <PictureCard title="Design chat: from the first message to a sale" fresh={<Fresh live />}
-      note={`${n(chat.messages)} messages, ${n(chat.failed)} of them without an answer. The AI cost $${chat.costUsd.toFixed(2)} in this period; it stops at $3 a day.`}>
-      <BarList rows={steps.map(([key, label], i) => ({ key, label, value: chat[key], note: i > 0 ? share(chat[key]) : undefined }))} empty="Nobody has opened the design chat in this period." />
+      note={`${n(chat.messages)} messages, ${n(chat.failed)} of them without an answer. The AI cost $${chat.costUsd.toFixed(2)} in this period${chat.dailyLimitUsd ? `; it stops at $${chat.dailyLimitUsd} a day for all visitors together` : ''}.`}>
+      <BarList rows={steps.map(([key, label], i) => ({ key, label, value: chat[key] ?? 0, note: i > 0 ? share(chat[key] ?? 0) : undefined }))} empty="Nobody has opened the design chat in this period." />
     </PictureCard>
   );
 }

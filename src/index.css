@@ -1799,6 +1799,176 @@ button.brand:hover .brand-name {
 .mobile-material-strip {
   display: none;
 }
+/* The one action people look for by name. */
+.sel-ring .ring-name {
+  position: absolute;
+  right: calc(100% + 4px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 12px;
+  font-weight: 750;
+  white-space: nowrap;
+  pointer-events: none;
+}
+/* Messages stand above the bar or the row, never on it. */
+@media (min-width: 881px) {
+  body:has(.multi-dock) .toaster { bottom: 134px; }
+  body:has(.swap-picker) .toaster { bottom: 262px; }
+}
+/* The row under a selected object in the 2D plan (mouse). */
+.sel-row {
+  position: absolute;
+  z-index: 8;
+  display: flex;
+  gap: 2px;
+  padding: 4px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.sel-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 34px;
+  min-width: 34px;
+  justify-content: center;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.sel-row button:hover { background: var(--brand-soft); color: var(--brand-600); }
+.sel-row button.danger { color: var(--danger); }
+.sel-row .icon { width: 17px; height: 17px; }
+/* Swap: other models of the same kind, in one row over the plan or the 3D view. */
+.swap-picker {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  z-index: 30;
+  width: min(760px, calc(100% - 32px));
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--surface); /* web views before Chrome 111 */
+  background: color-mix(in srgb, var(--surface) 97%, transparent);
+  backdrop-filter: blur(14px);
+  box-shadow: var(--shadow-md);
+}
+.swap-picker header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 10px 4px 14px;
+  font-size: 14px;
+}
+.swap-picker header strong { margin-right: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swap-picker header button {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 36px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.swap-picker header .icon { width: 15px; height: 15px; }
+.swap-picker header .swap-all.on { border-color: var(--brand); background: var(--brand-soft); color: var(--brand-600); }
+.swap-picker header .swap-done { border-color: transparent; background: var(--brand); color: #fff; }
+.swap-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  padding: 5px 12px 11px;
+  scrollbar-width: thin;
+}
+.swap-tile {
+  position: relative;
+  flex: 0 0 104px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 5px 7px;
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+}
+.swap-tile:hover { border-color: var(--border-strong); }
+.swap-tile.on { border-color: var(--brand); }
+.swap-tile .swap-visual { width: 84px; height: 72px; padding: 4px; border-radius: 9px; background: #dfe4ec; color: #46526a; object-fit: contain; }
+.swap-tile > span:not([class]) {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-height: 2.4em;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  text-align: center;
+}
+.style-tile { flex-basis: 132px; }
+.style-tile .swap-visual { width: 120px; height: 80px; padding: 0; object-fit: cover; }
+.style-tile > span:not([class]) { min-height: 0; }
+.swap-picker header .style-close { padding: 0 9px; }
+.style-picker header .swap-done { position: relative; }
+.style-picker header .pro-tag-corner { top: -7px; right: 6px; }
+.swap-open { margin-bottom: 10px; }
+/* Several pieces chosen: the bar with what can be done with all of them. */
+.multi-dock {
+  position: absolute;
+  left: 50%;
+  bottom: 70px;
+  z-index: 29;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+  transform: translateX(-50%);
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.multi-dock button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 13px;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.multi-dock button:hover { background: var(--brand-soft); color: var(--brand-600); }
+.multi-dock button.danger { color: var(--danger); }
+.multi-dock .icon { width: 17px; height: 17px; }
+.multi-dock .dock-count { padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--text-2); white-space: nowrap; }
+.multi-dock .dock-count strong { font-size: 16px; color: var(--brand-600); }
+.toggle.pick-several.on { color: var(--brand-600); background: var(--brand-soft); border-radius: 999px; }
 /* The height handle under a selected object in 3D (HeightHandle3D). */
 .height-handle {
   display: inline-flex;
@@ -3131,6 +3301,45 @@ button.brand:hover .brand-name {
     border-color: transparent;
     color: var(--text-2);
     font-weight: 600;
+  }
+}
+/* Phones (Android app, website), walls step: "Trace n walls" is the only button. "Draw the walls myself" is an
+   underlined link under it; Cancel is plain text, kept apart from that link by a line
+   (narrow) or at the other end of the row (wide). */
+.modal-foot.import-foot.phone-walls .import-cancel,
+.import-draw-self {
+  height: 44px;
+  padding: 0 12px;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--text-2);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.import-draw-self {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.modal-foot.import-foot.phone-walls .btn.primary {
+  height: 44px;
+}
+.modal-foot.import-foot.phone-walls .import-cancel {
+  margin-right: auto;
+}
+@media (max-width: 599px) {
+  .modal-foot.import-foot.phone-walls {
+    gap: 4px;
+    padding-bottom: 8px;
+  }
+  .import-draw-self {
+    align-self: center;
+  }
+  .modal-foot.import-foot.phone-walls .btn.import-cancel:not(:only-child) {
+    height: 49px;
+    margin-top: 4px;
+    border-top: 1px solid var(--border);
+    border-radius: 0;
   }
 }
 
@@ -4512,6 +4721,17 @@ button.brand:hover .brand-name {
   z-index: 7;
 }
 .walk-map svg { width: 100%; display: block; }
+.walk-door {
+  position: absolute; z-index: 9; left: 50%; transform: translateX(-50%);
+  bottom: calc(172px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 9px; min-height: 50px; padding: 0 20px;
+  border-radius: 25px; border: 1px solid #ffffff5c; background: #1f5fd0; color: white;
+  font-size: 15px; font-weight: 700; white-space: nowrap; box-shadow: 0 6px 20px #101e3552;
+}
+.walk-door kbd { font: inherit; font-size: 12px; padding: 1px 7px; border-radius: 6px; border: 1px solid #ffffff80; }
+.walk-door ~ .walk-hint { visibility: hidden; }
+.walk-hint:has(~ .walk-door) { visibility: hidden; } /* on its own: web views before Chrome 105 drop it */
+@media (max-height: 500px) { .walk-door { bottom: 25px; } }
 .walk-hint {
   bottom: calc(168px + env(safe-area-inset-bottom));
   left: 50%;
@@ -5404,6 +5624,20 @@ button.brand:hover .brand-name {
   }
   .mobile-selection-dock .dock-count strong { font-size: 17px; color: var(--brand-600); }
   .mobile-selection-dock .icon { width: 18px; height: 18px; flex: none; }
+  .mobile-selection-dock.multi-dock { transform: none; align-items: stretch; }
+  .swap-picker {
+    position: fixed;
+    bottom: calc(76px + env(safe-area-inset-bottom));
+    z-index: 82;
+    width: calc(100% - 20px);
+    max-width: 520px;
+  }
+  .swap-picker header button { min-height: 40px; }
+  .swap-picker:has(.swap-all) .swap-back span { display: none; }
+  .swap-tile { flex-basis: 96px; }
+  .style-tile { flex-basis: 132px; }
+  .style-picker:has(.swap-done) header strong { display: none; }
+  .style-picker:has(.swap-done) header .swap-back { margin-right: auto; }
   /* Paint and materials for the selected wall or floor: one sideways row that
      sits on the selection dock, so nothing has to be opened or scrolled down. */
   .mobile-material-strip {
@@ -5832,6 +6066,10 @@ button.brand:hover .brand-name {
     transform: none;
     align-items: flex-start;
     max-width: calc(100vw - 96px);
+  }
+  body:has(.swap-picker) .toaster,
+  body:has(.swap-picker) .toaster:has(.toast.notice) {
+    bottom: calc(272px + env(safe-area-inset-bottom));
   }
   body:has(.mobile-material-strip) .toaster:has(.toast.notice) {
     bottom: calc(max(var(--toast-lift, 0px), 252px) + env(safe-area-inset-bottom));
@@ -7932,14 +8170,16 @@ div.hs-try { grid-template-columns: 36px 1fr; }
 }
 
 
+.launch-row {position:absolute;z-index:5;top:14px;left:14px;display:flex;gap:8px}
 .room-launch {
-  position:absolute;z-index:5;top:14px;left:14px;display:flex;align-items:center;gap:8px;
+  display:flex;align-items:center;gap:8px;
   min-height:42px;padding:0 14px;background:var(--surface);color:var(--text);font-size:13px;
   border-radius:14px;border:1px solid var(--border);box-shadow:var(--shadow);font-weight:650;
 }
 .room-launch svg {color:var(--brand)}
-@media(max-width: 1024px), (pointer:coarse) {.room-launch {top:64px;left:12px}}
-.floating-floor-switcher.expanded ~ .room-launch {display:none}
+@media(max-width: 1024px), (pointer:coarse) {.launch-row {top:64px;left:12px}}
+.floating-floor-switcher.expanded ~ .launch-row {display:none}
+.style-launch[aria-pressed=true] {border-color:var(--brand);background:var(--brand-soft)}
 
 /* ---------- An imported plan that is not kept yet (KeepPlanBar, ImportDialog) ----------
    Calm on purpose: no red, no ticking clock. */

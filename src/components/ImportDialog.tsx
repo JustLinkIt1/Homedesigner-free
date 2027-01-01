@@ -20,11 +20,13 @@ import { noteImportDone } from '../lib/appReview';
 import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { noteImportToHold, useWouldHoldImport } from '../lib/keepPlan';
 import { KEEP_PLAN_WORDS } from '../lib/keepPlanWords';
+import type { HandedPlan } from '../lib/planHandoff';
 import { openFirst3DAfterImport, skipFirst3D } from '../lib/first3d';
 import { free3DLimited } from './Free3DClock';
 import { forgetSeen3D } from './View3DNudge';
 import { useImportScaleCheck } from '../lib/importScaleCheck';
 import { IMPORT_WIDTH_FT, IMPORT_WIDTH_M, feetFromMetres, initialImportWidthM, metresFromFeet } from '../lib/units';
+import { isPhoneWallsStep } from '../lib/platform';
 import Modal from './Modal';
 
 type Stage = 'pick' | 'raster' | 'dxf' | 'busy';
@@ -40,7 +42,19 @@ function viewAfterImport(): '2d' | '3d' {
   return openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d';
 }
 
-export default function ImportDialog({ onClose }: { onClose: () => void }) {
+/** Nothing drawn on this floor yet: only then does the canvas frame the picture itself. */
+const isBare = (d: { walls: unknown[]; rooms: unknown[]; furniture: unknown[] }) => d.walls.length + d.rooms.length + d.furniture.length === 0;
+
+export default function ImportDialog({ file: chosen, onClose: onLeave }: {
+  /** Chosen before this window opened, in the homepage's upload box. */
+  file?: HandedPlan;
+  /** `kept`: with a plan, or its picture to draw over. */
+  onClose: (kept: boolean) => void;
+}) {
+  const finished = useRef(false);
+  // The walls step as phones have it: one button, and a link to draw the walls yourself.
+  const phoneWalls = isPhoneWallsStep();
+  const onClose = () => onLeave(finished.current);
   // Narrow selection: this dialog only needs defaults + actions, so it must
   // not re-render on every design edit (it used to subscribe to everything).
   const s = useDesign(useShallow((st) => ({
@@ -63,7 +77,7 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<Stage>('pick');
   const [drag, setDrag] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(() => (chosen === 'lost' ? t('The plan could not be read. Please try again.') : null));
 
   // raster (pdf/image) state
   const [rendered, setRendered] = useState<RenderedPlan | null>(null);
@@ -295,7 +309,6 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
 
   // The import window's own steps: opened, and closed without a plan by whatever way
   // (Cancel, the backdrop, Back). A closed tab sends nothing.
-  const finished = useRef(false);
   const stageNow = useRef(stage);
   stageNow.current = stage;
   useEffect(() => {
@@ -303,6 +316,13 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
     importStep('open');
     return () => { closed.current = true; if (!finished.current) importStep(`left:${stageNow.current}`); };
   }, []);
+  const taken = useRef(false);
+  useEffect(() => {
+    if (!chosen || chosen === 'lost' || taken.current) return;
+    taken.current = true;
+    void handleFile(chosen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as the window opens
+  }, [chosen]);
 
   const recalibrate = () => {
     if (rendered) s.updateBackground({ scale: cmPerPx });
@@ -463,6 +483,8 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   {t('DXF / DWG (CAD) → walls imported automatically as real geometry.')}
                 </p>
               </div>
+              {/* Right here, not last: on a small phone it was below the edge. */}
+              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               {keepNeedsPro && (
                 <p className="keep-line"><b>{t(KEEP_PLAN_WORDS.importTitle)}</b> {t(KEEP_PLAN_WORDS.importText)} <small>{t(KEEP_PLAN_WORDS.importOwn)}</small></p>
               )}
@@ -481,7 +503,6 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
                   </p>
                 </div>
               )}
-              {error && <p style={{ color: 'var(--danger)', marginTop: 12 }}>{error}</p>}
               <input
                 ref={fileRef}
                 type="file"
@@ -676,14 +697,20 @@ export default function ImportDialog({ onClose }: { onClose: () => void }) {
         )}
 
         {/* import-foot: below 600 px the actions go full width and Cancel becomes a text link (index.css). */}
-        <div className="modal-foot import-foot">
+        <div className={`modal-foot import-foot${phoneWalls && stage === 'raster' ? ' phone-walls' : ''}`}>
           <button className="btn import-cancel" onClick={onClose}>
             {t('Cancel')}
           </button>
           {stage === 'raster' && (
             <>
-              <button className="btn" onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); onClose(); }}>
-                {t('Use as tracing background')}
+              {/* Phones: a text link that cannot be taken for the tracing itself; 8 of 29 people in the
+                  Android app and 5 of 23 on the website took "Use as tracing background" first
+                  (28 and 31 Dec 2026). It does the same thing. */}
+              <button
+                className={phoneWalls ? 'import-draw-self' : 'btn'}
+                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
+              >
+                {phoneWalls ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>
               <button className="btn primary" onClick={() => runTrace(true)} disabled={count('wall') === 0}>
                 {count('wall') > 0 ? t('Trace {n} walls').replace('{n}', String(count('wall'))) : t('Auto-trace walls')}

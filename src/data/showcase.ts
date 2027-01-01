@@ -1,8 +1,8 @@
-// The two showcase homes at the top of Templates. We drew and furnished both in
+// The showcase homes at the top of Templates. We drew and furnished them all in
 // the app; each ships as a finished project snapshot, loaded only when someone
 // opens it. Their pictures are real captures from the app's 2D editor and 3D
-// view (public/showcase). The one photoreal picture per home was made with the
-// app's AI render and always carries the "AI render" chip.
+// view (public/showcase). A photoreal picture was made with the app's AI render
+// and always carries the "AI render" chip.
 import type { MaybeFloored } from '../store/designStore';
 import type { PicKind } from '../lib/feed';
 
@@ -16,7 +16,7 @@ export interface ShowcasePic {
 }
 
 export interface ShowcaseHome {
-  id: 'courtyard' | 'modern';
+  id: 'courtyard' | 'modern' | 'nordic' | 'garden';
   name: string;
   /** Card picture and detail hero. */
   cover: string;
@@ -76,6 +76,48 @@ export const SHOWCASE: ShowcaseHome[] = [
       { file: 'own-modern-patio-dusk', cap: 'The terrace, made with AI render', kind: 'ai' },
     ],
     load: async () => rebased((await import('./showcase/modern.json')).default),
+  },
+  {
+    id: 'nordic',
+    name: 'Nordic barn house',
+    cover: 'nordic-3d-back',
+    hero: 'nordic-3d-front',
+    floors: 2,
+    bedrooms: 3,
+    bathrooms: 2,
+    areaM2: 206,
+    blurb: 'A black timber house on two floors under a steep roof, with light oak rooms, a wood stove and a deck with a hot tub. The study sofa folds out for guests.',
+    pics: [
+      { file: 'nordic-plan-{theme}', cap: '2D plan, in the editor', kind: 'plan' },
+      { file: 'nordic-3d-aerial', cap: 'From above, in 3D', kind: 'r3d' },
+      { file: 'nordic-3d-living-b', cap: 'Living room, in 3D', kind: 'r3d' },
+      { file: 'nordic-3d-kitchen', cap: 'Kitchen, in 3D', kind: 'r3d' },
+      { file: 'nordic-3d-bedroom', cap: 'Main bedroom, in 3D', kind: 'r3d' },
+      { file: 'nordic-3d-kids', cap: 'Kids’ room, in 3D', kind: 'r3d' },
+      { file: 'nordic-3d-guest', cap: 'The study sofa as a guest bed, in 3D', kind: 'r3d' },
+    ],
+    load: async () => rebased((await import('./showcase/nordic.json')).default),
+  },
+  {
+    id: 'garden',
+    name: 'Japandi garden house',
+    cover: 'garden-3d-garden',
+    hero: 'garden-3d-garden-dusk',
+    floors: 1,
+    bedrooms: 2,
+    bathrooms: 2,
+    areaM2: 189,
+    blurb: 'A calm single-storey home wrapped around a gravel garden, with a deck along the glass. The projector screen in the living room rolls down for film night.',
+    pics: [
+      { file: 'garden-plan-{theme}', cap: '2D plan, in the editor', kind: 'plan' },
+      { file: 'garden-3d-aerial', cap: 'From above, in 3D', kind: 'r3d' },
+      { file: 'garden-3d-living', cap: 'Living room, in 3D', kind: 'r3d' },
+      { file: 'garden-3d-cinema', cap: 'Film night, in 3D', kind: 'r3d' },
+      { file: 'garden-3d-kitchen', cap: 'Kitchen, in 3D', kind: 'r3d' },
+      { file: 'garden-3d-bedroom', cap: 'Main bedroom, in 3D', kind: 'r3d' },
+      { file: 'garden-3d-bath', cap: 'The soaking tub, in 3D', kind: 'r3d' },
+    ],
+    load: async () => rebased((await import('./showcase/garden.json')).default),
   },
 ];
 

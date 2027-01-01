@@ -2,7 +2,8 @@
 // Android uses: in the iPhone app and on the web. Runs in Chromium on a build of the app (dist/).
 //   * each way through the window sends its steps, in order, once per visit
 //   * the user's own plan, first seen in 3D, asks Apple for its rating card once
-//   * nothing on the screen differs, and no file name leaves the browser
+//   * no file name leaves the browser
+//   * on a phone the walls step has one button and a link; the iPad keeps its two buttons
 //
 //   npm run build && node tests/import-steps-app.mjs
 import { createServer } from 'node:http';
@@ -66,8 +67,10 @@ try {
 
     v = await visit(platform, size);
     await v.open(); await v.page.locator('input[type=file][accept*=pdf]').first().setInputFiles(plan); await v.walls();
-    check('  both choices are still buttons with today\'s words', await v.page.getByRole('button', { name: 'Use as tracing background' }).count() === 1);
-    await v.page.getByRole('button', { name: 'Use as tracing background' }).click();
+    const phone = label !== 'iPad', own = v.page.locator('.import-draw-self'), old = v.page.getByRole('button', { name: 'Use as tracing background' });
+    const looks = [await own.count(), await old.count(), await v.page.locator('.import-foot .btn:not(.import-cancel)').count()].join();
+    check(phone ? '  one button, and "Draw the walls myself" as a link' : '  both choices are buttons with their old words', looks === (phone ? '1,0,1' : '0,1,2'), looks);
+    await (phone ? own : old).click();
     got = await v.steps();
     check('background taken: no "left", no result', got === 'open,file:pdf,preview:plan,walls_found,background', got);
     await v.ctx.close();

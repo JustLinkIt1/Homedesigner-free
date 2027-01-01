@@ -840,7 +840,7 @@ const TOPICS = [
     },
   },
   {
-    hero: { src: 'interior-3d.webp', w: 981, h: 782 },
+    hero: { src: 'room-planner-3d.webp', w: 1020, h: 765 },
     shots: [
       { src: 'phone-4-catalog.webp', w: 720, h: 1560, phone: true },
       { src: 'open-plan.webp', w: 640, h: 640 },

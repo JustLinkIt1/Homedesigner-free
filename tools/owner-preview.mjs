@@ -166,7 +166,7 @@ async function main() {
 
   const dir = mkdtempSync(join(tmpdir(), 'owner-preview-'));
   try {
-    for (const name of ['stripe', 'visitor-report', 'owner']) {
+    for (const name of ['stripe', 'visitor-report', 'design-chat-limits', 'owner']) {
       const src = readFileSync(join(WORKER, `src/${name}.ts`), 'utf8').replace(/from '\.\/(\w[\w-]*)'/g, "from './$1.mjs'");
       writeFileSync(join(dir, `${name}.mjs`), ts.transpileModule(src, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
     }

@@ -197,6 +197,9 @@ export interface FurnitureItem {
    *  -0.5..0.5 of the item's own width/depth, so moving, rotating and resizing
    *  work exactly as for any object. Absent = the plain rectangle. */
   outline?: Point[];
+  /** Pieces with moving parts (lib/motion): 0 or absent as put down, 1 the
+   *  other end (a screen rolled up, a sofa folded out), anything between. */
+  pose?: number;
 }
 
 /** A raster plan (from PDF or image) shown beneath the editor for tracing. */

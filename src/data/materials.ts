@@ -83,6 +83,7 @@ export const MATERIALS: Material[] = [
   // and horizontal cedar boards with a shadow gap, eight boards to 100 cm.
   { id: 'ledgestone', name: 'Stacked Stone', group: 'Marble & Stone', target: 'wall', scaleCm: 120, roughness: 0.95, metalness: 0, color: '#aca9a4' },
   { id: 'cedar_cladding', name: 'Cedar Cladding', group: 'Wood', target: 'wall', scaleCm: 100, roughness: 0.8, metalness: 0, color: '#a87046' },
+  { id: 'charred_cladding', name: 'Charred Timber', group: 'Wood', target: 'wall', scaleCm: 100, roughness: 0.72, metalness: 0, color: '#2e2c2b' },
   // Measured from the image: this one is BLUE-painted brick. The swatch shows
   // the photo so users always saw that, but `color` (the untextured fallback)
   // claimed a warm off-white, which is a different hue entirely.
