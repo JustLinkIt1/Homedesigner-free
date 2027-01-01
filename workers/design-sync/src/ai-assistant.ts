@@ -29,7 +29,7 @@ export const ASSIST_MAX_USD = FEATURES.plan_chat.maxCostUsd;
 /** Characters a token is counted as when a request is priced before it is sent. Real text runs higher. */
 export const CHARS_PER_TOKEN = 2.9;
 export const MAX_ASSIST_REQUEST_CHARS = 500;
-export const MAX_ASSIST_HOME_CHARS = 7000;
+export const MAX_ASSIST_HOME_CHARS = 10000;
 const MAX_RESULT_CHARS = 900;
 /** Below this there is no point in asking again. */
 const MIN_OUTPUT = 600;
