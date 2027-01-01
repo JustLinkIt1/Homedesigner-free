@@ -634,10 +634,10 @@ export default function App() {
       // The bar stays open under the windows above, so it comes after them.
       if (st.aiChatOpen) { setAiChatOpen(false); return true; }
       if (closeStylePicker()) return true;
-      const { selection: sel, multiPick, selectedIds, styleTry, tool, endHomeStyle, setTool } = useDesign.getState();
+      const { selection: sel, multiPick, selectedIds, styleTry, tool, view, endHomeStyle, setTool } = useDesign.getState();
       // A change of the AI bar on trial: back to the original first, in sight, not by leaving.
-      if (st.screen === 'editor' && styleTry?.id === AI_TRY) { endHomeStyle(false); return true; }
-      if (st.screen === 'editor' && tool === 'mark') { setTool('select'); return true; }
+      if (st.screen === 'editor' && styleTry?.id === AI_TRY) { endHomeStyle(useProStore.getState().isPro); return true; }
+      if (st.screen === 'editor' && tool === 'mark') { setTool('select'); if (view === '2d') return true; } // in 3D its bar isn't there to close
       if (sel.id || multiPick || selectedIds.length > 0) {
         useDesign.getState().clearSelection();
         return true;
