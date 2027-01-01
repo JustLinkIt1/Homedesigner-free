@@ -21,6 +21,7 @@ import { wallFaceAt, finishForFace } from '../../lib/wallFaces';
 import { exteriorFaces, exteriorRanges, exteriorSideAt } from '../../lib/exteriorFaces';
 import { bayParts, isBay } from '../../lib/bayWindow';
 import { openingFloors } from '../../lib/openingFloors';
+import { newWallPaint, shownFloors, viewNow, WORK_COLOR } from '../../lib/wallWork';
 import { isFence, isHalfWall, structuralWalls, fenceRunBoxes, METAL_FENCES } from '../../lib/fence';
 import { buildStoreyRoof, type RoofLight } from '../../lib/roofGeometry';
 import { buildBarrelTiles, BARREL_TILE_HEIGHT } from '../../lib/roofTiles';
@@ -38,6 +39,7 @@ import { sameItems } from '../../lib/roomField';
 import { cutOverRooms, roomsUnderRoof } from '../../lib/roofUnderside';
 import { SITE_GAIN } from './plotHaze';
 import Flues from './Flues';
+import { useChangedGlow } from './SelectionGlow';
 import { EXPLODE_GAP_MIN, easeInOut, explodeGap, explodeStep, explodedExtraHeight, explodedZoom, storeyOffsets } from '../../lib/explodedView';
 import { ReflectionsContext, FloorGloss, GlassSheenMesh, GlassSheenPlane, GLOSS_ROUGHNESS, glossOf, outsideGlassMaterial, nightGlassMaterial, setWindowGlow } from './reflections';
 import { useNightGlow } from './ExteriorLights';
@@ -222,6 +224,30 @@ function WallFaceSpan({
   );
 }
 
+/** A wall that comes out, in the view with the marks: a yellow pane where it stands. */
+function ComesOut({ wall, rooms, onTap }: { wall: Wall; rooms: Room[]; onTap?: (tap: SurfaceTap) => void }) {
+  const len = dist(wall.start, wall.end) * M, h = wall.height * M, t = wall.thickness * M * 0.9;
+  const box = useMemo(() => new THREE.BoxGeometry(len, h, t), [len, h, t]);
+  const edges = useMemo(() => new THREE.EdgesGeometry(box), [box]);
+  useEffect(() => () => { box.dispose(); edges.dispose(); }, [box, edges]);
+  return (
+    <group
+      position={[((wall.start.x + wall.end.x) / 2) * M, h / 2, ((wall.start.y + wall.end.y) / 2) * M]}
+      rotation={[0, -Math.atan2(wall.end.y - wall.start.y, wall.end.x - wall.start.x), 0]}
+    >
+      <mesh geometry={box} renderOrder={3} onClick={onTap ? (e) => {
+        if (e.delta > 4) return;
+        e.stopPropagation();
+        const position = { x: e.point.x / M, y: e.point.z / M };
+        onTap({ kind: 'wall', id: wall.id, x: e.nativeEvent.clientX, y: e.nativeEvent.clientY, position, elevation: e.point.y / M, wallFace: wallFaceAt(wall, rooms, position) });
+      } : undefined}>
+        <meshBasicMaterial color={WORK_COLOR.remove} transparent opacity={0.34} depthWrite={false} side={THREE.DoubleSide} toneMapped={false} />
+      </mesh>
+      <lineSegments geometry={edges} renderOrder={4}><lineBasicMaterial color="#a16207" toneMapped={false} /></lineSegments>
+    </group>
+  );
+}
+
 function WallMesh({
   furniture,
   wall,
@@ -264,6 +290,8 @@ function WallMesh({
   fadeable?: boolean;
   onTap?: (tap: SurfaceTap) => void;
 }) {
+  const group = useRef<THREE.Group>(null);
+  useChangedGlow(group, wall.id, openings);
   const dxCm = wall.end.x - wall.start.x;
   const dzCm = wall.end.y - wall.start.y;
   const angleY = -Math.atan2(dzCm, dxCm);
@@ -390,6 +418,7 @@ function WallMesh({
 
   return (
     <group
+      ref={group}
       position={[wall.start.x * M, 0, wall.start.y * M]}
       rotation={[0, angleY, 0]}
       onClick={
@@ -1844,6 +1873,8 @@ function polishedFloors(rooms: Room[], stairsBelow: FurnitureItem[]) {
 }
 
 function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; stairsBelow: FurnitureItem[]; onTap?: (tap: SurfaceTap) => void; /** Outdoor ground: sinks back at night. */ tint?: THREE.Color; /** Height above the storey's floor level (m). */ y?: number }) {
+  const mesh = useRef<THREE.Mesh>(null);
+  useChangedGlow(mesh, room.id);
   const geometry = useMemo(() => {
     return new THREE.ShapeGeometry(roomShape(room, stairsBelow));
   }, [room.points, stairsBelow]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -1916,6 +1947,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
 
   return (
     <mesh
+      ref={mesh}
       geometry={geometry}
       rotation={[Math.PI / 2, 0, 0]}
       position={[0, y, 0]}
@@ -1955,7 +1987,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
 function useVisibleFloors() {
   const scope = useContext(RoomScope);
   const floors = useDesign(s => scope?.floors ?? s.floors);
-  const floorGeom = useDesign(s => scope?.floorGeom ?? s.floorGeom);
+  const floorGeom = useDesign(s => shownFloors(scope?.floorGeom ?? s.floorGeom, viewNow(s)));
   return { floors, floorGeom };
 }
 
@@ -2320,12 +2352,14 @@ function FloorContent({
         isFence(w) ? (
           // Fences take no part in the dollhouse fade — they are already open,
           // so there is no near-side face to dissolve to see past.
-          <FenceMesh key={w.id} wall={w} openings={openingsByWall.get(w.id) ?? []} onTap={onTap} />
+          <FenceMesh key={w.id} wall={w.work ? { ...w, color: WORK_COLOR[w.work] } : w} openings={openingsByWall.get(w.id) ?? []} onTap={onTap} />
+        ) : w.work === 'remove' ? (
+          <ComesOut key={w.id} wall={w} rooms={geom.rooms} onTap={onTap} />
         ) : (
           <WallMesh
             key={w.id}
-            wall={w}
-            furniture={w.panels?.some(p=>p.auto) ? furniture : undefined}
+            wall={w.work === 'new' ? newWallPaint(w) : w}
+            furniture={w.work ? undefined : w.panels?.some(p=>p.auto) ? furniture : undefined}
             rooms={geom.rooms}
             openings={openingsByWall.get(w.id) ?? []}
             center={center}
@@ -2561,7 +2595,9 @@ export default function DesignScene({
   }, [visibleKey, floorGeom]);
   const storeyGroups = useRef(new Map<string, THREE.Group>());
   const lift = useRef(0); // 0 = together, 1 = fully exploded (linear time)
-  const applied = useRef(0); // eased lift last set on the objects and the camera
+  const applied = useRef(0); // eased lift last set on the objects
+  /** What the lift has added to the orbit camera. It stays on through a walk, and comes off after it. */
+  const moved = useRef<{ zoom: number; up: number; by: unknown }>({ zoom: 1, up: 0, by: null });
   const camOffset = useMemo(() => new THREE.Vector3(), []);
   const invalidateScene = useThree((s) => s.invalidate);
   useEffect(() => { invalidateScene(); }, [explodeOn, invalidateScene]);
@@ -2571,7 +2607,7 @@ export default function DesignScene({
     if (lift.current !== target) lift.current = explodeStep(lift.current, target, delta, dollhouseInstant || walkMode);
     const e = easeInOut(lift.current);
     const prev = applied.current;
-    if (e === 0 && prev === 0) {
+    if (e === 0 && prev === 0 && (walkMode || moved.current.zoom === 1)) {
       if (settling && !explodeOn) setSettling(false);
       return;
     }
@@ -2587,10 +2623,13 @@ export default function DesignScene({
     // Frame the whole stack: the orbit target rises with the stack's middle
     // and the camera backs off in proportion, keeping the angle the user chose.
     const controls = state.controls as unknown as { target?: THREE.Vector3; update?: () => void } | null;
-    if (e !== prev && !walkMode && controls?.target) {
-      const k = explodedZoom(extra, radius);
-      camOffset.copy(state.camera.position).sub(controls.target).multiplyScalar((1 + k * e) / (1 + k * prev));
-      controls.target.y += (extra * (e - prev)) / 2;
+    const zoom = 1 + explodedZoom(extra, radius) * e, up = (extra * e) / 2;
+    if (!walkMode && controls?.target && (zoom !== moved.current.zoom || up !== moved.current.up)) {
+      // After a walk the camera is back where it was, but the controls are new and look at the home's own middle.
+      if (moved.current.by && moved.current.by !== controls) controls.target.y += moved.current.up;
+      camOffset.copy(state.camera.position).sub(controls.target).multiplyScalar(zoom / moved.current.zoom);
+      controls.target.y += up - moved.current.up;
+      moved.current = { zoom, up, by: controls };
       state.camera.position.copy(controls.target).add(camOffset);
       controls.update?.();
     }

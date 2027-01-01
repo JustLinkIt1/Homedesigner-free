@@ -8,11 +8,20 @@ import { saveImage, saveText } from './native';
 import { notePositiveMoment } from './appReview';
 import { slugify as slug, APP_NAME } from './appInfo';
 import { applyWatermark } from './watermark';
+import { withWorkLegend } from './workLegend';
+import { usePaper } from '../components/Editor2D/useCanvasColors';
+import { hasWork, shownFloors, workLengths, WORK_VIEWS, type WorkView } from './wallWork';
 import { useProStore } from '../store/proStore';
 import { useDesign } from '../store/designStore';
 import { formatArea, formatLength, type Units } from './units';
 import { buildFloorSchedules, buildOpeningSchedule } from './planSchedule';
 import { buildBom } from './bom';
+import { kitchenSheets, drawSheet, type Sheet } from './kitchenSheets';
+import { kitchenFaces } from './kitchenDrawing';
+import { isKitchenUnit } from './kitchenUnits';
+import { isolateRoom } from './roomPlanner';
+import { pointInPolygon } from './geometry';
+import type { FloorGeom } from '../types';
 import { buildDxf } from './dxfExport';
 import type { buildIfc as BuildIfc } from './ifcExport';
 import { t, useLang } from './i18n';
@@ -24,8 +33,13 @@ export function capturePlanDataUrl(): string | null {
 
 /** Save the framed plan as a PNG (web download / Android share). */
 export async function exportPlanPNG(projectName: string): Promise<boolean> {
-  let url = capturePlanDataUrl();
+  usePaper.setState({ on: true });
+  await nextFrames(2);
+  let url: string | null;
+  try { url = capturePlanDataUrl(); } finally { usePaper.setState({ on: false }); }
   if (!url) return false;
+  const st = useDesign.getState();
+  if (st.workView === 'all' && hasWork(st.walls)) url = await withWorkLegend(url);
   if (!useProStore.getState().isPro) url = await applyWatermark(url);
   if (await saveImage(url, `${slug(projectName)}-plan.png`)) notePositiveMoment();
   return true;
@@ -202,9 +216,21 @@ class SummaryWriter {
   }
 }
 
+/** The drawings of every kitchen in the home: top view and the front of each wall with units. */
+function homeKitchens(floors: { id: string; name: string }[], geom: Record<string, FloorGeom>, units: Units): Sheet[] {
+  return floors.flatMap((f) => {
+    const g = geom[f.id];
+    if (!g) return [];
+    return g.rooms
+      .filter((r) => g.furniture.some((i) => isKitchenUnit(i.type) && pointInPolygon(i.position, r.points)))
+      .flatMap((r) => kitchenSheets(kitchenFaces(isolateRoom(r, g)), units, `${tp(f.name)}    /    ${tp(r.name)}`));
+  });
+}
+
 /**
  * Save the plan as a PDF plan pack — one titled A4 page per storey (plan
- * image, true scale bar, floor area) plus a summary page (room schedule with
+ * image, true scale bar, floor area), the same storeys as line drawings, the
+ * kitchen drawings and a summary page (room schedule with
  * areas, total living area, doors & windows). Floors are captured by
  * switching the active storey through the store and rasterising each via
  * planCapture; the original storey is restored afterwards. Returns the page
@@ -215,28 +241,66 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   const floors = [...st.floors].sort((a, b) => a.elevation - b.elevation);
   const original = st.activeFloorId;
   const units = st.units;
-  const schedules = buildFloorSchedules(st.floors, st.floorGeom);
-  const openings = buildOpeningSchedule(st.floors, st.floorGeom);
+  // The lists are of the home as it will be: without what comes out.
+  const later = shownFloors(st.floorGeom, 'after'), view = st.workView;
+  const textures = st.showTextures, measures = st.showDimensions;
+  const schedules = buildFloorSchedules(st.floors, later);
+  const openings = buildOpeningSchedule(st.floors, later);
   const areaByFloor = new Map(schedules.map((s) => [s.floorName, s.totalArea]));
 
-  const shots: { name: string; img: HTMLImageElement; pxPerCm: number; areaCm2: number }[] = [];
+  usePaper.setState({ on: true });
+  await nextFrames(2);
+  const shots: { name: string; title: string; img: HTMLImageElement; pxPerCm: number; areaCm2: number }[] = [];
   try {
     for (const f of floors) {
       if (useDesign.getState().activeFloorId !== f.id) {
         st.setActiveFloor(f.id);
         await nextFrames(3); // let Konva draw the newly active storey
       }
-      const shot: PlanShot | null = planCapture.current?.() ?? null;
-      if (shot) {
-        shots.push({
-          name: f.name,
-          img: await decode(shot.url),
-          pxPerCm: shot.pxPerCm,
-          areaCm2: areaByFloor.get(f.name) ?? 0,
-        });
+      // A storey with marked walls gets three pages: with the marks, before and after.
+      const renovated = hasWork(st.floorGeom[f.id]?.walls);
+      const pagesOf: (WorkView | null)[] = renovated ? WORK_VIEWS.map((v) => v.id) : [null];
+      for (const page of pagesOf) {
+        const want = page ?? 'all';
+        if (useDesign.getState().workView !== want) {
+          useDesign.setState({ workView: want });
+          await nextFrames(3);
+        }
+        const shot: PlanShot | null = planCapture.current?.() ?? null;
+        if (shot) {
+          shots.push({
+            name: f.name,
+            title: page ? `${tp(f.name)}  ·  ${tp(page === 'all' ? 'Renovation' : page === 'before' ? 'Before' : 'After')}` : tp(f.name),
+            img: await decode(page ? await withWorkLegend(shot.url, page !== 'all') : shot.url),
+            pxPerCm: shot.pxPerCm,
+            areaCm2: areaByFloor.get(f.name) ?? 0,
+          });
+        }
+      }
+    }
+    // The same storeys once more as line drawings, always with their measurements.
+    // After the coloured pages: the textures would have to load again in between.
+    if (textures) {
+      useDesign.setState({ showTextures: false, showDimensions: true });
+      for (const f of floors) {
+        if (useDesign.getState().activeFloorId !== f.id) st.setActiveFloor(f.id);
+        if (useDesign.getState().workView !== 'all') useDesign.setState({ workView: 'all' });
+        await nextFrames(4);
+        const shot = planCapture.current?.(true) ?? null;
+        if (shot) {
+          shots.push({
+            name: f.name,
+            title: `${tp(f.name)}  ·  ${tp('Line drawing')}`,
+            img: await decode(hasWork(st.floorGeom[f.id]?.walls) ? await withWorkLegend(shot.url) : shot.url),
+            pxPerCm: shot.pxPerCm,
+            areaCm2: areaByFloor.get(f.name) ?? 0,
+          });
+        }
       }
     }
   } finally {
+    usePaper.setState({ on: false });
+    useDesign.setState({ workView: view, showTextures: textures, showDimensions: measures });
     if (useDesign.getState().activeFloorId !== original) {
       st.setActiveFloor(original);
     }
@@ -249,12 +313,19 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
     img.width >= img.height ? 'landscape' : 'portrait';
   const pdf = new jsPDF({ orientation: orient(shots[0].img), unit: 'pt', format: 'a4' }) as unknown as JsPdf;
 
-  const pages = shots.length + 1;
+  const kitchens = homeKitchens(floors, later, units);
+  const pages = shots.length + kitchens.length + 1;
   shots.forEach((shot, i) => {
     if (i > 0) pdf.addPage('a4', orient(shot.img));
-    const pageLabel = `${tp(shot.name)}  ·  ${i + 1} / ${pages}`;
+    const pageLabel = `${shot.title}  ·  ${i + 1} / ${pages}`;
     drawFloorPage(pdf, shot, projectName, pageLabel, units, date);
   });
+  for (const sheet of kitchens) {
+    pdf.addPage('a4', 'landscape');
+    drawSheet(pdf as unknown as Parameters<typeof drawSheet>[0], sheet);
+  }
+  // The kitchen drawings leave their own line style behind.
+  (pdf as unknown as Parameters<typeof drawSheet>[0]).setLineWidth(0.57).setLineDashPattern([], 0);
 
   // Summary page: room schedule per storey, total living area, openings.
   pdf.addPage('a4', 'portrait');
@@ -277,6 +348,12 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   if (living > 0) {
     sum.section('');
     sum.row(tp('Total living area'), '', formatArea(living, units), { bold: true });
+  }
+  const work = workLengths(st.floorGeom);
+  if (work.remove + work.new > 0) {
+    sum.section(tp('Renovation'));
+    if (work.remove > 0) sum.row(tp('Walls that come out'), '', formatLength(work.remove, units), { rule: true });
+    if (work.new > 0) sum.row(tp('New walls'), '', formatLength(work.new, units), { rule: true });
   }
   if (openings.length > 0) {
     sum.section(tp('Doors & windows'));

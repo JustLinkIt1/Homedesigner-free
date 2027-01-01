@@ -40,6 +40,9 @@ export interface DxfExportInput {
 /** AIA-style layer names, prefixed per storey so levels stay separable. */
 export const LAYERS = {
   wall: 'A-WALL',
+  /** Renovation: what comes out and what is to be built. Our own importer knows the first by its name. */
+  demolished: 'A-WALL-DEMOLISHED',
+  newWall: 'A-WALL-NEW',
   door: 'A-DOOR',
   window: 'A-GLAZ',
   furniture: 'A-FURN',
@@ -51,6 +54,8 @@ export const LAYERS = {
 /** DXF colour indices, roughly matching drafting convention. */
 const LAYER_COLOR: Record<string, number> = {
   [LAYERS.wall]: 7, // white/black
+  [LAYERS.demolished]: 2, // yellow
+  [LAYERS.newWall]: 1, // red
   [LAYERS.door]: 3, // green
   [LAYERS.window]: 5, // blue
   [LAYERS.furniture]: 8, // grey
@@ -142,7 +147,7 @@ class DxfWriter {
     push([0, 'ENDTAB'], [0, 'ENDSEC']);
 
     push([0, 'SECTION'], [2, 'ENTITIES']);
-    push(...this.pairs);
+    for (const pair of this.pairs) out.push(pair); // one by one: a large home has more than a call can take
     push([0, 'ENDSEC'], [0, 'EOF']);
 
     return out
@@ -209,6 +214,7 @@ export function buildDxf(input: DxfExportInput): string {
     for (const wall of g.walls) {
       const poly = polys.get(wall.id);
       if (!poly) continue;
+      const layer = P + (wall.work === 'remove' ? LAYERS.demolished : wall.work === 'new' ? LAYERS.newWall : LAYERS.wall);
       const [SL, EL, ER, SR] = poly;
       see(SL); see(EL); see(ER); see(SR);
       const { len } = axis(wall);
@@ -218,7 +224,7 @@ export function buildDxf(input: DxfExportInput): string {
 
       if (!holes.length) {
         // Unpierced: the plain mitred outline.
-        w.polyline(P + LAYERS.wall, [SL, EL, ER, SR], true);
+        w.polyline(layer, [SL, EL, ER, SR], true);
         continue;
       }
       // Each face becomes the stretches between its holes. The faces run
@@ -238,16 +244,16 @@ export function buildDxf(input: DxfExportInput): string {
       };
       for (const [a, b] of faceRuns(len, holes)) {
         for (const side of [1, -1] as const) {
-          w.line(P + LAYERS.wall, face(side, a), face(side, b));
+          w.line(layer, face(side, a), face(side, b));
         }
       }
       // End caps and a jamb across the wall at each side of every hole.
-      w.line(P + LAYERS.wall, SL, SR);
-      w.line(P + LAYERS.wall, EL, ER);
+      w.line(layer, SL, SR);
+      w.line(layer, EL, ER);
       for (const h of holes) {
         for (const t of [h.c - h.w / 2, h.c + h.w / 2]) {
           if (t <= 0 || t >= len) continue;
-          w.line(P + LAYERS.wall, face(1, t), face(-1, t));
+          w.line(layer, face(1, t), face(-1, t));
         }
       }
     }

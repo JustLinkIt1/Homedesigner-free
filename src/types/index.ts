@@ -76,6 +76,9 @@ export interface Wall {
    * its editing/rendering behaviour. Older projects omit it and remain full
    * height walls. Mutually exclusive with `kind: 'fence'`. */
   halfWall?: boolean;
+  /** Renovation: this wall comes out, or is to be built. Absent: it stays.
+   * Nothing but a mark: every wall stays in the plan (src/lib/wallWork.ts). */
+  work?: 'remove' | 'new';
 }
 
 export interface Room {
@@ -248,6 +251,8 @@ export type ToolMode =
   | 'kitchen'
   | 'pan'
   | 'erase'
+  /** Tap walls to mark them: comes out, new, stays. */
+  | 'mark'
   | 'measure'
   /** Position/scale/rotate an imported plan. Only offered once one is loaded. */
   | 'trace';

@@ -30,6 +30,11 @@ import IntroVideo from './components/IntroVideo';
 import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
 import SwapPicker from './components/SwapPicker';
+import TryBar from './components/TryBar';
+import WorkBar from './components/WorkBar';
+import { anyWork } from './lib/wallWork';
+import { chatLines, startAiTalk, assistantOf, useAiSide, wantsReopen } from './lib/aiTalk';
+import { walkStart } from './lib/walkView';
 import StylePicker, { StyleLaunch, closeStylePicker } from './components/StylePicker';
 import { toggleMultiPick } from './lib/multiPick';
 import { useSwapPick } from './lib/swapPick';
@@ -44,7 +49,7 @@ import { Toaster, ConfirmHost } from './components/Overlays';
 import UpdateBanner from './components/UpdateBanner';
 import EmailOptinCard from './components/EmailOptinCard';
 import TooltipHost from './components/TooltipHost';
-import { useDesign } from './store/designStore';
+import { AI_TRY, useDesign } from './store/designStore';
 import { CATALOG_BY_TYPE } from './data/furnitureCatalog';
 import { TOOLS } from './data/tools';
 import { isStairShape } from './lib/stairs';
@@ -54,10 +59,11 @@ import { useDraw, drawBridge, useConfirm, confirmDialog, toast, useStraightenUi 
 import StraightenOverlay from './components/StraightenOverlay';
 import * as projects from './lib/projects';
 import { drawingNeedsPro, dropUnusedImport, mayOpenProject, proKnown, useSurelyNotPro, visitIsOver } from './lib/keepPlan';
-import { initNative } from './lib/native';
+import { initNative, isNative } from './lib/native';
 import type { HandedPlan } from './lib/planHandoff';
 import { noteAppOpened, noteNotAnImport } from './lib/appReview';
-import { loadAiCapabilities } from './lib/aiCapabilities';
+import { loadAiCapabilities, useAiCapabilities } from './lib/aiCapabilities';
+import { keepTry, takeTry } from './lib/aiTry';
 import { isWebGLAvailable } from './lib/webgl';
 import { orbitZoom, buildReplay } from './lib/renderBridge';
 import { buildAnimationAllowed } from './lib/buildPlay';
@@ -80,7 +86,7 @@ const PhotoMode = lazy(() => import('./components/Viewer3D/PhotoMode'));
 const AiRenderDialog = lazy(() => import('./components/AiRenderDialog'));
 const AiDesignDialog = lazy(() => import('./components/AiDesignDialog'));
 const AiPlanDialog = lazy(() => import('./components/AiPlanDialog'));
-const AiChatDialog = lazy(() => import('./components/AiChatDialog'));
+const AiBar = lazy(() => import('./components/AiBar'));
 
 export default function App() {
   const {
@@ -212,6 +218,42 @@ export default function App() {
   const [glRetry, setGlRetry] = useState(0);
   // Projects home first — the editor opens a specific project.
   const [screen, setScreen] = useState<'projects' | 'editor'>('projects');
+  /** The AI bar beside the plan. It makes way for a walk through the home. */
+  const aiBar = aiChatOpen && !walkMode;
+  const aiCan = useAiCapabilities((s) => s.plan_assist === true) && accountsAvailable();
+  const aiSide = useAiSide((s) => s.side);
+  /** Open it as soon as the editor and the server's word are there: after a chat elsewhere, or the way to Google and back. */
+  const [aiWanted, setAiWanted] = useState(wantsReopen);
+  useEffect(() => {
+    if (!aiWanted || !aiCan || screen !== 'editor') return;
+    setAiWanted(false);
+    openAiBar('card');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiWanted, aiCan, screen]);
+  const openAiBar = (from: 'bar' | 'card' | 'toast') => {
+    if (!aiChatOpen) trackEvent('ai_chat_opened', from);
+    setDrawer(null);
+    setViewOpen(false);
+    setAiChatOpen(true);
+  };
+  useEffect(() => { if (screen !== 'editor') setAiChatOpen(false); }, [screen]);
+  // Pro has come while a change of the AI bar was on trial, with the bar open or not: it stays.
+  // Or they are back from paying, and it waited for them.
+  useEffect(() => {
+    if (!isPro || screen !== 'editor') return;
+    const st = useDesign.getState();
+    if (st.styleTry?.id === AI_TRY) { st.endHomeStyle(true); return; }
+    const waiting = takeTry(projects.getActiveId());
+    if (waiting) st.applyHomeEdit(waiting);
+  }, [isPro, screen]);
+  useEffect(() => {
+    if (isNative()) return; // there the payment never leaves the app
+    const leaving = () => keepTry(projects.getActiveId());
+    window.addEventListener('pagehide', leaving);
+    return () => window.removeEventListener('pagehide', leaving);
+  }, []);
+  // Lifting storeys apart needs at least two, and every home opens in one piece.
+  useEffect(() => { if (floorCount < 2 || screen !== 'editor') setExploded(false); }, [floorCount, screen, setExploded]);
   const [exportAsked, setExportAsked] = useState(0);
   // Every way into the editor: an imported plan from an earlier visit needs Pro
   // (lib/keepPlan.ts). Asked again once we know whether the account has it.
@@ -332,6 +374,31 @@ export default function App() {
   const [plannerId, setPlannerId] = useState('');
   const plannerRoom = plannable.find(r => r.id === plannerId);
   const closePlanner = () => { setPlannerId(''); useDesign.getState().clearSelection(); };
+  /** A walk that begins in a certain room, or from the 2D plan, goes back to where it came from. */
+  const walkFrom = (start: { roomId?: string; camera?: boolean } = {}) => {
+    const st = useDesign.getState(), was = st.view, planner = plannerId;
+    walkStart.roomId = start.roomId;
+    walkStart.camera = start.camera;
+    walkStart.back = () => {
+      if (was === '2d') useDesign.getState().setView('2d');
+      if (planner && start.roomId) setPlannerId(start.roomId);
+    };
+    setPlannerId('');
+    setViewOpen(false);
+    setDrawer(null);
+    st.clearSelection();
+    st.setView('3d');
+    st.setWalkMode(true);
+  };
+  const walked = useRef(false);
+  useEffect(() => {
+    if (walked.current && !walkMode) {
+      const { back } = walkStart;
+      walkStart.roomId = walkStart.camera = walkStart.back = undefined;
+      back?.();
+    }
+    walked.current = walkMode;
+  }, [walkMode]);
   const stateRef = useRef({ plannerRoom, photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings });
   stateRef.current = { plannerRoom, photoMode, aiRenderOpen, aiDesignOpen, aiPlanOpen, aiChatOpen, showImport, walkMode, screen, showHelp, showAbout, showList, showSettings };
 
@@ -386,6 +453,7 @@ export default function App() {
       // The assistant's Export button: open the export choices once the plan is in.
       const wantsExport = !!packedPlan && params.get('do') === 'export';
       params.delete('do');
+      const from = packedPlan ? params.get('ref') : null;
       const query = params.toString();
       window.history.replaceState(null, '', `${window.location.pathname}${query ? `?${query}` : ''}${starterHash || packedPlan ? '' : window.location.hash}`);
       if (!result.ok) {
@@ -454,6 +522,12 @@ export default function App() {
       if (planView === '2d') skipFirst3D();
       useDesign.getState().setView(planView);
       setScreen('editor');
+      // Begun in a chat: it goes on here, with what was said (ours) or at least where the home comes from.
+      const said = from === 'web-chat' ? chatLines() : [], assistant = assistantOf(from);
+      if (said.length || assistant) {
+        startAiTalk(projects.getActiveId() ?? '', said.length ? said : [{ who: 'ai', before: true, text: translate('This is the home you designed in {app}. Tell me what to change and I do it here.').replace('{app}', assistant ?? '') }]);
+        if (!wantsExport) setAiWanted(true);
+      }
       if (wantsExport) setExportAsked((n) => n + 1);
       toast.success(translate('Your plan is ready to edit'));
     })();
@@ -519,7 +593,7 @@ export default function App() {
       }
       const closeDrawing = document.querySelector<HTMLButtonElement>('.kd .modal-head button');
       if (closeDrawing) { closeDrawing.click(); return true; }
-      if (st.plannerRoom) { closePlanner(); return true; }
+      if (st.plannerRoom) { if (st.aiChatOpen) setAiChatOpen(false); else closePlanner(); return true; }
       if (st.aiRenderOpen) { closeRender(); return true; }
       if (st.walkMode) {
         const close = document.querySelector<HTMLButtonElement>('.close-gallery') ?? document.querySelector<HTMLButtonElement>('.close-camera');
@@ -602,6 +676,14 @@ export default function App() {
   const renderMenuGuard = useRef(newToggleGuard());
   const lightingGuard = useRef(newToggleGuard());
   const viewGuard = useRef(newToggleGuard());
+
+  /** A photo or an AI render is of the home after the work, not of the marks on its walls. */
+  const asFinished = (open: () => void) => {
+    const st = useDesign.getState();
+    if (st.workView !== 'all' || !anyWork(st.floorGeom)) return open();
+    st.setWorkView('after');
+    setTimeout(open, 300); // the 3D view draws it first
+  };
 
   /** Renders and saves the 3D picture; true when it was saved. */
   const handleRender = async (scale = renderScale): Promise<boolean> => {
@@ -697,7 +779,7 @@ export default function App() {
           onSettings={() => setShowSettings(true)}
           onAiPlan={() => setAiPlanOpen(true)}
         />
-        {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
+        {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { openAiBar('toast'); }} /></Suspense>}
         {showImport && (
           <Suspense fallback={null}>
             <ImportDialog file={importFile} onClose={closeImport} />
@@ -725,7 +807,8 @@ export default function App() {
   }
 
   if (plannerRoom) return <Suspense fallback={<div className="stage-loading"><span className="spin" /></div>}>
-    <RoomPlanner room={plannerRoom} rooms={plannable} choose={setPlannerId} close={closePlanner} webgl={webglOk} unlimited3D={inCompetitionHome} />
+    <RoomPlanner room={plannerRoom} rooms={plannable} choose={setPlannerId} close={closePlanner} webgl={webglOk} unlimited3D={inCompetitionHome}
+      walk={walkFrom} ai={aiCan ? aiChatOpen : null} setAi={(on) => { if (on) openAiBar('bar'); else setAiChatOpen(false); }} />
     <ProUpsellModal />
   </Suspense>;
 
@@ -752,12 +835,12 @@ export default function App() {
         onHelp={() => setShowHelp(true)}
         onShoppingList={() => setShowList(true)}
         onSettings={() => setShowSettings(true)}
-        onAiDesign={() => setAiDesignOpen(true)}
+        onAiDesign={() => { if (useAiCapabilities.getState().plan_assist) openAiBar('bar'); else setAiDesignOpen(true); }}
         onAiPlan={() => setAiPlanOpen(true)}
         onHome={goHome}
       />
       {!walkMode && !photoMode && !showImport && <KeepPlanBar />}
-      <div className="body">
+      <div className={`body${aiBar ? ` ai-open ai-${aiSide}` : ''}`}>
         {!walkMode && (
           <CatalogSidebar
             open={drawer === 'catalog'}
@@ -812,7 +895,7 @@ export default function App() {
           ) : (
             <Suspense fallback={<div className="stage-loading"><span className="spin" /> {t('Loading 3D…')}</div>}>
               <Scene3D
-                onRender={photo => { setReference(photo); setAiRenderOpen(true); }}
+                onRender={photo => { setReference(photo); asFinished(() => setAiRenderOpen(true)); }}
                 onEditSelection={() => {
                   setDrawer('props');
                 }}
@@ -1053,10 +1136,12 @@ export default function App() {
                     <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
                     <House className="icon" style={{ width: 15, height: 15 }} /> {t('Dollhouse')}
                   </label>
-                  <label className="toggle">
-                    <input type="checkbox" checked={exploded} onChange={(e) => toggleExploded(e.target.checked)} />
-                    <UnfoldVertical className="icon" style={{ width: 15, height: 15 }} /> {t('Exploded view')}
-                  </label>
+                  {floorCount > 1 && (
+                    <label className="toggle">
+                      <input type="checkbox" checked={exploded} onChange={(e) => toggleExploded(e.target.checked)} />
+                      <UnfoldVertical className="icon" style={{ width: 15, height: 15 }} /> {t('Exploded view')}
+                    </label>
+                  )}
                   <button className="toggle" onClick={() => setWalkMode(true)} style={{ fontWeight: 600 }}>
                     <Footprints className="icon" style={{ width: 16, height: 16 }} /> {t('Walk through')}
                   </button>
@@ -1152,10 +1237,12 @@ export default function App() {
                         <input type="checkbox" checked={dollhouse} onChange={(e) => setDollhouse(e.target.checked)} />
                         <House className="icon" style={{ width: 15, height: 15 }} /> {t('Dollhouse')}
                       </label>
-                      <label className="toggle">
-                        <input type="checkbox" checked={exploded} onChange={(e) => toggleExploded(e.target.checked)} />
-                        <UnfoldVertical className="icon" style={{ width: 15, height: 15 }} /> {t('Exploded view')}
-                      </label>
+                      {floorCount > 1 && (
+                        <label className="toggle">
+                          <input type="checkbox" checked={exploded} onChange={(e) => toggleExploded(e.target.checked)} />
+                          <UnfoldVertical className="icon" style={{ width: 15, height: 15 }} /> {t('Exploded view')}
+                        </label>
+                      )}
                       <label className="toggle">
                         <input type="checkbox" checked={moveLock} onChange={(e) => setMoveLock(e.target.checked)} />
                         <FurnitureLockIcon style={{ width: 15, height: 15 }} /> {t('Lock objects')}
@@ -1256,6 +1343,8 @@ export default function App() {
                     else {
                       setTool('furniture');
                       setDrawer('catalog');
+                      // The bar stands where the objects list does, unless there is room for both.
+                      if (window.innerWidth < 1500) setAiChatOpen(false);
                     }
                   }}
                   aria-pressed={tool === 'furniture'}
@@ -1283,7 +1372,7 @@ export default function App() {
                       {accountsAvailable() && <button role="menuitem" onClick={() => {
                         setRenderMenuOpen(false);
                         // Open to every account: the dialog prices it (watermark or not) and offers Pro.
-                        setAiRenderOpen(true);
+                        asFinished(() => setAiRenderOpen(true));
                       }}><Sparkles className="icon" /> {t('AI render')}</button>}
                       {/* Photo mode folded in here as the top quality tier —
                           it used to be its own button next to this one. */}
@@ -1291,7 +1380,7 @@ export default function App() {
                         role="menuitem"
                         onClick={() => {
                           setRenderMenuOpen(false);
-                          setPhotoMode(true);
+                          asFinished(() => setPhotoMode(true));
                         }}
                       >
                         <Camera className="icon" /> {t('Photo mode')}
@@ -1342,6 +1431,8 @@ export default function App() {
 
           {!walkMode && !drawing && drawer === null && <SwapPicker />}
           {!walkMode && !drawing && drawer === null && <StylePicker />}
+          {!walkMode && !aiChatOpen && <TryBar />}
+          {!walkMode && !drawing && drawer === null && <WorkBar view={view} />}
           {!coarsePointer && !walkMode && !drawing && (picking || selectedCount > 1) && <MobileSelectionDock onMore={() => setDrawer('props')} />}
           {/* Hidden while actively drawing: the floor buttons sit top-left and
               the centered "Tap points / Finish" pill would otherwise collide
@@ -1362,6 +1453,9 @@ export default function App() {
                   setPlannerId(target.id);
                 }}><Sofa size={17} />{t('Room planner')}</button>
                 <StyleLaunch />
+                {view === '2d' && walls.length > 0 && webglOk && (
+                  <button className="room-launch walk-launch" onClick={() => walkFrom()}><Footprints size={17} />{t('Walk through')}</button>
+                )}
                 </div>
               )}
             </>
@@ -1375,6 +1469,7 @@ export default function App() {
           )}
         </div>
         <PropertiesPanel open={drawer === 'props'} />
+        {aiBar && <Suspense fallback={null}><AiBar onClose={() => setAiChatOpen(false)} onMore={() => setAiDesignOpen(true)} /></Suspense>}
         <BuildSheet open={drawer === 'build'} onClose={() => setDrawer(null)} limited={view === '3d'} />
 
         {/* The Objects catalog opens as a partial-height bottom sheet, so no
@@ -1420,6 +1515,11 @@ export default function App() {
           >
             <SlidersHorizontal className="icon" /> <span className="mt-label">{t('Edit')}</span>
           </button>
+          {aiCan && (
+            <button className="mt-ai" onClick={() => openAiBar('bar')} aria-label={t('AI assistant')}>
+              <Sparkles className="icon" /> <span className="mt-label">{t('AI')}</span>
+            </button>
+          )}
         </div>
         {coarsePointer && !walkMode && !drawing && drawer === null && (picking || selectedCount > 1 ||
           (selection.id && selection.kind && contextualDockSelection && (view === '2d' || selection.kind !== 'furniture'))) && (
@@ -1494,9 +1594,8 @@ export default function App() {
         </Suspense>
       )}
       {aiRenderOpen && <Suspense fallback={null}><AiRenderDialog initialPhoto={reference} onClose={closeRender} /></Suspense>}
-      {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} onAiChat={() => { setAiDesignOpen(false); trackEvent('ai_chat_opened', 'card'); setAiChatOpen(true); }} /></Suspense>}
-      {aiChatOpen && <Suspense fallback={null}><AiChatDialog onClose={() => setAiChatOpen(false)} /></Suspense>}
-      {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { trackEvent('ai_chat_opened', 'toast'); setAiChatOpen(true); }} /></Suspense>}
+      {aiDesignOpen && <Suspense fallback={null}><AiDesignDialog onClose={() => setAiDesignOpen(false)} onAiPlan={() => { setAiDesignOpen(false); setAiPlanOpen(true); }} onAiChat={() => { setAiDesignOpen(false); openAiBar('card'); }} /></Suspense>}
+      {aiPlanOpen && <Suspense fallback={null}><AiPlanDialog onClose={() => setAiPlanOpen(false)} onApplied={() => setScreen('editor')} onAiChat={() => { openAiBar('toast'); }} /></Suspense>}
 
       <ProUpsellModal />
       <UpdateBanner />

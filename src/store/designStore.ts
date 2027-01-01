@@ -33,6 +33,7 @@ import { splitPolygonBySegment } from '../lib/roomSplit';
 import { ROOM_STYLE_BY_ID } from '../data/roomStyles';
 import { detectRooms, roomMatches, looseWallEnds, closeSmallGaps } from '../lib/roomDetection';
 import { syncAutoRooms } from '../lib/autoRooms';
+import { hasWork, type WallWork, type WorkView } from '../lib/wallWork';
 import { structuralWalls, FENCE_HEIGHTS, DEFAULT_FENCE_STYLE, HALF_WALL_HEIGHT } from '../lib/fence';
 import { DEFAULT_ROOF, normalizeRoofs, roofFloorId, roofOf } from '../lib/roof';
 import { SAMPLE_BY_ID, SAMPLES } from '../data/samples';
@@ -98,6 +99,10 @@ const geomOf = (s: DesignSnapshot): FloorGeom => ({
 // Module-level furniture clipboard (copy/paste across the app).
 let clipboard: FurnitureItem[] = [];
 
+type HomeSnapshot = Pick<DesignSnapshot, 'floors' | 'floorGeom' | 'activeFloorId'>;
+/** `styleTry.id` when it is the AI bar's change that is on trial. */
+export const AI_TRY = 'ai';
+
 interface DesignState extends DesignSnapshot {
   // View / interaction state (not part of undo history).
   tool: ToolMode;
@@ -119,7 +124,16 @@ interface DesignState extends DesignSnapshot {
   /** 3D: lift the storeys (and the roof) apart so every floor shows at once.
    *  View state only: never saved into the project or the undo history. */
   exploded: boolean;
+  /** Counts up when the AI bar changes the number of lamps in the 3D view (Scene3D viewOf). */
+  lampView: number;
   walkMode: boolean; // 3D: first-person walk-through mode
+  /** Renovation: every wall with its marks, or the home before or after the work. Not saved. */
+  workView: WorkView;
+  setWorkView: (v: WorkView) => void;
+  /** What a tap with the "Mark walls" tool makes of a wall. Not saved. */
+  workBrush: WallWork | 'keep';
+  setWorkBrush: (b: WallWork | 'keep') => void;
+  markWall: (id: string, as: WallWork | 'keep') => void;
   /** Lock objects: selection still works but nothing can be dragged/moved, so
    *  the view can be navigated without accidentally shifting furniture. */
   moveLock: boolean;
@@ -177,7 +191,8 @@ interface DesignState extends DesignSnapshot {
   /** Create an enclosed room and its structural walls as one undo step. */
   addRoomWithWalls: (points: Point[]) => void;
   updateRoom: (id: string, patch: Partial<Room>) => void;
-  finishRoom: (id: string, paint: string, styleId?: string) => void;
+  /** All inside walls of a room in one colour or covering, with `styleId` its floor too. */
+  finishRoom: (id: string, paint: string | { color: string; texture?: Room['texture'] }, styleId?: string) => void;
   /** Apply AI room-name suggestions in one undoable edit. Unknown ids are ignored. */
   renameRooms: (names: { id: string; name: string }[]) => void;
   addFurniture: (
@@ -305,7 +320,19 @@ interface DesignState extends DesignSnapshot {
   loadSnapshot: (s: MaybeFloored) => void;
   /** Replace the active storey's walls, rooms, openings and furniture in one undo step (the AI chat's edits). */
   applyPlanEdit: (geom: Pick<GeomSnapshot, 'walls' | 'rooms' | 'openings' | 'furniture'>) => void;
-  /** Show the active storey's furniture as given, with no undo step and no save: one frame of the AI chat's change animation. */
+  /** The AI bar's edit: storeys, their plans and the one on screen, as one undo step. */
+  applyHomeEdit: (home: HomeSnapshot) => void;
+  /** The same, only to look at: the saved home stays as it was until endHomeStyle(true). For what Pro is needed to keep. */
+  tryHomeEdit: (home: HomeSnapshot, keeps: boolean) => void;
+  /** Show the active storey as given, with no undo step and no save: one frame of the AI bar's change animation. */
+  previewGeom: (geom: PlayedGeom) => void;
+  /** Where the change that is being played ends, while it is not there yet: what is on screen is a
+   * picture on the way, never the plan. Everything that reads the plan to save it goes through
+   * settlePreview first. */
+  playing: PlayedGeom | null;
+  startPlaying: (goal: PlayedGeom) => void;
+  settlePreview: () => void;
+  /** The same for the furniture alone. */
   previewFurniture: (furniture: FurnitureItem[]) => void;
 
   undo: () => void;
@@ -456,6 +483,9 @@ const fixFurnitureAxes = (g: FloorGeom): FloorGeom => {
     }),
   };
 };
+
+/** What a played change draws frame by frame. */
+export type PlayedGeom = Pick<GeomSnapshot, 'walls' | 'rooms' | 'openings' | 'furniture'>;
 
 /** Fill in multi-floor fields for saves that predate storeys + fix openings. */
 const withFloors = (snap: MaybeFloored): DesignSnapshot => {
@@ -627,10 +657,14 @@ export const useDesign = create<DesignState>((set, get) => {
 
   /** Before anything else is changed or saved: the style on trial is kept or gone. */
   const settleStyle = () => {
+    get().settlePreview();
     const trying = get().styleTry;
     // Asked again here: Pro may have come while the style row was out of sight.
     if (trying) get().endHomeStyle(trying.keeps || useProStore.getState().isPro);
   };
+
+  /** On a storey with marked walls, what is drawn now is to be built, unless they look at how it was. */
+  const newWork = (walls: Wall[]): Pick<Wall, 'work'> => (hasWork(walls) && get().workView !== 'before' ? { work: 'new' } : {});
 
   /** Dollhouse was switched off by adding a roof, not by the user. */
   let roofHidDollhouse = false;
@@ -660,6 +694,18 @@ export const useDesign = create<DesignState>((set, get) => {
     multiPick: false,
     savedTick: 0,
     styleTry: null,
+    playing: null,
+    workView: 'all',
+    setWorkView: (workView) => set({ workView, selection: { kind: null, id: null }, selectedIds: [], multiPick: false }),
+    workBrush: 'remove',
+    setWorkBrush: (workBrush) => set({ workBrush }),
+    markWall: (id, as) => {
+      const work = as === 'keep' ? undefined : as;
+      if (get().walls.find((w) => w.id === id)?.work === work) return;
+      commit((d) => { d.walls = d.walls.map((w) => (w.id === id ? { ...w, work } : w)); });
+      // With marks on show: a wall just marked must not vanish from the picture.
+      set({ workView: 'all' });
+    },
     wallAngleLock: loadSettings().wallAngleLock,
     units: loadSettings().units,
     sunTime: loadSettings().sunTime,
@@ -703,6 +749,7 @@ export const useDesign = create<DesignState>((set, get) => {
       roofHidDollhouse = false; // a choice made by hand stands
       set({ dollhouse: b });
     },
+    lampView: 0,
     setExploded: (b) => set({ exploded: b }),
     // Walking is at eye level inside the real house: the storeys settle back.
     setWalkMode: (b) => set(b ? { walkMode: true, exploded: false } : { walkMode: false }),
@@ -777,6 +824,7 @@ export const useDesign = create<DesignState>((set, get) => {
           color: fence ? '#b98d5f' : '#ece6db',
           ...(fence ? { kind: 'fence' as const, fenceStyle: DEFAULT_FENCE_STYLE } : {}),
           ...(halfWall ? { halfWall: true } : {}),
+          ...newWork(d.walls),
         });
         // A fence dropped across a lawn does not divide it into two rooms, so
         // only structural walls subdivide.
@@ -836,6 +884,7 @@ export const useDesign = create<DesignState>((set, get) => {
       if (points.length < 3) return;
       const { defaultWallHeight, defaultWallThickness } = get();
       commit((d) => {
+        const work = newWork(d.walls);
         for (let i = 0; i < points.length; i++) {
           d.walls.push({
             id: uid(),
@@ -844,6 +893,7 @@ export const useDesign = create<DesignState>((set, get) => {
             thickness: defaultWallThickness,
             height: defaultWallHeight,
             color: '#ece6db',
+            ...work,
           });
         }
         d.rooms = syncAutoRooms(d.rooms, d.walls).rooms;
@@ -1032,6 +1082,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     tryHomeStyle: (styleId, keeps) => {
+      get().settlePreview();
       const st = get();
       const base = st.styleTry?.base ?? snapshotOf(st);
       const floorGeom = restyleHome({ ...base.floorGeom, [base.activeFloorId]: geomOf(base) }, styleId);
@@ -1039,6 +1090,7 @@ export const useDesign = create<DesignState>((set, get) => {
     },
 
     endHomeStyle: (keep) => {
+      get().settlePreview();
       const { styleTry } = get();
       if (!styleTry) return;
       const styled = snapshotOf(get());
@@ -1428,6 +1480,7 @@ export const useDesign = create<DesignState>((set, get) => {
 
     // ---- storeys (multi-floor) ----
     setActiveFloor: (id) => {
+      get().settlePreview();
       const st = get();
       if (id === st.activeFloorId || !st.floorGeom[id]) return;
       // The active floor's geometry is always synced into floorGeom by commit,
@@ -1435,7 +1488,8 @@ export const useDesign = create<DesignState>((set, get) => {
       const g = st.floorGeom[id];
       const next: DesignSnapshot = { ...snapshotOf(st), ...g, activeFloorId: id };
       // Up the stairs with a style on trial: it goes along, and is still not saved.
-      const base = st.styleTry && { ...st.styleTry.base, ...st.styleTry.base.floorGeom[id], activeFloorId: id };
+      // (A storey that is itself on trial is not in the saved home.)
+      const base = st.styleTry && (st.styleTry.base.floorGeom[id] ? { ...st.styleTry.base, ...st.styleTry.base.floorGeom[id], activeFloorId: id } : st.styleTry.base);
       persist(base ?? next);
       if (base) set({ styleTry: { ...st.styleTry!, base } });
       set((s) => ({
@@ -1870,6 +1924,7 @@ export const useDesign = create<DesignState>((set, get) => {
         selectedIds: [],
         multiPick: false,
         _past: [],
+        workView: 'all',
         _future: [],
       });
     },
@@ -1886,6 +1941,7 @@ export const useDesign = create<DesignState>((set, get) => {
         selectedIds: [],
         multiPick: false,
         _past: [],
+        workView: 'all',
         _future: [],
         view: '2d',
         fitRequest: st.fitRequest + 1,
@@ -1899,6 +1955,44 @@ export const useDesign = create<DesignState>((set, get) => {
         d.openings = geom.openings;
         d.furniture = geom.furniture;
       }, 'app'),
+
+    applyHomeEdit: ({ floors, floorGeom, activeFloorId }) => {
+      commit((d) => {
+        d.floors = floors;
+        d.floorGeom = floorGeom;
+        d.activeFloorId = activeFloorId;
+        const { walls, rooms, furniture, openings, background } = floorGeom[activeFloorId];
+        Object.assign(d, { walls, rooms, furniture, openings, background });
+      }, 'app');
+      set({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false });
+    },
+
+    tryHomeEdit: ({ floors, floorGeom, activeFloorId }, keeps) => {
+      get().settlePreview();
+      const st = get();
+      const base = st.styleTry?.base ?? snapshotOf(st);
+      set({
+        ...floorGeom[activeFloorId], floors: normalizeRoofs(floors), floorGeom, activeFloorId,
+        styleTry: { id: AI_TRY, base, keeps }, selection: { kind: null, id: null }, selectedIds: [], multiPick: false,
+      });
+    },
+
+    startPlaying: (goal) => set({ playing: goal }),
+
+    settlePreview: () => {
+      const goal = get().playing;
+      if (!goal) return;
+      get().previewGeom(goal);
+      set({ playing: null });
+    },
+
+    previewGeom: ({ walls, rooms, openings, furniture }) =>
+      set((s) => ({
+        walls, rooms, openings, furniture,
+        floorGeom: s.floorGeom[s.activeFloorId]
+          ? { ...s.floorGeom, [s.activeFloorId]: { ...s.floorGeom[s.activeFloorId], walls, rooms, openings, furniture } }
+          : s.floorGeom,
+      })),
 
     previewFurniture: (furniture) =>
       set((s) => ({
@@ -1930,12 +2024,14 @@ export const useDesign = create<DesignState>((set, get) => {
         selectedIds: [],
         multiPick: false,
         _past: [],
+        workView: 'all',
         _future: [],
         fitRequest: st.fitRequest + 1,
       }));
     },
 
     undo: () => {
+      get().settlePreview();
       if (get().styleTry) { get().endHomeStyle(false); return; }
       const { _past } = get();
       if (_past.length === 0) return;

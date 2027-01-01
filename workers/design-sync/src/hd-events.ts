@@ -100,7 +100,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'open', 'sent', 'home', 'kitchen', 'change', 'answer',
     'failed', 'slow_down', 'busy_day', 'used_up', 'to_app', 'export',
   ]),
-  ai_chat_opened: new Set(['toast', 'card']),
+  ai_chat_opened: new Set(['toast', 'card', 'bar']),
   sun: new Set(['moved']),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),

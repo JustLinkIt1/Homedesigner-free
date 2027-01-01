@@ -136,7 +136,7 @@ export const PHOTO_STAGES = [
 ] as const;
 export type PhotoStage = typeof PHOTO_STAGES[number];
 
-/** The dialogs that show AI point packs (1.22.73): AiPlanDialog, AiChatDialog,
+/** The dialogs that show AI point packs (1.22.73): AiPlanDialog, AiBar,
  * AiDesignDialog, AiRenderDialog, AccountPointsDialog. */
 export const AI_POINTS_SOURCES = ['plan', 'chat', 'design', 'render', 'account'] as const;
 export type AiPointsSource = typeof AI_POINTS_SOURCES[number];
@@ -572,7 +572,7 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     // And for pro_buy_tap (12314): only the wall slug.
     if (event === 'pro_buy_tap' && !PRO_BUY_TAP_DETAILS.includes(detail ?? '')) return;
     // And for ai_chat_opened: only where the plan chat was opened from.
-    if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card') return;
+    if (event === 'ai_chat_opened' && detail !== 'toast' && detail !== 'card' && detail !== 'bar') return;
     // And for ai_points: only <short|packs_open|pack_tap>:<dialog>.
     if (event === 'ai_points' && !AI_POINTS_DETAILS.includes(detail ?? '')) return;
     // And for sun (1.22.79): only that the 3D "Time of day" slider was moved, never the time.
