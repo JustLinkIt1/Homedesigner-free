@@ -31,7 +31,7 @@ import FurnitureLockIcon from './components/FurnitureLockIcon';
 import MobileSelectionDock from './components/MobileSelectionDock';
 import SwapPicker from './components/SwapPicker';
 import TryBar from './components/TryBar';
-import { chatLines, startAiTalk, useAiSide, wantsReopen } from './lib/aiTalk';
+import { chatLines, startAiTalk, assistantOf, useAiSide, wantsReopen } from './lib/aiTalk';
 import { walkStart } from './lib/walkView';
 import StylePicker, { StyleLaunch, closeStylePicker } from './components/StylePicker';
 import { toggleMultiPick } from './lib/multiPick';
@@ -511,10 +511,10 @@ export default function App() {
       if (planView === '2d') skipFirst3D();
       useDesign.getState().setView(planView);
       setScreen('editor');
-      // Begun in a chat: it goes on here, with what was said (ours) or at least where the home comes from (ChatGPT).
-      const said = from === 'web-chat' ? chatLines() : [];
-      if (said.length || from === 'chatgpt') {
-        startAiTalk(projects.getActiveId() ?? '', said.length ? said : [{ who: 'ai', before: true, text: translate('This is the home you designed in ChatGPT. Tell me what to change and I do it here.') }]);
+      // Begun in a chat: it goes on here, with what was said (ours) or at least where the home comes from.
+      const said = from === 'web-chat' ? chatLines() : [], assistant = assistantOf(from);
+      if (said.length || assistant) {
+        startAiTalk(projects.getActiveId() ?? '', said.length ? said : [{ who: 'ai', before: true, text: translate('This is the home you designed in {app}. Tell me what to change and I do it here.').replace('{app}', assistant ?? '') }]);
         if (!wantsExport) setAiWanted(true);
       }
       if (wantsExport) setExportAsked((n) => n + 1);

@@ -1821,7 +1821,7 @@ export const RU: Record<string, string> = {
   'Keep it with Pro': 'Сохранить с Pro',
   'This is a try: home styles stay with Pro.': 'Это проба: стили дома сохраняются с Pro.',
   'This is a try: extra storeys stay with Pro.': 'Это проба: дополнительные этажи сохраняются с Pro.',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': 'Это дом, который вы создали в ChatGPT. Скажите, что изменить, и я сделаю это здесь.',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': 'Это дом, который вы создали в {app}. Скажите, что изменить, и я сделаю это здесь.',
   'Furnish this room': 'Обставить комнату',
   'Room furnished': 'Комната обставлена',
   'This room is too small or too unusual to furnish by itself': 'Эта комната слишком мала или необычна, чтобы обставить её автоматически',

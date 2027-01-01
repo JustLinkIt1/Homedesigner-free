@@ -1821,7 +1821,7 @@ export const NL: Record<string, string> = {
   'Keep it with Pro': 'Behouden met Pro',
   'This is a try: home styles stay with Pro.': 'Dit is een proef: woonstijlen behoud je met Pro.',
   'This is a try: extra storeys stay with Pro.': 'Dit is een proef: extra verdiepingen behoud je met Pro.',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': 'Dit is het huis dat je in ChatGPT hebt ontworpen. Zeg wat er anders moet en ik doe het hier.',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': 'Dit is het huis dat je in {app} hebt ontworpen. Zeg wat er anders moet en ik doe het hier.',
   'Furnish this room': 'Deze kamer inrichten',
   'Room furnished': 'Kamer ingericht',
   'This room is too small or too unusual to furnish by itself': 'Deze kamer is te klein of te ongewoon om automatisch in te richten',

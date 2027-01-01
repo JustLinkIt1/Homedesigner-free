@@ -1887,7 +1887,7 @@ export const TR: Record<string, string> = {
   'Keep it with Pro': 'Pro ile sakla',
   'This is a try: home styles stay with Pro.': 'Bu bir deneme: ev stilleri Pro ile kalır.',
   'This is a try: extra storeys stay with Pro.': 'Bu bir deneme: ek katlar Pro ile kalır.',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': 'Bu, ChatGPT\'de tasarladığınız ev. Neyi değiştireceğimi söyleyin, burada yapayım.',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': 'Bu, {app} ile tasarladığınız ev. Neyi değiştireceğimi söyleyin, burada yapayım.',
   'Furnish this room': 'Bu odayı döşe',
   'Room furnished': 'Oda döşendi',
   'This room is too small or too unusual to furnish by itself': 'Bu oda otomatik döşenemeyecek kadar küçük veya sıra dışı',

@@ -1821,7 +1821,7 @@ export const JA: Record<string, string> = {
   'Keep it with Pro': 'Proで残す',
   'This is a try: home styles stay with Pro.': 'これはお試しです。家のスタイルはProで残せます。',
   'This is a try: extra storeys stay with Pro.': 'これはお試しです。追加の階はProで残せます。',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': 'ChatGPTで設計した家です。変えたいところを教えてください。ここで変更します。',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': '{app}で設計した家です。変えたいところを教えてください。ここで変更します。',
   'Furnish this room': 'この部屋に家具を置く',
   'Room furnished': '部屋に家具を置きました',
   'This room is too small or too unusual to furnish by itself': 'この部屋は小さすぎるか形が特殊なため、自動では家具を置けません',

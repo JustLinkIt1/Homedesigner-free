@@ -1821,7 +1821,7 @@ export const KO: Record<string, string> = {
   'Keep it with Pro': 'Pro로 유지하기',
   'This is a try: home styles stay with Pro.': '미리보기입니다. 집 스타일은 Pro에서 유지됩니다.',
   'This is a try: extra storeys stay with Pro.': '미리보기입니다. 추가 층은 Pro에서 유지됩니다.',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': 'ChatGPT에서 설계한 집입니다. 바꿀 점을 말씀하시면 여기서 바로 바꿉니다.',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': '{app}에서 설계한 집입니다. 바꿀 점을 말씀하시면 여기서 바로 바꿉니다.',
   'Furnish this room': '이 방에 가구 배치',
   'Room furnished': '방에 가구를 배치했습니다',
   'This room is too small or too unusual to furnish by itself': '이 방은 너무 작거나 모양이 특이해서 자동으로 배치할 수 없습니다',

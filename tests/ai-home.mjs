@@ -9,7 +9,7 @@ import { build } from 'esbuild';
 const out = new URL('./.ai-home.tmp.mjs', import.meta.url);
 const { outputFiles } = await build({
   stdin: {
-    contents: "export * from './aiHome'; export * from './homeChange'; export { restyleRoom } from './restyle'; export { HOME_STYLES } from '../data/homeStyles'; export { SAMPLES } from '../data/samples'; export { pointInPolygon, polygonArea } from './geometry';",
+    contents: "export * from './aiHome'; export * from './homeChange'; export { assistantOf } from './aiTalk'; export { restyleRoom } from './restyle'; export { HOME_STYLES } from '../data/homeStyles'; export { SAMPLES } from '../data/samples'; export { pointInPolygon, polygonArea } from './geometry';",
     resolveDir: 'src/lib', loader: 'ts',
   },
   bundle: true, format: 'esm', platform: 'node', write: false, define: { 'import.meta.env': '{"BASE_URL":"/"}', __APP_VERSION__: '"test"' },
@@ -71,6 +71,9 @@ check('a bigger sofa finds its place, and a failed second try never takes the ol
   const bad = { ops: [{ op: 'remove_furniture', item: 'sofa' }, { op: 'remove_storey', storey: 'Wine cellar' }], storeys: [] };
   const kept = A.applyAnswers(h, [{ ops: [{ op: 'remove_storey', storey: 'Wine cellar' }], storeys: [] }, bad], { allowPro: true });
   assert.equal(here(kept.home).furniture.length, 3); assert.equal(kept.refused.length, 1);
+});
+check('a home from a chat is greeted with the right name, by the link the plugin really sends', () => {
+  assert.deepEqual(['chatgpt-plugin', 'chatgpt', 'claude', 'gemini', 'web-chat', 'reddit', null].map(A.assistantOf), ['ChatGPT', 'ChatGPT', 'Claude', 'Gemini', null, null, null]);
 });
 check('the whole house is resized', () => {
   const h = home(), f = A.homeFrame(h), r = run(h, [{ op: 'resize_home', width: Math.round(f.width * 1.2), depth: null }]);

@@ -1821,7 +1821,7 @@ export const IT: Record<string, string> = {
   'Keep it with Pro': 'Tienilo con Pro',
   'This is a try: home styles stay with Pro.': 'È una prova: gli stili restano con Pro.',
   'This is a try: extra storeys stay with Pro.': 'È una prova: i piani in più restano con Pro.',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': 'Questa è la casa che hai progettato in ChatGPT. Dimmi cosa cambiare e lo faccio qui.',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': 'Questa è la casa che hai progettato in {app}. Dimmi cosa cambiare e lo faccio qui.',
   'Furnish this room': 'Arreda questa stanza',
   'Room furnished': 'Stanza arredata',
   'This room is too small or too unusual to furnish by itself': 'Questa stanza è troppo piccola o particolare per essere arredata da sola',

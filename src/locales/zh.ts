@@ -1821,7 +1821,7 @@ export const ZH: Record<string, string> = {
   'Keep it with Pro': '用 Pro 保留',
   'This is a try: home styles stay with Pro.': '这是试看：家居风格需 Pro 才能保留。',
   'This is a try: extra storeys stay with Pro.': '这是试看：加建楼层需 Pro 才能保留。',
-  'This is the home you designed in ChatGPT. Tell me what to change and I do it here.': '这是你在 ChatGPT 里设计的家。告诉我要改什么，我就在这里改。',
+  'This is the home you designed in {app}. Tell me what to change and I do it here.': '这是你在 {app} 里设计的家。告诉我要改什么，我就在这里改。',
   'Furnish this room': '布置这个房间',
   'Room furnished': '房间已布置',
   'This room is too small or too unusual to furnish by itself': '这个房间太小或形状特殊，无法自动布置',

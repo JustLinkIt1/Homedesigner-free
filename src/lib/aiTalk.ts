@@ -68,3 +68,7 @@ export const flipAiSide = (): void => {
   useAiSide.setState({ side });
   try { localStorage.setItem(SIDE_KEY, side); } catch { /* it stays for this visit */ }
 };
+
+/** Whose chat a home came from, by the `ref` in its link: the plugin sends chatgpt-plugin, claude or gemini (workers/chatgpt/widget/host.ts). */
+export const assistantOf = (ref: string | null): string | null =>
+  (/^chatgpt(-|$)/.test(ref ?? '') ? 'ChatGPT' : ref === 'claude' ? 'Claude' : ref === 'gemini' ? 'Gemini' : null);
