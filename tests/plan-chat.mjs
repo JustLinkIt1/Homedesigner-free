@@ -161,6 +161,23 @@ check('changes a floor and a name', okAll(r) && r.plan.rooms[0].floorMaterial ==
 r = run([{ op: 'set_floor', room: 'Kitchen', material: 'lava' }]);
 check('an unknown floor is refused and the choices listed', !r.results[0].ok && /oak/.test(r.results[0].message));
 
+// --- the textured floors and wall finishes, by name, by word or by file name
+const faces = (plan, id) => plan.walls.find((w) => w.id === id).faceFinishes ?? [];
+r = run([{ op: 'set_floor', room: 'Kitchen', material: 'pale_oak_herringbone' }]);
+check('lays a textured floor', okAll(r) && /oak_pale_herringbone\.webp$/.test(r.plan.rooms[0].texture?.src) && r.plan.rooms[0].texture.scaleCm > 100 && /floor Pale Oak Herringbone/.test(describePlan(r.plan)), why(r));
+r = run([{ op: 'set_floor', room: 'Kitchen', material: 'pale_oak_herringbone' }, { op: 'set_floor', room: 'Kitchen', material: 'oak' }]);
+check('a basic floor takes the texture away again', okAll(r) && !r.plan.rooms[0].texture && r.plan.rooms[0].floorMaterial === 'oak', why(r));
+r = run([{ op: 'paint_walls', room: 'Kitchen', material: 'paper_jungle', side: 'west' }]);
+check('one accent wall gets the wallpaper, the others stay', okAll(r) && faces(r.plan, 'w').some((f) => /paper_jungle/.test(f.texture?.src)) && r.plan.walls.filter((w) => w.faceFinishes?.length).length === 1 && /Walls: Jungle/.test(describePlan(r.plan)), why(r));
+r = run([{ op: 'paint_walls', room: 'Kitchen', material: 'White Microcement' }]);
+check('a finish on all walls of a room', okAll(r) && r.plan.walls.filter((w) => w.faceFinishes?.length).length >= 3, why(r));
+r = run([{ op: 'paint_walls', room: 'Kitchen', material: 'jungle', side: 'west' }, { op: 'paint_walls', room: 'Kitchen', color: '#eeeeee' }]);
+check('painting the room afterwards leaves the accent wall', okAll(r) && faces(r.plan, 'w').some((f) => /paper_jungle/.test(f.texture?.src)) && r.plan.walls.filter((w) => w.faceFinishes?.length).length >= 3, why(r));
+r = run([{ op: 'paint_walls', room: 'Kitchen', color: '#aabbcc', side: 'west' }]);
+check('one painted accent wall', okAll(r) && r.plan.walls.filter((w) => w.faceFinishes?.length).length === 1, why(r));
+r = run([{ op: 'set_floor', room: 'Kitchen', material: 'jungle' }, { op: 'paint_walls', room: 'Kitchen', material: 'sisal' }, { op: 'paint_walls', room: 'Kitchen', material: 'lava' }]);
+check('wallpaper on the floor, carpet on the wall and unknown finishes are refused', r.results.every((x) => !x.ok), why(r));
+
 // --- openings
 r = run([{ op: 'add_window', room: 'Kitchen', side: 'west', width: 100 }]);
 check('adds a window on a named wall', okAll(r) && r.plan.openings.length === 4 && r.plan.openings[3].wallId === 'w' && r.plan.openings[3].sill === 90, why(r));
@@ -219,6 +236,9 @@ check('an unknown operation is refused and the rest still apply', !r.results[0].
 const brief = capabilityBrief();
 check('capabilities list furniture, floors and styles', /sofa/.test(brief) && /armchair\*/.test(brief) && /tile_white/.test(brief) && /out_lawn/.test(brief) && /sliding/.test(brief));
 check('capabilities stay small enough to send with every request', brief.length < 5600, String(brief.length));
+
+const homeBrief = capabilityBrief(true);
+check('only the AI bar hears about the finishes', /^Carpet: .*sisal/m.test(homeBrief) && /jungle\^/.test(homeBrief) && !/FINISHES/.test(brief));
 
 // --- every bundled sample can be described, and a harmless edit leaves it sound
 for (const s of SAMPLES) {
@@ -356,6 +376,7 @@ for (const s of SAMPLES) {
   const bar = readFileSync(join(root, 'src/components/AiBar.tsx'), 'utf-8'), assistant = readFileSync(join(root, 'workers/design-sync/src/ai-assistant.ts'), 'utf-8');
   const cap = (source, name) => Number(new RegExp(`${name} = ([0-9_]+);`).exec(source)?.[1].replaceAll('_', ''));
   check('the home the app sends fits the server, with room for the line about Pro', cap(bar, 'MAX_HOME_CHARS') <= cap(assistant, 'MAX_ASSIST_HOME_CHARS') - 60, `${cap(bar, 'MAX_HOME_CHARS')} of ${cap(assistant, 'MAX_ASSIST_HOME_CHARS')}`);
+  check('the list with the finishes fits the server, with room for 60 more', capabilityBrief(true).length <= cap(assistant, 'MAX_ASSIST_CAPABILITY_CHARS') - 60 * 20, `${capabilityBrief(true).length}`);
   check('app and server agree on the length of a request', cap(bar, 'MAX_REQUEST_CHARS') === cap(assistant, 'MAX_ASSIST_REQUEST_CHARS'));
   // The instructions as sent, plus every capped input at its cap, plus labels and the Pro line.
   const system = chat.chatPrompt('', '', '', 'en', [], true).system.length;

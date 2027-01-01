@@ -22,7 +22,8 @@
 // HomeDesigner's own implementation over its own plan model.
 import { FURNITURE_CATALOG as CATALOG, CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, OUTDOOR_MATERIALS } from '../data/furnitureCatalog';
 import { boundsOf, pointInPolygon, polygonArea, uid } from './geometry';
-import { paintRoomFace } from './roomPlanner';
+import { paintRoomFace, roomFaces } from './roomPlanner';
+import { finishForFace } from './wallFaces';
 import { detectRooms, interiorPoint } from './roomDetection';
 import { cropPanels } from './wallPanels';
 import { HOME_STYLES } from '../data/homeStyles';
@@ -30,7 +31,7 @@ import { exteriorFaces } from './exteriorFaces';
 import { withFaceFinish } from './wallFaces';
 import { carryAlong, swapPiece } from './swap';
 import { hasFronts, hasWorktop, isKitchenUnit } from './kitchenUnits';
-import { worktopMaterials } from '../data/materials';
+import { MATERIALS, MATERIAL_GROUPS, materialByWord, materialOfTexture, materialTexture, materialWord, worktopMaterials } from '../data/materials';
 import { checkPlan, doorZones, FINDING_TEXT, standsInZone, type FloorPlan } from './planCheck';
 import { canStand, makeRoom, tidyPlacement } from './placement';
 import { chairsAround, isDiningTable, seatsAt } from './seating';
@@ -281,7 +282,9 @@ export function describePlan(plan: FloorPlan, title = 'This storey', options: { 
   lines.push('Rooms:');
   for (const r of plan.rooms) {
     const b = boundsOf(r.points);
-    const floor = FLOOR_BY_ID[r.floorMaterial]?.name ?? r.floorMaterial;
+    const floor = (r.texture ? materialOfTexture(r.texture.src)?.name ?? 'own picture' : undefined) ?? FLOOR_BY_ID[r.floorMaterial]?.name ?? (r.floorMaterial || 'plain colour');
+    // Only finishes with a pattern are named: they are few, and what people refer to ("the same wallpaper").
+    const walls = [...new Set(plan.walls.flatMap((w) => (structural(w) ? roomFaces(w, r).map((f) => materialOfTexture(finishForFace(w, f)?.texture?.src)?.name) : [])).filter(Boolean))];
     const neighbours = SIDES.map((side) => {
       const others = plan.rooms.filter((o) => o.id !== r.id && sharedWall(plan, r, o)?.side === side).map((o) => labels.get(o.id)!);
       return others.length ? `${side}: ${others.join(' and ')}` : null;
@@ -297,7 +300,7 @@ export function describePlan(plan: FloorPlan, title = 'This storey', options: { 
     const items = inRoom.get(r.id) ?? [];
     lines.push(
       `- ${labels.get(r.id)}${r.outdoor ? ' (outdoor)' : ''}: ${m(b.max.x - b.min.x)} x ${m(b.max.y - b.min.y)} m, ${M2(polygonArea(r.points))} m2, ` +
-      `x ${cm(b.min.x - min.x)}-${cm(b.max.x - min.x)}, y ${cm(b.min.y - min.y)}-${cm(b.max.y - min.y)}; floor ${floor}.` +
+      `x ${cm(b.min.x - min.x)}-${cm(b.max.x - min.x)}, y ${cm(b.min.y - min.y)}-${cm(b.max.y - min.y)}; floor ${floor}.${walls.length ? ` Walls: ${walls.join(', ')}.` : ''}` +
       (neighbours.length ? ` Beside it: ${neighbours.join('; ')}.` : '') +
       (openings.length ? ` Openings: ${openings.join(', ')}.` : r.outdoor ? '' : ' No doors or windows.') +
       (items.length ? ` Furniture: ${listItems(items)}.` : ''),
@@ -476,6 +479,15 @@ function roomsFor(plan: FloorPlan, op: PlanOp): Room[] | string {
   return list.find((r): r is string => typeof r === 'string') ?? (list as Room[]);
 }
 
+/** Which side of its room a stretch of wall is on. */
+function faceSide(w: Wall, r: Room, f: { start: number; end: number }): Side {
+  const u = (f.start + f.end) / 2, dx = w.end.x - w.start.x, dy = w.end.y - w.start.y, len = Math.hypot(dx, dy) || 1;
+  const mid = { x: w.start.x + u * dx, y: w.start.y + u * dy }, off = w.thickness / 2 + 6;
+  const inside = pointInPolygon({ x: mid.x - (dy / len) * off, y: mid.y + (dx / len) * off }, r.points) ? 1 : -1;
+  const out = { x: (dy / len) * inside, y: (-dx / len) * inside };
+  return Math.abs(out.x) > Math.abs(out.y) ? (out.x > 0 ? 'east' : 'west') : out.y > 0 ? 'south' : 'north';
+}
+
 /** The pieces an operation is for: a reference, or every piece of a type in the rooms named (all of them when none is). */
 function piecesFor(plan: FloorPlan, refs: Map<string, FurnitureItem>, op: PlanOp): FurnitureItem[] | string {
   const one = /\d$/.test((op.item ?? '').trim()) ? findPiece(plan, refs, op.item, null) : null;
@@ -645,6 +657,8 @@ export function seated(plan: FloorPlan, tableId: string, seats: FurnitureItem[])
 }
 
 function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: boolean): { out: { plan: FloorPlan; results: OpResult[] }; allLanded: boolean } {
+  /** Wall faces given a finish of their own by this answer. */
+  const accents = new Set<string>();
   const plan: FloorPlan = {
     walls: input.walls.map((w) => ({ ...w, start: { ...w.start }, end: { ...w.end } })),
     rooms: input.rooms.map((r) => ({ ...r, points: r.points.map((p) => ({ ...p })) })),
@@ -745,9 +759,15 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
         const want = norm(op.material ?? '').replace(/ /g, '_');
         const list = room.outdoor ? OUTDOOR_MATERIALS : FLOOR_MATERIALS;
         const mat = list.find((x) => x.id === want) ?? list.find((x) => norm(x.name) === norm(op.material ?? ''));
-        if (!mat) { refuse(op, `"${op.material}" is not a floor for ${room.outdoor ? 'an outdoor area' : 'a room'}. Choices: ${list.map((x) => x.id).join(', ')}.`); break; }
-        for (const r of list0) if (!!r.outdoor === !!room.outdoor) { r.floorMaterial = mat.id; r.color = mat.color; delete r.texture; }
-        done(op, list0.length > 1 ? `${list0.length} rooms now have ${a(mat.name)} floor.` : `${room.name} now has ${a(mat.name)} floor.`);
+        // Not one of the basic floors: one of the textured ones, the same that the Flooring list offers.
+        const laid = mat || room.outdoor ? undefined : materialByWord(op.material);
+        if (!mat && (!laid || laid.target === 'wall')) { refuse(op, laid ? `${laid.name} is a wall finish, not a floor.` : `"${op.material}" is not a floor for ${room.outdoor ? 'an outdoor area' : 'a room'}. Choices: ${list.map((x) => x.id).join(', ')}${room.outdoor ? '' : ', or a finish from the list'}.`); break; }
+        for (const r of list0) if (!!r.outdoor === !!room.outdoor) {
+          if (mat) { r.floorMaterial = mat.id; r.color = mat.color; delete r.texture; }
+          else { r.floorMaterial = ''; r.color = laid!.color; r.texture = materialTexture(laid!); }
+        }
+        const name = (mat ?? laid!).name;
+        done(op, list0.length > 1 ? `${list0.length} rooms now have ${a(name)} floor.` : `${room.name} now has ${a(name)} floor.`);
         break;
       }
       case 'rename_room': {
@@ -910,10 +930,25 @@ function applyOps(input: FloorPlan, ops: PlanOp[], options: ApplyOptions, lift: 
         const list = roomsFor(plan, op);
         if (typeof list === 'string') { refuse(op, list); break; }
         const color = (op.color ?? '').trim().toLowerCase();
-        if (!/^#[0-9a-f]{6}$/.test(color)) { refuse(op, 'Give the colour as #rrggbb.'); break; }
+        const laid = op.material ? materialByWord(op.material) : undefined;
+        if (op.material && (!laid || laid.target === 'floor')) { refuse(op, laid ? `${laid.name} is a floor, not a wall finish.` : `"${op.material}" is not a wall finish.`); break; }
+        if (!laid && !/^#[0-9a-f]{6}$/.test(color)) { refuse(op, 'Give the colour as #rrggbb.'); break; }
         if (list[0].outdoor) { refuse(op, `${list[0].name} is outdoors and has no walls to paint.`); break; }
-        for (const r of list) plan.walls = plan.walls.map((w) => (structural(w) ? paintRoomFace(w, r, color) : w));
-        done(op, list.length > 1 ? `Painted the walls of ${list.length} rooms.` : `Painted the walls of ${list[0].name}.`);
+        const finish = laid ? { color: laid.color, texture: materialTexture(laid) } : color;
+        let faces = 0;
+        for (const r of list) plan.walls = plan.walls.map((w) => {
+          if (!structural(w)) return w;
+          // An accent wall asked for in the same breath stays, whichever of the two came first.
+          const key = (f: { side: number; start: number }) => `${w.id}|${f.side}|${f.start}`;
+          const next = paintRoomFace(w, r, finish, (f) => (op.side ? faceSide(w, r, f) === op.side : !accents.has(key(f))));
+          if (op.side) for (const f of roomFaces(w, r)) if (faceSide(w, r, f) === op.side) accents.add(key(f));
+          if (next !== w) faces++;
+          return next;
+        });
+        if (!faces) { refuse(op, `${list[0].name} has no wall on its ${op.side ?? ''} side.`); break; }
+        const which = op.side ? `the ${op.side} wall` : 'the walls';
+        const where = list.length > 1 ? `${list.length} rooms` : list[0].name;
+        done(op, laid ? `Put ${laid.name} on ${which} of ${where}.` : `Painted ${which} of ${where}.`);
         break;
       }
       case 'paint_outside': {
@@ -1097,6 +1132,13 @@ const APP_FEATURES = [
 /** What the AI bar changes itself, so the list does not tell it to send people elsewhere. */
 const BAR_DOES = /^(Several storeys|AI tools)/;
 
+/** Every textured floor and wall finish by its English name: that says more about it than its file name. */
+function finishList(): string {
+  const mark = { floor: '', wall: '^', both: '+' };
+  return ['FINISHES, all free, none needs Pro (a material for set_floor; + also for paint_walls; ^ only for paint_walls):',
+    ...MATERIAL_GROUPS.map((g) => `${g}: ${MATERIALS.filter((x) => x.group === g).map((x) => materialWord(x) + mark[x.target]).join(',')}`)].join('\n');
+}
+
 /** Everything the assistant may use or mention, generated from the app's own data. The AI bar changes
  *  storeys, paint and roofs itself (`home`); the older one-storey chat only says where they are. */
 export function capabilityBrief(home = false): string {
@@ -1115,6 +1157,7 @@ export function capabilityBrief(home = false): string {
     `DOOR STYLES: ${DOOR_STYLES.join(',')}`,
     `WINDOW STYLES: ${WINDOW_STYLES.join(',')}`,
     `ROOM TYPES (the "style" of furnish_room): ${ROOM_TYPES.join(',')}`,
+    ...(home ? [finishList()] : []),
     ...(home ? [`WORKTOPS: ${worktopMaterials().map((x) => x.id).join(',')}`, `HOME STYLES: ${HOME_STYLES.map((s) => s.id).join(',')}`] : []),
     // Kept short: every catalogue addition eats into the server's cap on this text.
     'THE APP ALSO DOES (not yours to do; say where they are):',
