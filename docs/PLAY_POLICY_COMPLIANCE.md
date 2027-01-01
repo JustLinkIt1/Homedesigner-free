@@ -78,6 +78,10 @@ answers are in the Data safety notes for 1.22.43):
    file windows opened, no file chosen, the kind of file (six fixed words),
    preview, walls found, Trace tapped, closed, or one fixed failure reason. App
    interactions, already declared. Never the file, its name, size or content.
+   Since 1 Jan 2027 (website; Android from its next version) also, once per import,
+   how many walls were found in four steps (`walls:0|1-5|6-20|21plus`) and
+   `drew_wall`: a first wall was drawn by hand over the picture. Still app
+   interactions: no new Data safety type. Never the exact number or the wall.
    The 12th, `ai_chat_opened` (1.22.69), carries only where the plan-chat panel
    was opened from (`toast` or `card`); never the request text or the plan.
    The 13th, `ai_points` (1.22.73), carries only `short|packs_open|pack_tap` and

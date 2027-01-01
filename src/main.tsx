@@ -11,6 +11,7 @@ import { toast } from './lib/ui';
 import { finishStrandedGooglePopup } from './lib/googleAuth';
 import { initEvents } from './lib/events';
 import { initImportEdits } from './lib/importEdits';
+import { initImportDraw } from './lib/importDraw';
 import { initProSeen } from './lib/proSeen';
 import { initKeepPlan } from './lib/keepPlan';
 import { primeGpuName } from './lib/perfTier';
@@ -125,6 +126,7 @@ primeGpuName();
 // it would put the owner's own visit into the numbers being read.
 if (!ownerRequested) initEvents();
 if (!chatRequested) initImportEdits();
+if (!chatRequested) initImportDraw();
 initProSeen();
 if (!chatRequested) initKeepPlan();
 

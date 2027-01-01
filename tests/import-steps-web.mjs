@@ -68,7 +68,7 @@ try {
     await v.page.locator('.import-foot .btn.primary').click();
     await v.page.locator('.import-foot').waitFor({ state: 'detached' });
     let got = await v.steps();
-    check('own file, traced', got === 'open,file_window,file:pdf,preview:plan,walls_found,trace,result', got);
+    check('own file, traced', got === 'open,file_window,file:pdf,preview:plan,walls_found,trace,result,walls:6-20', got);
     check('  the file name is in nothing that was sent', v.bodies.every((b) => !/grandma|elm/i.test(b)));
     await v.ctx.close();
 
@@ -79,7 +79,7 @@ try {
     check(label === 'phone' ? '  one button, and "Draw the walls myself" as a link' : '  both choices are buttons with their old words', looks === (label === 'phone' ? '1,0,1' : '0,1,2'), looks);
     await (label === 'phone' ? own : old).click();
     got = await v.steps();
-    check('background taken: no "left", no result', got === 'open,file:pdf,preview:plan,walls_found,background', got);
+    check('background taken: no "left", no result', got === 'open,file:pdf,preview:plan,walls_found,background,walls:6-20', got);
     if (label === 'phone') {
       let at = await v.picture();
       check('  the whole picture is on the canvas', at.on, at.at);
@@ -90,6 +90,15 @@ try {
       at = await v.picture();
       check('  "Fit to view" brings it back', at.on, at.at);
     }
+    // A wall drawn by hand over the picture says so, once.
+    if (label === 'phone') await v.page.getByRole('button', { name: 'Build', exact: true }).click();
+    await v.page.getByRole('button', { name: 'Draw walls', exact: true }).first().click(); await v.page.waitForTimeout(600);
+    const on = await v.page.locator('.konvajs-content').first().boundingBox();
+    const at2 = async (x, y) => { await v.page.mouse.click(on.x + on.width * x, on.y + on.height * y); await v.page.waitForTimeout(700); };
+    await at2(0.35, 0.4); await at2(0.65, 0.4); await at2(0.65, 0.6);
+    await v.page.keyboard.press('Enter'); await v.page.waitForTimeout(400); await v.page.keyboard.press('Escape');
+    got = await v.steps();
+    check('  two walls drawn by hand: said once', got === 'drew_wall', got);
     await v.ctx.close();
 
     v = await visit('web', size);
