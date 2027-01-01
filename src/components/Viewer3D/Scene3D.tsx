@@ -29,7 +29,7 @@ import { renderViewOf } from '../../lib/renderView';
 import { captureRenderer } from '../../lib/renderCapture';
 import { saveImage } from '../../lib/native';
 import { notePositiveMoment, noteRendered3D } from '../../lib/appReview';
-import { useDesign } from '../../store/designStore';
+import { AI_TRY, useDesign } from '../../store/designStore';
 import { useProStore } from '../../store/proStore';
 import { applyWatermark } from '../../lib/watermark';
 import { slugify } from '../../lib/appInfo';
@@ -56,6 +56,10 @@ import { isDiningTable } from '../../lib/seating';
 import { moreChairs } from '../moreChairs';
 import SelectionRing from '../SelectionRing';
 import SelectionGlow from './SelectionGlow';
+import ChangeSparks from './ChangeSparks';
+import { heldView } from '../../lib/changeGlow';
+import { WorkChoice } from '../WorkBar';
+import { shownWalls, viewNow } from '../../lib/wallWork';
 import { HEIGHT_STEP_CM, baseElevation, clampElevation, cmPerPixel, dragElevation, liftable, maxElevation } from '../../lib/heightHandle';
 import { norm360, snapAngleTo } from '../Editor2D/editHandles';
 import { notifyPlacementComplete } from '../../lib/placementFeedback';
@@ -126,6 +130,7 @@ function SurfacePopover({ tap, onClose }: { tap: SurfaceTap; onClose: () => void
         </button>
       </div>
       <div className="pp-scroll">
+        {wall && <WorkChoice wall={wall} />}
         <div className="mat-group-title">{tap.kind === 'wall' ? t('Paint') : t('Basic')}</div>
         <div className="pp-swatches">
           {tap.kind === 'wall'
@@ -701,7 +706,7 @@ const SNAP_RADIUS_CM = 30;
 export function snapDraftPoint(raw: Point, draft: Point[]): Point {
   const st = useDesign.getState();
   const prev = draft.length ? draft[draft.length - 1] : null;
-  const els = buildSnapElements({ walls: st.walls, draft, prev, radius: SNAP_RADIUS_CM, guides: true });
+  const els = buildSnapElements({ walls: shownWalls(st.walls, viewNow(st)), draft, prev, radius: SNAP_RADIUS_CM, guides: true });
   const hit = nearestSnap(els, raw);
   if (hit && hit.kind !== 'guide') return { ...hit.point };
   const p = hit ? { ...hit.point } : { ...raw };
@@ -720,7 +725,7 @@ export function snapCornerPoint(raw: Point, other: Point, orig: Point): Point {
   const st = useDesign.getState();
   let best: Point | null = null;
   let bd = SNAP_RADIUS_CM;
-  for (const w of st.walls) {
+  for (const w of shownWalls(st.walls, viewNow(st))) {
     for (const q of [w.start, w.end]) {
       if (Math.hypot(q.x - orig.x, q.y - orig.y) < 5) continue;
       const d = Math.hypot(q.x - raw.x, q.y - raw.y);
@@ -1266,9 +1271,9 @@ function CompileGate({ ready, onReady, composited }: { ready: boolean; onReady: 
 
 /** What decides how many lamps are drawn: in the chat's window the storey and
  *  the roof, in the app the style on trial (every style brings its own lamps). */
-type ViewState = { dollhouse: boolean; activeFloorId: string; floors: { id: string }[]; savedTick: number; styleTry: { id: string } | null };
+type ViewState = { dollhouse: boolean; activeFloorId: string; floors: { id: string }[]; savedTick: number; lampView: number; styleTry: { id: string } | null };
 function viewOf(s: ViewState, canvasKey: number, embedded: boolean): string {
-  if (!embedded) return s.styleTry ? `${canvasKey}|${s.styleTry.id}|${s.savedTick}|${s.activeFloorId}` : `${canvasKey}|own`;
+  if (!embedded) return s.styleTry && s.styleTry.id !== AI_TRY ? `${canvasKey}|${s.styleTry.id}|${s.savedTick}|${s.activeFloorId}` : `${canvasKey}|own${s.lampView}`;
   return `${canvasKey}|${s.dollhouse}|${s.dollhouse ? s.activeFloorId : ''}|${s.floors.map((f) => f.id).join()}`;
 }
 
@@ -1399,12 +1404,14 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
   const viewKey = useDesign((s) => viewOf(s, canvasKey, embedded));
   const [knownViews, setKnownViews] = useState<ReadonlySet<string>>(() => new Set());
   const stillRef = useRef<HTMLCanvasElement>(null);
+  useEffect(() => { heldView.shown = true; heldView.room = !!scope; return () => { heldView.shown = false; }; }, [scope]);
   const opened = compiledKey === canvasKey;
   const holding = opened && !walkMode && !knownViews.has(viewKey);
   const compiled = opened && !holding;
   const markCompiled = useCallback(() => {
     setCompiledKey(canvasKey);
     setKnownViews((was) => new Set(was).add(viewKey));
+    heldView.ready = true;
   }, [canvasKey, viewKey]);
   // Graded device capability (+ user override) instead of a bare touch check, so
   // capable phones keep shadows instead of losing every effect at once.
@@ -1849,6 +1856,7 @@ export default function Scene3D({ onEditSelection, onRender, embedded = false, s
       {!scope && !walkMode && !exploded && !armedTool() && (!embedded || pieceSelected) && <SelectionKeys />}
 
       <SelectionGlow />
+      <ChangeSparks />
 
       {!noPost && (
         <PostFXBoundary onFail={() => setPostFailed(true)}>

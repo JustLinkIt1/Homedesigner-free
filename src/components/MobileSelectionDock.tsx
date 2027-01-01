@@ -7,6 +7,8 @@ import {
   MoreHorizontal,
   RotateCw,
   Trash2,
+  BrickWall,
+  Hammer,
 } from 'lucide-react';
 import { useShallow } from 'zustand/react/shallow';
 import { tapLight } from '../lib/haptics';
@@ -19,15 +21,19 @@ function DockAction({
   label,
   onClick,
   danger = false,
+  pressed,
 }: {
   icon: LucideIcon;
   label: string;
   onClick: () => void;
   danger?: boolean;
+  /** A choice that can be on or off. */
+  pressed?: boolean;
 }) {
   return (
     <button
-      className={danger ? 'danger' : undefined}
+      className={danger ? 'danger' : pressed ? 'on' : undefined}
+      aria-pressed={pressed}
       onClick={onClick}
       aria-label={label}
       title={label}
@@ -48,6 +54,8 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
     clearSelection: state.clearSelection,
     furniture: state.furniture,
     openings: state.openings,
+    walls: state.walls,
+    markWall: state.markWall,
     updateFurniture: state.updateFurniture,
     updateOpening: state.updateOpening,
     duplicateSelection: state.duplicateSelection,
@@ -62,6 +70,7 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
   const opening = s.selection.kind === 'opening'
     ? s.openings.find((entry) => entry.id === s.selection.id)
     : undefined;
+  const wall = s.selection.kind === 'wall' ? s.walls.find((entry) => entry.id === s.selection.id) : undefined;
   const flippableDoor = opening?.type === 'door' && !['passage', 'arch', 'garage', 'shutter'].includes(opening.style ?? '');
 
   const act = (action: () => void) => () => {
@@ -115,7 +124,13 @@ export default function MobileSelectionDock({ onMore }: { onMore: () => void }) 
             onClick={act(() => s.updateOpening(opening.id, { flipSwing: !opening.flipSwing }))}
           />
         </>
-      ) : s.selection.kind === 'opening' || s.selection.kind === 'wall' ? (
+      ) : wall ? (
+        <>
+          <DockAction icon={Hammer} label={t('Comes out')} pressed={wall.work === 'remove'} onClick={act(() => s.markWall(wall.id, wall.work === 'remove' ? 'keep' : 'remove'))} />
+          <DockAction icon={BrickWall} label={t('New wall')} pressed={wall.work === 'new'} onClick={act(() => s.markWall(wall.id, wall.work === 'new' ? 'keep' : 'new'))} />
+          <DockAction icon={Copy} label={t('Duplicate')} onClick={act(s.duplicateSelection)} />
+        </>
+      ) : s.selection.kind === 'opening' ? (
         <DockAction icon={Copy} label={t('Duplicate')} onClick={act(s.duplicateSelection)} />
       ) : null}
       <DockAction icon={Trash2} label={t('Delete')} onClick={s.deleteSelected} danger />

@@ -7,8 +7,8 @@ import {
   uploadCommunityImage, removeAvatar, readCommunityImage,
 } from './community';
 import {
-  FEATURES, PACKS, PRO_DISCOUNT, TYPICAL_ROOM_POINTS, readAccount, grantFreePoints, runMetered,
-  creditPurchase, packById, packPriceCents, erasePoints, packWorkCounts, grantProPoints, PRO_BUNDLE_POINTS,
+  FEATURES, PACKS, PRO_DISCOUNT, TYPICAL_ROOM_POINTS, readAccount, freeGrantFor, grantFreePoints, runMetered,
+  creditPurchase, packById, packPriceCents, erasePoints, packWorkCounts, grantProPoints, PRO_BUNDLE_POINTS, refundPoints, spendPoints,
 } from './points';
 import {
   MAX_ROOMS_PER_CALL, generateRoomNames, generateColourScheme,
@@ -28,6 +28,11 @@ import {
   CHAT_MAX_TOKENS, CHAT_MODEL, CHAT_SCHEMA, CHAT_TOO_LONG, CHAT_USD_PER_TOKEN, chatCapabilityText, chatHistory, chatLanguage, chatPlanText, chatPrompt, chatRequest,
   knowsNewChatOps, logUnmet, sanitizeChat,
 } from './ai-chat';
+import {
+  ASSIST_MAX_USD, AssistFailed, MAX_FREE_PER_DAY, MAX_FREE_PER_DAY_PRO, assist, freeToday, noteCall, purgeAssistCalls, readAssist, takeSecondGo,
+  type AssistOutcome, type AssistUsage,
+} from './ai-assistant';
+import Anthropic from '@anthropic-ai/sdk';
 import { stripeSignatureValid } from './stripe';
 import { appleConfigured, validTransactionId, verifyAppleTransaction, type AppleVerification } from './apple';
 import { SHARED_PLAN_PATH, countSharedPlanOpen, readSharedPlan } from './shared-plans';
@@ -1348,7 +1353,7 @@ function slugType(value: unknown, fallback: string): string {
  * first authenticated call that proves a verified subject (G10).
  */
 async function pointsState(request: Request, env: Env, identity: AuthIdentity): Promise<Response> {
-  if (identity.emailVerified) await grantFreePoints(env.COMMUNITY, identity.subject);
+  if (identity.emailVerified) await grantFreePoints(env.COMMUNITY, identity.subject, freeGrantFor(request.headers.get('Origin')));
   const isPro = await isProSubject(env, identity.subject);
   // Pro's ten AI plans arrive here too: this is the read every AI dialog makes
   // on opening, so the first one after the purchase shows them (1.22.86).
@@ -1902,6 +1907,8 @@ async function logAiUsage(
     outcome: string; charged: number; refunded: boolean; ops: number; repair: boolean; appVersion: string | null;
     /** unavailableDetail: only when the provider refused the call, so no reply and no stop reason of its own. */
     refusedAt?: string | null;
+    /** Already worked out by a feature with more than one call or a cache. */
+    costUsd?: number;
   },
 ): Promise<void> {
   let costUsd: number | null = null;
@@ -1909,11 +1916,11 @@ async function logAiUsage(
   try {
     // claudeJson sets no cache_control, so cache tokens are 0; if caching is ever
     // turned on, price reads and writes at their own rates here.
-    costUsd = usage
+    costUsd = extra.costUsd !== undefined ? Number(extra.costUsd.toFixed(6)) : usage
       ? Number(((usage.inputTokens + usage.cacheReadTokens + usage.cacheWriteTokens) * rate.input + usage.outputTokens * rate.output).toFixed(6))
       : null;
     const tokens = usage ?? { inputTokens: null, outputTokens: null, cacheReadTokens: null, cacheWriteTokens: null, stopReason: null };
-    console.log(JSON.stringify({ event: 'ai_usage', feature, ...tokens, costUsd, ...extra }));
+    console.log(JSON.stringify({ event: 'ai_usage', feature, ...tokens, ...extra, costUsd }));
   } catch {
     /* accounting must never fail the customer's request */
   }
@@ -2002,6 +2009,89 @@ async function chatAboutPlan(request: Request, env: Env, identity: AuthIdentity)
     reply: outcome.result.reply, ops: outcome.result.ops, unmet: outcome.result.unmet.length,
     charged: outcome.charged, balance: outcome.balance,
   });
+}
+
+/**
+ * The AI bar. One message about the whole home; the answer is edits, drawn
+ * storeys, a question back or words (ai-assistant.ts). Points are taken first and
+ * given back whenever the plan does not change.
+ *
+ * `again` names an earlier message whose edits the app partly refused: one more
+ * go, already paid for. With `giveBack` the app says nothing changed in the end.
+ */
+async function assistant(request: Request, env: Env, identity: AuthIdentity): Promise<Response> {
+  const apiKey = env.ANTHROPIC_API_KEY;
+  if (!apiKey) return json(request, { error: 'The assistant is not available yet.' }, 503);
+  const body = await boundedBody(request, 40_000).then((b) => JSON.parse(new TextDecoder().decode(b)) as Record<string, unknown>).catch(() => null);
+  if (!body || typeof body !== 'object') return json(request, { error: 'The request could not be read.' }, 400);
+  const db = env.COMMUNITY, subject = identity.subject, now = Date.now();
+  const again = body.again !== undefined;
+  const key = validAiKey(again ? body.again : body.idempotencyKey);
+  if (!key) return json(request, { error: 'A valid idempotencyKey is required' }, 400);
+  const id = `assist:${subject}:${key}`;
+  const pro = identity.emailVerified && await isProSubject(env, subject);
+  const free = async () => (await freeToday(db, subject, now)) < (pro ? MAX_FREE_PER_DAY_PRO : MAX_FREE_PER_DAY);
+  const appVersion = typeof body.appVersion === 'string' && /^\d+\.\d+\.\d+$/.test(body.appVersion) ? body.appVersion : null;
+  const pointsBack = async (cost: number) => { await noteCall(db, id, subject, cost, true, now); return refundPoints(db, subject, id); };
+
+  if (again && body.giveBack === true) {
+    const known = await db.prepare('SELECT 1 AS n FROM assist_calls WHERE id = ? AND subject = ? AND free = 0 AND created_at > ?').bind(id, subject, now - 10 * 60_000).first();
+    if (!known || !(await free())) return json(request, { charged: null, balance: (await readAccount(db, subject)).balance });
+    return json(request, { charged: 0, balance: (await pointsBack(0)).balance });
+  }
+
+  const input = readAssist(body);
+  if (typeof input === 'string') return json(request, { error: input }, 400);
+  input.home += `\nThe customer ${pro ? 'has' : 'does not have'} Pro.`;
+  if (!again) input.failed = null;
+  else if (!input.failed) return json(request, { error: 'The request could not be read.' }, 400);
+
+  let budget: number = ASSIST_MAX_USD;
+  let charged = 0;
+  if (again) {
+    budget = await takeSecondGo(db, id, subject, now);
+    if (!budget) return json(request, { kind: 'none' });
+  } else {
+    if (!(await free())) return json(request, { error: 'That was a lot of questions for one day. Please come back tomorrow.' }, 429);
+    const spend = await spendPoints(db, subject, 'plan_chat', id);
+    if (!spend.ok) {
+      return spend.reason === 'insufficient'
+        ? json(request, { error: 'Not enough points', balance: spend.balance, required: spend.required }, 402)
+        : json(request, { error: 'That request key has already been used. No new AI call was made.', balance: spend.balance }, 409);
+    }
+    if (spend.replay) return json(request, { error: 'That request key has already been used. No new AI call was made.', balance: spend.balance }, 409);
+    charged = spend.charged;
+  }
+
+  const usage: AssistUsage = { cost: 0, input: 0, output: 0, cacheRead: 0, cacheWrite: 0, stop: null, calls: 0 };
+  let outcome: AssistOutcome | null = null;
+  let problem = 'The assistant could not work that out. Your points were returned; please try again or say it another way.';
+  try {
+    outcome = await assist(new Anthropic({ apiKey, maxRetries: 0, timeout: 60_000 }), input, usage, budget);
+  } catch (error) {
+    if (error instanceof AssistFailed) problem = error.message;
+    else console.error('assistant failed', error instanceof Error ? error.message : error);
+  }
+  const changes = outcome?.kind === 'change';
+  // The points stay spent when this answer changes the plan, or when the first one did.
+  const keeps = changes || (again && body.applied === true);
+  let balance: number;
+  if (keeps) {
+    await noteCall(db, id, subject, usage.cost, false, now);
+    balance = (await readAccount(db, subject)).balance;
+  } else {
+    balance = (await pointsBack(usage.cost)).balance;
+    charged = 0;
+  }
+  if (outcome?.unmet.length) await logUnmet(db, outcome.unmet, input.language, appVersion);
+  await logAiUsage(db, 'plan_assist', usage.stop
+    ? { inputTokens: usage.input, outputTokens: usage.output, cacheReadTokens: usage.cacheRead, cacheWriteTokens: usage.cacheWrite, stopReason: usage.stop } : null, {
+    outcome: outcome ? 'ok' : 'failed', charged, refunded: !keeps, ops: outcome?.kind === 'change' ? outcome.ops.length + outcome.storeys.length : 0,
+    repair: again || usage.calls > 1, appVersion, costUsd: usage.cost,
+  });
+  if (!outcome) return again ? json(request, { kind: 'none', balance }) : json(request, { error: problem, balance, refunded: true }, 502);
+  const { unmet, ...answer } = outcome;
+  return json(request, { ...answer, unmet: unmet.length, charged, balance });
 }
 
 async function suggestModelMetadata(request: Request, env: Env, job: ModelStudioJob): Promise<Response> {
@@ -2366,6 +2456,7 @@ export default {
         voice_tour: !!env.ANTHROPIC_API_KEY && !!env.ELEVENLABS_API_KEY,
         plan_design: !!env.ANTHROPIC_API_KEY,
         plan_chat: !!env.ANTHROPIC_API_KEY,
+        plan_assist: !!env.ANTHROPIC_API_KEY,
       }, 200, { 'Cache-Control': 'public, max-age=300' });
     }
 
@@ -2637,6 +2728,9 @@ export default {
       if (request.method === 'POST' && url.pathname === '/v1/ai/plan-chat') {
         return await chatAboutPlan(request, env, identity);
       }
+      if (request.method === 'POST' && url.pathname === '/v1/ai/assistant') {
+        return await assistant(request, env, identity);
+      }
       if (request.method === 'POST' && url.pathname === '/v1/sync') return await sync(request, env, identity.subject);
       if (request.method === 'DELETE' && url.pathname === '/v1/account') {
         // listAll stops at about 1,250 objects, so sweep until the prefix is empty.
@@ -2673,6 +2767,7 @@ export default {
         // ids/refs is replaced by a one-way tag. `grant:erased:<tag>` stays as
         // the "already had the free grant" marker.
         await erasePoints(env.COMMUNITY, identity.subject);
+        await env.COMMUNITY.prepare('DELETE FROM assist_calls WHERE subject = ?').bind(identity.subject).run();
         // The email address and the whole consent history go too. With no
         // consent row nobody can be emailed, so nothing else is needed.
         await eraseEmailConsent(env.COMMUNITY, identity.subject);
@@ -2775,6 +2870,7 @@ export default {
   // voided purchases, idempotent, so a refunded order loses Pro within 24 h).
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     ctx.waitUntil(purgeOldHdEvents(env.COMMUNITY));
+    ctx.waitUntil(purgeAssistCalls(env.COMMUNITY, Date.now()));
     ctx.waitUntil(runPlayRefundSync(env));
   },
 } satisfies ExportedHandler<Env>;

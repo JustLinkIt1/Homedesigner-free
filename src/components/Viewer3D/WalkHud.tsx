@@ -1,3 +1,4 @@
+import { shownWalls, viewNow } from '../../lib/wallWork';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpRight, Check, ChevronDown, ChevronsDown, ChevronsUp, DoorClosed, DoorOpen, Footprints, X } from 'lucide-react';
 import type { Camera } from 'three';
@@ -6,6 +7,7 @@ import { useI18n } from '../../lib/i18n';
 import { boundsOf, pointInPolygon, polygonArea } from '../../lib/geometry';
 import { buildWalkWallSegments } from '../../lib/walkNavigation';
 import { formatArea } from '../../lib/units';
+import { walkStart } from '../../lib/walkView';
 import { useWalkDoors } from '../../lib/walkDoors';
 import { usePieceMotion } from '../../lib/usePieceMotion';
 import type { Room } from '../../types';
@@ -20,10 +22,10 @@ export type WalkBridge = {
 /** A small SVG plan shares the walk's real collision spans (including doors).
  * Only the direction marker moves. Never render a second Three camera. */
 export default function WalkHud({ bridge, touch, onRender }: { bridge: WalkBridge; touch: boolean; onRender?: (p: WalkPhoto) => void }) {
-  const [camera, setCamera] = useState(false);
+  const [camera, setCamera] = useState(!!walkStart.camera && !!onRender);
   const t = useI18n();
   const rooms = useDesign(s => s.rooms);
-  const walls = useDesign(s => s.walls);
+  const walls = useDesign(s => shownWalls(s.walls, viewNow(s)));
   const openings = useDesign(s => s.openings);
   const floor = useDesign(s => s.floors.find(f => f.id === s.activeFloorId));
   const units = useDesign(s => s.units);

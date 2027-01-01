@@ -8,6 +8,9 @@ import { saveImage, saveText } from './native';
 import { notePositiveMoment } from './appReview';
 import { slugify as slug, APP_NAME } from './appInfo';
 import { applyWatermark } from './watermark';
+import { withWorkLegend } from './workLegend';
+import { usePaper } from '../components/Editor2D/useCanvasColors';
+import { hasWork, shownFloors, workLengths, WORK_VIEWS, type WorkView } from './wallWork';
 import { useProStore } from '../store/proStore';
 import { useDesign } from '../store/designStore';
 import { formatArea, formatLength, type Units } from './units';
@@ -24,8 +27,13 @@ export function capturePlanDataUrl(): string | null {
 
 /** Save the framed plan as a PNG (web download / Android share). */
 export async function exportPlanPNG(projectName: string): Promise<boolean> {
-  let url = capturePlanDataUrl();
+  usePaper.setState({ on: true });
+  await nextFrames(2);
+  let url: string | null;
+  try { url = capturePlanDataUrl(); } finally { usePaper.setState({ on: false }); }
   if (!url) return false;
+  const st = useDesign.getState();
+  if (st.workView === 'all' && hasWork(st.walls)) url = await withWorkLegend(url);
   if (!useProStore.getState().isPro) url = await applyWatermark(url);
   if (await saveImage(url, `${slug(projectName)}-plan.png`)) notePositiveMoment();
   return true;
@@ -215,28 +223,45 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   const floors = [...st.floors].sort((a, b) => a.elevation - b.elevation);
   const original = st.activeFloorId;
   const units = st.units;
-  const schedules = buildFloorSchedules(st.floors, st.floorGeom);
-  const openings = buildOpeningSchedule(st.floors, st.floorGeom);
+  // The lists are of the home as it will be: without what comes out.
+  const later = shownFloors(st.floorGeom, 'after'), view = st.workView;
+  const schedules = buildFloorSchedules(st.floors, later);
+  const openings = buildOpeningSchedule(st.floors, later);
   const areaByFloor = new Map(schedules.map((s) => [s.floorName, s.totalArea]));
 
-  const shots: { name: string; img: HTMLImageElement; pxPerCm: number; areaCm2: number }[] = [];
+  usePaper.setState({ on: true });
+  await nextFrames(2);
+  const shots: { name: string; title: string; img: HTMLImageElement; pxPerCm: number; areaCm2: number }[] = [];
   try {
     for (const f of floors) {
       if (useDesign.getState().activeFloorId !== f.id) {
         st.setActiveFloor(f.id);
         await nextFrames(3); // let Konva draw the newly active storey
       }
-      const shot: PlanShot | null = planCapture.current?.() ?? null;
-      if (shot) {
-        shots.push({
-          name: f.name,
-          img: await decode(shot.url),
-          pxPerCm: shot.pxPerCm,
-          areaCm2: areaByFloor.get(f.name) ?? 0,
-        });
+      // A storey with marked walls gets three pages: with the marks, before and after.
+      const renovated = hasWork(st.floorGeom[f.id]?.walls);
+      const pagesOf: (WorkView | null)[] = renovated ? WORK_VIEWS.map((v) => v.id) : [null];
+      for (const page of pagesOf) {
+        const want = page ?? 'all';
+        if (useDesign.getState().workView !== want) {
+          useDesign.setState({ workView: want });
+          await nextFrames(3);
+        }
+        const shot: PlanShot | null = planCapture.current?.() ?? null;
+        if (shot) {
+          shots.push({
+            name: f.name,
+            title: page ? `${tp(f.name)}  ·  ${tp(page === 'all' ? 'Renovation' : page === 'before' ? 'Before' : 'After')}` : tp(f.name),
+            img: await decode(page ? await withWorkLegend(shot.url, page !== 'all') : shot.url),
+            pxPerCm: shot.pxPerCm,
+            areaCm2: areaByFloor.get(f.name) ?? 0,
+          });
+        }
       }
     }
   } finally {
+    usePaper.setState({ on: false });
+    useDesign.setState({ workView: view });
     if (useDesign.getState().activeFloorId !== original) {
       st.setActiveFloor(original);
     }
@@ -252,7 +277,7 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   const pages = shots.length + 1;
   shots.forEach((shot, i) => {
     if (i > 0) pdf.addPage('a4', orient(shot.img));
-    const pageLabel = `${tp(shot.name)}  ·  ${i + 1} / ${pages}`;
+    const pageLabel = `${shot.title}  ·  ${i + 1} / ${pages}`;
     drawFloorPage(pdf, shot, projectName, pageLabel, units, date);
   });
 
@@ -277,6 +302,12 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   if (living > 0) {
     sum.section('');
     sum.row(tp('Total living area'), '', formatArea(living, units), { bold: true });
+  }
+  const work = workLengths(st.floorGeom);
+  if (work.remove + work.new > 0) {
+    sum.section(tp('Renovation'));
+    if (work.remove > 0) sum.row(tp('Walls that come out'), '', formatLength(work.remove, units), { rule: true });
+    if (work.new > 0) sum.row(tp('New walls'), '', formatLength(work.new, units), { rule: true });
   }
   if (openings.length > 0) {
     sum.section(tp('Doors & windows'));

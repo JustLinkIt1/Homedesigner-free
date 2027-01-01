@@ -1,3 +1,4 @@
+import { shownFloors, viewNow } from '../../lib/wallWork';
 import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { useDesign } from '../../store/designStore';
@@ -224,7 +225,7 @@ export default function StreetScene() {
   const on = useDesign((st) => st.street);
   const ground = useDesign((st) => {
     const lowest = [...st.floors].sort((a, b) => a.elevation - b.elevation)[0];
-    return lowest ? st.floorGeom[lowest.id] : undefined;
+    return lowest ? shownFloors(st.floorGeom, viewNow(st))[lowest.id] : undefined;
   });
   const plan = useMemo(() => (on && ground ? streetPlan(ground) : null), [on, ground]);
   return plan ? <Street plan={plan} /> : null;

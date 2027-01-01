@@ -631,7 +631,7 @@ const clLen = (c) => Math.hypot(c.b.x - c.a.x, c.b.y - c.a.y);
   const layerLines = dxf.split('\n');
   const declared = layerLines.filter((l, i) => layerLines[i - 1] === '2' && /^L\d\d-A-/.test(l));
   check('dxf: layers are declared in the table', declared.length >= 5, JSON.stringify([...new Set(declared)]));
-  for (const [what, name] of Object.entries(LAYERS)) {
+  for (const [what, name] of Object.entries(LAYERS).filter(([k]) => k !== 'demolished' && k !== 'newWall')) { // those two: tests/wall-work.mjs
     check(`dxf: ${what} on layer ${name}`, dxf.includes(`L00-${name}`), name);
   }
   check('dxf: furniture became line work', (dxf.match(/L00-A-FURN/g) || []).length > 8);

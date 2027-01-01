@@ -1,3 +1,4 @@
+import { shownFloors, viewNow } from '../../lib/wallWork';
 import { useMemo, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -38,7 +39,7 @@ export default function WindowLight({ center, sunDir, outside, indoors }: {
       const st = useDesign.getState();
       const y = camera.position.y * 100;
       const floor = st.floors.find((f) => y >= f.elevation && y <= f.elevation + 300);
-      const geom = floor && st.floorGeom[floor.id];
+      const geom = floor && shownFloors(st.floorGeom, viewNow(st))[floor.id];
       const field = geom && roomField(geom.walls, geom.openings, geom.rooms);
       const p = { x: camera.position.x * 100, y: camera.position.z * 100 };
       const room = field && geom.rooms.find((r) => !r.outdoor && r.points.length >= 3 && pointInPolygon(p, r.points));

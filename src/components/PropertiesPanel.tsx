@@ -1,3 +1,4 @@
+import { WorkChoice } from './WorkBar';
 import {
   SlidersHorizontal, Sparkles, Trash2, MousePointer2, Copy, Boxes, Image as ImageIcon,
   AlignStartVertical, AlignCenterVertical, AlignEndVertical,
@@ -877,6 +878,10 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                   A half wall goes right down to a kerb or a single step. */}
               <NumberRow label={t('Height (cm)')} value={wall.height} min={isFence(wall) ? 40 : isHalfWall(wall) ? 1 : 100} max={isHalfWall(wall) ? 200 : 400}
                 onChange={(v) => s.updateWall(wall.id, { height: v })} />
+            </div>
+            <div className="prop-card">
+              <div className="prop-title">{t('Renovation')}</div>
+              <WorkChoice wall={wall} />
             </div>
             <HalfWallCard wall={wall} />
             <FenceCard wall={wall} />

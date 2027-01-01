@@ -6,6 +6,7 @@ import { Stage, Layer, Line, Rect, Group, Text, Circle, Arc, Shape, Image as KIm
 import Konva from 'konva';
 import { Check, Ruler } from 'lucide-react';
 import { useDesign } from '../../store/designStore';
+import ChangeGlow2D from './ChangeGlow2D';
 import { useHtmlImage } from '../../lib/useHtmlImage';
 import {
   dist,
@@ -44,6 +45,8 @@ import {
 import { kitchenRunUnits, RUN_UNIT } from '../../lib/kitchenRun';
 import { computeWallPolygons } from '../../lib/wallGeometry';
 import { isFence, isHalfWall } from '../../lib/fence';
+import { tapLight } from '../../lib/haptics';
+import { shownFloors, shownWalls, WORK_COLOR } from '../../lib/wallWork';
 import { looseWallEnds } from '../../lib/roomDetection';
 import { exteriorSideAt } from '../../lib/exteriorFaces';
 import { BAY_DEPTH, isBay } from '../../lib/bayWindow';
@@ -131,7 +134,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   const [size, setSize] = useState({ w: 800, h: 600 });
 
   const s = useDesign(useShallow((st) => ({
-    walls: st.walls,
+    walls: shownWalls(st.walls, st.workView),
     rooms: st.rooms,
     furniture: st.furniture,
     openings: st.openings,
@@ -195,7 +198,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // when that floor's walls, the floor list or the setting actually change.
   const floorMovePick = useDesign((st) => st.floorMovePick);
   const underlayWalls = useDesign((st) =>
-    st.showFloorBelow ? floorBelowWalls(st.floors, st.floorGeom, st.activeFloorId) : NO_UNDERLAY);
+    st.showFloorBelow ? floorBelowWalls(st.floors, shownFloors(st.floorGeom, st.workView), st.activeFloorId) : NO_UNDERLAY);
   const multi = selectedIds.length > 1;
   const fmtLen = (cm: number) => formatLength(cm, units);
   // Wall ends that stop just short of another wall, ringed so they can be found.
@@ -379,8 +382,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       const k = Math.min(1, (len * 0.5) / (a + b));
       return [a * k, b * k];
     };
-    const [padL, padR] = pads(size.w, 84, narrow ? 92 : 84);
-    const [padT, padB] = pads(size.h, narrow ? 120 : 84, narrow ? 130 : 96);
+    // With the AI bar open there is less room: the tools would cover the left of
+    // the plan, and a phone has put its buttons away (index.css, .ai-open).
+    const bar = !!document.querySelector('.ai-open'), phone = window.innerWidth <= 880;
+    const [padL, padR] = pads(size.w, bar && !phone ? 190 : 84, bar && phone ? 74 : narrow ? 92 : 84);
+    const [padT, padB] = bar && phone ? pads(size.h, size.w > size.h ? 76 : 112, 62) : pads(size.h, narrow ? 120 : 84, narrow ? 130 : 96);
     const availW = size.w - padL - padR;
     const availH = size.h - padT - padB;
     const z = Math.max(0.05, Math.min(2, Math.min(availW / bw, availH / bh)));
@@ -992,6 +998,13 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
       hitTest(p);
     } else if (tool === 'erase') {
       eraseAt(p);
+    } else if (tool === 'mark') {
+      const hit = nearestWall(p);
+      const st = useDesign.getState();
+      if (!hit || hit.dist > Math.max(hit.wall.thickness, (IS_COARSE ? 24 : 14) / zoom)) return;
+      // The same mark again takes it off.
+      st.markWall(hit.wall.id, hit.wall.work === st.workBrush ? 'keep' : st.workBrush);
+      tapLight();
     }
   };
 
@@ -2316,7 +2329,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                      it stops a garden edge reading as a room divider. */
                   <Line
                     points={[start.x, start.y, end.x, end.y]}
-                    stroke={sel ? C.selection : C.wallEdge}
+                    stroke={sel ? C.selection : w.work ? WORK_COLOR[w.work] : C.wallEdge}
                     strokeWidth={Math.max(3, w.thickness * 0.6)}
                     dash={[18, 12]}
                     lineCap="butt"
@@ -2332,9 +2345,10 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   <Line
                     points={(wallPolys.get(w.id) ?? [start, end, end, start]).flatMap((p) => [p.x, p.y])}
                     closed
-                    fill={sel ? C.selection : showTextures ? C.wallBody : DRAWING_WALL}
-                    stroke={sel ? C.selection : C.wallEdge}
-                    strokeWidth={1 / zoom}
+                    fill={sel ? C.selection : w.work === 'remove' ? `${WORK_COLOR.remove}59` : w.work ? WORK_COLOR.new : showTextures ? C.wallBody : DRAWING_WALL}
+                    stroke={sel ? C.selection : w.work === 'remove' ? '#a16207' : w.work ? WORK_COLOR.new : C.wallEdge}
+                    strokeWidth={(w.work === 'remove' ? 1.8 : 1) / zoom}
+                    dash={w.work === 'remove' ? [7 / zoom, 4 / zoom] : undefined}
                     lineJoin="round"
                     perfectDrawEnabled={false}
                     shadowForStrokeEnabled={false}
@@ -2993,6 +3007,8 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               listening={false}
             />
           )}
+
+          <ChangeGlow2D zoom={zoom} />
 
           {/* Tape measure (live A→cursor, or frozen A→B) */}
           {tool === 'measure' && (measureSeg || (measureA && cursor)) && (

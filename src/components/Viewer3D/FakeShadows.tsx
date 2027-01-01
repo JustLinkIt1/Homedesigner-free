@@ -1,3 +1,4 @@
+import { shownFloors, viewNow } from '../../lib/wallWork';
 import { useContext, useEffect, useLayoutEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -84,7 +85,7 @@ export function SunShade({
   strength: number;
 }) {
   const floors = useDesign((s) => s.floors);
-  const floorGeom = useDesign((s) => s.floorGeom);
+  const floorGeom = useDesign((s) => shownFloors(s.floorGeom, viewNow(s)));
   const activeFloorId = useDesign((s) => s.activeFloorId);
   const dollhouse = useDesign((s) => s.dollhouse);
   const walkMode = useDesign((s) => s.walkMode);

@@ -94,18 +94,17 @@ try {
     check(new Intl.PluralRules('pl').select(n) === 'many', `pl: ${n} ${PL.points}`);
   }
 
-  // --- the free-grant line: only on the untouched 400 ----------------------
-  check(app.FREE_GRANTS.includes(worker.FREE_GRANT_POINTS), 'app and worker agree on the grant');
-  check(worker.FEATURES.plan_design.points + worker.FEATURES.plan_chat.points === worker.FREE_GRANT_POINTS, 'grant = 1 plan + 1 edit');
-  const fresh = { balance: 400, features, lifetime: { granted: 400, purchased: 0, spent: 0 } };
+  // --- the free-grant line: only on the untouched 300 ----------------------
+  check(app.FREE_GRANTS.includes(worker.FREE_GRANT_POINTS) && app.FREE_GRANTS.includes(worker.APP_GRANT_POINTS), 'app and worker agree on the grants');
+  check(worker.FEATURES.plan_design.points === worker.FREE_GRANT_POINTS && worker.FEATURES.plan_chat.points * 3 === worker.FREE_GRANT_POINTS, 'grant = 1 plan or 3 changes');
+  check(app.isUntouchedFreeGrant({ balance: 400, features, lifetime: { granted: 400, purchased: 0, spent: 0 } }), 'a store-app account, with 400: the line too');
+  const fresh = { balance: 300, features, lifetime: { granted: 300, purchased: 0, spent: 0 } };
   check(app.isUntouchedFreeGrant(fresh), 'fresh grant shows the line');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 400, purchased: 0, spent: 100 } }), 'after an edit: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 2400, lifetime: { granted: 400, purchased: 2000, spent: 0 } }), 'after a purchase: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 400, lifetime: { granted: 400, purchased: 2000, spent: 2000 } }), 'back at 400 after spending: hidden');
-  check(!app.isUntouchedFreeGrant({ balance: 400, features }), 'no lifetime block: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer one plan or three changes: hidden');
-  check(app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 300, purchased: 0, spent: 0 } }), 'a newer account with 300: shown');
-  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 200, lifetime: { granted: 300, purchased: 0, spent: 100 } }), '300, after an edit: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 200, lifetime: { granted: 300, purchased: 0, spent: 100 } }), 'after an edit: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 2300, lifetime: { granted: 300, purchased: 2000, spent: 0 } }), 'after a purchase: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 300, purchased: 2000, spent: 2000 } }), 'back at 300 after spending: hidden');
+  check(!app.isUntouchedFreeGrant({ balance: 300, features }), 'no lifetime block: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer 1 or 3: hidden');
   check(!app.isUntouchedFreeGrant(null), 'no points state: hidden');
   check(!app.isUntouchedFreeGrant({ balance: 0, features, lifetime: { granted: 0, purchased: 0, spent: 0 } }), 'no grant yet: hidden');
 
@@ -116,7 +115,7 @@ try {
   check(packs.includes('<span className="ai-pack-lead">{workLine}</span><span className="ai-pack-price">{price}</span>'), 'short card: work line first, points and price under it');
   check(packs.includes('<span>{price}</span>{work && <span className="ai-pack-work">{workLine}</span>}'), 'folded list: price first, work line under it');
   check(packs.includes('{short && work'), 'short card without counts keeps the single price line');
-  for (const file of ['AccountPointsDialog', 'AiChatDialog', 'AiDesignDialog', 'AiRenderDialog']) {
+  for (const file of ['AccountPointsDialog', 'AiBar', 'AiDesignDialog', 'AiRenderDialog']) {
     check(!/<AiPointPacks.*\sshort\b/.test(readFileSync(join(root, `src/components/${file}.tsx`), 'utf8')), `${file} keeps the folded pack list`);
   }
   const plan = readFileSync(join(root, 'src/components/AiPlanDialog.tsx'), 'utf8');
@@ -128,19 +127,21 @@ try {
   check(app.proBundlePlans({ features: worker.FEATURES }) === null && app.proBundlePlans(null) === null, 'Pro bundle: an older worker makes no claim');
   check(app.proBundlePlans({ features: worker.FEATURES, proBundle: { points: 200 } }) === null, 'Pro bundle: under one plan makes no claim');
   check(app.proBundlePlans({ proBundle: { points: 'many' } }) === null, 'Pro bundle: a malformed reply makes no claim');
-  check(packs.includes("{proOffer && <div className=\"ai-pro-offer\">") && packs.indexOf('ai-pro-offer') < packs.indexOf("<p>{t('One-time purchase — no subscription')}</p>"), 'short card: Pro leads, the packs follow');
-  check(packs.includes("t('Pro includes {plans} AI plans').replace('{plans}', String(proOffer.plans))"), 'short card: the plan count is the one passed in');
-  check(plan.includes("const proOffer = !isPro && bundlePlans !== null") && plan.includes("requirePro('aiPlans', 'aiPlans:short')"), 'AI plan dialog: the Pro card only without Pro and with a server count');
-  for (const file of ['AccountPointsDialog', 'AiChatDialog', 'AiDesignDialog', 'AiRenderDialog']) {
-    check(!/<AiPointPacks[^>]*proOffer/.test(readFileSync(join(root, `src/components/${file}.tsx`), 'utf8')), `${file} shows no Pro card`);
-  }
+  // 1 Jan 2027: without Pro the one way to more AI is Pro; packs are the top-up for its owners.
+  check(packs.indexOf('if (!isPro) return <section') > 0 && packs.indexOf('if (!isPro) return <section') < packs.indexOf('const packList = <>'), 'without Pro the packs are never drawn');
+  check(/if \(!isPro\) return <section[\s\S]*?<AiProOffer points=\{points\} onSeePro=\{onSeePro\} \/>\s*\{restore\}\s*<\/section>;/.test(packs), 'without Pro: the Pro offer, and points bought earlier can still be restored');
+  check(packs.includes('const work = bundle && packWork(bundle, points.features);') && packs.includes('{work && <span>'), 'the Pro offer counts only what the server says');
+  check(packs.includes('if (!native || !packs || !isPro) return;') && packs.includes("if (isPro && (expanded || short)) trackAiPoints('packs_open', source);"), 'no store prices asked and no packs_open counted where no pack is shown');
+  check(plan.includes("const seePro = () => { onClose(); requirePro('aiPlans', 'aiPlans:short'); };") && plan.includes('onSeePro={seePro}'), 'AI plan dialog: See Pro closes it and comes back with Pro');
+  const bar = readFileSync(join(root, 'src/components/AiBar.tsx'), 'utf8');
+  check(/short && !busy && \(isPro\s*\? <AiPointPacks[\s\S]{0,160}: <AiProOffer/.test(bar), 'assistant: packs with Pro, the Pro offer without');
   const modal = readFileSync(join(root, 'src/components/ProUpsellModal.tsx'), 'utf8');
   check(modal.includes("...(bundlePlans !== null ? [{ icon: WandSparkles, label: '{plans} AI plans included', feature: 'aiPlans' as const, plans: bundlePlans }] : []),"), 'Pro wall: the AI plans bullet needs a server count');
   const appSrc = readFileSync(join(root, 'src/App.tsx'), 'utf8');
   check(appSrc.includes("if (state.isPro && !before.isPro && before.upsellTrigger === 'aiPlans:short') setAiPlanOpen(true);"), 'the AI plan dialog reopens when Pro arrives from its wall');
   for (const lang of ['pl', 'ru']) {
     const src = readFileSync(join(root, 'src/locales', `${lang}.ts`), 'utf8');
-    check(/'Pro includes \{plans\} AI plans': '[^']*(planów|планов)[^']*'/.test(src) && /'\{plans\} AI plans included': '[^']*(planów|планов)[^']*'/.test(src), `${lang}: the Pro bundle lines use the "many" form (right for 10)`);
+    check(/'Pro includes \{n\} AI changes, or \{plans\} whole AI plans.': '[^']*(zmian|изменений)[^']*(planów|планов)[^']*'/.test(src) && /'\{plans\} AI plans included': '[^']*(planów|планов)[^']*'/.test(src), `${lang}: the Pro bundle lines use the "many" form (right for 10 and 30)`);
   }
 
   console.log(`Point pack counts: ${checks} checks passed`);
