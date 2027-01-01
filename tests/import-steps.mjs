@@ -77,7 +77,7 @@ try {
 
   m.importStep('open'); m.importStep('file_window'); m.importStep('file_window'); m.importStep('plan.pdf');
   check('the Android app sends each fixed step once per session, and nothing else', (await got()) === 'open,file_window');
-  check('client and server have the same details', m.HD_EVENT_NAMES.has('import_step') && [...m.HD_EVENT_DETAILS.import_step].sort().join() === [...m.IMPORT_STEP_DETAILS].sort().join() && new Set(m.IMPORT_STEP_DETAILS).size === 35);
+  check('client and server have the same details', m.HD_EVENT_NAMES.has('import_step') && [...m.HD_EVENT_DETAILS.import_step].sort().join() === [...m.IMPORT_STEP_DETAILS].sort().join() && new Set(m.IMPORT_STEP_DETAILS).size === 40);
 
   const kinds = [['a.PDF', '', 'pdf'], ['document', 'application/pdf', 'pdf'], ['a.dxf', 'image/vnd.dxf', 'dxf'], ['a.dwg', '', 'dwg'], ['a.heic', 'image/heic', 'heic'], ['a.jpg', '', 'image'], ['1000012', 'image/jpeg', 'image'], ['a.docx', 'application/msword', 'other']];
   check('each kind of file has its word', kinds.every(([f, t, k]) => m.importFileKind(file(f, t)) === k));
@@ -141,7 +141,7 @@ try {
       start > 0 && choice.includes("{phoneWalls ? t('Draw the walls myself') : t('Use as tracing background')}")
       && dialog.split("t('Draw the walls myself')").length === 2 && dialog.split("t('Use as tracing background')").length === 2);
     check("that choice still sends 'background' and does what it did",
-      choice.includes("onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}"));
+      choice.includes("onClick={() => { finished.current = true; importStep('background'); noteDrawMyself(true); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}"));
     const { backgroundCorners } = m;
     const c = (rotation) => backgroundCorners({ x: 10, y: 20, imgWidth: 200, imgHeight: 100, scale: 2, rotation }).map((p) => `${Math.round(p.x)},${Math.round(p.y)}`).join(' ');
     check('the picture alone is framed: its four corners, also turned', c(0) === '10,20 410,20 410,220 10,220' && c(90) === '10,20 10,420 -190,420 -190,20', `${c(0)} | ${c(90)}`);
