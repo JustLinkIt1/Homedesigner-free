@@ -1,0 +1,14 @@
+name: Squid text widths
+on: { push: { branches: ['ci/hd-rn-*'] } }
+permissions: { contents: read }
+jobs:
+  m:
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm init -y --prefix /tmp/x > /dev/null; npm i --no-save --ignore-scripts playwright@$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+      - run: npx playwright install webkit chromium
+      - run: PW_ROOT="$PWD/package.json" node .github/measure.mjs webkit; PW_ROOT="$PWD/package.json" node .github/measure.mjs chromium
