@@ -138,7 +138,7 @@ export const CHAT_SCHEMA: Record<string, unknown> = object({
   unmet: { type: 'array', items: object({ kind: { type: 'string', enum: [...UNMET_KINDS] }, wanted: str }) },
 });
 
-const OP_KEYS = ['room', 'room_b', 'item', 'place', 'side', 'ref', 'width', 'depth', 'by', 'rotation', 'name', 'material', 'style', 'count', 'x', 'y'] as const;
+const OP_KEYS = ['room', 'room_b', 'item', 'place', 'side', 'ref', 'width', 'depth', 'by', 'rotation', 'name', 'material', 'style', 'count', 'x', 'y', 'storey', 'color', 'where', 'to', 'except'] as const;
 /** One operation line into fields: the name first, then key=value or key="value with spaces". */
 export function parseOpLine(line: unknown): Record<string, unknown> | null {
   if (typeof line !== 'string') return null;
@@ -155,7 +155,7 @@ export function parseOpLine(line: unknown): Record<string, unknown> | null {
   return out;
 }
 
-const LANGUAGE_NAMES: Record<string, string> = {
+export const LANGUAGE_NAMES: Record<string, string> = {
   en: 'English', de: 'German', es: 'Spanish', fr: 'French', it: 'Italian', ja: 'Japanese', ko: 'Korean',
   nl: 'Dutch', pl: 'Polish', pt: 'Portuguese', ru: 'Russian', tr: 'Turkish', zh: 'Chinese',
 };

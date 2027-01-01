@@ -108,7 +108,7 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
   ]),
   // App src/lib/events.ts DESIGN_TOOL_DETAILS keeps the same list.
   design_tool: new Set(['home_style', 'swap']),
-  ai_chat_opened: new Set(['toast', 'card']),
+  ai_chat_opened: new Set(['toast', 'card', 'bar']),
   sun: new Set(['moved']),
   // App src/lib/events.ts IMPORT_STEP_DETAILS keeps the same list.
   import_step: new Set([
