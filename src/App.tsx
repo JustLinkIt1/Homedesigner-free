@@ -250,6 +250,7 @@ export default function App() {
     if (!aiChatOpen) trackEvent('ai_chat_opened', from);
     setDrawer(null);
     setViewOpen(false);
+    if (useDesign.getState().tool === 'mark') useDesign.getState().setTool('select'); // its bar makes room for this one
     setAiChatOpen(true);
   };
   useEffect(() => { if (screen !== 'editor') setAiChatOpen(false); }, [screen]);
@@ -573,10 +574,6 @@ export default function App() {
   useEffect(() => {
     initNative(() => {
       const st = stateRef.current;
-      if (usePointsStore.getState().walletOpen) {
-        usePointsStore.getState().closeWallet();
-        return true;
-      }
       // Close any open modal/overlay FIRST so hardware-back dismisses it
       // instead of falling through and exiting the app. (Reported: pressing
       // back on the Pro unlock sheet closed the whole app.)
@@ -589,6 +586,11 @@ export default function App() {
         // Pro may have arrived with the sheet still flagged open but hidden: no close then.
         if (!useProStore.getState().isPro) trackProWallClose(upsellTrigger ?? upsellFeature ?? 'direct');
         useProStore.getState().closeUpsell();
+        return true;
+      }
+      // After the Pro screen: "See Pro" opens that one over it.
+      if (usePointsStore.getState().walletOpen) {
+        usePointsStore.getState().closeWallet();
         return true;
       }
       if (st.showHelp) {
@@ -618,7 +620,6 @@ export default function App() {
         return true;
       }
       if (st.aiPlanOpen) { setAiPlanOpen(false); return true; }
-      if (st.aiChatOpen) { setAiChatOpen(false); return true; }
       if (st.aiDesignOpen) { setAiDesignOpen(false); return true; }
 
       if (st.photoMode) {
@@ -630,8 +631,13 @@ export default function App() {
         if (dropUnusedImport()) setScreen('projects');
         return true;
       }
+      // The bar stays open under the windows above, so it comes after them.
+      if (st.aiChatOpen) { setAiChatOpen(false); return true; }
       if (closeStylePicker()) return true;
-      const { selection: sel, multiPick, selectedIds } = useDesign.getState();
+      const { selection: sel, multiPick, selectedIds, styleTry, tool, endHomeStyle, setTool } = useDesign.getState();
+      // A change of the AI bar on trial: back to the original first, in sight, not by leaving.
+      if (st.screen === 'editor' && styleTry?.id === AI_TRY) { endHomeStyle(false); return true; }
+      if (st.screen === 'editor' && tool === 'mark') { setTool('select'); return true; }
       if (sel.id || multiPick || selectedIds.length > 0) {
         useDesign.getState().clearSelection();
         return true;
