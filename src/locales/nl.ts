@@ -407,6 +407,8 @@ export const NL: Record<string, string> = {
   'Pro unlocked with your referral code!': 'Pro ontgrendeld met je verwijzingscode!',
   'Plan exported as PNG': 'Plan geëxporteerd als PNG',
   'Plan exported as PDF': 'Plan geëxporteerd als PDF',
+  'Line drawing': "Lijntekening",
+  'Plans, line drawings, kitchen, lists': "Plattegronden, lijntekeningen, keuken, lijsten",
   'Project duplicated': 'Project gedupliceerd',
   'Project deleted': 'Project verwijderd',
 
@@ -679,7 +681,6 @@ export const NL: Record<string, string> = {
   'Save failed': 'Opslaan mislukt',
   'Project opened': 'Project geopend',
   'Could not open that file': 'Kan dat bestand niet openen',
-  'PDF exported — one page per floor': 'PDF geëxporteerd — één pagina per verdieping',
   'Nothing to export yet — add walls or rooms first': 'Nog niets te exporteren — voeg eerst muren of kamers toe',
   'Export failed': 'Exporteren mislukt',
   'Back to my projects': 'Terug naar mijn projecten',

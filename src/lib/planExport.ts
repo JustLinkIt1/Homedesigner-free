@@ -16,6 +16,12 @@ import { useDesign } from '../store/designStore';
 import { formatArea, formatLength, type Units } from './units';
 import { buildFloorSchedules, buildOpeningSchedule } from './planSchedule';
 import { buildBom } from './bom';
+import { kitchenSheets, drawSheet, type Sheet } from './kitchenSheets';
+import { kitchenFaces } from './kitchenDrawing';
+import { isKitchenUnit } from './kitchenUnits';
+import { isolateRoom } from './roomPlanner';
+import { pointInPolygon } from './geometry';
+import type { FloorGeom } from '../types';
 import { buildDxf } from './dxfExport';
 import type { buildIfc as BuildIfc } from './ifcExport';
 import { t, useLang } from './i18n';
@@ -210,9 +216,21 @@ class SummaryWriter {
   }
 }
 
+/** The drawings of every kitchen in the home: top view and the front of each wall with units. */
+function homeKitchens(floors: { id: string; name: string }[], geom: Record<string, FloorGeom>, units: Units): Sheet[] {
+  return floors.flatMap((f) => {
+    const g = geom[f.id];
+    if (!g) return [];
+    return g.rooms
+      .filter((r) => g.furniture.some((i) => isKitchenUnit(i.type) && pointInPolygon(i.position, r.points)))
+      .flatMap((r) => kitchenSheets(kitchenFaces(isolateRoom(r, g)), units, `${tp(f.name)}    /    ${tp(r.name)}`));
+  });
+}
+
 /**
  * Save the plan as a PDF plan pack — one titled A4 page per storey (plan
- * image, true scale bar, floor area) plus a summary page (room schedule with
+ * image, true scale bar, floor area), the same storeys as line drawings, the
+ * kitchen drawings and a summary page (room schedule with
  * areas, total living area, doors & windows). Floors are captured by
  * switching the active storey through the store and rasterising each via
  * planCapture; the original storey is restored afterwards. Returns the page
@@ -225,6 +243,7 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
   const units = st.units;
   // The lists are of the home as it will be: without what comes out.
   const later = shownFloors(st.floorGeom, 'after'), view = st.workView;
+  const textures = st.showTextures, measures = st.showDimensions;
   const schedules = buildFloorSchedules(st.floors, later);
   const openings = buildOpeningSchedule(st.floors, later);
   const areaByFloor = new Map(schedules.map((s) => [s.floorName, s.totalArea]));
@@ -259,9 +278,29 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
         }
       }
     }
+    // The same storeys once more as line drawings, always with their measurements.
+    // After the coloured pages: the textures would have to load again in between.
+    if (textures) {
+      useDesign.setState({ showTextures: false, showDimensions: true });
+      for (const f of floors) {
+        if (useDesign.getState().activeFloorId !== f.id) st.setActiveFloor(f.id);
+        if (useDesign.getState().workView !== 'all') useDesign.setState({ workView: 'all' });
+        await nextFrames(4);
+        const shot = planCapture.current?.(true) ?? null;
+        if (shot) {
+          shots.push({
+            name: f.name,
+            title: `${tp(f.name)}  ·  ${tp('Line drawing')}`,
+            img: await decode(hasWork(st.floorGeom[f.id]?.walls) ? await withWorkLegend(shot.url) : shot.url),
+            pxPerCm: shot.pxPerCm,
+            areaCm2: areaByFloor.get(f.name) ?? 0,
+          });
+        }
+      }
+    }
   } finally {
     usePaper.setState({ on: false });
-    useDesign.setState({ workView: view });
+    useDesign.setState({ workView: view, showTextures: textures, showDimensions: measures });
     if (useDesign.getState().activeFloorId !== original) {
       st.setActiveFloor(original);
     }
@@ -274,12 +313,19 @@ export async function exportPlanPDF(projectName: string): Promise<number> {
     img.width >= img.height ? 'landscape' : 'portrait';
   const pdf = new jsPDF({ orientation: orient(shots[0].img), unit: 'pt', format: 'a4' }) as unknown as JsPdf;
 
-  const pages = shots.length + 1;
+  const kitchens = homeKitchens(floors, later, units);
+  const pages = shots.length + kitchens.length + 1;
   shots.forEach((shot, i) => {
     if (i > 0) pdf.addPage('a4', orient(shot.img));
     const pageLabel = `${shot.title}  ·  ${i + 1} / ${pages}`;
     drawFloorPage(pdf, shot, projectName, pageLabel, units, date);
   });
+  for (const sheet of kitchens) {
+    pdf.addPage('a4', 'landscape');
+    drawSheet(pdf as unknown as Parameters<typeof drawSheet>[0], sheet);
+  }
+  // The kitchen drawings leave their own line style behind.
+  (pdf as unknown as Parameters<typeof drawSheet>[0]).setLineWidth(0.57).setLineDashPattern([], 0);
 
   // Summary page: room schedule per storey, total living area, openings.
   pdf.addPage('a4', 'portrait');

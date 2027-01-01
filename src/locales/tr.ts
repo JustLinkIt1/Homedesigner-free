@@ -473,6 +473,8 @@ export const TR: Record<string, string> = {
   'Pro unlocked with your referral code!': 'Davet kodunuzla Pro açıldı!',
   'Plan exported as PNG': 'Plan PNG olarak dışa aktarıldı',
   'Plan exported as PDF': 'Plan PDF olarak dışa aktarıldı',
+  'Line drawing': "Çizgi çizim",
+  'Plans, line drawings, kitchen, lists': "Planlar, çizgi çizimler, mutfak, listeler",
   'Project duplicated': 'Proje çoğaltıldı',
   'Project deleted': 'Proje silindi',
 
@@ -745,7 +747,6 @@ export const TR: Record<string, string> = {
   'Save failed': 'Kaydetme başarısız',
   'Project opened': 'Proje açıldı',
   'Could not open that file': 'Bu dosya açılamadı',
-  'PDF exported — one page per floor': 'PDF dışa aktarıldı — her kat için bir sayfa',
   'Nothing to export yet — add walls or rooms first': 'Henüz dışa aktarılacak bir şey yok — önce duvar veya oda ekleyin',
   'Export failed': 'Dışa aktarma başarısız',
   'Back to my projects': 'Projelerime dön',

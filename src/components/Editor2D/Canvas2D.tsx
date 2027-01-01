@@ -405,21 +405,23 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   // Expose a framed PNG export of the whole plan (grid and floor-below ghost hidden) to the toolbar.
   // Reads live store state so the closure never goes stale.
   useEffect(() => {
-    planCapture.current = () => {
+    planCapture.current = (houseOnly = false) => {
       const stage = stageRef.current;
       if (!stage) return null;
       const st = useDesign.getState();
       const pts = [
         ...st.walls.flatMap((w) => [w.start, w.end]),
         ...st.rooms.flatMap((r) => r.points),
-        ...st.furniture.map((f) => f.position),
+        // Trees at the far end of the garden make the house small on paper.
+        ...(houseOnly && st.walls.length ? [] : st.furniture.map((f) => f.position)),
       ];
       if (pts.length === 0) return null;
       const { min, max } = boundsOf(pts);
       // Breathing room around the design (cm) — wide enough that the overall
       // dimension lines + their text (drawn outside the walls) aren't clipped.
-      const padCm = 120;
+      // The lines keep their size on screen, so a plan seen from far away needs more.
       const z = st.zoom;
+      const padCm = Math.max(120, 70 / z);
       const rx = (min.x - padCm) * z + st.pan.x;
       const ry = (min.y - padCm) * z + st.pan.y;
       const rw = (max.x - min.x + padCm * 2) * z;

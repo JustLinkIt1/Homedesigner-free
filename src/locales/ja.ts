@@ -407,6 +407,8 @@ export const JA: Record<string, string> = {
   'Pro unlocked with your referral code!': '紹介コードでProが解放されました！',
   'Plan exported as PNG': 'プランをPNGで書き出しました',
   'Plan exported as PDF': 'プランをPDFで書き出しました',
+  'Line drawing': "線画",
+  'Plans, line drawings, kitchen, lists': "平面図、線画、キッチン、リスト",
   'Project duplicated': 'プロジェクトを複製しました',
   'Project deleted': 'プロジェクトを削除しました',
 
@@ -679,7 +681,6 @@ export const JA: Record<string, string> = {
   'Save failed': '保存に失敗しました',
   'Project opened': 'プロジェクトを開きました',
   'Could not open that file': 'ファイルを開けませんでした',
-  'PDF exported — one page per floor': 'PDFを書き出しました — 各階1ページ',
   'Nothing to export yet — add walls or rooms first': 'まだ書き出すものがありません — 先に壁や部屋を追加してください',
   'Export failed': '書き出しに失敗しました',
   'Back to my projects': 'プロジェクト一覧へ戻る',

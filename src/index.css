@@ -471,6 +471,15 @@ button.brand:hover .brand-name {
   color: var(--text-2);
   transition: color 0.12s;
 }
+.export-menu .exp-what {
+  display: grid;
+  text-align: start;
+}
+.export-menu .exp-what small {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 400;
+}
 .export-menu .menu-divider {
   height: 1px;
   margin: 4px 6px;

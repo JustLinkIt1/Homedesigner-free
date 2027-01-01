@@ -472,6 +472,8 @@ export const ES: Record<string, string> = {
   'Pro unlocked with your referral code!': '¡Pro desbloqueado con tu código de invitación!',
   'Plan exported as PNG': 'Plano exportado como PNG',
   'Plan exported as PDF': 'Plano exportado como PDF',
+  'Line drawing': "Dibujo de líneas",
+  'Plans, line drawings, kitchen, lists': "Planos, dibujos de líneas, cocina, listas",
   'Project duplicated': 'Proyecto duplicado',
   'Project deleted': 'Proyecto eliminado',
 
@@ -744,7 +746,6 @@ export const ES: Record<string, string> = {
   'Save failed': 'Error al guardar',
   'Project opened': 'Proyecto abierto',
   'Could not open that file': 'No se pudo abrir ese archivo',
-  'PDF exported — one page per floor': 'PDF exportado — una página por planta',
   'Nothing to export yet — add walls or rooms first': 'Nada que exportar aún — añade muros o habitaciones primero',
   'Export failed': 'Error al exportar',
   'Back to my projects': 'Volver a mis proyectos',

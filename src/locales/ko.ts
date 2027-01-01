@@ -407,6 +407,8 @@ export const KO: Record<string, string> = {
   'Pro unlocked with your referral code!': '추천 코드로 Pro가 잠금 해제되었습니다!',
   'Plan exported as PNG': '도면을 PNG로 내보냈습니다',
   'Plan exported as PDF': '도면을 PDF로 내보냈습니다',
+  'Line drawing': "선 도면",
+  'Plans, line drawings, kitchen, lists': "평면도, 선 도면, 주방, 목록",
   'Project duplicated': '프로젝트가 복제되었습니다',
   'Project deleted': '프로젝트가 삭제되었습니다',
 
@@ -679,7 +681,6 @@ export const KO: Record<string, string> = {
   'Save failed': '저장 실패',
   'Project opened': '프로젝트 열림',
   'Could not open that file': '파일을 열 수 없습니다',
-  'PDF exported — one page per floor': 'PDF 내보내기 완료 — 층마다 한 페이지',
   'Nothing to export yet — add walls or rooms first': '아직 내보낼 것이 없습니다 — 먼저 벽이나 방을 추가하세요',
   'Export failed': '내보내기 실패',
   'Back to my projects': '내 프로젝트로 돌아가기',

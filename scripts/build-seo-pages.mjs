@@ -1167,7 +1167,7 @@ const TOPICS = [
       },
       faq: [
         ['Gibt es in HomeDesigner einen KI-Grundriss-Generator?', 'Ja. Im KI-Planer wählst du Etagen, Schlafzimmer, Bäder und Gesamtgröße, legst fest, ob du Garage und Möbel möchtest, und beschreibst das Haus in eigenen Worten. Du erhältst einen Grundriss mit Wänden, Türen und Fenstern, der sich als normales Projekt öffnet. Das Erstellen kann bis zu einer Minute dauern.'],
-        ['Ist der KI-Hausplaner kostenlos?', 'Der Download der App ist kostenlos, und Zeichnen, Einrichten und Importieren brauchen keine Punkte. Ein KI-Grundriss kostet KI-Punkte. Ein neues Konto mit bestätigter Google-Anmeldung erhält Gratis-Punkte zum Ausprobieren; danach kaufst du Punkte in Paketen in der App. Pläne mit zwei oder drei Etagen brauchen HomeDesigner Pro.'],
+        ['Ist der KI-Hausplaner kostenlos?', 'Der Download der App ist kostenlos, und Zeichnen, Einrichten und Importieren brauchen keine Punkte. Ein KI-Grundriss kostet KI-Punkte. Ein neues Konto mit bestätigter Google-Anmeldung erhält Gratis-Punkte zum Ausprobieren; danach sind weitere Punkte in Pro enthalten. Pläne mit zwei oder drei Etagen brauchen HomeDesigner Pro.'],
         ['Kann die KI meinen eigenen Grundriss als PDF oder Foto umsetzen?', 'Das ist ein anderes Werkzeug. Der KI-Planer geht von deiner Beschreibung aus, nicht von einer Datei. Einen vorhandenen Plan importierst du als PDF, Foto oder Scan: HomeDesigner erkennt die Wände automatisch, du legst den Maßstab über die echte Breite des Plans fest, und daraus werden Räume in 3D. Klare Schwarz-Weiß-Zeichnungen funktionieren am besten; Türen, Fenster und Möbel ergänzt du selbst.'],
         ['Kann ich nach einem KI-Grundriss bauen?', 'Sieh ihn als ersten Entwurf. Die KI ordnet rechteckige Räume nach deinen Angaben an; du kannst Änderungen anfordern oder jede Wand selbst bearbeiten. Er ist keine Bauzeichnung: Lass alles, was du bauen willst, von einem Architekten oder Statiker prüfen.'],
         ['Was kosten die KI-Werkzeuge?', 'Sie verbrauchen Punkte, die sich in der App kaufen lassen. Alles andere in HomeDesigner funktioniert ohne Punkte.'],
@@ -1293,7 +1293,7 @@ const TOPICS = [
       },
       faq: [
         ['¿HomeDesigner tiene un generador de planos de casas con IA?', 'Sí. En el planificador con IA eliges plantas, dormitorios, baños y superficie total, indicas si quieres garaje y muebles, y describes la casa con tus palabras. Obtienes un plano con paredes, puertas y ventanas que se abre como un proyecto normal. Generarlo puede tardar hasta un minuto.'],
-        ['¿El generador de planos con IA es gratis?', 'La app se descarga gratis, y dibujar, amueblar o importar un plano no necesita puntos. Un plano con IA cuesta puntos de IA. Una cuenta nueva con inicio de sesión de Google verificado recibe puntos gratis para probarlo; después, los puntos se compran en paquetes dentro de la app. Los planos de dos o tres plantas necesitan HomeDesigner Pro.'],
+        ['¿El generador de planos con IA es gratis?', 'La app se descarga gratis, y dibujar, amueblar o importar un plano no necesita puntos. Un plano con IA cuesta puntos de IA. Una cuenta nueva con inicio de sesión de Google verificado recibe puntos gratis para probarlo; después, HomeDesigner Pro incluye más puntos. Los planos de dos o tres plantas necesitan HomeDesigner Pro.'],
         ['¿Puede la IA partir de mi propio plano, en PDF o en foto?', 'Esa es otra herramienta. El planificador con IA parte de tu descripción, no de un archivo. Para usar un plano que ya tienes, importa un PDF, una foto o un escaneo: HomeDesigner detecta las paredes automáticamente, ajustas la escala con el ancho real del plano y se convierte en habitaciones en 3D. Los dibujos limpios en blanco y negro funcionan mejor; las puertas, las ventanas y los muebles los añades tú.'],
         ['¿Puedo construir con un plano generado por IA?', 'Tómalo como un primer borrador. La IA distribuye habitaciones rectangulares según tus respuestas; puedes pedir cambios o editar cada pared tú mismo. No es un plano de obra: pide a un arquitecto o ingeniero que revise todo lo que vayas a construir.'],
         ['¿Cuánto cuestan las herramientas de IA?', 'Usan puntos, que se pueden comprar en la app. Todo lo demás en HomeDesigner funciona sin puntos.'],
@@ -1997,7 +1997,7 @@ const UPLOAD_FREE = {
     list: [
       ['Free points cover one AI plan or three AI changes.', "You get them when you sign in with Google (a free account; importing and drawing don't need one)."],
       ['No subscription needed for AI.', "HomeDesigner Pro includes more AI points, and Pro is also sold as a one-time purchase. Point packs for Pro owners don't renew."],
-      ['', "AI is separate from Pro: you don't need Pro to use AI, and points are bought separately."],
+      ['', "You don't need Pro to try the AI: the free points are enough for a first plan."],
     ],
     cta: ['Try an AI plan', '/app/?utm_source=seo&utm_campaign=upload-free-ai'],
   },

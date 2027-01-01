@@ -407,6 +407,8 @@ export const ZH: Record<string, string> = {
   'Pro unlocked with your referral code!': '已通过邀请码解锁 Pro！',
   'Plan exported as PNG': '图纸已导出为 PNG',
   'Plan exported as PDF': '图纸已导出为 PDF',
+  'Line drawing': "线稿图",
+  'Plans, line drawings, kitchen, lists': "平面图、线稿图、厨房、清单",
   'Project duplicated': '项目已复制',
   'Project deleted': '项目已删除',
 
@@ -679,7 +681,6 @@ export const ZH: Record<string, string> = {
   'Save failed': '保存失败',
   'Project opened': '项目已打开',
   'Could not open that file': '无法打开该文件',
-  'PDF exported — one page per floor': 'PDF 已导出 — 每层一页',
   'Nothing to export yet — add walls or rooms first': '暂无可导出内容 — 请先添加墙或房间',
   'Export failed': '导出失败',
   'Back to my projects': '返回我的项目',

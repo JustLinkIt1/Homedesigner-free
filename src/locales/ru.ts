@@ -401,6 +401,8 @@ export const RU: Record<string, string> = {
   'Pro unlocked with your referral code!': 'Pro активирован реферальным кодом!',
   'Plan exported as PNG': 'План экспортирован в PNG',
   'Plan exported as PDF': 'План экспортирован в PDF',
+  'Line drawing': "Чертёж линиями",
+  'Plans, line drawings, kitchen, lists': "Планы, чертежи линиями, кухня, списки",
   'Project duplicated': 'Проект дублирован',
   'Project deleted': 'Проект удалён',
 
@@ -673,7 +675,6 @@ export const RU: Record<string, string> = {
   'Save failed': 'Не удалось сохранить',
   'Project opened': 'Проект открыт',
   'Could not open that file': 'Не удалось открыть этот файл',
-  'PDF exported — one page per floor': 'PDF экспортирован — по странице на этаж',
   'Nothing to export yet — add walls or rooms first': 'Пока нечего экспортировать — сначала добавьте стены или комнаты',
   'Export failed': 'Не удалось экспортировать',
   'Back to my projects': 'Назад к моим проектам',
