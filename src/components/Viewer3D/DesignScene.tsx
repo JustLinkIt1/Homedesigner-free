@@ -97,8 +97,6 @@ function wallSpans(wall: Wall, openings: Opening[], height = wall.height): Span[
   return spans;
 }
 
-/** Flat in reality: paper, and polished stone, whose veins would glitter as bumps. */
-const isFlat = (src: string) => /\/(paper|marble)_/.test(src);
 const isPaper = (texture?: { src: string }) => !!texture?.src.includes('/paper_');
 
 /** Per-wall fade data shared with the single dollhouse useFrame loop. */
@@ -139,7 +137,7 @@ function wallMaterial(color: string, texture?: CustomTexture, shade?: Partial<Ro
     // Synthesised relief (see textures.ts) — brick/plaster/stone gain real depth
     // for zero APK bytes. Skipped on the low tier, where the Sobel pass isn't
     // worth the CPU.
-    if (RELIEF && !isFlat(texture.src)) {
+    if (RELIEF && !texture.src.includes('/paper_')) {
       const nrm = derivedNormalTexture(texture.src, 1);
       nrm.repeat.copy(map.repeat);
       material.normalMap = nrm;
@@ -1930,7 +1928,7 @@ function FloorMesh({ room, stairsBelow, onTap, tint, y = 0.002 }: { room: Room; 
   // image textures — the procedural canvas ones are already flat by design.
   const reliefSrc = room.texture?.src ?? (builtInId ? materialUrl(builtInId) : null);
   const normal = useMemo(
-    () => (RELIEF && reliefSrc && !isFlat(reliefSrc) ? derivedNormalTexture(reliefSrc, 1) : null),
+    () => (RELIEF && reliefSrc ? derivedNormalTexture(reliefSrc, 1) : null),
     [reliefSrc],
   );
   useEffect(() => {

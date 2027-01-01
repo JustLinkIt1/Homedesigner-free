@@ -44,7 +44,7 @@ import { onSceneTexture } from '../../lib/sceneTextures';
 import OpeningPopover from './OpeningPopover';
 import { finishForFace, withFaceFinish } from '../../lib/wallFaces';
 import { CATALOG_BY_TYPE, FLOOR_MATERIALS } from '../../data/furnitureCatalog';
-import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl, swatchUrl } from '../../data/materials';
+import { WALL_PAINTS, MATERIAL_GROUPS, floorMaterials, wallMaterials, materialUrl } from '../../data/materials';
 import { useI18n } from '../../lib/i18n';
 import { hangOnWall, hasBack, placePiece, wallPlace } from '../../lib/furnitureSnap';
 import { isSurfacePlaceable, isWallPlaceable, supportElevationAt } from '../../lib/furniturePlacement';
@@ -166,7 +166,7 @@ function SurfacePopover({ tap, onClose }: { tap: SurfaceTap; onClose: () => void
                     <button
                       key={m.id}
                       className={`pp-swatch ${activeSrc === src ? 'on' : ''}`}
-                      style={{ backgroundImage: `url(${swatchUrl(m.id)})`, backgroundSize: 'cover' }}
+                      style={{ backgroundImage: `url(${src})`, backgroundSize: 'cover' }}
                       data-tip={t(m.name)} aria-label={t(m.name)}
                       onClick={() => pickMaterial(m)}
                     />

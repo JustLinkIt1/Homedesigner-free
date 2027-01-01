@@ -33,10 +33,10 @@ export function roomFaces(w: Wall, room: Room): WallFaceRange[] {
   return joined;
 }
 
-export function paintRoomFace(wall: Wall, room: Room, paint: string | Pick<WallFaceFinish, 'color' | 'texture'>, only?: (face: WallFaceRange) => boolean) {
+export function paintRoomFace(wall: Wall, room: Room, paint: string | Pick<WallFaceFinish, 'color' | 'texture'>) {
   const finish = typeof paint === 'string' ? { color: paint } : paint;
   let next = wall;
-  for (const face of roomFaces(wall, room)) if (!only || only(face)) next = { ...next, faceFinishes: withFaceFinish(next, face, finish) };
+  for (const face of roomFaces(wall, room)) next = { ...next, faceFinishes: withFaceFinish(next, face, finish) };
   return next;
 }
 

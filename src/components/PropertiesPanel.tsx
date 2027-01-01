@@ -31,7 +31,7 @@ import type { CustomTexture, FacadeStyle, FenceStyle, FurnitureItem, OpeningStyl
 
 import { NumberInput } from './NumberInput';
 import { SplashbackCard, WallTilesCard } from './WallTiles';
-import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, swatchUrl, WALL_PAINTS } from '../data/materials';
+import { MATERIAL_GROUPS, floorMaterials, wallMaterials, worktopMaterials, materialUrl, WALL_PAINTS } from '../data/materials';
 import { hasFronts, hasWorktop, swapTargets, worktopId } from '../lib/kitchenUnits';
 import { isStairs, stairFitHeight, stairTurns, type StairRailing } from '../lib/stairs';
 import { checkPlan, FINDING_TEXT, type Finding } from '../lib/planCheck';
@@ -440,7 +440,7 @@ function ExteriorCard() {
               <button
                 key={m.id}
                 className="pp-swatch"
-                style={{ backgroundImage: `url(${swatchUrl(m.id)})`, backgroundSize: 'cover' }}
+                style={{ backgroundImage: `url(${src})`, backgroundSize: 'cover' }}
                 data-tip={t(m.name)} aria-label={t(m.name)}
                 onClick={() =>
                   run(m.color, { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness })
@@ -921,7 +921,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                           <button
                             key={m.id}
                             className={`swatch ${displayedWallTexture?.src === src ? 'active' : ''}`}
-                            style={{ backgroundImage: `url(${swatchUrl(m.id)})` }}
+                            style={{ backgroundImage: `url(${src})` }}
                             onClick={() => paintSelectedWall(displayedWallColor, { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness })}
                             data-tip={t(m.name)} aria-label={t(m.name)}
                           >
@@ -1006,7 +1006,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                           <button
                             key={m.id}
                             className={`swatch ${room.texture?.src === src ? 'active' : ''}`}
-                            style={{ backgroundImage: `url(${swatchUrl(m.id)})` }}
+                            style={{ backgroundImage: `url(${src})` }}
                             onClick={() => s.updateRoom(room.id, { floorMaterial: '', color: m.color, texture: { src, scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness } })}
                             data-tip={t(m.name)} aria-label={t(m.name)}
                           >
@@ -1265,7 +1265,7 @@ export default function PropertiesPanel({ open = false }: { open?: boolean }) {
                     <button
                       key={m.id}
                       className={`swatch ${worktopId(item) === m.id ? 'active' : ''}`}
-                      style={{ backgroundColor: m.color, backgroundImage: `url(${swatchUrl(m.id)})` }}
+                      style={{ backgroundColor: m.color, backgroundImage: `url(${materialUrl(m.id)})` }}
                       onClick={() => s.updateFurniture(item.id, { worktop: m.id })}
                       data-tip={t(m.name)} aria-label={t(m.name)}
                     >

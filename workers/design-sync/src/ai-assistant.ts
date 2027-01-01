@@ -19,7 +19,7 @@
  */
 import Anthropic from '@anthropic-ai/sdk';
 import { compileStorey, PLAN_ROOM_TYPES, type BlueprintFloor, type PlanRoomType } from './ai-plan';
-import { chatHistory, chatLanguage, LANGUAGE_NAMES, PAGE_OPS, parseOpLine, sanitizeChat, scrub, UNMET_KINDS, type ChatOp, type ChatTurn, type ChatUnmet } from './ai-chat';
+import { chatCapabilityText, chatHistory, chatLanguage, LANGUAGE_NAMES, PAGE_OPS, parseOpLine, sanitizeChat, scrub, UNMET_KINDS, type ChatOp, type ChatTurn, type ChatUnmet } from './ai-chat';
 import { FEATURES } from './points';
 
 export const ASSIST_MODEL = 'claude-sonnet-5-6';
@@ -30,8 +30,6 @@ export const ASSIST_MAX_USD = FEATURES.plan_chat.maxCostUsd;
 export const CHARS_PER_TOKEN = 2.9;
 export const MAX_ASSIST_REQUEST_CHARS = 500;
 export const MAX_ASSIST_HOME_CHARS = 10000;
-/** The bar's list also names every floor and wall finish. */
-export const MAX_ASSIST_CAPABILITY_CHARS = 9000;
 const MAX_RESULT_CHARS = 900;
 /** Below this there is no point in asking again. */
 const MIN_OUTPUT = 600;
@@ -79,7 +77,7 @@ export function readAssist(body: Json): AssistInput | string {
   if (!request || request.length < 2) return `Say what to change in a sentence or two (up to ${MAX_ASSIST_REQUEST_CHARS} characters).`;
   const home = whole(body.home, MAX_ASSIST_HOME_CHARS);
   if (!home) return 'This storey is too large for the assistant. Try it on a smaller plan.';
-  const capabilities = whole(body.capabilities, MAX_ASSIST_CAPABILITY_CHARS);
+  const capabilities = chatCapabilityText(body.capabilities);
   if (!capabilities) return 'The request could not be read.';
   const f = (body.frame && typeof body.frame === 'object' ? body.frame : {}) as Json;
   return {
@@ -141,7 +139,7 @@ export const ASSIST_SYSTEM = [
   '- join_rooms room room_b name. Takes out the wall between two rooms and makes them one.',
   '- remove_room room. Takes the room away with the walls only it uses.',
   '- rename_room room name.',
-  '- set_floor room material: one of the FLOORS, or of the FINISHES. paint_walls room color, or material for a wallpaper, tile, wood or plaster from the FINISHES; with side it is one accent wall. Patterns suit one wall or a small room. Here room may be one room, several ("Hall, Kitchen") or all, with except="Bathroom" for rooms to leave out. color is always #rrggbb.',
+  '- set_floor room material. paint_walls room color. Here room may be one room, several ("Hall, Kitchen") or all, with except="Bathroom" for rooms to leave out. color is always #rrggbb.',
   '- paint_outside color: the outside walls. color_furniture item color: a reference, or a type for every piece of it (with room for one room); item=kitchen for the fronts of the fitted kitchen, with material instead of color for its worktop.',
   '- swap_furniture item to. Another model in the same place: item is a reference, or a type for every piece of it. Example: swap_furniture item=dining_chair to=rush_chair',
   '- home_style style. Walls, floors, kitchen and furniture of the whole home in one of the HOME STYLES. The best answer whenever the customer wants the home in one of these looks. Without Pro the app shows it as a try, which is fine: use it all the same.',
