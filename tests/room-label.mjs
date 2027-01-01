@@ -68,6 +68,14 @@ for (const [what, by] of [['Chrome', 0], ['Safari, a hair wider', 1e-7], ['Chrom
   each((l, at) => { const exact = Math.max(l.boxW / 1.03, l.boxW - 6 * (l.nameFs / 13)); if (lines(l, exact + 1e-6).length !== lines(l, l.boxW).length) moved.push(at); });
   check('where the width was right before, the name breaks as it did', moved.length === 0, `${moved.length}: ${moved[0]}`);
 }
+for (const by of [0, 1e-7, -1e-7]) {
+  wider = by; let n = 0; const wrong = [];
+  for (const name of [...NAMES, 'Garden path', 'Sala de estar', 'Kitchen & Dining Room']) for (const zoom of ZOOMS) for (let w = 160; w <= 1000; w += 40) {
+    const l = layoutRoomLabel(room(w, 420), name, zoom, 'metric'); if (!l) continue;
+    n++; const planned = Math.round(l.nameH / l.nameFs / NAME_LINE_H), drawn = lines(l, l.boxW).length; if (planned !== drawn) wrong.push(`${name} zoom ${zoom.toFixed(3)} room ${w}: ${planned} planned, ${drawn} drawn`);
+  }
+  check(`the plate has as many lines as the name takes (${n} plates, measured ${by} wider)`, n > 9000 && wrong.length === 0, `${wrong.length}: ${wrong[0]}`);
+}
 const canvas = readFileSync('src/components/Editor2D/Canvas2D.tsx', 'utf8');
 const plates = canvas.slice(canvas.indexOf('{roomLabels.map('), canvas.indexOf('Ghost preview of the object'));
 check('the plan draws name and area in that box', plates.split('width={boxW}').length === 3 && plates.split('x={c.x - boxW / 2}').length === 3);

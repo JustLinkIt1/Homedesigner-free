@@ -260,7 +260,7 @@ try {
   check('main.tsx starts it', /^if \(!chatRequested\) initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
   const privacy = readFileSync('public/privacy.html', 'utf8');
   const names = [...readFileSync('src/lib/events.ts', 'utf8').match(/export type HdEventName =([^;]+);/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1]);
-  check('the privacy page has the right number of events', privacy.includes('twenty-two fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 22, String(names.length));
+  check('the privacy page has the right number of events', privacy.includes('twenty-three fixed events') && new Set([...names, 'pro_shown_after_purchase', 'import_step']).size === 23, String(names.length));
 } finally {
   rmSync(dir, { recursive: true, force: true });
 }

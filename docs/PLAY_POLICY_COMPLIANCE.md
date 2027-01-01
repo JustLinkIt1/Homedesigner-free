@@ -82,6 +82,9 @@ answers are in the Data safety notes for 1.22.43):
    how many walls were found in four steps (`walls:0|1-5|6-20|21plus`) and
    `drew_wall`: a first wall was drawn by hand over the picture. Still app
    interactions: no new Data safety type. Never the exact number or the wall.
+   `design_tool` (1 Jan 2027; website, Android from 1.23.40) says only that a Home
+   style was tried (`home_style`) or furniture swapped (`swap`), once per visit
+   each. App interactions, already declared. Never which one, or the plan.
    The 12th, `ai_chat_opened` (1.22.69), carries only where the plan-chat panel
    was opened from (`toast` or `card`); never the request text or the plan.
    The 13th, `ai_points` (1.22.73), carries only `short|packs_open|pack_tap` and

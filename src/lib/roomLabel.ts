@@ -36,6 +36,15 @@ export function layoutRoomLabel(points: Point[], nameText: string, zoom: number,
   // hung over a neighbouring room that way.
   const maxPlateW = Math.min(186 / zoom, (max.x - min.x) * 0.94);
   const avail = Math.max(0, maxPlateW - padX * 2);
+  // The box a text of width w is laid out in is a little wider, out of the plate's own padding.
+  // Widths are measured at 100 px and scaled. Safari's come out a hair wider at the real
+  // size at about every second zoom (rounding), and Chinese and Japanese names up to 1.8%
+  // in Chrome on a Mac. In a box of exactly that width Konva then wraps the name and cuts
+  // what is left: "Room 1" stood on the plan as "R…" (1 Jan 2027).
+  const roomFor = (w: number): number => w + Math.min(padX, w * 0.03);
+  // What Konva can put on one line there. Counting with less planned two lines for a name
+  // that just fits on one, and left an empty line under it.
+  const perLine = roomFor(avail) * 0.999;
   // At the default fit-the-whole-plan zoom a 5m room is only ~70
   // screen px wide, and "Sitting Room" needs ~85px at 13px bold. It
   // does not fit on one line at any honest size, so it wraps rather
@@ -53,7 +62,7 @@ export function layoutRoomLabel(points: Point[], nameText: string, zoom: number,
     let line = '';
     for (const word of nameText.split(/\s+/)) {
       const next = line ? `${line} ${word}` : word;
-      if (line && measureTextPx(next, fs, true) > avail) { lines += 1; line = word; } else line = next;
+      if (line && measureTextPx(next, fs, true) > perLine) { lines += 1; line = word; } else line = next;
     }
     return lines;
   };
@@ -78,12 +87,7 @@ export function layoutRoomLabel(points: Point[], nameText: string, zoom: number,
     avail,
     Math.max(nameLines > 1 ? avail : measureTextPx(nameText, nameFs, true), withArea ? areaW : 0),
   ));
-  // The box the text is laid out in is a little wider, out of the plate's own padding.
-  // Widths are measured at 100 px and scaled. Safari's come out a hair wider at the real
-  // size at about every second zoom (rounding), and Chinese and Japanese names up to 1.8%
-  // in Chrome on a Mac. In a box of exactly that width Konva then wraps the name and cuts
-  // what is left: "Room 1" stood on the plan as "R…" (1 Jan 2027).
-  const boxW = textW + Math.min(padX, textW * 0.03);
+  const boxW = roomFor(textW);
   const nameH = nameFs * NAME_LINE_H * nameLines;
   const plateW = textW + padX * 2;
   const plateH = (withArea ? nameH + areaFs + lineGap : nameH) + padY * 2;
