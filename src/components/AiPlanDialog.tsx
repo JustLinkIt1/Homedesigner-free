@@ -355,7 +355,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
         )}
       </div>
       {/* R17: the free reward at the ask, as competitors that ask first do (existing string). */}
-      {!account && <p className="ai-fineprint">{t('Free points: 1 AI plan + 1 AI edit')}</p>}
+      {!account && <p className="ai-fineprint">{t('Free points: 1 AI plan or 3 AI changes')}</p>}
       <p className="ai-fineprint">{t('Your answers and description are sent to our AI provider to draw the plan. It can take up to a minute.')}</p>
     </section>
   );
@@ -376,7 +376,7 @@ function AiPlanSession({ onClose, onApplied, onAiChat }: AiPlanProps) {
         ) : (
           <>
             {points && <p className="ai-balance"><Sparkles className="icon" /> {t('AI points')}: <strong>{points.balance.toLocaleString()}</strong></p>}
-            {isUntouchedFreeGrant(points) && <p className="ai-fineprint">{t('Free points: 1 AI plan + 1 AI edit')}</p>}
+            {isUntouchedFreeGrant(points) && <p className="ai-fineprint">{t('Free points: 1 AI plan or 3 AI changes')}</p>}
             {points && !available && <p role="status">{t('The AI planner is not available yet. Please check back soon.')}</p>}
 
             {/* Nothing to create with: the packs come first, under the balance. */}

@@ -1313,7 +1313,7 @@ export const TR: Record<string, string> = {
   'Replace my current project': 'Mevcut projemi değiştir',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': 'Yeni plan şu anki planınızın yerini alacak. Pro ile yeni bir proje olarak açılır ve ikisi de sizde kalır.',
   'Up to {plans} AI plans or {edits} AI edits': 'En fazla {plans} plan veya {edits} değişiklik',
-  'Free points: 1 AI plan + 1 AI edit': 'Ücretsiz yapay zekâ puanları: 1 plan + 1 değişiklik',
+  'Free points: 1 AI plan or 3 AI changes': 'Ücretsiz puanlar: 1 yapay zekâ planı veya 3 değişiklik',
   'Export this plan as IFC': 'Bu planı IFC olarak dışa aktarın',
   'Open your plan in BIM software. PNG export stays free.': 'Planınızı bir BIM programında açın. PNG dışa aktarma ücretsiz kalır.',
   'Rope Dining Chair': 'Halat örgü bahçe sandalyesi',

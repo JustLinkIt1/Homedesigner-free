@@ -1247,7 +1247,7 @@ export const KO: Record<string, string> = {
   'Replace my current project': '현재 프로젝트 교체',
   'The new plan will replace the plan you have now. With Pro it opens as a new project and you keep both.': '새 도면이 현재 도면을 대체합니다. Pro에서는 새 프로젝트로 열려 둘 다 보관할 수 있습니다.',
   'Up to {plans} AI plans or {edits} AI edits': 'AI 도면 최대 {plans}개 또는 AI 변경 {edits}회',
-  'Free points: 1 AI plan + 1 AI edit': '무료 포인트: AI 도면 1개 + AI 변경 1회',
+  'Free points: 1 AI plan or 3 AI changes': '무료 포인트: AI 도면 1개 또는 변경 3회',
   'Export this plan as IFC': '이 도면을 IFC로 내보내기',
   'Open your plan in BIM software. PNG export stays free.': 'BIM 소프트웨어에서 도면을 열 수 있습니다. PNG 내보내기는 계속 무료입니다.',
   'Rope Dining Chair': '로프 다이닝 체어',

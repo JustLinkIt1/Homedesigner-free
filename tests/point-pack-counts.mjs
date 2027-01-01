@@ -84,8 +84,8 @@ try {
       check(new Intl.PluralRules('pl').select(n) === 'many', `pl: ${n} takes the "many" form`);
     }
   }
-  check(RU['Free points: 1 AI plan + 1 AI edit'] === 'Бесплатные баллы: 1 ИИ-план + 1 изменение', 'ru free-grant line');
-  check(PL['Free points: 1 AI plan + 1 AI edit'] === 'Darmowe punkty: 1 plan AI + 1 zmiana', 'pl free-grant line');
+  check(RU['Free points: 1 AI plan or 3 AI changes'] === 'Бесплатные баллы: 1 ИИ-план или 3 изменения', 'ru free-grant line');
+  check(PL['Free points: 1 AI plan or 3 AI changes'] === 'Darmowe punkty: 1 plan AI lub 3 zmiany', 'pl free-grant line');
   // 'points' follows pack sizes and every AI cost: one "many" form, so every
   // pack size and worker price must take it (1.22.74).
   check(RU.points === 'баллов' && PL.points === 'punktów', 'ru/pl points use the "many" form');
@@ -95,7 +95,7 @@ try {
   }
 
   // --- the free-grant line: only on the untouched 400 ----------------------
-  check(app.FREE_GRANT_POINTS === worker.FREE_GRANT_POINTS, 'app and worker agree on the grant');
+  check(app.FREE_GRANTS.includes(worker.FREE_GRANT_POINTS), 'app and worker agree on the grant');
   check(worker.FEATURES.plan_design.points + worker.FEATURES.plan_chat.points === worker.FREE_GRANT_POINTS, 'grant = 1 plan + 1 edit');
   const fresh = { balance: 400, features, lifetime: { granted: 400, purchased: 0, spent: 0 } };
   check(app.isUntouchedFreeGrant(fresh), 'fresh grant shows the line');
@@ -103,7 +103,9 @@ try {
   check(!app.isUntouchedFreeGrant({ ...fresh, balance: 2400, lifetime: { granted: 400, purchased: 2000, spent: 0 } }), 'after a purchase: hidden');
   check(!app.isUntouchedFreeGrant({ ...fresh, balance: 400, lifetime: { granted: 400, purchased: 2000, spent: 2000 } }), 'back at 400 after spending: hidden');
   check(!app.isUntouchedFreeGrant({ balance: 400, features }), 'no lifetime block: hidden');
-  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer 1+1: hidden');
+  check(!app.isUntouchedFreeGrant({ ...fresh, features: { plan_design: { points: 350 }, plan_chat: { points: 100 } } }), 'prices no longer one plan or three changes: hidden');
+  check(app.isUntouchedFreeGrant({ ...fresh, balance: 300, lifetime: { granted: 300, purchased: 0, spent: 0 } }), 'a newer account with 300: shown');
+  check(!app.isUntouchedFreeGrant({ ...fresh, balance: 200, lifetime: { granted: 300, purchased: 0, spent: 100 } }), '300, after an edit: hidden');
   check(!app.isUntouchedFreeGrant(null), 'no points state: hidden');
   check(!app.isUntouchedFreeGrant({ balance: 0, features, lifetime: { granted: 0, purchased: 0, spent: 0 } }), 'no grant yet: hidden');
 
@@ -118,7 +120,7 @@ try {
     check(!/<AiPointPacks.*\sshort\b/.test(readFileSync(join(root, `src/components/${file}.tsx`), 'utf8')), `${file} keeps the folded pack list`);
   }
   const plan = readFileSync(join(root, 'src/components/AiPlanDialog.tsx'), 'utf8');
-  check(plan.includes("isUntouchedFreeGrant(points) && <p className=\"ai-fineprint\">{t('Free points: 1 AI plan + 1 AI edit')}</p>"), 'AI plan dialog shows the grant line');
+  check(plan.includes("isUntouchedFreeGrant(points) && <p className=\"ai-fineprint\">{t('Free points: 1 AI plan or 3 AI changes')}</p>"), 'AI plan dialog shows the grant line');
 
   // 1.22.86: AI plans come with Pro. The count is the server's.
   check(app.proBundlePlans({ features: worker.FEATURES, proBundle: { points: worker.PRO_BUNDLE_POINTS, ...worker.packWorkCounts(worker.PRO_BUNDLE_POINTS) } }) === 10, 'Pro bundle: 10 AI plans from the worker counts');
