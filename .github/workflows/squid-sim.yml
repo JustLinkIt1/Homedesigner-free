@@ -1,0 +1,70 @@
+name: Squid iPhone look
+on: { push: { branches: ['ci/hd-sim39-*'] } }
+permissions: { contents: read }
+jobs:
+  shots:
+    strategy: { fail-fast: false, matrix: { device: ['iPhone SE (3rd generation)', 'iPad (A16)', 'iPad Pro 13-inch (M5)'] } }
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Sideways only, for this look: a simulator can't be turned from the command line.
+      - name: Pick Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|rc' | sort -V | tail -1)
+          echo "Using $XC"; sudo xcode-select -s "$XC"
+
+      - name: Create and boot the simulator
+        id: sim
+        run: |
+          RT=$(xcrun simctl list runtimes -j | python3 -c "import json,sys; r=[x for x in json.load(sys.stdin)['runtimes'] if x['platform']=='iOS' and x['isAvailable']]; r.sort(key=lambda x:[int(p) for p in x['version'].split('.')]); print(r[-1]['identifier'])")
+          echo "runtime $RT"
+          xcrun simctl list runtimes; KIND="${{ matrix.device }}"; UDID=""
+          for T in "$KIND" "iPhone 16 Pro Max" "iPad (10th generation)" "iPad Pro 13-inch (M4)"; do
+            case "$KIND" in iPad*) case "$T" in iPad*) ;; *) continue;; esac;; *) case "$T" in iPhone*) ;; *) continue;; esac;; esac
+            UDID=$(xcrun simctl create shots "$T" "$RT" 2>/dev/null) && echo "device $T" && break
+          done
+          xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Build both versions
+        run: |
+          set -o pipefail
+          one() { # folder, version, name
+            cd "$1"; sed -i '' 's/^if (import.meta.env.DEV) {/if (true) {/' src/main.tsx; grep -c '^if (true) {' src/main.tsx; npx vite build > /dev/null
+            cp "$GITHUB_WORKSPACE/.github/ios-shots/shots.js" dist/hd-shots.js; echo "" > dist/hd-mode.js
+            perl -0pi -e 's#<head>#<head><script src="/hd-mode.js"></script><script src="/hd-shots.js"></script>#' dist/index.html
+            npx cap sync ios > /dev/null; cd ios/App
+            xcodebuild -project App.xcodeproj -scheme App -configuration Debug -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath "$GITHUB_WORKSPACE/dd" MARKETING_VERSION=$2 CODE_SIGNING_ALLOWED=NO build | tail -3
+            cp -R "$GITHUB_WORKSPACE/dd/Build/Products/Debug-iphonesimulator/App.app" "$GITHUB_WORKSPACE/$3.app"; cd "$GITHUB_WORKSPACE"
+          }
+          one "$GITHUB_WORKSPACE" 1.23.39 new
+          git worktree add ../old 88064ddd; (cd ../old && npm ci > /dev/null); rm -rf dd; one "$(cd ../old && pwd)" 1.23.31 old; ls -d *.app
+      - name: Update over 1.23.31, then everything on a new install
+        timeout-minutes: 50
+        run: |
+          OUT="$PWD/shots"; mkdir -p "$OUT"; U=${{ steps.sim.outputs.udid }}; ID=com.homedesignerapp.app
+          python3 .github/ios-shots/server.py "$OUT" > server.log 2>&1 &
+          go() { # app, mode, minutes
+            rm -f "$OUT/.done"; echo "--- $1 $2 $(date +%T)" >> server.log; echo "window.T_MODE='$2'" > $1.app/public/hd-mode.js
+            xcrun simctl install $U $1.app; xcrun simctl launch $U $ID > /dev/null
+            for i in $(seq 1 $(($3 * 12))); do [ -f "$OUT/.done" ] && break; xcrun simctl spawn $U launchctl list | grep -q $ID || { echo "APP GONE $(date +%T)" >> server.log; break; }; sleep 5; done
+            [ -f "$OUT/.done" ] || { echo "NOT DONE" >> server.log; xcrun simctl io $U screenshot --type=png "$OUT/zz-$2.png"; }
+            sleep 2; xcrun simctl terminate $U $ID || true; sleep 2
+          }
+          go old old 12; go new after 4; xcrun simctl uninstall $U $ID; go new full 28; cat server.log
+          ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i "app\|webkit" || echo "no crash reports"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sim-${{ strategy.job-index }}
+          path: |
+            shots/
+            server.log
