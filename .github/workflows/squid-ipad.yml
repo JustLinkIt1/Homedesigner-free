@@ -1,0 +1,18 @@
+name: Squid card form on iPad sizes
+on: { push: { branches: ['ci/hd-ipad-*'] } }
+permissions: { contents: read }
+jobs:
+  form:
+    strategy: { fail-fast: false, matrix: { size: ['820 1180', '1180 820', '1024 1366', '390 844'] } }
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm init -y --prefix /tmp/x > /dev/null; npm i --no-save --ignore-scripts playwright@$(node -p "require('./package-lock.json').packages['node_modules/playwright'].version")
+      - run: npx playwright install webkit
+      - run: PW_ROOT="$PWD/package.json" OUT="$PWD/shots" node .github/ipad.mjs webkit ${{ matrix.size }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "ipad-${{ strategy.job-index }}", path: shots }
