@@ -46,5 +46,9 @@ export function takeTry(project: string | null): AiHome | null {
   const kept = waiting.kept;
   waiting.kept = null;
   const now = useDesign.getState();
-  return kept && kept.project === project && !now.styleTry && kept.plan === planOf(now) && kept.home?.floorGeom?.[kept.home.activeFloorId] ? kept.home : null;
+  if (!kept || kept.project !== project || now.styleTry || kept.plan !== planOf(now) || !kept.home?.floorGeom?.[kept.home.activeFloorId]) return null;
+  // The picture under the plan is not compared, so it stays the one that is there now.
+  const picture = (id: string) => (id === now.activeFloorId ? now.background : now.floorGeom[id]?.background ?? null);
+  const floorGeom = Object.fromEntries(Object.entries(kept.home.floorGeom).map(([id, g]) => [id, now.floors.some((f) => f.id === id) ? { ...g, background: picture(id) } : g]));
+  return { ...kept.home, floorGeom };
 }

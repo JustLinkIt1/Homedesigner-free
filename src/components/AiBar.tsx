@@ -13,6 +13,7 @@ import { boundsOf } from '../lib/geometry';
 import { useI18n, useLang } from '../lib/i18n';
 import { capabilityBrief, roomLabels } from '../lib/planChat';
 import { playChange } from '../lib/playPlanChange';
+import { isLockedPlan } from '../lib/keepPlan';
 import { getActiveId } from '../lib/projects';
 import { useAuthStore } from '../store/authStore';
 import { AI_TRY, useDesign } from '../store/designStore';
@@ -120,7 +121,8 @@ function Session({ onClose, onMore, roomId }: Props) {
     const start = homeNow(), project = getActiveId();
     /** The home as it is now, seen from the storey the question was asked on: that is the one the answer is about. */
     const asked = (): AiHome => { const now = homeNow(); return now.floorGeom[start.activeFloorId] ? { ...now, activeFloorId: start.activeFloorId } : now; };
-    const gone = () => getActiveId() !== project || !useDesign.getState().floorGeom[start.activeFloorId];
+    // Nowhere to put the answer: another project, the storey deleted, or the last free change was used meanwhile.
+    const gone = () => getActiveId() !== project || !useDesign.getState().floorGeom[start.activeFloorId] || isLockedPlan(project);
     const describe = (home: AiHome) => {
       const geom = home.floorGeom[home.activeFloorId];
       const open = roomId && geom?.rooms.some((r) => r.id === roomId) ? roomLabels(geom).get(roomId) : undefined;
@@ -171,7 +173,7 @@ function Session({ onClose, onMore, roomId }: Props) {
       const again = await aiJson<Partial<Answer>>('/v1/ai/assistant', {
         ...describe(out.home), ...common, again: key, applied: out.changed, failed: out.refused.map((r) => `- ${r}`).join('\n').slice(0, 880),
       }, TIMEOUT_MS).catch(() => null);
-      if (!alive.current || gone()) { if (!out.changed) void giveBack(); return; }
+      if (!alive.current || gone()) { void giveBack(); return; }
       if (again?.reply && again.kind !== 'none') {
         reply = again.reply;
         choices = again.choices ?? [];

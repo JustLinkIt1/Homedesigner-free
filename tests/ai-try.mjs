@@ -66,6 +66,11 @@ await check('the plan changed elsewhere, in another tab or on a phone: the newer
   const floor = plan.floorGeom?.[plan.activeFloorId] ?? plan; floor.furniture = floor.furniture.slice(1); back.useDesign.getState().loadSnapshot({ ...plan, furniture: floor.furniture });
   assert.equal(back.takeTry(id), null);
 });
+await check('only the picture under the plan is another one: the try comes back, over the new picture', async () => {
+  const { own, back } = await away(one), id = back.projects.getActiveId(), plan = back.projects.readProject(id), picture = { src: 'data:,new', x: 0, y: 0, width: 10, height: 10, opacity: 1, scale: 1, rotation: 0, locked: true };
+  back.useDesign.getState().loadSnapshot({ ...plan, background: picture, floorGeom: plan.floorGeom && { ...plan.floorGeom, [plan.activeFloorId]: { ...plan.floorGeom[plan.activeFloorId], background: picture } } });
+  const home = back.takeTry(id); assert.equal(home?.floors.length, own + 1); assert.equal(home.floorGeom[plan.activeFloorId].background?.src, 'data:,new');
+});
 await check('a change by hand, taken back or not, and another project: forgotten', async () => {
   const a = (await away(one)).back; a.useDesign.getState().addFurniture('sofa', { x: 100, y: 100 }); a.useDesign.getState().undo(); assert.equal(a.takeTry(a.projects.getActiveId()), null);
   const b = (await away(one)).back; assert.equal(b.takeTry('someone-else'), null);
