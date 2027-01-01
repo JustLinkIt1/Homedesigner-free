@@ -135,6 +135,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
 
   const s = useDesign(useShallow((st) => ({
     walls: shownWalls(st.walls, st.workView),
+    everyWall: st.walls,
     rooms: st.rooms,
     furniture: st.furniture,
     openings: st.openings,
@@ -202,7 +203,11 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
   const multi = selectedIds.length > 1;
   const fmtLen = (cm: number) => formatLength(cm, units);
   // Wall ends that stop just short of another wall, ringed so they can be found.
-  const wallGaps = useMemo(() => looseWallEnds(walls).filter((l) => l.visible), [walls]);
+  // Looked for in the whole plan: a wall that meets one the Before or After view leaves out is not loose.
+  const wallGaps = useMemo(() => {
+    const loose = looseWallEnds(s.everyWall).filter((l) => l.visible);
+    return walls === s.everyWall ? loose : loose.filter((l) => walls.some((w) => w.id === l.wallId));
+  }, [walls, s.everyWall]);
 
   const bgImage = useHtmlImage(background?.src);
 
