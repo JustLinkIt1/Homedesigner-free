@@ -16,7 +16,6 @@ import {
   pointToSegment,
   polygonCentroid,
   polygonVisualCenter,
-  polygonArea,
   boundsOf,
 } from '../../lib/geometry';
 import { FLOOR_BY_ID, CATALOG_BY_TYPE, type Shape3D } from '../../data/furnitureCatalog';
@@ -49,12 +48,10 @@ import { looseWallEnds } from '../../lib/roomDetection';
 import { exteriorSideAt } from '../../lib/exteriorFaces';
 import { BAY_DEPTH, isBay } from '../../lib/bayWindow';
 import { wallDistances } from '../../lib/distanceGuides';
-import { formatLength, formatArea, type Units } from '../../lib/units';
-import { measureTextPx } from '../../lib/textMeasure';
+import { formatLength, type Units } from '../../lib/units';
+import { layoutRoomLabel, NAME_LINE_H } from '../../lib/roomLabel';
 import { resolveTypedLength, parseTypedLength, measureReducer, MEASURE_IDLE } from '../../lib/typedLength';
 
-/** Konva's default line height is 1.0, which crowds a wrapped room name. */
-const NAME_LINE_H = 1.12;
 import { selectionTick, tapMedium } from '../../lib/haptics';
 import { startMultiPick } from '../../lib/multiPick';
 import { openSwap, useCanSwap, useSwapPick } from '../../lib/swapPick';
@@ -113,83 +110,6 @@ const TRACE_ANGLE_LOCK = (6 * Math.PI) / 180;
 const LONG_PRESS_MS = 500; // matches Android's ViewConfiguration long-press
 
 // Handle visuals (screen-space px; divided by zoom at render to stay constant).
-
-/**
- * Size and text of a room's name plate at this zoom, or null when the room is
- * too small on screen to carry one. Laid out apart from the drawing so the
- * dimension layer can be told where the plates are and keep off them.
- */
-function layoutRoomLabel(points: Point[], nameText: string, zoom: number, units: Units, allowArea = true) {
-  // Sizing is SCREEN-space: font and box scale by 1/zoom so names
-  // never wrap mid-word when zoomed out (a fixed cm box did exactly
-  // that — "Great Room" became "Gre / at / Roo / m").
-  const { min, max } = boundsOf(points);
-  const screenW = (max.x - min.x) * zoom;
-  const screenH = (max.y - min.y) * zoom;
-  // Only label a room big enough on screen to hold one.
-  if (!(screenW > 34 && screenH > 20)) return null;
-  const showArea = allowArea && screenH > 40;
-  const areaFs = 11 / zoom;
-  const lineGap = 3 / zoom;
-  const areaText = formatArea(polygonArea(points), units);
-  // Never wider than the room itself, so a long name in a narrow room
-  // is ellipsised instead of running into the room next door —
-  // "Living R" ended up printed across "Kitchen & Dining".
-  const padX = 6 / zoom;
-  const padY = 4 / zoom;
-  // Clamp the PLATE, not the text — padding is added after the text is
-  // sized, so clamping the text still let the plate itself overrun the
-  // room by 2x padX. Measured on the suburban template: 8 of 13 plates
-  // hung over a neighbouring room that way.
-  const maxPlateW = Math.min(186 / zoom, (max.x - min.x) * 0.94);
-  const avail = Math.max(0, maxPlateW - padX * 2);
-  // At the default fit-the-whole-plan zoom a 5m room is only ~70
-  // screen px wide, and "Sitting Room" needs ~85px at 13px bold. It
-  // does not fit on one line at any honest size, so it wraps rather
-  // than being cut to "Sittin…". Shrinking alone was tried and made it
-  // worse — truncated AND small reads worse than truncated at full
-  // size. Wrapping plus a modest shrink actually fits the longest word.
-  const wantW = measureTextPx(nameText, 13 / zoom, true);
-  const fit = wantW > 0 ? avail / wantW : 1;
-  let nameFs = (13 / zoom) * (fit >= 1 ? 1 : fit >= 0.75 ? fit : 0.78);
-  // Greedy word wrap, the way Konva's wrap="word" lays the name out. The old check
-  // ("wider than one line → 2 lines") missed names that need THREE lines at this width:
-  // "Cozinha e sala de jantar" printed its third line over its own area figure.
-  const wrappedLines = (fs: number): number => {
-    let lines = 1;
-    let line = '';
-    for (const word of nameText.split(/\s+/)) {
-      const next = line ? `${line} ${word}` : word;
-      if (line && measureTextPx(next, fs, true) > avail) { lines += 1; line = word; } else line = next;
-    }
-    return lines;
-  };
-  const longestWord = (fs: number) => Math.max(...nameText.split(/\s+/).map((w) => measureTextPx(w, fs, true)));
-  // Two lines at most, and no word wider than the room: shrink a little (to 0.7
-  // of the normal size) before giving up. German room names are one long word.
-  while ((wrappedLines(nameFs) > 2 || longestWord(nameFs) > avail) && nameFs > (13 / zoom) * 0.7) nameFs *= 0.95;
-  // Konva falls back to breaking mid-WORD when a single word is wider
-  // than the box, which turns a 2.4m hallway into "Hal / lwa / y". If
-  // the longest word cannot fit, no honest label exists at this zoom —
-  // drop it and let the user zoom in, rather than print debris.
-  if (longestWord(nameFs) > avail) return null;
-  const nameLines = Math.min(2, wrappedLines(nameFs));
-  // Same rule for the area line: a truncated "1…" says nothing, so it
-  // is shown only when it fits whole.
-  const areaW = showArea ? measureTextPx(areaText, areaFs) : 0;
-  const withArea = showArea && areaW <= avail;
-  // Measured, not estimated. The plate and the text derive from ONE
-  // width, so truncation lands exactly at the plate's inner edge and
-  // the name can never hang outside its own backing.
-  const textW = Math.max(0, Math.min(
-    avail,
-    Math.max(nameLines > 1 ? avail : measureTextPx(nameText, nameFs, true), withArea ? areaW : 0),
-  ));
-  const nameH = nameFs * NAME_LINE_H * nameLines;
-  const plateW = textW + padX * 2;
-  const plateH = (withArea ? nameH + areaFs + lineGap : nameH) + padY * 2;
-  return { plateW, plateH, textW, nameFs, nameH, withArea, areaFs, lineGap, nameText, areaText };
-}
 
 export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => void } = {}) {
   const C = useCanvasColors();
@@ -2925,7 +2845,7 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
               that was supposed to be sitting on a plate above the floor: a bed
               covered "Master Bedroom", a rug covered "Deck". */}
           {roomLabels.map((label) => {
-            const { c, plateW, plateH, textW, nameFs, nameH, withArea, areaFs, lineGap, nameText, areaText } = label;
+            const { c, plateW, plateH, boxW, nameFs, nameH, withArea, areaFs, lineGap, nameText, areaText } = label;
             return (
               <Group key={`label-${label.id}`} listening={false}>
                 <Rect
@@ -2940,9 +2860,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                   listening={false}
                 />
                 <Text
-                  x={c.x - textW / 2}
+                  x={c.x - boxW / 2}
                   y={c.y - (withArea ? (nameH + lineGap + areaFs) / 2 : nameH / 2)}
-                  width={textW}
+                  width={boxW}
                   align="center"
                   text={nameText}
                   fontSize={nameFs}
@@ -2956,9 +2876,9 @@ export default function Canvas2D({ onEditSelection }: { onEditSelection?: () => 
                 />
                 {withArea && (
                   <Text
-                    x={c.x - textW / 2}
+                    x={c.x - boxW / 2}
                     y={c.y - (nameH + lineGap + areaFs) / 2 + nameH + lineGap}
-                    width={textW}
+                    width={boxW}
                     align="center"
                     text={areaText}
                     fontSize={areaFs}
