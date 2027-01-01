@@ -15,7 +15,8 @@ import { toast } from '../lib/ui';
 import { scanToPlan } from '../lib/roomScan';
 import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
 import { trackEvent } from '../lib/events';
-import { DWG_CONVERT_ERROR, importFailure, importFileKind, importStep } from '../lib/importSteps';
+import { DWG_CONVERT_ERROR, importFailure, importFileKind, importStep, importWallsFound } from '../lib/importSteps';
+import { noteDrawMyself } from '../lib/importDraw';
 import { noteImportDone } from '../lib/appReview';
 import { holdImportEdits, noteFirstImport } from '../lib/importEdits';
 import { noteImportToHold, useWouldHoldImport } from '../lib/keepPlan';
@@ -146,6 +147,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
         thickness: s.defaultWallThickness,
       }), cmPerPx);
       setPreview(lines);
+      wallsSeen.current = lines.filter((l) => l.kind === 'wall').length;
       // With no wall the Trace button stays off, so this is where such an import ends.
       importStep(lines.some((l) => l.kind === 'wall') ? 'walls_found' : 'fail:no_walls');
       setTraceInfo(null);
@@ -179,6 +181,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
       const r = await renderPlanFile(planFile, n);
       setPageNo(n);
       setPreview([]);
+      wallsSeen.current = null;
       setRendered(r);
       s.setBackground({
         src: r.src,
@@ -217,11 +220,14 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
   const closed = useRef(false);
   /** Does a step still count? The Android app counts it either way, as it always has (its counts run on). */
   const seen = () => phone || !closed.current;
+  /** The walls found in this file, as last shown. null: not looked yet. */
+  const wallsSeen = useRef<number | null>(null);
   const handleFile = async (file: File, sample?: AbortSignal) => {
     isSample.current = sample !== undefined;
     setSampleShown(isSample.current);
     setError(null);
     setNoFile(false);
+    wallsSeen.current = null;
     importStep(sample ? 'sample' : `file:${importFileKind(file)}`);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -255,6 +261,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
           demolished: res.demolishedCount,
         });
         setStage('dxf');
+        wallsSeen.current = res.walls.length;
         if (seen()) importStep('preview:cad');
         if (seen()) importStep(res.walls.length > 0 ? 'walls_found' : 'fail:no_walls');
       } else {
@@ -391,7 +398,10 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
   // Closed without a plan, by whatever way: Cancel, the backdrop or the phone's back button.
   const stageNow = useRef(stage);
   stageNow.current = stage;
-  useEffect(() => () => { if (!finished.current) importStep(`left:${stageNow.current}`); }, []);
+  useEffect(() => () => {
+    if (!finished.current) importStep(`left:${stageNow.current}`);
+    if (wallsSeen.current !== null) importWallsFound(wallsSeen.current);
+  }, []);
   const taken = useRef(false);
   useEffect(() => {
     if (!chosen || chosen === 'lost' || taken.current) return;
@@ -435,7 +445,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
-    importStep('result'); finished.current = true;
+    importStep('result'); finished.current = true; noteDrawMyself(false);
     noteFirstImport(isSample.current);
     noteImportToHold(keepNeedsPro, isSample.current);
     noteImportDone();
@@ -465,7 +475,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
       s.requestFit();
       s.setView(viewAfterImport());
       trackEvent('import_result', 'ok');
-      importStep('result'); finished.current = true;
+      importStep('result'); finished.current = true; noteDrawMyself(false);
       noteFirstImport(isSample.current);
       noteImportToHold(keepNeedsPro, isSample.current);
       noteImportDone();
@@ -515,7 +525,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
     s.requestFit();
     s.setView(viewAfterImport());
     trackEvent('import_result', 'ok');
-    importStep('result'); finished.current = true;
+    importStep('result'); finished.current = true; noteDrawMyself(false);
     noteFirstImport(isSample.current);
     noteImportToHold(keepNeedsPro, isSample.current);
     noteImportDone();
@@ -793,7 +803,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave, returned 
                   (28 and 31 Dec 2026). It does the same thing. */}
               <button
                 className={phoneWalls ? 'import-draw-self' : 'btn'}
-                onClick={() => { finished.current = true; importStep('background'); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
+                onClick={() => { finished.current = true; importStep('background'); noteDrawMyself(true); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
               >
                 {phoneWalls ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>

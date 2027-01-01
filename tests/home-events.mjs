@@ -84,7 +84,7 @@ try {
   check(corpus.filter(isHomeDetail).every((d) => HOME_DETAILS.includes(d) || /^news:[a-z0-9][a-z0-9-]{0,39}$/.test(d)), 'accepted details are fixed values or a news id, never free text');
 
   // --- client/worker parity ---------------------------------------------------
-  check(worker.HD_EVENT_NAMES.has('home') && worker.HD_EVENT_NAMES.size === 22, 'the worker accepts home among its 22 events (import_edits, view_exploded, pro_buy_tap and pro_shown_after_purchase since 12314; session_time since 27 Dec 2026)');
+  check(worker.HD_EVENT_NAMES.has('home') && worker.HD_EVENT_NAMES.size === 23, 'the worker accepts home among its 23 events (import_edits, view_exploded, pro_buy_tap and pro_shown_after_purchase since 12314; session_time since 27 Dec 2026)');
   check([...worker.HD_EVENT_DETAILS.home].sort().join() === [...HOME_DETAILS].sort().join(), 'worker and client have the same fixed home details');
   check(String(worker.HD_EVENT_DETAIL_PATTERNS.home) === String(/^news:[a-z0-9][a-z0-9-]{0,39}$/), 'the worker news pattern is the client id rule');
   const workerOk = (d) => worker.HD_EVENT_DETAILS.home.has(d) || worker.HD_EVENT_DETAIL_PATTERNS.home.test(d);

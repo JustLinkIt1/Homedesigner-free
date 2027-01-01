@@ -2,7 +2,7 @@
 //
 // What is sent: a random install id this module makes for itself on first run,
 // the app version, where the install came from (Play campaign / organic / web)
-// and one of twenty-two fixed event names with a short slug. What is NEVER used: the
+// and one of the fixed event names below with a short slug. What is NEVER used: the
 // Android ID, the advertising ID, an account id or an email. On the web only,
 // `auto: true` rides along when the browser reports that automation software
 // is driving it, so the reads can leave such visits out, and `pad: true` when
@@ -22,7 +22,12 @@ export type HdEventName =
   | 'view_3d_opened' | 'pro_wall_shown' | 'import_result' | 'export' | 'pro_checkout' | 'photo'
   | 'email_optin' | 'pro_wall_action' | 'ai_chat_opened' | 'ai_points' | 'sun' | 'home'
   | 'pro_buy_tap' | 'view_exploded' | 'pro_shown_after_purchase' | 'import_edits' | 'session_time' | 'import_step'
-  | 'design_chat';
+  | 'design_chat' | 'design_tool';
+
+// `design_tool` (1 Jan 2027): a tool was used at least once in this visit: a Home style was
+// tried, or a piece of furniture was swapped in its row. Only that it happened; never which
+// style or piece, the home or its name. The live events server keeps the same list.
+export const DESIGN_TOOL_DETAILS: readonly string[] = ['home_style', 'swap'];
 
 // `design_chat` (web only, 29 Dec 2026): the design chat at /app/?chat was opened,
 // a message was sent, what came of it, and whether the visitor took the design to
@@ -49,7 +54,10 @@ export const SESSION_TIME_DETAILS: readonly string[] = ['s10', 'm1', 'm3', 'm10'
 // got, and for a failure one fixed reason (src/lib/importSteps.ts). `left:` is the
 // window closed without a plan, at that screen; `back:` is the app started again
 // after Android had closed it behind the file window. Never the file, its name,
-// its size, an error's own text or the plan.
+// its size, an error's own text or the plan. Since 1 Jan 2027 also, once per import, how
+// many walls were found, in four steps and never the number, and `drew_wall`: the first
+// wall the person drew over the picture after "Draw the walls myself" (importDraw.ts).
+export const IMPORT_WALLS_FOUND = ['walls:0', 'walls:1-5', 'walls:6-20', 'walls:21plus'] as const;
 export const IMPORT_STEP_DETAILS: readonly string[] = [
   'open', 'file_window', 'no_file', 'sample',
   'file:pdf', 'file:image', 'file:heic', 'file:dxf', 'file:dwg', 'file:other',
@@ -58,6 +66,7 @@ export const IMPORT_STEP_DETAILS: readonly string[] = [
   'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
   'left:pick', 'left:busy', 'left:raster', 'left:dxf',
   'back:file', 'back:no_file', 'back:lost',
+  ...IMPORT_WALLS_FOUND, 'drew_wall',
 ];
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
@@ -704,6 +713,8 @@ export function trackEvent(event: HdEventName, detail?: string, opts: { once?: b
     if (event === 'import_edits' && !IMPORT_EDITS_DETAILS.includes(detail ?? '')) return;
     // And for session_time: web only, and only one of its five steps.
     if (event === 'session_time' && (Capacitor.isNativePlatform() || !SESSION_TIME_DETAILS.includes(detail ?? ''))) return;
+    // And for design_tool: only which of the two tools.
+    if (event === 'design_tool' && !DESIGN_TOOL_DETAILS.includes(detail ?? '')) return;
     // And for design_chat: web only, and only one of its fixed details.
     if (event === 'design_chat' && (Capacitor.isNativePlatform() || !DESIGN_CHAT_DETAILS.includes(detail ?? ''))) return;
     // And for home (1.22.95): only tab:/news:/action: in their fixed shapes, never free text.
@@ -801,6 +812,11 @@ export function trackProWallLater(from: string): void {
  * Web and Android (EXEC cycle 701). An unknown wall is `close:other`. */
 export function trackProWallClose(from: string): void {
   trackEvent('pro_wall_action', `close:${proWallSlug(from)}`);
+}
+
+/** A Home style was tried, or furniture swapped: once per visit each. */
+export function trackDesignTool(tool: 'home_style' | 'swap'): void {
+  trackEvent('design_tool', tool, { once: 'detail' });
 }
 
 /** One step of Photo mode (path-traced vs raster), on web and Android. */

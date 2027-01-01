@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { create } from 'zustand';
 import { Check, Palette, Undo2, X } from 'lucide-react';
 import { HOME_STYLES } from '../data/homeStyles';
+import { trackDesignTool } from '../lib/events';
 import { tapLight } from '../lib/haptics';
 import { useI18n } from '../lib/i18n';
 import { requirePro } from '../lib/pro';
@@ -87,7 +88,7 @@ export default function StylePicker() {
       <div className="swap-strip" ref={strip}>
         {HOME_STYLES.map((s) => (
           <button key={s.id} className={`swap-tile style-tile ${tried === s.id ? 'on' : ''}`} data-style={s.id} aria-pressed={tried === s.id}
-            onClick={() => { tapLight(); if (tried === s.id) end(false); else useDesign.getState().tryHomeStyle(s.id, isPro); }}>
+            onClick={() => { tapLight(); if (tried === s.id) { end(false); return; } useDesign.getState().tryHomeStyle(s.id, isPro); trackDesignTool('home_style'); }}>
             <img className="swap-visual" src={`${import.meta.env.BASE_URL}styles/${s.id}.webp`} alt="" loading="lazy" decoding="async" draggable={false} />
             <span>{t(s.name)}</span>
           </button>

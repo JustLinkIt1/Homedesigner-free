@@ -5,9 +5,10 @@
 // failure one fixed reason. Never the file, its name, its size, an error's own
 // text or the plan. Each detail goes at most once per app session (on the web: per tab), so a second try
 // is not counted and the steps stay far below the server's daily cap per install.
+// Two say it once per import instead: how many walls were found, and `drew_wall`.
 // `import_result` keeps its meaning; this only explains what lies before it.
 import { Capacitor } from '@capacitor/core';
-import { trackEvent } from './events';
+import { trackEvent, type IMPORT_WALLS_FOUND } from './events';
 import { isHeic } from './pdfImport';
 import { isPdfSource } from './backgroundBudget';
 
@@ -31,6 +32,12 @@ export function importStep(detail: string): void {
   const on = Capacitor.getPlatform();
   if (on === 'ios' || (on === 'web' && sentBefore(detail))) return;
   trackEvent('import_step', detail, { once: 'detail' });
+}
+
+/** How many walls this import found, in one of four steps: once per import, so a second try says its own. */
+export function importWallsFound(n: number): void {
+  const step: (typeof IMPORT_WALLS_FOUND)[number] = n < 1 ? 'walls:0' : n < 6 ? 'walls:1-5' : n < 21 ? 'walls:6-20' : 'walls:21plus';
+  trackEvent('import_step', step);
 }
 
 type Named = { name: string; type: string };

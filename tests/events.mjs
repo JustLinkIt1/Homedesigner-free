@@ -609,7 +609,7 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   check(got.map((e) => e.detail).join() === 'ios:s3-5', 'pro_shown_after_purchase: only allowlisted slugs, never a raw time; once per app session');
   check(got.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'a pro_shown_after_purchase event is only { event, detail }');
   const ev = readFileSync('src/lib/events.ts', 'utf8');
-  check(/'pro_buy_tap' \| 'view_exploded' \| 'pro_shown_after_purchase' \| 'import_edits' \| 'session_time' \| 'import_step'\s*\| 'design_chat';/.test(ev) && /one of twenty-two fixed event names/.test(ev), 'twenty-two client event names');
+  check(/'pro_buy_tap' \| 'view_exploded' \| 'pro_shown_after_purchase' \| 'import_edits' \| 'session_time' \| 'import_step'\s*\| 'design_chat' \| 'design_tool';/.test(ev) && /one of the fixed event names below/.test(ev), 'twenty-three client event names');
   check(/trackEvent\('pro_shown_after_purchase', `\$\{platform\}:\$\{ms === null \? 'never' : proShownBucket\(ms\)\}`, \{ once: true \}\);/.test(ev), 'one pro_shown_after_purchase per app session');
   // The worker copy in this worktree accepts exactly these details.
   const ts = (await import('typescript')).default;
@@ -617,8 +617,8 @@ check(optin.every((e) => Object.keys(e).sort().join() === 'detail,event'), 'an e
   const wfile = join(dir, 'worker-hd-events-shown.mjs');
   writeFileSync(wfile, ts.transpileModule(server, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText);
   const worker = await import(pathToFileURL(wfile).href);
-  check(worker.HD_EVENT_NAMES.size === 22 && worker.HD_EVENT_NAMES.has('pro_shown_after_purchase')
-    && [...worker.HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...PRO_SHOWN_DETAILS].sort().join(), 'the worker allows exactly the client pro_shown_after_purchase details (22 names)');
+  check(worker.HD_EVENT_NAMES.size === 23 && [...worker.HD_EVENT_DETAILS.design_tool].join() === 'home_style,swap' && worker.HD_EVENT_NAMES.has('pro_shown_after_purchase')
+    && [...worker.HD_EVENT_DETAILS.pro_shown_after_purchase].sort().join() === [...PRO_SHOWN_DETAILS].sort().join(), 'the worker allows exactly the client pro_shown_after_purchase details (23 names)');
 
   // src/lib/proShown.ts, each scenario on a fresh copy (one event per app session).
   const shownEntry = join(root, '.proshown-entry.tmp.ts');

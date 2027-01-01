@@ -57,6 +57,9 @@ export const HD_EVENT_NAMES = new Set([
   // came of it, and whether the design was taken to the app. Never a word of
   // what was typed or drawn.
   'design_chat',
+  // 1 Jan 2027: a Home style was tried, or furniture swapped, once per visit each.
+  // Only that it happened; never which one, the home or its name.
+  'design_tool',
   // The Android app, 1.23.18: how far an import got and, if it failed, one fixed
   // reason. Only the fixed details below; never the file, its name or the plan.
   'import_step',
@@ -104,6 +107,8 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'open', 'sent', 'home', 'kitchen', 'change', 'answer',
     'failed', 'slow_down', 'busy_day', 'used_up', 'to_app', 'export',
   ]),
+  // App src/lib/events.ts DESIGN_TOOL_DETAILS keeps the same list.
+  design_tool: new Set(['home_style', 'swap']),
   ai_chat_opened: new Set(['toast', 'card']),
   sun: new Set(['moved']),
   import_edits: new Set(['own:0', 'own:1', 'own:10', 'own:50', 'sample:0', 'sample:1', 'sample:10', 'sample:50']),
@@ -116,6 +121,9 @@ export const HD_EVENT_DETAILS: Record<string, ReadonlySet<string>> = {
     'fail:pdf', 'fail:image', 'fail:heic', 'fail:dxf', 'fail:dwg', 'fail:other',
     'left:pick', 'left:busy', 'left:raster', 'left:dxf',
     'back:file', 'back:no_file', 'back:lost',
+    // 1 Jan 2027, once per import: how many walls were found, in four steps and never the
+    // number, and that the person then drew a first wall over the picture themselves.
+    'walls:0', 'walls:1-5', 'walls:6-20', 'walls:21plus', 'drew_wall',
   ]),
   view_exploded: new Set(['floors:1', 'floors:2', 'floors:3', 'floors:4', 'floors:5plus']),
   // `news:<id>` beyond news:other is checked by HD_EVENT_DETAIL_PATTERNS.
