@@ -55,10 +55,9 @@ const sized = (f: FurnitureItem, s: number): FurnitureItem =>
 /**
  * The furniture to show `t` ms in. Unchanged pieces are the very objects of
  * `after`, so nothing that did not change is re-rendered. At t >= totalMs this
- * returns `after` itself. `stay` keeps pieces that go, or have yet to come, in
- * the list at next to no size, so the number of lamps does not change on the way.
+ * returns `after` itself.
  */
-export function frameAt(after: FurnitureItem[], tracks: ChangeTrack[], t: number, stay = false): FurnitureItem[] {
+export function frameAt(after: FurnitureItem[], tracks: ChangeTrack[], t: number): FurnitureItem[] {
   if (t >= totalMs(tracks)) return after;
   const byId = new Map(tracks.map((tr) => [tr.id, tr]));
   const out: FurnitureItem[] = [];
@@ -67,7 +66,7 @@ export function frameAt(after: FurnitureItem[], tracks: ChangeTrack[], t: number
     if (!tr) { out.push(f); continue; }
     const p = Math.max(0, Math.min(1, (t - tr.start) / PIECE_MS));
     if (!tr.from) {
-      if (p > 0 || stay) out.push(sized(f, Math.max(0.05, pop(p))));
+      if (p > 0) out.push(sized(f, Math.max(0.05, pop(p))));
       continue;
     }
     const e = ease(p);
@@ -81,7 +80,7 @@ export function frameAt(after: FurnitureItem[], tracks: ChangeTrack[], t: number
   for (const tr of tracks) {
     if (tr.to || !tr.from) continue;
     const p = Math.max(0, Math.min(1, (t - tr.start) / PIECE_MS));
-    if (p < 1 || stay) out.push(sized(tr.from, 1 - ease(p) * (stay ? 0.99 : 0.95)));
+    if (p < 1) out.push(sized(tr.from, 1 - ease(p) * 0.95));
   }
   return out;
 }

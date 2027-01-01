@@ -7,10 +7,6 @@ export const EYE_HEIGHT = 1.58;
 export const WALK_SPEED = 1.55;
 export const PLAYER_RADIUS = 0.26;
 
-/** Where the next walk begins (the biggest room when empty), with the camera in
- *  hand or not, and what to do when it is over (App). */
-export const walkStart: { roomId?: string; camera?: boolean; back?: () => void } = {};
-
 export function firstRoom(rooms: Room[]) {
   let best: Room | undefined;
   let area = 0;

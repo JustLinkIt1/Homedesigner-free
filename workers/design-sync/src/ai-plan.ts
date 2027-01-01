@@ -451,62 +451,49 @@ export function compilePlan(value: unknown, brief: PlanBrief, revising = false):
   }
   if ((widthCm * depthCm) / 10_000 > Math.max(perFloor * (revising ? 2.2 : 1.4), 30)) throw failed('rooms do not fit the requested area');
 
-  const floors: BlueprintFloor[] = source.floors.map((floor, level) => buildFloor(source, floor.layout, level, widthCm, depthCm, failed));
+  const floors: BlueprintFloor[] = source.floors.map((floor, level) => {
+    const rooms: BlueprintRoom[] = [];
+    place({ size: 1, split: floor.layout }, 0, 0, widthCm, depthCm, rooms);
+    for (const room of rooms) {
+      if (Math.min(room.w, room.h) < MIN_SIDE[room.type] - GRID) throw failed(`room ${room.id} is too narrow`);
+    }
+    const openings: BlueprintOpening[] = [];
+    const publicRank = (room: BlueprintRoom) => PUBLIC_ORDER.indexOf(room.type);
+    let start: BlueprintRoom;
+    if (level === 0) {
+      // The front door: the room the model named if it has an outside wall,
+      // otherwise the most public room that does. The front is the bottom edge.
+      const candidates = rooms
+        .filter((room) => room.type !== 'garage' && outsideSides(room, widthCm, depthCm).some((side) => sideRun(room, side) >= doorRun(100)))
+        .sort((a, b) => {
+          const named = Number(b.id === source.entrance) - Number(a.id === source.entrance);
+          const front = Number(outsideSides(b, widthCm, depthCm).includes('front')) - Number(outsideSides(a, widthCm, depthCm).includes('front'));
+          return named || front || publicRank(a) - publicRank(b);
+        });
+      if (!candidates.length) throw failed('no room can take the front door');
+      start = candidates[0];
+      const side = outsideSides(start, widthCm, depthCm).find((option) => sideRun(start, option) >= doorRun(100))!;
+      openings.push(onSide(start, side, Math.round(sideRun(start, side) / 2 / GRID) * GRID, 100, 'entrance'));
+      for (const garage of rooms.filter((room) => room.type === 'garage')) {
+        const sides = outsideSides(garage, widthCm, depthCm).filter((option) => sideRun(garage, option) >= 270);
+        if (!sides.length) throw failed('the garage has no outside wall wide enough for its door');
+        const door = onSide(garage, sides[0], Math.round(sideRun(garage, sides[0]) / 2 / GRID) * GRID, 240, 'garage');
+        if (!clashes(door, openings)) openings.push(door);
+      }
+    } else {
+      start = rooms.find((room) => room.type === 'stairwell')
+        ?? [...rooms].sort((a, b) => publicRank(a) - publicRank(b))[0];
+    }
+    const ids = new Set(rooms.map((room) => room.id));
+    connectFloor(rooms, source.doors.filter((door) => ids.has(door.a) && ids.has(door.b)), start, openings);
+    for (const room of rooms) addWindows(room, widthCm, depthCm, openings);
+    return { rooms, openings };
+  });
 
   return {
     title: source.title, notes: source.notes, widthCm, depthCm, furnished: brief.furnished, floors,
     source: { ...source, width_m: widthCm / 100, depth_m: depthCm / 100, entrance: floors[0].openings.find((o) => o.kind === 'entrance')!.rooms[0] },
   };
-}
-
-/** One storey of exactly this size, for a home that has others. `ground` gives it a front door. Throws like compilePlan. */
-export function compileStorey(value: unknown, widthCm: number, depthCm: number, ground: boolean): BlueprintFloor {
-  const row = (value && typeof value === 'object' ? value : {}) as Record<string, unknown>;
-  const source = sanitizePlan({ ...row, title: 'storey', width_m: widthCm / 100, depth_m: depthCm / 100, floors: [{ layout: row.layout }] });
-  const need = minimum({ size: 1, split: source.floors[0].layout });
-  if (need.w > widthCm + GRID || need.h > depthCm + GRID) {
-    throw bad(`the rooms need at least ${(need.w / 100).toFixed(1)} x ${(need.h / 100).toFixed(1)} m and the storey is ${(widthCm / 100).toFixed(1)} x ${(depthCm / 100).toFixed(1)} m`);
-  }
-  return buildFloor(source, source.floors[0].layout, ground ? 0 : 1, widthCm, depthCm, (cause) => bad(cause));
-}
-
-function buildFloor(source: PlanSource, layout: PlanSplit, level: number, widthCm: number, depthCm: number, failed: (cause: string) => Error): BlueprintFloor {
-  const rooms: BlueprintRoom[] = [];
-  place({ size: 1, split: layout }, 0, 0, widthCm, depthCm, rooms);
-  for (const room of rooms) {
-    if (Math.min(room.w, room.h) < MIN_SIDE[room.type] - GRID) throw failed(`room ${room.id} is too narrow`);
-  }
-  const openings: BlueprintOpening[] = [];
-  const publicRank = (room: BlueprintRoom) => PUBLIC_ORDER.indexOf(room.type);
-  let start: BlueprintRoom;
-  if (level === 0) {
-    // The front door: the room the model named if it has an outside wall,
-    // otherwise the most public room that does. The front is the bottom edge.
-    const candidates = rooms
-      .filter((room) => room.type !== 'garage' && outsideSides(room, widthCm, depthCm).some((side) => sideRun(room, side) >= doorRun(100)))
-      .sort((a, b) => {
-        const named = Number(b.id === source.entrance) - Number(a.id === source.entrance);
-        const front = Number(outsideSides(b, widthCm, depthCm).includes('front')) - Number(outsideSides(a, widthCm, depthCm).includes('front'));
-        return named || front || publicRank(a) - publicRank(b);
-      });
-    if (!candidates.length) throw failed('no room can take the front door');
-    start = candidates[0];
-    const side = outsideSides(start, widthCm, depthCm).find((option) => sideRun(start, option) >= doorRun(100))!;
-    openings.push(onSide(start, side, Math.round(sideRun(start, side) / 2 / GRID) * GRID, 100, 'entrance'));
-    for (const garage of rooms.filter((room) => room.type === 'garage')) {
-      const sides = outsideSides(garage, widthCm, depthCm).filter((option) => sideRun(garage, option) >= 270);
-      if (!sides.length) throw failed('the garage has no outside wall wide enough for its door');
-      const door = onSide(garage, sides[0], Math.round(sideRun(garage, sides[0]) / 2 / GRID) * GRID, 240, 'garage');
-      if (!clashes(door, openings)) openings.push(door);
-    }
-  } else {
-    start = rooms.find((room) => room.type === 'stairwell')
-      ?? [...rooms].sort((a, b) => publicRank(a) - publicRank(b))[0];
-  }
-  const ids = new Set(rooms.map((room) => room.id));
-  connectFloor(rooms, source.doors.filter((door) => ids.has(door.a) && ids.has(door.b)), start, openings);
-  for (const room of rooms) addWindows(room, widthCm, depthCm, openings);
-  return { rooms, openings };
 }
 
 // ---------------------------------------------------------------- the prompt

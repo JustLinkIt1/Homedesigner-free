@@ -1,126 +1,61 @@
-// Drives the AI bar's change animation in the running app: frames from
-// homeChange.ts written through the store's previewGeom, and the glow.
-import { CATALOG_BY_TYPE } from '../data/furnitureCatalog';
+// Drives the AI chat's change animation in the running app: frames from
+// planChangeAnimation.ts written through the store's previewFurniture.
+import { changeTracks, frameAt, totalMs } from './planChangeAnimation';
 import { useDesign } from '../store/designStore';
-import type { Point } from '../types';
-import type { AiHome } from './aiHome';
-import { GLOW_FADE_MS, glowFor, heldView, stopGlow, useChangeGlow, type Spark } from './changeGlow';
-import { boundsOf } from './geometry';
-import { changeFrame, homeChange, WALL_MS, type Geom } from './homeChange';
-import { activeTier } from './perfTier';
 import { orbitFocus } from './renderBridge';
-
-/** The light stays on this long after everything stands. */
-const AFTERGLOW_MS = 1400;
-const MAX_SPARKS = 24;
-const NOTHING: Geom = { walls: [], rooms: [], openings: [], furniture: [] };
-
-const shines = (type: string) => {
-  const e = CATALOG_BY_TYPE[type];
-  return e?.category === 'Lighting' || /lamp|light|sconce|pendant|chandelier|lantern|candle|fire|stove/.test(`${type} ${e?.shape ?? ''}`);
-};
-/** The lamps in the 3D picture: in the dollhouse, those of the storey on screen and the ones below it. */
-function lamps(home: AiHome, dollhouse: boolean): Map<string, string> {
-  const top = home.floors.find((f) => f.id === home.activeFloorId)?.elevation ?? 0;
-  const shown = home.floors.filter((f) => f.id === home.activeFloorId || (!f.hidden && (!dollhouse || f.elevation <= top)));
-  return new Map(shown.flatMap((f) => (home.floorGeom[f.id]?.furniture ?? []).filter((p) => shines(p.type)).map((p) => [p.id, p.type] as const)));
-}
+import type { FurnitureItem } from '../types';
 
 /**
- * Put a change on screen (`commit` writes it to the store) and play it: walls and
- * furniture go from `before` to `after` on the storey that is shown. The edit is
- * committed first; this only shows frames. Stops (and leaves the committed plan
- * alone) the moment anything else changes the plan. Returns a way to end it early.
+ * Play the change: pieces slide, turn, grow in or shrink away, one after
+ * another. The edit is already committed; this only shows frames. Stops (and
+ * leaves the committed plan alone) the moment anything else changes the plan.
  */
-export function playChange(before: AiHome, after: AiHome, commit: () => void): () => void {
-  const in3d = heldView.shown && !useDesign.getState().walkMode;
-  // Another number of lamps gives every material in the 3D view a new shader, and
-  // the picture would stand still while they are made. New lamps therefore start
-  // dark and are lit at the end; where that is not enough, the old picture stays up
-  // until the new view is ready (Scene3D), and the change plays then.
-  let wait = false, lightLater = false;
-  if (in3d && useDesign.getState().lightsOn) {
-    const { dollhouse } = useDesign.getState();
-    const was = lamps(before, dollhouse), now = lamps(after, dollhouse);
-    const here = new Set((before.floorGeom[after.activeFloorId]?.furniture ?? []).map((f) => f.id)), there = new Set(after.floorGeom[after.activeFloorId].furniture.map((f) => f.id));
-    const added = [...now.keys()].filter((id) => !was.has(id)), gone = [...was.keys()].filter((id) => !now.has(id));
-    wait = added.some((id) => !there.has(id) || here.has(id)) || gone.some((id) => !here.has(id) || there.has(id)) || [...now].some(([id, type]) => was.has(id) && was.get(id) !== type);
-    lightLater = !wait && added.length + gone.length > 0;
-    if (wait) { heldView.ready = false; useDesign.setState((s) => ({ lampView: s.lampView + 1 })); }
-    if (lightLater) useChangeGlow.setState({ dark: new Set(added) });
-  }
-  commit();
-
-  const store = useDesign.getState();
-  const goal: Geom = { walls: store.walls, rooms: store.rooms, openings: store.openings, furniture: store.furniture };
-  const from = before.floorGeom[after.activeFloorId] ?? NOTHING;
-  const change = homeChange(from, goal);
+export function playChange(before: FurnitureItem[], after: FurnitureItem[], onDone: () => void): () => void {
+  const tracks = changeTracks(before, after);
   const reduced = typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const past = store._past, floor = store.activeFloorId;
-  const mine = () => { const now = useDesign.getState(); return now._past === past && now.activeFloorId === floor; };
-  const light = () => {
-    if (!lightLater) return;
-    lightLater = false;
-    // First the picture is held, then the lamps come on behind it.
-    if (heldView.shown) useDesign.setState((s) => ({ lampView: s.lampView + 1 }));
-    useChangeGlow.setState({ dark: new Set() });
-  };
-  if (reduced || !change.total) { if (change.ids.size) glowFor(change.ids, AFTERGLOW_MS + 800); light(); return stopGlow; }
-
-  const tier = activeTier();
-  // In 3D a new wall rises as it is, without being built again for every frame.
-  const rising = new Map(in3d ? change.walls.filter((w) => w.kind === 'grow').map((w) => [w.id, w.start] as const) : []);
-  let plain = in3d && (tier === 'low' || !change.walls.some((w) => w.kind === 'move'));
-  const elevation = store.floors.find((f) => f.id === floor)?.elevation ?? 0;
-  const spots: Spark[] = [
-    ...change.pieces.flatMap((p) => (p.to ? [{ at: p.to.position, elevation: elevation + (p.to.elevation ?? 0), delay: change.pieceStart + p.start + 250 }] : [])),
-    ...change.walls.filter((w) => w.kind === 'grow').map((w) => ({ at: { x: (w.to.start.x + w.to.end.x) / 2, y: (w.to.start.y + w.to.end.y) / 2 }, elevation, delay: w.start + 300 })),
-  ];
-  const every = Math.max(1, Math.ceil(spots.length / MAX_SPARKS));
-
-  let raf = 0, guard = 0, lamp = 0, stopped = false, t0 = 0, last = 0, slow = 0, drawn = 0;
-  const show = (t: number) => useDesign.getState().previewGeom(changeFrame(from, goal, change, t, plain, in3d));
+  if (tracks.length === 0 || reduced) { onDone(); return () => undefined; }
+  const store = useDesign.getState();
+  const past = store._past;
+  const floor = store.activeFloorId;
+  const total = totalMs(tracks);
+  const t0 = performance.now();
+  let raf = 0;
+  let stopped = false;
+  // Frames pause while the page is hidden; never leave the old layout on show.
+  const guard = setTimeout(() => finish(), total + 1500);
   const stop = () => { stopped = true; cancelAnimationFrame(raf); clearTimeout(guard); };
-  const finish = () => { if (stopped) return; stop(); if (mine()) useDesign.getState().previewGeom(goal); lamp = window.setTimeout(light, AFTERGLOW_MS + GLOW_FADE_MS); };
-  const frame = () => {
+  const finish = () => {
     if (stopped) return;
+    stop();
+    const now = useDesign.getState();
+    if (now._past === past && now.activeFloorId === floor) now.previewFurniture(after);
+    onDone();
+  };
+  const step = () => {
+    if (stopped) return;
+    const now = useDesign.getState();
     // Undo, a new edit or another storey: the customer has moved on.
-    if (!mine()) { stop(); light(); stopGlow(); return; }
-    const now = performance.now(), t = now - t0;
-    if (t >= change.total) { finish(); return; }
-    // Walls that move are built anew for every frame in 3D. Where that is too much, they go straight to their place.
-    if (in3d && !plain && drawn++ > 1 && t < WALL_MS && now - last > 70 && ++slow >= 2) plain = true;
-    last = now;
-    show(t);
-    raf = requestAnimationFrame(frame);
+    if (now._past !== past || now.activeFloorId !== floor) { stop(); onDone(); return; }
+    const t = performance.now() - t0;
+    now.previewFurniture(frameAt(after, tracks, t));
+    if (t >= total) { stop(); onDone(); return; }
+    raf = requestAnimationFrame(step);
   };
-  const start = () => {
-    t0 = last = performance.now();
-    glowFor(change.ids, change.total + AFTERGLOW_MS, { rising, sparks: !in3d || tier === 'low' ? [] : spots.filter((_, i) => i % every === 0) });
-    // Frames pause while the page is hidden; never leave the old layout on show.
-    guard = window.setTimeout(finish, change.total + 1500);
-    // In 3D, turn the camera to where it happens, unless that is most of the house or one room is all there is.
-    if (in3d && !heldView.room) {
-      const points: Point[] = [...change.pieces.flatMap((p) => [p.from?.position, p.to?.position]), ...change.walls.flatMap((w) => [w.to.start, w.to.end])].filter((p): p is Point => !!p);
-      if (points.length) {
-        const spot = boundsOf(points), house = boundsOf(goal.walls.flatMap((w) => [w.start, w.end]).concat(points));
-        const wide = (b: typeof spot) => Math.hypot(b.max.x - b.min.x, b.max.y - b.min.y);
-        if (wide(spot) < wide(house) * 0.65) orbitFocus.current?.((spot.min.x + spot.max.x) / 200, (spot.min.y + spot.max.y) / 200);
-      }
-    }
-    show(0);
-    raf = requestAnimationFrame(frame);
-  };
-  if (!wait) start();
-  else {
-    const asked = performance.now();
-    const ready = () => {
-      if (stopped) return;
-      if (!mine()) { stop(); return; }
-      if (!heldView.ready && performance.now() - asked < 30_000) { raf = requestAnimationFrame(ready); return; }
-      start();
-    };
-    ready();
+  // In 3D, turn the camera to where the change happens (the middle of every
+  // piece's old and new place) and move in a little, as a tap on the floor does.
+  if (store.view === '3d') {
+    const spots = tracks.flatMap((tr) => [tr.from?.position, tr.to?.position]).filter((p): p is { x: number; y: number } => !!p);
+    const cx = spots.reduce((n, p) => n + p.x, 0) / spots.length;
+    const cy = spots.reduce((n, p) => n + p.y, 0) / spots.length;
+    orbitFocus.current?.(cx / 100, cy / 100);
   }
-  return () => { finish(); clearTimeout(lamp); stopGlow(); light(); };
+  // Start from the old layout so the first frame is not the finished one.
+  store.previewFurniture(frameAt(after, tracks, 0));
+  raf = requestAnimationFrame(step);
+  return () => {
+    if (stopped) return;
+    stop();
+    const now = useDesign.getState();
+    if (now._past === past && now.activeFloorId === floor) now.previewFurniture(after);
+  };
 }

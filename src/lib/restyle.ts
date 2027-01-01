@@ -244,26 +244,6 @@ export function restyleStorey(geom: FloorGeom, style: HomeStyle): FloorGeom {
   return { ...geom, ...finishes(geom, style), furniture: furnish(geom, style) };
 }
 
-/** One room in the style: its own walls, floor and furniture; the rest of the storey stays. */
-export function restyleRoom(geom: FloorGeom, room: Room, style: HomeStyle): FloorGeom {
-  const all = restyleStorey(geom, style);
-  const inside = (f: FurnitureItem) => pointInPolygon(f.position, room.points);
-  return {
-    ...geom,
-    rooms: geom.rooms.map((r) => (r.id === room.id ? all.rooms.find((x) => x.id === r.id) ?? r : r)),
-    walls: geom.walls.map((w) => {
-      const done = all.walls.find((x) => x.id === w.id);
-      let next = w;
-      for (const face of done ? roomFaces(w, room) : []) {
-        const finish = done!.faceFinishes?.find((x) => x.side === face.side && x.start <= face.start + 1e-3 && x.end >= face.end - 1e-3);
-        if (finish) next = { ...next, faceFinishes: withFaceFinish(next, face, { color: finish.color, texture: finish.texture }) };
-      }
-      return next;
-    }),
-    furniture: [...geom.furniture.filter((f) => !inside(f)), ...all.furniture.filter(inside)],
-  };
-}
-
 /** Every storey in the style; an unknown style leaves the home alone. */
 export function restyleHome(floors: Record<string, FloorGeom>, styleId: string): Record<string, FloorGeom> {
   const style = HOME_STYLE_BY_ID[styleId];

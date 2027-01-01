@@ -10,8 +10,6 @@ export interface AiCapabilities {
   voice_tour?: boolean;
   plan_design?: boolean;
   plan_chat?: boolean;
-  /** The AI bar (/v1/ai/assistant). */
-  plan_assist?: boolean;
 }
 
 /**
@@ -39,7 +37,6 @@ export function loadAiCapabilities(): void {
         voice_tour: caps.voice_tour === true,
         plan_design: caps.plan_design === true,
         plan_chat: caps.plan_chat === true,
-        plan_assist: caps.plan_assist === true,
       });
     })
     .catch(() => { started = false; })

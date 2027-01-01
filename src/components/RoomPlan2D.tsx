@@ -7,7 +7,6 @@ import { settlePiece } from '../lib/roomPlanner';
 import { rugsFirst, type SnapGuide } from '../lib/furnitureSnap';
 import { cornerFootprint } from '../lib/kitchenUnits';
 import { selectionTick } from '../lib/haptics';
-import { useChangeGlow } from '../lib/changeGlow';
 import type { FloorGeom, FurnitureItem, Point } from '../types';
 
 const turned = (p: Point, deg: number): Point => {
@@ -27,7 +26,6 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
   drop: (moved: FurnitureItem, to: { position: Point; rotation: number }) => void;
 }) {
   const room = geom.rooms[0];
-  const lit = useChangeGlow(s => s.ids), fading = useChangeGlow(s => s.fading);
   // Everything drawn in plan space sits in one group turned by -angle. Its
   // bounds, the guide lines and their clip are worked out in the turned space.
   const square = angle ? room.points.map(p => turned(p, -angle)) : room.points;
@@ -129,12 +127,6 @@ export default function RoomPlan2D({ geom, angle = 0, selected, placing, select,
           height={f.depth + 6 * unit} fill="#3878ff26" stroke="#1b65ff" strokeWidth={3 * unit} rx={5 * unit} />}
       </g>;
     })}
-    {lit.size > 0 && <g className={`rp-glow${fading ? ' off' : ''}`} fill="none" strokeWidth={3 * unit} pointerEvents="none">
-      {lit.has(room.id) && <polygon points={path} />}
-      {geom.walls.filter(w => lit.has(w.id.replace(/:\d+$/, ''))).map(w => <path key={w.id} d={`M${w.start.x} ${w.start.y}L${w.end.x} ${w.end.y}`} strokeWidth={w.thickness + 2 * unit} />)}
-      {geom.furniture.filter(f => lit.has(f.id)).map(f => <rect key={f.id} x={-f.width / 2} y={-f.depth / 2} width={f.width} height={f.depth} rx={4 * unit}
-        transform={`translate(${f.position.x} ${f.position.y}) rotate(${f.rotation})`} />)}
-    </g>}
     {preview?.guides.map(({ from, to }, i) => <path key={i} d={`M${from.x} ${from.y}L${to.x} ${to.y}`}
       stroke="white" strokeWidth={1.5 * unit} strokeDasharray={5 * unit} pointerEvents="none" />)}
     </g>

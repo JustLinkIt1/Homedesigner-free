@@ -15,17 +15,17 @@ const check = (value, label) => { assert.ok(value, label); checks++; };
 try {
   // The design chat is off here, so the drawing code it brings along is not needed.
   writeFileSync(join(dir, 'drawing.mjs'), 'export const DESIGN_INPUT = { properties: {}, required: [] }, KITCHEN_INPUT = DESIGN_INPUT; export class PlanProblem extends Error {} export const draw = async () => { throw new PlanProblem("off"); };');
-  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'ai-assistant', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask', 'design-chat', 'design-chat-limits']) {
+  for (const name of ['index', 'community', 'points', 'ai-features', 'ai-advisor', 'ai-providers', 'ai-plan', 'ai-chat', 'stripe', 'apple', 'ai-render', 'entitlements', 'shared-plans', 'hd-events', 'play-refunds', 'email-consent', 'visitor-report', 'owner', 'owner-ask', 'design-chat', 'design-chat-limits']) {
     let source = readFileSync(`workers/design-sync/src/${name}.ts`, 'utf8');
-    if (name === 'index') source += '\nexport { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, assistant };\nexport function primeTestToken() { playAccessToken = { value: "test-only", expiresAt: Date.now() + 3600000 }; }';
+    if (name === 'index') source += '\nexport { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan };\nexport function primeTestToken() { playAccessToken = { value: "test-only", expiresAt: Date.now() + 3600000 }; }';
     const compiled = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 } }).outputText;
     writeFileSync(join(dir, `${name}.mjs`), compiled.replace(/from '(\.\/[a-z-]+)'/g, "from '$1.mjs'"));
   }
-  const { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, assistant, primeTestToken } = await import(pathToFileURL(join(dir, 'index.mjs')).href);
+  const { stripeWebhook, claimPlayPoints, reviewDesign, narrateTour, designPlan, primeTestToken } = await import(pathToFileURL(join(dir, 'index.mjs')).href);
   const { creditPurchase } = await import(pathToFileURL(join(dir, 'points.mjs')).href);
   primeTestToken();
   const sql = new DatabaseSync(':memory:');
-  for (const file of ['0003_play_purchases.sql', '0004_points.sql', '0007_purchase_settlement.sql', '0016_ai_usage.sql', '0015_chat_unmet.sql', '0022_assist_calls.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
+  for (const file of ['0003_play_purchases.sql', '0004_points.sql', '0007_purchase_settlement.sql', '0016_ai_usage.sql']) sql.exec(readFileSync(`workers/design-sync/migrations/${file}`, 'utf8'));
   const db = {
     prepare(query) {
       const stmt = sql.prepare(query);
@@ -269,59 +269,6 @@ try {
     const all = JSON.stringify(sql.prepare('SELECT * FROM ai_usage').all());
     check(!/secret|Your points|bedroom|Kowloon/i.test(all), 'ai_usage holds no customer or model text');
     check(labels.every((o) => o === 'ok' || /^[a-z_]+$/.test(o)), 'Every outcome is a fixed slug');
-  }
-
-  // ---- The AI assistant: paid only when the plan changes ----
-  {
-    const who = { subject: 'bar-owner', email: null, emailVerified: true };
-    await creditPurchase(db, who.subject, 'points_2000', 'stripe', 'test-bar-topup', 199);
-    const say = (name, input) => Response.json({ id: 'msg', type: 'message', role: 'assistant', model: 'claude-sonnet-5-6', stop_reason: 'tool_use', stop_sequence: null,
-      content: [{ type: 'tool_use', id: 't1', name, input }], usage: { input_tokens: 900, output_tokens: 200, cache_creation_input_tokens: 5000, cache_read_input_tokens: 0 } });
-    const ask = async (extra = {}) => {
-      const r = await assistant(post('/v1/ai/assistant', JSON.stringify({
-        request: 'Paint the lounge sage green', home: 'ON SCREEN: Ground floor. Lounge 20 m2.', frame: { width: 900, depth: 700, stairsHere: [], stairsBelow: [] },
-        language: 'en', capabilities: 'Everything', history: [], idempotencyKey: crypto.randomUUID(), ...extra,
-      })), aiEnv, who);
-      return { status: r.status, ...(await r.json()) };
-    };
-    const paint = () => say('change_plan', { ops: ['paint_walls room=Lounge color=#9caf88'], reply: 'The lounge is sage green.' });
-    claudeReply = paint;
-    const key = crypto.randomUUID(), done = await ask({ idempotencyKey: key });
-    check(done.status === 200 && done.kind === 'change' && done.charged === 100 && balance(who.subject) === 1900, `A change costs its price once (${JSON.stringify(done).slice(0, 200)})`);
-    check(sentToClaude.model === 'claude-sonnet-5-6' && sentToClaude.output_config.effort === 'low' && !('temperature' in sentToClaude) && !('thinking' in sentToClaude) && !('tool_choice' in sentToClaude), 'Claude gets a request its model accepts');
-    const words = JSON.stringify(sentToClaude);
-    check(!words.includes(who.subject) && sentToClaude.max_tokens <= 8000, 'No account goes along, and the answer has a ceiling');
-    check((await ask({ idempotencyKey: key })).status === 409 && balance(who.subject) === 1900, 'The same message twice is neither answered nor charged again');
-
-    claudeReply = () => say('change_plan', { ops: ['paint_walls room=Kitchen color=#ffffff'], reply: 'Now it is right.' });
-    const second = await ask({ again: key, failed: 'paint_walls: no room called Loung', applied: true });
-    check(second.status === 200 && second.kind === 'change' && balance(who.subject) === 1900, 'What the app refused gets one second go, already paid for');
-    check((await ask({ again: key, failed: 'x', applied: true })).kind === 'none', 'There is no third go');
-    check((await ask({ again: crypto.randomUUID(), failed: 'x', applied: true })).kind === 'none', 'Nor a second go for a message that never was');
-
-    claudeReply = () => say('ask', { question: 'Which bedroom?', choices: ['Bedroom 1', 'Bedroom 2'] });
-    const asked = await ask();
-    check(asked.kind === 'ask' && asked.choices.length === 2 && asked.charged === 0 && balance(who.subject) === 1900, `A question back is free (${JSON.stringify(asked).slice(0, 200)})`);
-    claudeReply = () => say('answer', { reply: 'Balconies are not possible yet.', unmet: [{ kind: 'missing_feature', wanted: 'balcony for 2 people, mail me at a@b.com' }] });
-    const answered = await ask();
-    check(answered.kind === 'answer' && balance(who.subject) === 1900, 'Words are free');
-    const noted = sql.prepare('SELECT * FROM chat_unmet').all();
-    check(noted.length === 1 && !JSON.stringify(noted).includes('a@b.com') && !JSON.stringify(noted).includes(who.subject), 'What could not be done is noted without the person');
-    claudeReply = () => Response.json({ type: 'error', error: { type: 'api_error', message: 'boom' } }, { status: 500 });
-    const broke = await ask();
-    check(broke.status === 502 && broke.refunded === true && balance(who.subject) === 1900, 'A failure gives the points back');
-
-    claudeReply = paint;
-    const unused = crypto.randomUUID(); await ask({ idempotencyKey: unused });
-    check(balance(who.subject) === 1800, 'A change is charged');
-    check((await ask({ again: unused, giveBack: true })).balance === 1900 && (await ask({ again: unused, giveBack: true })).balance === 1900, 'Nothing changed after all: the points come back, once');
-
-    claudeReply = () => say('ask', { question: 'Which one?', choices: ['A', 'B'] });
-    let last; for (let i = 0; i < 20 && last?.status !== 429; i++) last = await ask();
-    check(last.status === 429 && balance(who.subject) === 1900, 'Free answers end for the day');
-    const poor = { ...who, subject: 'bar-poor' }, calls = claudeCalls;
-    const none = await assistant(post('/v1/ai/assistant', JSON.stringify({ request: 'Paint it', home: 'x', frame: { width: 1, depth: 1, stairsHere: [], stairsBelow: [] }, language: 'en', capabilities: 'x', history: [], idempotencyKey: crypto.randomUUID() })), aiEnv, poor);
-    check(none.status === 402 && claudeCalls === calls, 'Without points nobody is asked');
   }
 
   const openRequest = new Request('https://test.local/v1/ai/capabilities');

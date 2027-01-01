@@ -98,10 +98,6 @@ const geomOf = (s: DesignSnapshot): FloorGeom => ({
 // Module-level furniture clipboard (copy/paste across the app).
 let clipboard: FurnitureItem[] = [];
 
-type HomeSnapshot = Pick<DesignSnapshot, 'floors' | 'floorGeom' | 'activeFloorId'>;
-/** `styleTry.id` when it is the AI bar's change that is on trial. */
-export const AI_TRY = 'ai';
-
 interface DesignState extends DesignSnapshot {
   // View / interaction state (not part of undo history).
   tool: ToolMode;
@@ -123,8 +119,6 @@ interface DesignState extends DesignSnapshot {
   /** 3D: lift the storeys (and the roof) apart so every floor shows at once.
    *  View state only: never saved into the project or the undo history. */
   exploded: boolean;
-  /** Counts up when the AI bar changes the number of lamps in the 3D view (Scene3D viewOf). */
-  lampView: number;
   walkMode: boolean; // 3D: first-person walk-through mode
   /** Lock objects: selection still works but nothing can be dragged/moved, so
    *  the view can be navigated without accidentally shifting furniture. */
@@ -183,8 +177,7 @@ interface DesignState extends DesignSnapshot {
   /** Create an enclosed room and its structural walls as one undo step. */
   addRoomWithWalls: (points: Point[]) => void;
   updateRoom: (id: string, patch: Partial<Room>) => void;
-  /** All inside walls of a room in one colour or covering, with `styleId` its floor too. */
-  finishRoom: (id: string, paint: string | { color: string; texture?: Room['texture'] }, styleId?: string) => void;
+  finishRoom: (id: string, paint: string, styleId?: string) => void;
   /** Apply AI room-name suggestions in one undoable edit. Unknown ids are ignored. */
   renameRooms: (names: { id: string; name: string }[]) => void;
   addFurniture: (
@@ -312,13 +305,7 @@ interface DesignState extends DesignSnapshot {
   loadSnapshot: (s: MaybeFloored) => void;
   /** Replace the active storey's walls, rooms, openings and furniture in one undo step (the AI chat's edits). */
   applyPlanEdit: (geom: Pick<GeomSnapshot, 'walls' | 'rooms' | 'openings' | 'furniture'>) => void;
-  /** The AI bar's edit: storeys, their plans and the one on screen, as one undo step. */
-  applyHomeEdit: (home: HomeSnapshot) => void;
-  /** The same, only to look at: the saved home stays as it was until endHomeStyle(true). For what Pro is needed to keep. */
-  tryHomeEdit: (home: HomeSnapshot, keeps: boolean) => void;
-  /** Show the active storey as given, with no undo step and no save: one frame of the AI bar's change animation. */
-  previewGeom: (geom: Pick<GeomSnapshot, 'walls' | 'rooms' | 'openings' | 'furniture'>) => void;
-  /** The same for the furniture alone. */
+  /** Show the active storey's furniture as given, with no undo step and no save: one frame of the AI chat's change animation. */
   previewFurniture: (furniture: FurnitureItem[]) => void;
 
   undo: () => void;
@@ -716,7 +703,6 @@ export const useDesign = create<DesignState>((set, get) => {
       roofHidDollhouse = false; // a choice made by hand stands
       set({ dollhouse: b });
     },
-    lampView: 0,
     setExploded: (b) => set({ exploded: b }),
     // Walking is at eye level inside the real house: the storeys settle back.
     setWalkMode: (b) => set(b ? { walkMode: true, exploded: false } : { walkMode: false }),
@@ -1449,8 +1435,7 @@ export const useDesign = create<DesignState>((set, get) => {
       const g = st.floorGeom[id];
       const next: DesignSnapshot = { ...snapshotOf(st), ...g, activeFloorId: id };
       // Up the stairs with a style on trial: it goes along, and is still not saved.
-      // (A storey that is itself on trial is not in the saved home.)
-      const base = st.styleTry && (st.styleTry.base.floorGeom[id] ? { ...st.styleTry.base, ...st.styleTry.base.floorGeom[id], activeFloorId: id } : st.styleTry.base);
+      const base = st.styleTry && { ...st.styleTry.base, ...st.styleTry.base.floorGeom[id], activeFloorId: id };
       persist(base ?? next);
       if (base) set({ styleTry: { ...st.styleTry!, base } });
       set((s) => ({
@@ -1914,34 +1899,6 @@ export const useDesign = create<DesignState>((set, get) => {
         d.openings = geom.openings;
         d.furniture = geom.furniture;
       }, 'app'),
-
-    applyHomeEdit: ({ floors, floorGeom, activeFloorId }) => {
-      commit((d) => {
-        d.floors = floors;
-        d.floorGeom = floorGeom;
-        d.activeFloorId = activeFloorId;
-        const { walls, rooms, furniture, openings, background } = floorGeom[activeFloorId];
-        Object.assign(d, { walls, rooms, furniture, openings, background });
-      }, 'app');
-      set({ selection: { kind: null, id: null }, selectedIds: [], multiPick: false });
-    },
-
-    tryHomeEdit: ({ floors, floorGeom, activeFloorId }, keeps) => {
-      const st = get();
-      const base = st.styleTry?.base ?? snapshotOf(st);
-      set({
-        ...floorGeom[activeFloorId], floors: normalizeRoofs(floors), floorGeom, activeFloorId,
-        styleTry: { id: AI_TRY, base, keeps }, selection: { kind: null, id: null }, selectedIds: [], multiPick: false,
-      });
-    },
-
-    previewGeom: ({ walls, rooms, openings, furniture }) =>
-      set((s) => ({
-        walls, rooms, openings, furniture,
-        floorGeom: s.floorGeom[s.activeFloorId]
-          ? { ...s.floorGeom, [s.activeFloorId]: { ...s.floorGeom[s.activeFloorId], walls, rooms, openings, furniture } }
-          : s.floorGeom,
-      })),
 
     previewFurniture: (furniture) =>
       set((s) => ({

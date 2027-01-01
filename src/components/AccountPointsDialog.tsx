@@ -37,14 +37,12 @@ export default function AccountPointsDialog({ onClose }: { onClose: () => void }
     <div className="modal-head" id="account-points-title"><Sparkles className="icon" /> {t('AI points')}</div>
     <div className="modal-body">
       <div className="account-points-card"><span>{t('Your creative balance')}</span>
-        <strong>{points ? points.balance.toLocaleString() : '—'}</strong><span>{t('AI points')}</span>
-        {!!points?.features.plan_chat?.points && <small>{t('AI changes left: {n}').replace('{n}', Math.floor(points.balance / points.features.plan_chat.points).toLocaleString())}</small>}</div>
+        <strong>{points ? points.balance.toLocaleString() : '—'}</strong><span>{t('AI points')}</span></div>
       <p>{t('Use AI points for quick tools that improve your editable plan.')}</p>
       <div className="account-ai-features">{[
         [t('Smart room names'), points?.features.room_naming?.points],
         [t('Coordinated style'), points?.features.colour_scheme?.points],
         [t('Project description'), points?.features.listing_description?.points],
-        [t('AI assistant'), points?.features.plan_chat?.points],
       ].map(([name, cost]) => <div key={name}><span>{name}</span><strong>{cost ?? '—'} {t('points')}</strong></div>)}</div>
       <p className="muted">{t('Open a project to use AI tools.')}</p>
       <AiPointPacks points={points} busy={busy || !points} run={run} onRefresh={refresh} expanded source="account" />

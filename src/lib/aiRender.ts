@@ -29,7 +29,7 @@ export interface PointsState {
   lifetime?: { granted: number; purchased: number; spent: number };
   /** Provider-backed tools this server can run. Absent on an older Worker,
    *  which is read as "none" so the app never offers a tool that would 404. */
-  available?: { design_review?: boolean; voice_tour?: boolean; plan_design?: boolean; plan_chat?: boolean; plan_assist?: boolean };
+  available?: { design_review?: boolean; voice_tour?: boolean; plan_design?: boolean; plan_chat?: boolean };
   /** What Pro adds to an account's points, once (1.22.86). Absent on an older
    *  Worker, and then the app makes no claim about it. */
   proBundle?: { points: number; approxPlans?: number; approxEdits?: number };

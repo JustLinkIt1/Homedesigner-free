@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { RoomScope } from '../RoomScope';
 import { settlePiece } from '../../lib/roomPlanner';
 import { placePiece, snapFurniture, snapGroup } from '../../lib/furnitureSnap';
@@ -32,8 +32,7 @@ import { METAL_RAILING_COLOR } from '../../lib/fence';
 import { clipGeometryBelowY, stairPostHeight } from '../../lib/stairCut';
 import { stairBodyGeometry } from '../../lib/stairBody';
 import { discCm, outlineCm } from '../../lib/shapeOutline';
-import { useChangeGlow } from '../../lib/changeGlow';
-import { useChangedGlow, useSelectionGlow } from './SelectionGlow';
+import { useSelectionGlow } from './SelectionGlow';
 import type { Point } from '../../types';
 
 const M = 0.01; // cm -> m
@@ -245,8 +244,6 @@ export default function Furniture3D({
   // one undo entry per drag, matching the 2D editor.
   const groupRef = useRef<THREE.Group>(null);
   useSelectionGlow(groupRef, selected);
-  useChangedGlow(groupRef, item.id);
-  const lampWaits = useChangeGlow((s) => s.dark.has(item.id));
   const controls = useThree((st) => st.controls) as { enabled: boolean } | null;
   const invalidate = useThree((st) => st.invalidate);
   const drag = useRef<{
@@ -383,7 +380,6 @@ export default function Furniture3D({
   };
 
   return (
-    <LampWaits.Provider value={lampWaits}>
     <group
       ref={groupRef}
       userData={{ furnitureId: item.id }}
@@ -500,7 +496,6 @@ export default function Furniture3D({
         <Flames spec={FIRES[item.type]} scale={Math.min(item.width / entry.width, item.depth / entry.depth)} />
       )}
     </group>
-    </LampWaits.Provider>
   );
 }
 
@@ -574,15 +569,12 @@ function Television({ w, d, h, color }: { w: number; d: number; h: number; color
   );
 }
 
-/** A lamp the AI bar has just put in: it is lit when everything stands (lib/playPlanChange). */
-const LampWaits = createContext(false);
-
 /** A fixture light that only emits when artificial lighting is switched on.
  *  Emissive geometry stays visible either way; only the cast light toggles. */
 function LampLight({
   position, intensity, distance, color = '#ffe9c0', castShadow = false,
 }: { position: [number, number, number]; intensity: number; distance: number; color?: string; castShadow?: boolean }) {
-  const waits = useContext(LampWaits), lit = useDesign((s) => s.lightsOn), on = lit && !waits;
+  const on = useDesign((s) => s.lightsOn);
   const sunTime = useDesign((s) => s.sunTime);
   const inside = useCameraInside();
   const outdoors = useDesign((s) => !s.dollhouse && !s.walkMode) && !inside;

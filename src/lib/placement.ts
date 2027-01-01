@@ -127,32 +127,6 @@ export function canStand(plan: FloorPlan, f: FurnitureItem, swings = false): boo
   return !!room && floor.good(f, room, plan.furniture.filter((g) => g.id !== f.id));
 }
 
-/** What is carried a little further without a thought when something bigger comes in. */
-const LIGHT = new Set(['coffee_table', 'side_table', 'floor_lamp', 'plant', 'ottoman']);
-
-/**
- * `f` in a place where it can stand, in the same room and facing the same way: the nearest
- * free one, or else one that only light pieces are in the way of, and those step aside.
- * Returns the furniture with `f` in it, or null when there is no such place.
- */
-export function makeRoom(plan: FloorPlan, f: FurnitureItem, far = 300): FurnitureItem[] | null {
-  const floor = new Floor(plan), room = floor.roomAt(f.position);
-  if (!room) return null;
-  const rest = plan.furniture.filter((g) => g.id !== f.id);
-  const free = floor.slide(f, room, rest, far);
-  if (free) return [...rest, free];
-  const light = (g: FurnitureItem) => LIGHT.has(g.type) && !g.elevation && floor.roomAt(g.position) === room;
-  const at = floor.slide(f, room, rest.filter((g) => !light(g)), far);
-  if (!at) return null;
-  let all = [...rest, at];
-  for (const g of rest.filter((x) => light(x) && clash(x, at))) {
-    const aside = floor.slide(g, room, all.filter((x) => x.id !== g.id), far);
-    if (!aside) return null;
-    all = all.map((x) => (x.id === g.id ? aside : x));
-  }
-  return all;
-}
-
 /** How long openWays may look for a way through, in ms. It runs on the page itself after an AI
  * answer, and in a full home it could take seconds on a phone; then the plan stays as far as it got. */
 export const waysBudget = { ms: 150 };

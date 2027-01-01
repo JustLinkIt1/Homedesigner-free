@@ -146,14 +146,12 @@ export const PRO_DISCOUNT = 0.30;
 /**
  * One grant per verified account subject (G10), never per install.
  *
- * Three AI changes, or one whole AI plan (the Boss, 1 Jan 2027: fewer free
- * tries, then Pro; 400 before). Enough to see what the assistant does;
- * deliberately not enough to live on. Accounts that had 400 keep them.
+ * Sized to cover one complete room end to end -- layout, furnishing, colours
+ * and naming is ~185 points -- and then to do it a second time, because a
+ * first attempt is rarely the one someone keeps. That is enough to show what
+ * the features actually do; it is deliberately not enough to live on.
  */
-export const FREE_GRANT_POINTS = 300;
-/** The store apps out there say "1 AI plan + 1 AI edit": until the version that says it the new way, accounts started there get that. */
-export const APP_GRANT_POINTS = 400;
-export const freeGrantFor = (origin: string | null): number => (origin === 'https://localhost' || origin === 'capacitor://localhost' ? APP_GRANT_POINTS : FREE_GRANT_POINTS);
+export const FREE_GRANT_POINTS = 400;
 
 /**
  * Ceiling on free grants issued in a rolling month, counted in **grants**.
@@ -442,7 +440,6 @@ export async function refundPoints(
 export async function grantFreePoints(
   db: D1Database,
   subject: string,
-  points = FREE_GRANT_POINTS,
 ): Promise<{ granted: number; balance: number; reason?: 'already_granted' | 'ceiling' }> {
   const now = Date.now();
   await ensureAccount(db, subject, now);
@@ -478,7 +475,7 @@ export async function grantFreePoints(
        WHERE subject = ? AND free_grant_at IS NULL
        RETURNING balance`,
     )
-    .bind(points, points, now, now, subject)
+    .bind(FREE_GRANT_POINTS, FREE_GRANT_POINTS, now, now, subject)
     .first<{ balance: number }>();
   if (!updated) {
     // Lost the race against a concurrent grant; the other one applied.
@@ -490,7 +487,7 @@ export async function grantFreePoints(
     id: `grant:${subject}`,
     subject,
     kind: 'grant',
-    delta: points,
+    delta: FREE_GRANT_POINTS,
     feature: null,
     costMicros: null,
     balanceAfter: updated.balance,
@@ -498,7 +495,7 @@ export async function grantFreePoints(
     now,
   });
 
-  return { granted: points, balance: updated.balance };
+  return { granted: FREE_GRANT_POINTS, balance: updated.balance };
 }
 
 /**

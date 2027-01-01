@@ -198,15 +198,6 @@
         if (what) send('site_cta', what);
       } catch { /* a tap must never break */ }
     }, true);
-    // The AI box opens the app too, as a form (site/index.html).
-    document.addEventListener('submit', (e) => {
-      try {
-        const f = e.target;
-        if (!/^\/app\/?$/.test(new URL(f.action, window.location.href).pathname)) return;
-        const value = (name) => (f.elements.namedItem(name) || {}).value || '';
-        send('site_cta', `app:${slug(`${value('utm_source')}:${value('utm_campaign')}`).slice(0, 60)}`);
-      } catch { /* a tap must never break */ }
-    }, true);
     // A page is counted when it is first on screen: not while the browser
     // loads it ahead of time (Chrome's prerender, Safari's top hit), and not
     // in a background tab that is never looked at.
