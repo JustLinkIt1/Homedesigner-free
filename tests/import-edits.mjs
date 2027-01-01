@@ -35,12 +35,14 @@ const core = join(dir, 'core.ts');
 writeFileSync(core, `
 import { Capacitor as real } from '${root}/node_modules/@capacitor/core/dist/index.js';
 export * from '${root}/node_modules/@capacitor/core/dist/index.js';
-export const Capacitor = new Proxy(real, { get: (t, k) => (k === 'isNativePlatform' ? () => (globalThis as any).__native === true : Reflect.get(t, k)) });
+export const Capacitor = new Proxy(real, { get: (t, k) => (k === 'isNativePlatform' ? () => (globalThis as any).__native === true : k === 'getPlatform' ? () => (globalThis as any).__platform ?? 'web' : Reflect.get(t, k)) });
 `);
 const entry = join(dir, 'entry.ts');
 writeFileSync(entry, `export { useDesign, planHooks } from '${root}/src/store/designStore.ts';
 export * as projects from '${root}/src/lib/projects.ts';
 export { noteFirstImport, initImportEdits, holdImportEdits } from '${root}/src/lib/importEdits.ts';
+export { noteDrawMyself, initImportDraw } from '${root}/src/lib/importDraw.ts';
+export { importWallsFound } from '${root}/src/lib/importSteps.ts';
 export { flush, trackEvent, IMPORT_EDITS_DETAILS } from '${root}/src/lib/events.ts';
 export { HD_EVENT_NAMES, HD_EVENT_DETAILS } from '${root}/workers/design-sync/src/hd-events.ts';`);
 const load = async (name) => {
@@ -48,7 +50,7 @@ const load = async (name) => {
   await build({
     entryPoints: [entry], bundle: true, format: 'esm', platform: 'node', outfile, logLevel: 'error',
     define: { 'import.meta.env': '{"BASE_URL":"/","DEV":false,"PROD":true,"VITE_CLOUD_SYNC_URL":"https://sync.example.test"}', __APP_VERSION__: '"0.0.0"' },
-    plugins: [{ name: 'web', setup(b) { b.onResolve({ filter: /^@capacitor\/core$/ }, (a) => (a.importer === core ? undefined : { path: core })); } }],
+    plugins: [{ name: 'web', setup(b) { b.onResolve({ filter: /^@capacitor\/core$/ }, (a) => (a.importer === core ? undefined : { path: core })); b.onResolve({ filter: /\?url$/ }, (a) => ({ path: a.path, namespace: 'url' })); b.onLoad({ filter: /./, namespace: 'url' }, () => ({ contents: 'export default ""' })); } }],
   });
   return import(pathToFileURL(outfile));
 };
@@ -221,12 +223,38 @@ try {
   check('the Android and iPhone apps send nothing', (await got()) === '' && localStorage.getItem('hd.importEdits.first') === null);
   globalThis.__native = false;
 
+  // "Draw the walls myself", then the first wall (src/lib/importDraw.ts), and how many walls were found.
+  const steps = async () => { for (let i = 0; i < 5; i++) await m.flush(); return sent.splice(0).filter((e) => e.event === 'import_step').map((e) => e.detail).join(); };
+  const draw = (x) => st().addWall({ x, y: 0 }, { x: x + 200, y: 0 }), picture = { src: 'data:,', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 };
+  for (const where of ['web', 'android']) {
+    globalThis.__platform = where; globalThis.__native = where !== 'web';
+    m = await load(`draw-${where}.mjs`); m.initImportEdits(); m.initImportDraw(); fresh();
+    draw(0); check(`${where}: a wall with no import before it says nothing`, (await steps()) === '');
+    st().setBackground(picture); m.noteDrawMyself(true); edit(1);
+    st().importWalls([wall(0)], false, []);
+    check(`${where}: nor furniture, nor what the importer draws`, (await steps()) === '');
+    draw(500); draw(900); check(`${where}: the first wall over the picture, once`, (await steps()) === 'drew_wall');
+    m.noteDrawMyself(true); draw(1300); check(`${where}: again for the next import`, (await steps()) === 'drew_wall');
+    m.noteDrawMyself(true); m.noteDrawMyself(false); draw(1700); check(`${where}: not after an import with its walls in place`, (await steps()) === '');
+    m.noteDrawMyself(true); st().setBackground(null); draw(2100); check(`${where}: not with the picture gone`, (await steps()) === '');
+    st().setBackground(picture); const other = m.projects.createProject('Another'); draw(2500); check(`${where}: not in another project`, !!other && (await steps()) === '');
+    fresh(); st().setBackground(picture); m.noteDrawMyself(true); { const s = st(); m = await load(`draw-${where}2.mjs`); m.initImportEdits(); m.initImportDraw(); m.useDesign.setState({ walls: s.walls, background: s.background }); }
+    draw(0); check(`${where}: remembered when the page is loaded again`, (await steps()) === 'drew_wall');
+    for (const n of [0, 1, 5, 6, 20, 21, 400]) m.importWallsFound(n);
+    check(`${where}: walls found in four steps, never the number`, (await steps()) === 'walls:0,walls:1-5,walls:1-5,walls:6-20,walls:6-20,walls:21plus,walls:21plus');
+  }
+  globalThis.__platform = 'ios'; m = await load('draw-ios.mjs'); m.initImportDraw(); fresh(); st().setBackground(picture); m.noteDrawMyself(true); draw(0); m.importWallsFound(7);
+  check('the iPhone app sends neither and keeps no note', (await steps()) === '' && localStorage.getItem('hd.importDraw') === null);
+  globalThis.__platform = 'web'; globalThis.__native = false;
+
   m.trackEvent('import_edits', 'own:7'); m.trackEvent('import_edits', 'my house'); m.trackEvent('import_edits');
   check('nothing but the fixed details can be sent', (await got()) === '');
   check('the events server takes exactly these', m.HD_EVENT_NAMES.has('import_edits') && [...m.HD_EVENT_DETAILS.import_edits].sort().join() === [...m.IMPORT_EDITS_DETAILS].sort().join() && m.IMPORT_EDITS_DETAILS.length === 8);
 
   const dialog = readFileSync('src/components/ImportDialog.tsx', 'utf8');
   check('every import that worked is noted', dialog.split("trackEvent('import_result', 'ok')").length === dialog.split('noteFirstImport(').length && dialog.split('noteFirstImport(').length === 4 && dialog.includes('useEffect(() => holdImportEdits(), []);'));
+  check('the walls step says what was chosen', dialog.split('noteDrawMyself(true)').length === 2 && dialog.split('noteDrawMyself(false)').length === 4);
+  { const main = readFileSync('src/main.tsx', 'utf8'), at = main.indexOf('if (!chatRequested) initImportDraw();'); check('main.tsx starts that too, after it', at > main.indexOf('initImportEdits();') && at < main.indexOf('initKeepPlan();')); }
   check('main.tsx starts it', /^if \(!chatRequested\) initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
   const privacy = readFileSync('public/privacy.html', 'utf8');
   const names = [...readFileSync('src/lib/events.ts', 'utf8').match(/export type HdEventName =([^;]+);/)[1].matchAll(/'([a-z0-9_]+)'/g)].map((x) => x[1]);
