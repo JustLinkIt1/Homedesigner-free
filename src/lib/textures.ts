@@ -183,6 +183,7 @@ export function customTexture(src: string): THREE.Texture {
   tex.colorSpace = THREE.SRGBColorSpace;
   img.onload = () => {
     tex.needsUpdate = true;
+    announceTexture(); // the 3D view draws on demand: without this a new floor stays black on phones
   };
   img.src = src;
   customCache.set(src, tex);

@@ -11,7 +11,7 @@ import { catalogEntryMatches } from '../lib/catalogSearch';
 import { isSurfacePlaceable, supportElevationAt } from '../lib/furniturePlacement';
 import { selectionTick, tapMedium } from '../lib/haptics';
 import { CATALOG_BY_TYPE, FLOOR_BY_ID, FLOOR_MATERIALS, type CatalogEntry } from '../data/furnitureCatalog';
-import { WALL_PAINTS, floorMaterials, materialUrl, wallMaterials, type Material } from '../data/materials';
+import { MATERIAL_GROUPS, WALL_PAINTS, floorMaterials, materialOfTexture, materialTexture, materialUrl, swatchUrl, wallMaterials } from '../data/materials';
 import { HOME_STYLES } from '../data/homeStyles';
 import { ROOM_STYLES } from '../data/roomStyles';
 import type { FurnitureItem, Point, Room } from '../types';
@@ -40,7 +40,6 @@ const KitchenDrawings = lazy(() => import('./KitchenDrawings'));
 const Scene3D = lazy(() => import('./Viewer3D/Scene3D'));
 const paints = ['#fcf9ef','#d4c3a9','#c7957b','#a55b46','#e9c2c6','#b7c5ad','#547668','#294453','#68749c','#303136'];
 const wallColors = [...new Set([...paints, ...WALL_PAINTS])];
-const textureOf = (m: Material) => ({ src: materialUrl(m.id), scaleCm: m.scaleCm, roughness: m.roughness, metalness: m.metalness });
 /** The catalogue's part for each kind of room: what the objects open on. */
 const SHELF: Record<string, string> = { bedroom: 'Bedroom', bathroom: 'Bathroom', toilet: 'Bathroom', kitchen: 'Kitchen', dining: 'Dining', living: 'Living', office: 'Office' };
 const KIND_NAMES: Record<string, string> = { bedroom: 'Bedroom', bathroom: 'Bathroom', toilet: 'Toilet', kitchen: 'Kitchen', dining: 'Dining room', living: 'Living room', office: 'Office', hallway: 'Hallway', utility: 'Utility', storage: 'Storage', playroom: 'Playroom' };
@@ -61,7 +60,7 @@ function OwnColor({ value, pick, label }: { value: string; pick: (color: string)
 const tabs = ['Objects', 'Room styles', 'Flooring', 'Wall paint'] as const;
 const floorStyle = (id: string) => {
   const mat = FLOOR_BY_ID[id];
-  return { backgroundColor: mat?.color, backgroundImage: mat?.texture ? 'url(' + materialUrl(mat.texture) + ')' : undefined };
+  return { backgroundColor: mat?.color, backgroundImage: mat?.texture ? 'url(' + swatchUrl(mat.texture) + ')' : undefined };
 };
 
 export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimited3D, walk, ai, setAi }: {
@@ -90,6 +89,9 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
   const [pending, arm] = useState<CatalogEntry>();
   const [notice, setNotice] = useState('');
   const [drawing, setDrawing] = useState(false);
+  /** Which family of floors and walls is listed: the one in use, or the woods and the paints. */
+  const [floorGroup, setFloorGroup] = useState<string>(() => materialOfTexture(room?.texture?.src)?.group ?? 'Wood');
+  const [wallGroup, setWallGroup] = useState<string>('Paint');
   const kind = roomTypeOf(null, room.name);
   const [shelf, setShelf] = useState(() => (kind && SHELF[kind]) || 'All');
   useEffect(() => { setShelf((kind && SHELF[kind]) || 'All'); }, [room.id, kind]);
@@ -188,6 +190,9 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
       ...(patch.width || patch.depth ? { resized: true } : {}) });
     selectionTick();
   };
+  const groups = (names: string[], now: string, pick: (name: string) => void) => <nav className="rp-strip rp-groups" aria-label={t('Materials')}>
+    {names.map(name => <button key={name} aria-pressed={now === name} onClick={() => { pick(name); selectionTick(); }}>{t(name)}</button>)}
+  </nav>;
   const palette = (paint: (color: string) => void, colors = paints, value = selected?.color ?? '') => <div className="rp-strip rp-colors">
     <OwnColor value={value} label={t('Your own colour')} pick={color => { paint(color); selectionTick(); }} />
     {colors.map(color => <button key={color} style={{ backgroundColor: color }} aria-label={t('Colour') + ' ' + color}
@@ -302,21 +307,23 @@ export default function RoomPlanner({ room, rooms, choose, close, webgl, unlimit
             store.finishRoom(room.id, style.wallColor, style.id); setNotice(t('Style applied')); tapMedium();
           }}><span style={floorStyle(style.floorMaterial)}><i style={{ background: style.wallColor }} /></span>{t(style.name)}</button>)}
         </div>}
-        {tab === 'Flooring' && <div className="rp-strip rp-samples">
-          {FLOOR_MATERIALS.map(mat => <button key={mat.id} aria-pressed={room.floorMaterial === mat.id}
+        {tab === 'Flooring' && groups(['Basic', ...MATERIAL_GROUPS.filter(g => floorMaterials().some(m => m.group === g))], floorGroup, setFloorGroup)}
+        {tab === 'Flooring' && <div className="rp-strip rp-samples" key={floorGroup}>
+          {floorGroup === 'Basic' && FLOOR_MATERIALS.map(mat => <button key={mat.id} aria-pressed={room.floorMaterial === mat.id}
             onClick={() => { store.updateRoom(room.id, { floorMaterial: mat.id, texture: undefined }); selectionTick(); }}>
             <span style={floorStyle(mat.id)} />{t(mat.name)}</button>)}
-          {floorMaterials().map(m => <button key={m.id} aria-pressed={room.texture?.src === materialUrl(m.id)}
-            onClick={() => { store.updateRoom(room.id, { floorMaterial: '', color: m.color, texture: textureOf(m) }); selectionTick(); }}>
-            <span style={{ backgroundImage: `url(${materialUrl(m.id)})` }} />{t(m.name)}</button>)}
+          {floorMaterials().filter(m => m.group === floorGroup).map(m => <button key={m.id} aria-pressed={room.texture?.src === materialUrl(m.id)}
+            onClick={() => { store.updateRoom(room.id, { floorMaterial: '', color: m.color, texture: materialTexture(m) }); selectionTick(); }}>
+            <span style={{ backgroundImage: `url(${swatchUrl(m.id)})` }} />{t(m.name)}</button>)}
         </div>}
         {tab === 'Wall paint' && <>
-          {palette(color => store.finishRoom(room.id, color), wallColors, geom.walls[0]?.faceFinishes?.[0]?.color ?? '')}
-          <div className="rp-strip rp-samples">
-            {[...wallMaterials()].sort((a, b) => Number(b.group === 'Wallpaper') - Number(a.group === 'Wallpaper')).map(m => <button key={m.id}
-              onClick={() => { store.finishRoom(room.id, { color: m.color, texture: textureOf(m) }); selectionTick(); }}>
-              <span style={{ backgroundImage: `url(${materialUrl(m.id)})` }} />{t(m.name)}</button>)}
-          </div>
+          {groups(['Paint', 'Wallpaper', ...MATERIAL_GROUPS.filter(g => g !== 'Wallpaper' && wallMaterials().some(m => m.group === g))], wallGroup, setWallGroup)}
+          {wallGroup === 'Paint' ? palette(color => store.finishRoom(room.id, color), wallColors, geom.walls[0]?.faceFinishes?.[0]?.color ?? '') :
+          <div className="rp-strip rp-samples" key={wallGroup}>
+            {wallMaterials().filter(m => m.group === wallGroup).map(m => <button key={m.id}
+              onClick={() => { store.finishRoom(room.id, { color: m.color, texture: materialTexture(m) }); selectionTick(); }}>
+              <span style={{ backgroundImage: `url(${swatchUrl(m.id)})` }} />{t(m.name)}</button>)}
+          </div>}
         </>}
       </>}
     </footer>
