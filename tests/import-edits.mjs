@@ -233,10 +233,12 @@ try {
     st().setBackground(picture); m.noteDrawMyself(true); edit(1);
     st().importWalls([wall(0)], false, []);
     check(`${where}: nor furniture, nor what the importer draws`, (await steps()) === '');
+    st().addWall({ x: 0, y: 900 }, { x: 300, y: 900 }, 'fence'); check(`${where}: nor a fence`, (await steps()) === '');
     draw(500); draw(900); check(`${where}: the first wall over the picture, once`, (await steps()) === 'drew_wall');
     m.noteDrawMyself(true); draw(1300); check(`${where}: again for the next import`, (await steps()) === 'drew_wall');
     m.noteDrawMyself(true); m.noteDrawMyself(false); draw(1700); check(`${where}: not after an import with its walls in place`, (await steps()) === '');
     m.noteDrawMyself(true); st().setBackground(null); draw(2100); check(`${where}: not with the picture gone`, (await steps()) === '');
+    fresh(); draw(0); draw(400); st().setBackground(picture); st().addFloor(); st().setBackground(picture); m.noteDrawMyself(true); { const n = st().walls.length; st().removeFloor(st().activeFloorId); check(`${where}: nor a deleted storey that brings back another one's walls`, n === 0 && st().walls.length === 2 && !!st().background && (await steps()) === ''); }
     st().setBackground(picture); const other = m.projects.createProject('Another'); draw(2500); check(`${where}: not in another project`, !!other && (await steps()) === '');
     fresh(); st().setBackground(picture); m.noteDrawMyself(true); { const s = st(); m = await load(`draw-${where}2.mjs`); m.initImportEdits(); m.initImportDraw(); m.useDesign.setState({ walls: s.walls, background: s.background }); }
     draw(0); check(`${where}: remembered when the page is loaded again`, (await steps()) === 'drew_wall');

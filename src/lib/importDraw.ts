@@ -39,6 +39,8 @@ export function initImportDraw(): void {
     before(prev, next);
     try {
       if (!waiting || next.walls.length <= prev.walls.length || !next.background || importEditsHeld() || getActiveId() !== waiting) return;
+      // A storey deleted brings the walls of another one; a fence is no wall of the plan.
+      if (next.activeFloorId !== prev.activeFloorId || next.walls[next.walls.length - 1].kind === 'fence') return;
       note('');
       trackEvent('import_step', 'drew_wall');
     } catch { /* counting must never get in the way of an edit */ }

@@ -5,6 +5,7 @@
 // failure one fixed reason. Never the file, its name, its size, an error's own
 // text or the plan. Each detail goes at most once per app session (on the web: per tab), so a second try
 // is not counted and the steps stay far below the server's daily cap per install.
+// Two say it once per import instead: how many walls were found, and `drew_wall`.
 // `import_result` keeps its meaning; this only explains what lies before it.
 import { Capacitor } from '@capacitor/core';
 import { trackEvent, type IMPORT_WALLS_FOUND } from './events';
