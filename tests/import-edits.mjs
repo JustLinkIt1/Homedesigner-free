@@ -264,8 +264,8 @@ try {
   check('the events server takes exactly these', m.HD_EVENT_NAMES.has('import_edits') && [...m.HD_EVENT_DETAILS.import_edits].sort().join() === [...m.IMPORT_EDITS_DETAILS].sort().join() && m.IMPORT_EDITS_DETAILS.length === 8);
 
   const dialog = readFileSync('src/components/ImportDialog.tsx', 'utf8');
-  check('every import that worked is noted', dialog.split("trackEvent('import_result', 'ok')").length === dialog.split('noteFirstImport(').length && dialog.split('noteFirstImport(').length === 4 && dialog.includes('useEffect(() => holdImportEdits(), []);'));
-  check('the walls step says what was chosen', dialog.split('noteDrawMyself(true)').length === 2 && dialog.split('noteDrawMyself(false)').length === 4);
+  check('every import that worked is noted', dialog.split("trackEvent('import_result', 'ok')").length === dialog.split('noteFirstImport(').length && dialog.split('noteFirstImport(').length === 5 && dialog.includes('useEffect(() => holdImportEdits(), []);'));
+  check('the walls step says what was chosen', dialog.split('noteDrawMyself(true)').length === 2 && dialog.split('noteDrawMyself(false)').length === 5);
   { const main = readFileSync('src/main.tsx', 'utf8'), at = main.indexOf('if (!chatRequested) initImportDraw();'); check('main.tsx starts that too, after it', at > main.indexOf('initImportEdits();') && at < main.indexOf('initKeepPlan();')); }
   check('main.tsx starts it', /^if \(!chatRequested\) initImportEdits\(\);/m.test(readFileSync('src/main.tsx', 'utf8')));
   const privacy = readFileSync('public/privacy.html', 'utf8');

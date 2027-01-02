@@ -47,7 +47,7 @@ try {
   check('the picture alone is framed: its four corners, also turned', c(0) === '10,20 410,20 410,220 10,220' && c(90) === '10,20 10,420 -190,420 -190,20', `${c(0)} | ${c(90)}`);
 
   const dialog = read('src/components/ImportDialog.tsx');
-  check('the view is only moved when nothing is drawn on the floor yet', dialog.includes('if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}'));
+  check('the view is only moved when nothing is drawn on the floor yet', /if \(phoneWalls && isBare\(useDesign\.getState\(\)\)\) s\.requestFit\(\);/.test(dialog) && dialog.includes('onClick={keepPicture}'));
   const canvas = read('src/components/Editor2D/Canvas2D.tsx');
   check('the canvas frames the picture only while nothing is drawn', /if \(pts\.length === 0 && background && isPhoneWallsStep\(\)\) \{\s*pts\.push\(\.\.\.backgroundCorners\(background\)\);\s*lastFit\.current\.picture = true;/.test(canvas));
   check('the keyboard over a length field does not move the view once a wall is drawn or being drawn', canvas.includes('if (f.picture && (draft.length > 0 || walls.length + rooms.length + furniture.length > 0)) return;'));

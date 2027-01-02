@@ -7,32 +7,13 @@
 // is not counted and the steps stay far below the server's daily cap per install.
 // Two say it once per import instead: how many walls were found, and `drew_wall`.
 // `import_result` keeps its meaning; this only explains what lies before it.
-import { Capacitor } from '@capacitor/core';
 import { trackEvent, type IMPORT_WALLS_FOUND } from './events';
+export { importStep } from './importStep';
 import { isHeic } from './pdfImport';
 import { isPdfSource } from './backgroundBudget';
 
 /** Our own DWG message: the file was read, but could not be converted. */
 export const DWG_CONVERT_ERROR = 'DwgConvertError';
-
-/** On the web a visit is this tab, also after a reload: the server takes 60 events a
- * day from one visitor, and steps sent again must not crowd out the others. */
-const SENT_KEY = 'hd.importSteps.sent';
-function sentBefore(detail: string): boolean {
-  try {
-    const sent = (sessionStorage.getItem(SENT_KEY) ?? '').split(',').filter(Boolean);
-    if (sent.includes(detail)) return true;
-    sessionStorage.setItem(SENT_KEY, [...sent, detail].join());
-  } catch { /* storage blocked: once per page load, as in the app */ }
-  return false;
-}
-
-/** Android and the website. The iPhone app does not send it. */
-export function importStep(detail: string): void {
-  const on = Capacitor.getPlatform();
-  if (on === 'ios' || (on === 'web' && sentBefore(detail))) return;
-  trackEvent('import_step', detail, { once: 'detail' });
-}
 
 /** How many walls this import found, in one of four steps: once per import, so a second try says its own. */
 export function importWallsFound(n: number): void {

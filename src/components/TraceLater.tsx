@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { Wand2, X } from 'lucide-react';
 import { useDesign } from '../store/designStore';
 import { useI18n } from '../lib/i18n';
-import { importStep } from '../lib/importSteps';
+import { importStep } from '../lib/importStep';
 import { getActiveId } from '../lib/projects';
 import { toast } from '../lib/ui';
 import { forgetTraceLater, traceLaterState, traceNow, useTraceLater } from '../lib/traceLater';
