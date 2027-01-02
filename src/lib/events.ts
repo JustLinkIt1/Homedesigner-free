@@ -56,6 +56,7 @@ export const SESSION_TIME_DETAILS: readonly string[] = ['s10', 'm1', 'm3', 'm10'
 // its size, an error's own text or the plan. Since 1 Jan 2027 also, once per import, how
 // many walls were found, in four steps and never the number, and `drew_wall`: the first
 // wall the person drew over the picture after "Draw the walls myself" (importDraw.ts).
+// `later:` is the button on the plan that offers the walls found once more (traceLater.ts).
 export const IMPORT_WALLS_FOUND = ['walls:0', 'walls:1-5', 'walls:6-20', 'walls:21plus'] as const;
 export const IMPORT_STEP_DETAILS: readonly string[] = [
   'open', 'file_window', 'no_file', 'sample',
@@ -66,6 +67,7 @@ export const IMPORT_STEP_DETAILS: readonly string[] = [
   'left:pick', 'left:busy', 'left:raster', 'left:dxf',
   'back:file', 'back:no_file', 'back:lost',
   ...IMPORT_WALLS_FOUND, 'drew_wall',
+  'later:shown', 'later:tap', 'later:ok', 'later:fail', 'later:close',
 ];
 
 // `view_exploded` (HD exploded view): the 3D Exploded view toggle was turned on,
