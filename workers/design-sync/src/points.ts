@@ -20,7 +20,7 @@ export const USD_PER_POINT = 0.000375;
  * Bumped whenever a price or point cost below changes. Written onto every
  * ledger row so history stays readable after a repricing.
  */
-export const PRICE_VERSION = 4;
+export const PRICE_VERSION = 5;
 
 /**
  * Google's cut. The plan models both tiers and notes the 30% case is the one
@@ -90,11 +90,11 @@ export const FEATURES: Record<FeatureId, FeaturePrice> = {
   voice_tour: { points: 250, maxCostUsd: 0.078, label: 'Voice tour' },
   /**
    * One plan, new or revised: the same call either way, so the same price.
-   * Up to ~5,000 input tokens (instructions, brief, and the current plan when
-   * revising) = $0.020, plus PLAN_MAX_TOKENS of output at medium effort =
-   * $0.080. See ai-plan.ts for the caps.
+   * Up to ~6,000 input tokens (instructions, brief, and the current plan when
+   * revising; 5,722 seen) = $0.024, plus PLAN_MAX_TOKENS of output at medium effort =
+   * $0.088. See ai-plan.ts for the caps.
    */
-  plan_design: { points: 300, maxCostUsd: 0.1, label: 'AI plan' },
+  plan_design: { points: 300, maxCostUsd: 0.112, label: 'AI plan' },
   /**
    * One chat edit of one storey, on Claude Sonnet 5.6 ($2 in, $10 out). Input is
    * capped in ai-chat.ts: instructions (~4,700 characters), the app's

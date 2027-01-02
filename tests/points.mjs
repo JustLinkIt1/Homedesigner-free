@@ -152,6 +152,8 @@ for (const pack of PACKS) {
     `nets $${netPerPoint.toFixed(6)}/point against $${USD_PER_POINT}`);
 }
 
+check('an AI plan is charged 300 points', pointsFor('plan_design') === 300, String(pointsFor('plan_design')));
+
 // Fault injection: the guard is worthless if it does not actually fire.
 {
   const original = FEATURES.auto_furnish.points;

@@ -19,7 +19,9 @@
  */
 import { outputLanguage } from './ai-features';
 
-export const PLAN_MAX_TOKENS = 4000;
+/** Room for thinking and answer together; tokens the API doesn't return count too. 4,400 is the
+ *  most that 300 points cover (points.ts). 10 of 56 plans since 28 December 2026 ran into 4,000. */
+export const PLAN_MAX_TOKENS = 4400;
 /** Largest "current plan" JSON accepted back for a revision. About 2,200 tokens. */
 export const MAX_PREVIOUS_PLAN_CHARS = 7000;
 

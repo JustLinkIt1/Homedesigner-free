@@ -338,10 +338,10 @@ check('multi-storey plans are checked for Pro before any points are spent',
 check('a plan sent back for revision is sanitised and size-capped before it reaches a prompt',
   route.indexOf('sanitizePlan(body.previous)') > 0 && route.indexOf('MAX_PREVIOUS_PLAN_CHARS') < route.indexOf('planPrompt('));
 const planCost = Number(/plan_design:\s*\{\s*points:\s*\d+,\s*maxCostUsd:\s*([0-9.]+)/.exec(pointsSource)[1]);
-// Claude Opus 5.5 at $4 / $20 per million tokens; 5,000 input tokens allowed.
-check('the plan price covers its worst case', planCost >= (5000 * 4 + worker.PLAN_MAX_TOKENS * 20) / 1e6, String(planCost));
+// Claude Opus 5.5 at $4 / $20 per million tokens; 6,000 input tokens allowed.
+check('the plan price covers its worst case', planCost >= (6000 * 4 + worker.PLAN_MAX_TOKENS * 20) / 1e6, String(planCost));
 check('the instructions and a full-size revision fit the input allowance',
-  (prompt.system.length + worker.MAX_PREVIOUS_PLAN_CHARS + 1200) / 3 <= 5000, String(prompt.system.length));
+  (prompt.system.length + worker.MAX_PREVIOUS_PLAN_CHARS + 1200) / 3 <= 6000, String(prompt.system.length));
 
 console.log(`AI PLAN: ${passed} passed, ${failed} failed`);
 rmSync(dir, { recursive: true, force: true });
