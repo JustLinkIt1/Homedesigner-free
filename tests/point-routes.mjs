@@ -213,7 +213,7 @@ try {
   check(drawn.status === 200 && drawnJson.charged === 300 && balance(planUser.subject) === 1700, 'A new plan charges its listed price once');
   check(drawnJson.plan.floors[0].rooms.length === 10 && drawnJson.plan.furnished === true
     && drawnJson.plan.floors[0].openings.some((opening) => opening.kind === 'entrance'), 'The plan comes back as exact, connected geometry');
-  check(sentToClaude.max_tokens === 4000 && sentToClaude.output_config.effort === 'medium'
+  check(sentToClaude.max_tokens === 6000 && sentToClaude.output_config.effort === 'medium'
     && sentToClaude.output_config.format.type === 'json_schema' && JSON.stringify(sentToClaude.messages).includes('bright and calm')
     && !sentToClaude.system.includes('bright and calm'), 'Claude gets the brief in the user turn, within the priced ceiling');
 

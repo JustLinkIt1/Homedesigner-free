@@ -184,7 +184,8 @@ export const MAX_FREE_GRANTS_PER_MONTH = 5_000;
  * first session was being asked to learn a currency. Now the next plans come
  * with the one thing the app sells, and packs are the top-up.
  *
- * Worst case this gives away: 3,000 x USD_PER_POINT = $1.125 per Pro account,
+ * Worst case this gives away: 3,000 x USD_PER_POINT = $1.125 per Pro account (ten AI plans
+ * at their own worst case, coveredBySale: $1.44; at the usual cost about $0.60),
  * once. The smallest net Pro sale on record is about EUR 1.4 (a monthly plan
  * in a low-price country), so the bundle never costs more than the sale that
  * unlocked it. It is not refilled monthly: a refill has no ceiling for a

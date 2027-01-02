@@ -237,9 +237,9 @@ is shown is one the compiler is known to accept.
 
 | | Cap | Rate | Worst case |
 |---|---|---|---:|
-| Input | ~5,000 tokens: instructions with example, brief, and up to 7,000 characters of current plan on a revision | $4 / M | $0.020 |
-| Output | 4,000 tokens at medium effort, thinking included | $20 / M | $0.080 |
-| **AI plan** | | | **$0.10 -> 300 points** |
+| Input | ~6,000 tokens: instructions with example, brief, and up to 7,000 characters of current plan on a revision | $4 / M | $0.024 |
+| Output | 6,000 tokens at medium effort, thinking included | $20 / M | $0.120 |
+| **AI plan** | | | **$0.144 -> 300 points** |
 
 A failed plan is refunded to the customer and still costs its tokens. How
 often that happens with real answers is the number that decides whether 300
