@@ -20,7 +20,7 @@ export const USD_PER_POINT = 0.000375;
  * Bumped whenever a price or point cost below changes. Written onto every
  * ledger row so history stays readable after a repricing.
  */
-export const PRICE_VERSION = 4;
+export const PRICE_VERSION = 5;
 
 /**
  * Google's cut. The plan models both tiers and notes the 30% case is the one
@@ -51,6 +51,8 @@ interface FeaturePrice {
    * can charge for. Not the typical cost -- G1 is explicit about this.
    */
   maxCostUsd: number;
+  /** Held to the least a sold point brings in, not to USD_PER_POINT. Only where the worst case is rare. */
+  coveredBySale?: boolean;
   label: string;
 }
 
@@ -90,11 +92,12 @@ export const FEATURES: Record<FeatureId, FeaturePrice> = {
   voice_tour: { points: 250, maxCostUsd: 0.078, label: 'Voice tour' },
   /**
    * One plan, new or revised: the same call either way, so the same price.
-   * Up to ~5,000 input tokens (instructions, brief, and the current plan when
-   * revising) = $0.020, plus PLAN_MAX_TOKENS of output at medium effort =
-   * $0.080. See ai-plan.ts for the caps.
+   * Up to ~6,000 input tokens (instructions, brief, and the current plan when
+   * revising; 5,722 seen) = $0.024, plus PLAN_MAX_TOKENS of output at medium effort =
+   * $0.120. See ai-plan.ts for the caps. A usual plan costs about $0.06; the worst one is
+   * more than 300 points at USD_PER_POINT, but less than the least we get for 300 points.
    */
-  plan_design: { points: 300, maxCostUsd: 0.1, label: 'AI plan' },
+  plan_design: { points: 300, maxCostUsd: 0.144, coveredBySale: true, label: 'AI plan' },
   /**
    * One chat edit of one storey, on Claude Sonnet 5.6 ($2 in, $10 out). Input is
    * capped in ai-chat.ts: instructions (~4,700 characters), the app's
@@ -192,6 +195,13 @@ export const PRO_BUNDLE_POINTS = 3_000;
  *  PRO_BUNDLE_POINTS to it, so a bigger bundle is a deliberate second edit. */
 export const PRO_BUNDLE_MAX_COST_USD = 1.25;
 
+/** The least one sold point brings in: the cheapest pack at Pro's discount, after Play's cut. */
+export const leastPerPoint = (): number =>
+  Math.min(...PACKS.map((pack) => (pack.usd * (1 - PRO_DISCOUNT) * (1 - PLAY_FEE_RATE)) / pack.points));
+
+/** What a point of this feature has to cover at the least. */
+const floorOf = (price: FeaturePrice): number => (price.coveredBySale ? leastPerPoint() : USD_PER_POINT);
+
 /**
  * G1: points charged must cover the worst case the endpoint can bill.
  * G2: net revenue per point must never fall below the real cost per point.
@@ -201,7 +211,7 @@ export const PRO_BUNDLE_MAX_COST_USD = 1.25;
  */
 export function assertPricingIsSolvent(): void {
   for (const [id, price] of Object.entries(FEATURES)) {
-    const required = Math.ceil(price.maxCostUsd / USD_PER_POINT);
+    const required = Math.ceil(price.maxCostUsd / floorOf(price));
     if (price.points < required) {
       throw new Error(
         `Points table violates G1: ${id} charges ${price.points} but its worst case needs ${required}`,
@@ -241,7 +251,7 @@ export function maxCostUsdFor(feature: FeatureId, _options: Record<string, unkno
 
 export function pointsFor(feature: FeatureId, options: Record<string, unknown> = {}): number {
   const listed = FEATURES[feature].points;
-  const required = Math.ceil(maxCostUsdFor(feature, options) / USD_PER_POINT);
+  const required = Math.ceil(maxCostUsdFor(feature, options) / floorOf(FEATURES[feature]));
   // If a job's actual options cost more than the headline, charge the real
   // requirement. This is what stops a new flag going unpriced (G4).
   return Math.max(listed, required);

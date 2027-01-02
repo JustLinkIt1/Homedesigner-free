@@ -39,7 +39,7 @@ writeFileSync(out, "export * from './points.mjs'; export * from './stripe.mjs';"
 const mod = await import(pathToFileURL(out).href);
 
 const {
-  FEATURES, PACKS, USD_PER_POINT, PLAY_FEE_RATE, PRO_DISCOUNT,
+  FEATURES, PACKS, USD_PER_POINT, PLAY_FEE_RATE, PRO_DISCOUNT, leastPerPoint,
   FREE_GRANT_POINTS, MAX_FREE_GRANTS_PER_MONTH, erasePoints, erasedTag,
   PRO_BUNDLE_POINTS, PRO_BUNDLE_MAX_COST_USD, grantProPoints, packWorkCounts,
   assertPricingIsSolvent, pointsFor,
@@ -140,7 +140,7 @@ check('the shipped table is solvent', (() => {
 })());
 
 for (const [id, price] of Object.entries(FEATURES)) {
-  const required = Math.ceil(price.maxCostUsd / USD_PER_POINT);
+  const required = Math.ceil(price.maxCostUsd / (price.coveredBySale ? leastPerPoint() : USD_PER_POINT));
   check(`${id} covers its worst case`, price.points >= required,
     `charges ${price.points}, worst case needs ${required}`);
 }
@@ -160,6 +160,18 @@ for (const pack of PACKS) {
   try { assertPricingIsSolvent(); } catch { threw = true; }
   FEATURES.auto_furnish.points = original;
   check('G1 fires when a feature is underpriced', threw);
+}
+
+// The AI plan is the one feature held to what a sold point really brings in.
+check('an AI plan is still charged 300 points', pointsFor('plan_design') === 300, String(pointsFor('plan_design')));
+check('only the AI plan is held to the sale price', Object.entries(FEATURES).filter(([, p]) => p.coveredBySale).map(([id]) => id).join() === 'plan_design');
+{
+  const original = FEATURES.plan_design.maxCostUsd;
+  FEATURES.plan_design.maxCostUsd = 0.147; // 300 points bring in $0.146 at the least
+  let threw = false;
+  try { assertPricingIsSolvent(); } catch { threw = true; }
+  FEATURES.plan_design.maxCostUsd = original;
+  check('G1 fires when an AI plan could cost more than its points bring in', threw);
 }
 
 {

@@ -19,7 +19,11 @@
  */
 import { outputLanguage } from './ai-features';
 
-export const PLAN_MAX_TOKENS = 4000;
+/** Room for thinking and answer together. 4,000 until 2 Jan 2027: 10 of 56 plans since
+ *  28 December ran into it, five of them with only 2,000 to 2,250 tokens on the bill, because
+ *  tokens the API doesn't return count too. Plans that worked used up to 3,700. At about
+ *  110 tokens a second 6,000 is 55 seconds, inside the route's 85. */
+export const PLAN_MAX_TOKENS = 6000;
 /** Largest "current plan" JSON accepted back for a revision. About 2,200 tokens. */
 export const MAX_PREVIOUS_PLAN_CHARS = 7000;
 
