@@ -11,7 +11,7 @@
 // never one that does nothing.
 import { create } from 'zustand';
 import { syncAutoRooms } from './autoRooms';
-import { importStep } from './importSteps';
+import { importStep } from './importStep';
 import { holdImportEdits } from './importEdits';
 import { noteBeforeTrace } from './keepPlan';
 import { getActiveId, isEmptyDesign } from './projects';
