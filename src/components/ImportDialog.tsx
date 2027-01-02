@@ -11,6 +11,7 @@ import { pointInPolygon } from '../lib/geometry';
 import { autoThreshold } from '../lib/autoTrace';
 import { traceWallsManual, traceWallsAuto, MID_SENSITIVITY } from '../lib/wallTrace';
 import { planLines, segmentsToPlan, type PlanLine } from '../lib/wallBuilder';
+import { offerTraceLater, type LaterPlan } from '../lib/traceLater';
 import { toast } from '../lib/ui';
 import { scanToPlan } from '../lib/roomScan';
 import { roomScanSupported, scanRoom } from '../lib/roomScanNative';
@@ -42,6 +43,23 @@ function viewAfterImport(): '2d' | '3d' {
   }
   return openFirst3DAfterImport(useDesign.getState().walls.length) ? '3d' : '2d';
 }
+
+type Traced = ReturnType<typeof traceWallsAuto>;
+/** The walls of a trace, for the button on the plan. Out here, so that it keeps the lines and not the picture's pixels. */
+const laterWalls = (segs: Traced, defaults: { height: number; thickness: number }) =>
+  (cmPerPx: number, origin: { x: number; y: number }): LaterPlan => segmentsToPlan(segs, cmPerPx, origin, defaults);
+/** The same for what follows once they are on the canvas. */
+const laterDone = (sample: boolean, toHold: boolean) => (bare: boolean): void => {
+  const plan = useDesign.getState();
+  plan.requestFit();
+  plan.setView(viewAfterImport());
+  trackEvent('import_result', 'ok');
+  importStep('result'); noteDrawMyself(false);
+  noteFirstImport(sample);
+  // With something of their own beside it, the sample is no longer only ours.
+  noteImportToHold(toHold && (bare || !sample), sample);
+  noteImportDone();
+};
 
 /** Nothing drawn on this floor yet: only then does the canvas frame the picture itself. */
 const isBare = (d: { walls: unknown[]; rooms: unknown[]; furniture: unknown[] }) => d.walls.length + d.rooms.length + d.furniture.length === 0;
@@ -117,6 +135,10 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
   const effThreshold =
     rendered && autoMode ? autoThreshold(rendered.imageData) : sensitivity;
 
+  const traced = (image: ImageData): Traced => (autoMode
+    ? traceWallsAuto(image, { minLength: minLenCm / cmPerPx })
+    : traceWallsManual(image, sensitivity, minLenCm / cmPerPx));
+
   // Recompute the live wall preview whenever inputs change. Auto mode may
   // retry across a threshold ladder when Otsu's first pick finds nothing.
   //
@@ -128,9 +150,8 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
     if (stage !== 'raster' || !rendered) return;
     setTracing(true);
     const id = setTimeout(() => {
-      const segs = autoMode
-        ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
-        : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
+      const segs = traced(rendered.imageData);
+      found.current = segs;
       const lines = planLines(segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
         height: s.defaultWallHeight,
         thickness: s.defaultWallThickness,
@@ -161,7 +182,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
       const r = await renderPlanFile(planFile, n);
       setPageNo(n);
       setPreview([]);
-      wallsSeen.current = null;
+      wallsSeen.current = null; found.current = null;
       setRendered(r);
       s.setBackground({
         src: r.src,
@@ -200,11 +221,13 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
   const closed = useRef(false);
   /** The walls found in this file, as last shown. null: not looked yet. */
   const wallsSeen = useRef<number | null>(null);
+  /** The lines behind the preview, as last shown. */
+  const found = useRef<Traced | null>(null);
   const handleFile = async (file: File, sample?: AbortSignal) => {
     isSample.current = sample !== undefined;
     setSampleShown(isSample.current);
     setError(null);
-    wallsSeen.current = null;
+    wallsSeen.current = null; found.current = null;
     importStep(sample ? 'sample' : `file:${importFileKind(file)}`);
     const isDxf = /\.dxf$/i.test(file.name);
     const isDwg = /\.dwg$/i.test(file.name);
@@ -339,6 +362,22 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
     if (rendered) s.updateBackground({ scale: cmPerPx });
   };
 
+  /** Only the picture, to draw over. The walls that were found stay one tap away (lib/traceLater.ts). */
+  const keepPicture = () => {
+    finished.current = true;
+    importStep('background');
+    noteDrawMyself(true);
+    recalibrate();
+    offerScaleCheck();
+    if (phoneWalls && isBare(useDesign.getState())) s.requestFit();
+    offerTraceLater({
+      count: !tracing && found.current ? count('wall') : 0,
+      make: laterWalls(found.current ?? [], { height: s.defaultWallHeight, thickness: s.defaultWallThickness }),
+      done: laterDone(isSample.current, keepNeedsPro),
+    });
+    onClose();
+  };
+
   // A photo whose scale came from the typed width: Canvas2D offers the
   // second-length check once the plan is on the canvas (lib/importScaleCheck.ts).
   const offerScaleCheck = () => {
@@ -350,9 +389,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
     if (!rendered) return;
     importStep('trace');
     recalibrate();
-    const segs = autoMode
-      ? traceWallsAuto(rendered.imageData, { minLength: minLenCm / cmPerPx })
-      : traceWallsManual(rendered.imageData, sensitivity, minLenCm / cmPerPx);
+    const segs = traced(rendered.imageData);
     // With the doors and windows the tracer found as breaks in a wall: the
     // wall is drawn through, so its room closes, and the way in stays open.
     const { walls, openings } = segmentsToPlan(segs, cmPerPx, { x: 0, y: 0 }, {
@@ -719,7 +756,7 @@ export default function ImportDialog({ file: chosen, onClose: onLeave }: {
                   (28 and 31 Dec 2026). It does the same thing. */}
               <button
                 className={phoneWalls ? 'import-draw-self' : 'btn'}
-                onClick={() => { finished.current = true; importStep('background'); noteDrawMyself(true); recalibrate(); offerScaleCheck(); if (phoneWalls && isBare(useDesign.getState())) s.requestFit(); onClose(); }}
+                onClick={keepPicture}
               >
                 {phoneWalls ? t('Draw the walls myself') : t('Use as tracing background')}
               </button>

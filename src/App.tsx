@@ -16,6 +16,8 @@ import HelpPanel from './components/HelpPanel';
 import SettingsDialog from './components/SettingsDialog';
 import CoachMarks from './components/CoachMarks';
 import View3DNudge, { hasSeen3D, markSeen3D } from './components/View3DNudge';
+import TraceLater from './components/TraceLater';
+import { useTraceLater } from './lib/traceLater';
 import KeepPlanBar, { KeepPlanLocked, useOpenPlanHeld } from './components/KeepPlanBar';
 import Free3DClock, { free3DLimited, free3DUsedUp, open3DWall } from './components/Free3DClock';
 import { skipFirst3D, takeFirst3D, wasAuto3D } from './lib/first3d';
@@ -333,6 +335,7 @@ export default function App() {
   // moment after a plan with walls is on screen, and never again once 3D has
   // been opened.
   const [nudge3d, setNudge3d] = useState(false);
+  const tracedLater = useTraceLater((s) => s.placed);
   useEffect(() => {
     if (view === '3d') markSeen3D();
     if (screen !== 'editor' || view !== '2d' || showImport || !(coarsePointer || free3DLimited()) || hasSeen3D()) {
@@ -343,7 +346,7 @@ export default function App() {
       if (useDesign.getState().walls.length > 0) setNudge3d(true);
     }, 1800);
     return () => window.clearTimeout(id);
-  }, [screen, view, coarsePointer, showImport]);
+  }, [screen, view, coarsePointer, showImport, tracedLater]);
   const dismissNudge3d = useCallback(() => {
     markSeen3D();
     setNudge3d(false);
@@ -1461,6 +1464,7 @@ export default function App() {
               )}
             </>
           )}
+          {view === '2d' && !walkMode && !photoMode && !drawing && !showImport && <TraceLater />}
           {/* Phones: the one standing way into Pro from inside the editor. The
               toolbar scrolls there, so it lives on the canvas corner instead. */}
           {!isPro && !walkMode && !drawing && !nudge3d && (

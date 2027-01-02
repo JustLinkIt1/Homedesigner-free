@@ -179,6 +179,13 @@ function noteBefore(id: string, design: unknown): void {
   beforeImport = id in readHeld() ? null : { id, key: sampleContentKey(design as Design) };
 }
 
+/** The walls of an import follow later (lib/traceLater.ts): an undo of them comes back to
+ *  what is there now, with what was added to the picture meanwhile. */
+export function noteBeforeTrace(design: unknown): void {
+  const id = getActiveId();
+  if (id && keepPlanOn()) noteBefore(id, design);
+}
+
 /** Would a plan of their own, imported now, be held? `design` is the plan on the canvas. */
 export function wouldHoldImport(design: unknown): boolean {
   const id = getActiveId();

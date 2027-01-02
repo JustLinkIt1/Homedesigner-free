@@ -333,6 +333,13 @@ try {
   while (m.st().walls.length) m.st().undo();
   now += 1000; m.st().addWall({ x: 0, y: 0 }, { x: 300, y: 0 });
   check('import undone and drawn by hand instead: an own drawing', !m.held());
+  // The walls placed later, from the button on the plan (lib/traceLater.ts), with a sofa put on the picture before.
+  await wipe(); m = await start('edits'); m.fresh();
+  { const would = m.keep.wouldHoldImport(m.st()); m.st().setBackground({ src: 'data:,', imgWidth: 10, imgHeight: 10, x: 0, y: 0, scale: 1, rotation: 0, opacity: 0.5 }); m.edit(1);
+    m.keep.noteBeforeTrace(m.st()); m.st().importWalls([0, 400].map((x) => ({ id: `l${x}`, start: { x, y: 0 }, end: { x: x + 300, y: 0 }, thickness: 10, height: 270, color: '#fff' })), false, []); m.keep.noteImportToHold(would, false);
+    check('walls traced later: held like any import', would && !!m.held());
+    m.st().undo(); now += 1000; m.st().addWall({ x: 0, y: 0 }, { x: 300, y: 0 });
+    check('  undone and drawn by hand, with the sofa still there: an own drawing', m.st().furniture.length === 1 && m.st().walls.length === 1 && !m.held()); }
   await wipe(); m = await start('edits'); m.fresh(); m.load(); await m.save();
   { const id = m.id();
     check('"delete and start new" in place', m.replaceSoleProject(id, 'Untitled home') && !m.readHeld()[id]);

@@ -79,7 +79,9 @@ try {
     check(label === 'phone' ? '  one button, and "Draw the walls myself" as a link' : '  both choices are buttons with their old words', looks === (label === 'phone' ? '1,0,1' : '0,1,2'), looks);
     await (label === 'phone' ? own : old).click();
     got = await v.steps();
-    check('background taken: no "left", no result', got === 'open,file:pdf,preview:plan,walls_found,background,walls:6-20', got);
+    check('background taken: no "left", no result', got === 'open,file:pdf,preview:plan,walls_found,background,walls:6-20,later:shown', got);
+    const later = v.page.locator('.trace-later .btn');
+    check('  the walls it found are one tap away on the plan', /\d/.test(await later.textContent()), await later.textContent());
     if (label === 'phone') {
       let at = await v.picture();
       check('  the whole picture is on the canvas', at.on, at.at);
@@ -99,6 +101,35 @@ try {
     await v.page.keyboard.press('Enter'); await v.page.waitForTimeout(400); await v.page.keyboard.press('Escape');
     got = await v.steps();
     check('  two walls drawn by hand: said once', got === 'drew_wall', got);
+    check('  and the button is gone', await later.count() === 0);
+    await v.ctx.close();
+
+    // The same choice, and then the button: the walls of this import, as one step.
+    v = await visit('web', size);
+    await v.open(); await v.page.locator('input[type=file][accept*=pdf]').first().setInputFiles(plan); await v.walls();
+    const words = await v.page.locator('.import-foot .btn.primary').textContent();
+    await (label === 'phone' ? v.page.locator('.import-draw-self') : v.page.getByRole('button', { name: 'Use as tracing background' })).click();
+    const tap = v.page.locator('.trace-later .btn'); await tap.waitFor();
+    check('the button on the plan says what the window said', (await tap.textContent()).trim() === words.trim(), `${await tap.textContent()} / ${words}`);
+    const saved = () => v.page.evaluate(() => { const all = Object.keys(localStorage).map((k) => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }); const d = all.map((x) => x?.design ?? x).find((x) => Array.isArray(x?.walls)); return d ? { walls: d.walls.length, rooms: d.rooms.length, picture: !!d.background } : null; });
+    await v.steps(); await tap.click(); await v.page.waitForTimeout(1500);
+    got = await v.steps();
+    check('  tapped: placed, the same result as in the window', got === 'later:tap,later:ok,result', got);
+    check('  and gone', await tap.count() === 0);
+    const with_ = await saved();
+    check('  the plan has its walls and rooms', with_?.walls >= 6 && with_.rooms > 0 && with_.picture, JSON.stringify(with_));
+    if (await v.page.getByRole('button', { name: '2D', exact: true }).count()) await v.page.getByRole('button', { name: '2D', exact: true }).first().click();
+    await v.page.keyboard.press('Control+z'); await v.page.waitForTimeout(1500);
+    const without = await saved();
+    check('  one Undo: no walls, the picture is still there, no button', without?.walls === 0 && without.rooms === 0 && without.picture && await tap.count() === 0, JSON.stringify(without));
+    await v.ctx.close();
+
+    // Loaded again: the walls are forgotten, so there is no button.
+    v = await visit('web', size);
+    await v.open(); await v.page.locator('input[type=file][accept*=pdf]').first().setInputFiles(plan); await v.walls();
+    await (label === 'phone' ? v.page.locator('.import-draw-self') : v.page.getByRole('button', { name: 'Use as tracing background' })).click();
+    await v.page.locator('.trace-later .btn').waitFor(); await v.page.waitForTimeout(1500); await v.page.reload(); await v.page.waitForTimeout(3000);
+    check('after a reload: no button', await v.page.locator('.trace-later').count() === 0);
     await v.ctx.close();
 
     v = await visit('web', size);
